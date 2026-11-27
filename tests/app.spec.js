@@ -97,13 +97,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await choose(partner, '買い物');
     for (const member of [page, partner]) await member.getByRole('button', { name: '追加の照明', exact: true }).click();
     const partnerDialog = partner.getByRole('dialog');
-    await partnerDialog.getByLabel('メモ', { exact: true }).fill('共有相手が先に保存');
+    await partnerDialog.getByRole('textbox', { name: 'メモ', exact: true }).fill('共有相手が先に保存');
     await partnerDialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(partnerDialog).toHaveCount(0);
-    await dialog.getByLabel('メモ', { exact: true }).fill('残しておく下書き');
+    await dialog.getByRole('textbox', { name: 'メモ', exact: true }).fill('残しておく下書き');
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(dialog.getByRole('alert')).toContainText('別の編集が先に保存');
-    await expect(dialog.getByLabel('メモ', { exact: true })).toHaveValue('残しておく下書き');
+    await expect(dialog.getByRole('textbox', { name: 'メモ', exact: true })).toHaveValue('残しておく下書き');
     await dialog.getByRole('button', { name: '閉じる' }).click();
 
     await page.getByLabel('追加の照明の購入状況').selectOption('注文済み');
