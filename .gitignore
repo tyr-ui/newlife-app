@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.firebase/
+.env
+.env.*
+!.env.example
+*serviceAccount*.json
+*初期データ*.json
+private/
+backups/
