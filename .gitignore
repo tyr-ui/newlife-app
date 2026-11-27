@@ -8,3 +8,9 @@ dist/
 *初期データ*.json
 private/
 backups/
+.firebaserc
+firebase.production.local.json
+firebase-debug*.log
+firestore-debug*.log
+playwright-report/
+test-results/

@@ -1,0 +1,179 @@
+import { useState } from 'react';
+import { budget, effectiveDay, hasActual, includesPurchase, ownsItem, safeUrl, todayIn, validDay } from './model.js';
+import { itemStatuses, tables } from './schema.js';
+
+const amount = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 });
+export const yen = (value) => amount.format(value);
+const ja = new Intl.Collator('ja', { numeric: true });
+const complete = (row, key) => key && row.data[key] === true;
+
+function offsetLabel(offset) {
+  if (!Number.isInteger(offset)) return '';
+  return offset === 0 ? '入居日当日' : `入居日 ${Math.abs(offset)}日${offset < 0 ? '前' : '後'}`;
+}
+
+function deadline(kind, data, meta) {
+  const day = effectiveDay(kind, data, meta);
+  if (day) return day.replaceAll('-', '/');
+  const explicit = kind === 'delivery' ? data.date : data.due;
+  return explicit || offsetLabel(data.dueOffsetDays);
+}
+
+export function Home({ visible, meta, open, settings }) {
+  const items = visible.filter((row) => row.kind === 'items').map((row) => row.data);
+  const tasks = visible.filter((row) => row.kind === 'tasks');
+  const measurements = visible.filter((row) => row.kind === 'measurements');
+  const sums = budget(items);
+  const today = todayIn(meta.timezone);
+  const hasMove = validDay(meta.moveInDate);
+  const days = hasMove ? (Date.parse(meta.moveInDate) - Date.parse(today)) / 86_400_000 : null;
+  const upcoming = visible.filter(({ kind, data }) =>
+    (kind === 'tasks' && data.completed !== true) ||
+    (kind === 'delivery' && !['受取済み', '受取済', '受取', '受領済み'].includes(data.status)),
+  ).map((row) => ({ ...row, day: effectiveDay(row.kind, row.data, meta) }))
+    .filter((row) => row.day).sort((a, b) => a.day.localeCompare(b.day)).slice(0, 5);
+  return (
+    <>
+      <section className="move-card">
+        <div>
+          <p className="eyebrow">新居への入居日</p>
+          <h2>{hasMove ? meta.moveInDate.replaceAll('-', ' / ') : '入居日を設定'}</h2>
+          <p>{meta.moveInConfirmed && hasMove
+            ? days > 0 ? `入居まであと ${days} 日` : days === 0 ? '今日が入居日です' : `入居から ${-days} 日`
+            : '入居日は未確定です'}</p>
+        </div>
+        <button className="button on-dark" onClick={settings}>日付を編集</button>
+      </section>
+      <section className="section">
+        <div className="section-title"><h2>買い物予算</h2><button className="button secondary" onClick={() => open('items')}>買い物を見る</button></div>
+        <div className="budget">
+          <div className="budget-total"><span>支出見込み</span><strong>{yen(sums.actual + sums.pending)}</strong><small>当初の仮予算 {yen(sums.initial)}</small></div>
+          <div><span>実額</span><strong>{yen(sums.actual)}</strong></div>
+          <div><span>残りの仮予算</span><strong>{yen(sums.pending)}</strong></div>
+        </div>
+        {sums.missingActual > 0 && <p className="muted">注文・購入済みで実額未入力の品目が {sums.missingActual} 件あります。</p>}
+      </section>
+      <section className="section">
+        <h2>準備の進み具合</h2>
+        <div className="progress-grid">
+          {[
+            ['items', '所有品', items.filter(ownsItem).length, items.length],
+            ['tasks', '手続き', tasks.filter((row) => complete(row, 'completed')).length, tasks.length],
+            ['measurements', '採寸', measurements.filter((row) => complete(row, 'checked')).length, measurements.length],
+          ].map(([kind, name, done, total]) => (
+            <button className="progress-card" key={kind} onClick={() => open(kind)}>
+              <span>{name}</span><strong>{done} <small>/ {total} 件</small></strong>
+              <progress value={done} max={total || 1} aria-label={`${name} ${done} / ${total} 件`} />
+            </button>
+          ))}
+        </div>
+      </section>
+      <section className="section">
+        <h2>期限のある予定</h2>
+        {upcoming.length ? <ul className="upcoming">
+          {upcoming.map((row) => <li key={row.key}><button onClick={() => open(row.kind, row)}>
+            <span>{row.data[tables[row.kind].title] || '無題'}</span>
+            <time dateTime={row.day} className={row.day < today ? 'overdue' : ''}>{row.day.replaceAll('-', '/')}</time>
+          </button></li>)}
+        </ul> : <p className="empty">期限が設定された未完了の予定がありません。</p>}
+      </section>
+    </>
+  );
+}
+
+function Row({ row, meta, edit, change, enabled, onDelete }) {
+  const { kind, data } = row;
+  const table = tables[kind];
+  const label = data[table.title] || '無題';
+  const href = safeUrl(data.url);
+  const picker = kind === 'items' && data.status && !itemStatuses.includes(data.status)
+    ? [data.status, ...itemStatuses] : itemStatuses;
+  const summary = {
+    items: [data.product, data.store, data.qty != null && data.qty !== '' ? `${data.qty} 点` : ''],
+    tasks: [deadline(kind, data, meta), data.assignee, data.phase],
+    measurements: [data.answer && `${data.answer} ${data.unit ?? ''}`.trim(), data.carryIn, data.impact],
+    delivery: [deadline(kind, data, meta), data.location, data.condition],
+    questions: [data.current, data.answer], contacts: [data.phone, data.hours],
+    network: [data.provider, data.answer], guides: [data.detail, data.amount > 0 ? yen(data.amount) : ''],
+  }[kind].filter(Boolean);
+  return <article className="record">
+    <div className="record-main">
+      <div>{data[table.group] && <p className="record-category">{data[table.group]}</p>}
+        <h3><button className="text-button" onClick={() => edit(row)}>{label}</button></h3>
+        {summary.length > 0 && <p className="record-summary">{summary.join(' ・ ')}</p>}
+      </div>
+      {kind === 'items' && includesPurchase(data) && <div className="record-amount">
+        <small>{hasActual(data) ? '実額' : '仮予算'}</small>
+        <strong>{yen(hasActual(data) ? (data.actualPrice || 0) : (data.estimatedPrice || 0))}</strong>
+      </div>}
+    </div>
+    <div className="record-actions">
+      {kind === 'items' && <select aria-label={`${label}の購入状況`} value={data.status ?? ''} disabled={!enabled}
+        onChange={(event) => change(row, { status: event.target.value })}>
+        <option value="">購入状況</option>
+        {picker.map((option) => <option key={option}>{option}</option>)}
+      </select>}
+      {kind !== 'items' && data.status && <span className="tag">{data.status}</span>}
+      {table.completion && <button className={complete(row, table.completion) ? 'button completed' : 'button secondary'}
+        aria-label={`${label}の${table.completion === 'checked' ? '確認' : '完了'}を切り替え`}
+        aria-pressed={Boolean(complete(row, table.completion))} disabled={!enabled}
+        onClick={() => change(row, { [table.completion]: !complete(row, table.completion) })}>
+        {complete(row, table.completion) ? '✓ ' : ''}{table.completion === 'checked' ? '確認済み' : '完了'}
+      </button>}
+      {kind === 'items' && ownsItem(data) && <span className="tag">所有</span>}
+      {href && <a className="button secondary" href={href} target="_blank" rel="noopener noreferrer">リンク</a>}
+      <button className="button text-danger" disabled={!enabled} onClick={() => onDelete(row)}>削除</button>
+    </div>
+  </article>;
+}
+
+export function List({ kind, rows, meta, edit, add, change, enabled, onDelete }) {
+  const [search, setSearch] = useState('');
+  const [group, setGroup] = useState('');
+  const [status, setStatus] = useState('');
+  const [sort, setSort] = useState(kind === 'tasks' || kind === 'delivery' ? 'due' : 'updated');
+  const table = tables[kind];
+  const groups = [...new Set(rows.map(({ data }) => data[table.group]).filter(Boolean))].sort(ja.compare);
+  const statuses = [...new Set(rows.map(({ data }) => data.status).filter(Boolean))].sort(ja.compare);
+  const query = search.trim().normalize('NFKC').toLocaleLowerCase('ja');
+  const filtered = rows.filter(({ data }) =>
+    (!group || group === data[table.group]) &&
+    (!status || (status === 'open' ? !data[table.completion] : status === 'owned' ? ownsItem(data) : status.slice(7) === data.status)) &&
+    (!query || Object.values(data).some((value) => (
+      (typeof value === 'string' || Array.isArray(value)) && String(typeof value === 'string' ? value : JSON.stringify(value)).normalize('NFKC').toLocaleLowerCase('ja').includes(query)
+    ))),
+  ).sort((a, b) => {
+    if (sort === 'updated') return (b.updatedAt?.toMillis() ?? 0) - (a.updatedAt?.toMillis() ?? 0);
+    if (sort === 'due') return (effectiveDay(kind, a.data, meta) || '~').localeCompare(effectiveDay(kind, b.data, meta) || '~');
+    if (sort === 'amount') return ((hasActual(b.data) ? b.data.actualPrice : b.data.estimatedPrice) || 0) - ((hasActual(a.data) ? a.data.actualPrice : a.data.estimatedPrice) || 0);
+    if (sort === 'group') return ja.compare(a.data[table.group] ?? '', b.data[table.group] ?? '');
+    return ja.compare(a.data[table.title] ?? '', b.data[table.title] ?? '');
+  });
+  return <section>
+    <div className="section-title list-title"><h2>{table.label}</h2><span className="muted">{filtered.length} 件</span></div>
+    <div className="filters">
+      <input type="search" aria-label="項目を検索" placeholder="項目を検索" value={search} onChange={(event) => setSearch(event.target.value)} />
+      <select aria-label="分類" value={group} onChange={(event) => setGroup(event.target.value)}>
+        <option value="">すべての分類</option>
+        {groups.map((value) => <option key={value}>{value}</option>)}
+      </select>
+      <select aria-label="状態" value={status} onChange={(event) => setStatus(event.target.value)}>
+        <option value="">すべての状態</option>
+        {table.completion && <option value="open">未完了・未確認</option>}
+        {kind === 'items' && <option value="owned">所有品</option>}
+        {statuses.map((value) => <option key={value} value={`status:${value}`}>{value}</option>)}
+      </select>
+      <select aria-label="並び順" value={sort} onChange={(event) => setSort(event.target.value)}>
+        <option value="updated">更新が新しい順</option>
+        <option value="title">名前順</option>
+        <option value="group">分類順</option>
+        {(kind === 'tasks' || kind === 'delivery') && <option value="due">期限が近い順</option>}
+        {kind === 'items' && <option value="amount">金額が大きい順</option>}
+      </select>
+    </div>
+    {filtered.length > 0 ? <div className="record-list">{filtered.map((row) =>
+      <Row key={row.key} row={row} meta={meta} edit={edit} change={change} enabled={enabled} onDelete={onDelete} />,
+    )}</div> : <p className="empty">{rows.length ? '条件に一致する項目がありません。' : '項目はまだありません。'}</p>}
+    <button className="button primary fab" onClick={add} disabled={!enabled}>＋ {table.label}に追加</button>
+  </section>;
+}

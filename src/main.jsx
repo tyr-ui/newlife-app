@@ -1,0 +1,206 @@
+import { useEffect, useMemo, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Editor, Modal } from './editor.jsx';
+import { emulator, errorMessage, setupFirebase } from './firebase.js';
+import { Home, List } from './lists.jsx';
+import { defaultStores } from './schema.js';
+import { Floorplan, OtherNav, Settings } from './settings.jsx';
+import { createStore } from './store.js';
+import './style.css';
+
+const firebase = setupFirebase();
+const tabs = [
+  ['home', '⌂', 'ホーム'], ['items', '▤', '買い物'], ['tasks', '✓', '手続き'],
+  ['measurements', '⊞', '採寸'], ['other', '⋯', 'その他'],
+];
+
+function useNetwork() {
+  const [connected, setConnected] = useState(navigator.onLine);
+  useEffect(() => {
+    const update = () => setConnected(navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
+  return connected;
+}
+
+function Uid({ uid }) {
+  return <details><summary>管理者に伝える登録用UID</summary><p className="uid">{uid}</p></details>;
+}
+
+function Gate({ login, error, working, loading, online }) {
+  return <main className="gate">
+    <img src="/icon-192.png" alt="" width="70" height="70" />
+    <h1>新生活ノート</h1>
+    <p>買い物、手続き、採寸。入居までの準備を2人で管理できます。</p>
+    {loading ? <p role="status">ログインを確認中…</p> : login && <div className="login-actions">
+      <button className="button primary" disabled={working || !online} onClick={() => login(firebase.redirectAvailable)}>
+        {working ? 'ログイン中…' : 'Googleでログイン'}
+      </button>
+      {firebase.redirectAvailable && <button className="button secondary" disabled={working || !online} onClick={() => login(false)}>別ウインドウでログイン</button>}
+      {!firebase.localAvailable && <p className="muted">端末の保存制限により、開き直すと再ログインが必要な場合があります。</p>}
+      {!online && <p role="status">オフラインです。ログインには通信が必要です。</p>}
+      {emulator && <p className="muted">エミュレーター用の架空アカウントを使用してください。</p>}
+    </div>}
+    {error && <p className="alert" role="alert">{error}</p>}
+  </main>;
+}
+
+function Notebook({ user, logout, online }) {
+  const uid = user.uid;
+  const store = useMemo(() => createStore(firebase.db, uid), [uid]);
+  const [view, setView] = useState({ rows: [], ready: false, cached: true, error: '' });
+  const [reload, retry] = useState(0);
+  const [tab, setTab] = useState('home');
+  const [other, setOther] = useState('delivery');
+  const [editor, setEditor] = useState(null);
+  const [deleteRow, setDeleteRow] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => store.subscribeRows((rows, cached) => setView((current) => {
+    if (cached && !current.ready) return current;
+    return { rows, cached, ready: true, error: '' };
+  }), (issue) => {
+    setEditor(null);
+    setDeleteRow(null);
+    setView({ rows: [], ready: false, cached: true, error: errorMessage(issue) });
+  }), [store, reload]);
+
+  const canWrite = online && view.ready && !view.cached;
+  const meta = view.rows.find((row) => row.kind === 'meta');
+  const visible = view.rows.filter((row) => !row.deleted);
+  const settings = { timezone: 'Asia/Tokyo', ...meta?.data.settings };
+  const stores = [...new Set([...defaultStores, ...visible.filter((row) => row.kind === 'items').map((row) => row.data.store).filter(Boolean)])].sort();
+  const select = (next) => {
+    setError('');
+    if (tabs.some(([key]) => key === next)) setTab(next);
+    else {
+      setTab('other');
+      setOther(next);
+    }
+    window.scrollTo({ top: 0 });
+  };
+  const edit = (kind, row) => { setError(''); setEditor({ kind, row }); };
+  const closeEditor = () => { setEditor(null); setError(''); };
+  const closeDelete = () => { setDeleteRow(null); setError(''); };
+
+  async function save(record, revision) {
+    if (!canWrite || busy) return false;
+    setBusy(true);
+    setError('');
+    try {
+      await store.save([{ record, revision }]);
+      return true;
+    } catch (issue) {
+      setError(errorMessage(issue));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!view.ready) return <main className="gate">
+    <img src="/icon-192.png" alt="" width="70" height="70" />
+    <h1>新生活ノート</h1>
+    {view.error ? <p className="alert" role="alert">{view.error}</p>
+      : <p role="status">{online ? '共有ノートを確認中…' : 'オフラインです。共有ノートを開くには通信が必要です。'}</p>}
+    <Uid uid={uid} />
+    <div className="login-actions">
+      {view.error && <button className="button primary" onClick={() => {
+        setView({ rows: [], ready: false, cached: true, error: '' });
+        retry((value) => value + 1);
+      }} disabled={!online}>アクセスを再確認</button>}
+      <button className="button secondary" onClick={logout}>ログアウト</button>
+    </div>
+  </main>;
+
+  const kind = tab === 'other' ? other : tab;
+  return <>
+    <header className="header"><div className="header-inner">
+      <div className="brand"><img src="/icon-192.png" alt="" width="42" height="42" /><h1>{settings.title || '新生活ノート'}</h1></div>
+      <div className="header-actions">
+        <span className={canWrite ? 'sync synced' : 'sync'} role="status">{busy ? '保存中' : canWrite ? '同期済み' : online ? '再接続中' : 'オフライン'}</span>
+        <button className="settings-button" onClick={() => select('settings')} aria-label="設定・バックアップ">⚙</button>
+      </div>
+    </div></header>
+    <main className="content">
+      {!canWrite && <p className="offline-note" role="status">最後に同期した内容を表示しています。編集・保存は通信の再開後にできます。</p>}
+      {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
+      {tab === 'other' && <OtherNav section={other} select={select} />}
+      {tab === 'home' ? <Home visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row) => {
+        select(next);
+        if (row) edit(next, row);
+      }} /> : kind === 'settings'
+        ? <Settings online={canWrite && !busy} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
+          restore={(row) => save({ ...row, deleted: false }, row.revision)} />
+        : kind === 'floorplan' ? <Floorplan store={store} canWrite={canWrite && !busy} save={save} />
+          : <List key={kind} kind={kind} rows={visible.filter((row) => row.kind === kind)} meta={settings} enabled={canWrite && !busy}
+            edit={(row) => edit(kind, row)} add={() => edit(kind)}
+            onDelete={(row) => { setError(''); setDeleteRow(row); }}
+            change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
+    </main>
+    <nav className="bottom-nav" aria-label="主な画面"><div>
+      {tabs.map(([key, icon, label]) => <button key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => select(key)}>
+        <span aria-hidden="true">{icon}</span>{label}
+      </button>)}
+    </div></nav>
+    {editor && <Editor {...editor} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor}
+      save={async (record, revision) => { if (await save(record, revision)) closeEditor(); }} />}
+    {deleteRow && <Modal title="項目をゴミ箱へ移動" close={closeDelete} busy={busy}>
+      <p>設定画面のゴミ箱から復元できます。</p>
+      {error && <p className="alert" role="alert">{error}</p>}
+      <div className="dialog-foot"><button className="button text-danger" disabled={busy || !canWrite} onClick={async () => {
+        if (await save({ ...deleteRow, deleted: true }, deleteRow.revision)) closeDelete();
+      }}>ゴミ箱へ移動</button></div>
+    </Modal>}
+  </>;
+}
+
+function App() {
+  const [user, setUser] = useState(undefined);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState('');
+  const online = useNetwork();
+  useEffect(() => {
+    if (firebase.issue) return;
+    firebase.redirectResult().catch((issue) => setError(errorMessage(issue)));
+    return firebase.subscribeAuth(setUser);
+  }, []);
+  async function login(redirect) {
+    setWorking(true);
+    setError('');
+    try {
+      await firebase.login(redirect);
+    } catch (issue) {
+      setError(errorMessage(issue));
+    } finally {
+      setWorking(false);
+    }
+  }
+  async function logout() {
+    setError('');
+    try {
+      await firebase.logout();
+      location.replace('/');
+    } catch (issue) {
+      setError(errorMessage(issue));
+    }
+  }
+  if (firebase.issue || !user) {
+    return <Gate error={firebase.issue || error} login={firebase.issue ? undefined : login} loading={!firebase.issue && user === undefined}
+      online={online} working={working} />;
+  }
+  return <>
+    {error && <p className="alert auth-error" role="alert">{error}</p>}
+    <Notebook key={user.uid} user={user} logout={logout} online={online} />
+  </>;
+}
+
+createRoot(document.getElementById('root')).render(<App />);
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}

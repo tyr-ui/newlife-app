@@ -1,0 +1,171 @@
+import { readFile } from 'node:fs/promises';
+import { devices, expect, test } from '@playwright/test';
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { doc, setDoc } from 'firebase/firestore';
+import { groupPath, legacyFixture } from './fixtures.js';
+
+async function signIn(page, name, existing = false) {
+  await page.goto('/');
+  const popupEvent = page.waitForEvent('popup', { timeout: 10000 });
+  await page.getByRole('button', { name: 'Googleでログイン' }).click();
+  const popup = await popupEvent;
+  await popup.waitForURL(/\/emulator\/auth\/handler/, { waitUntil: 'load' });
+  const email = `demo-${name}@example.invalid`;
+  if (existing) {
+    await popup.getByText(email, { exact: true }).click();
+  } else {
+    await popup.getByRole('button', { name: 'Add new account' }).click();
+    await popup.locator('#email-input').fill(email);
+    await popup.locator('#sign-in').click();
+  }
+}
+
+const choose = (page, name) => page.getByRole('navigation', { name: '主な画面' }).getByRole('button', { name, exact: true }).click();
+const settings = (page) => page.getByRole('button', { name: '設定・バックアップ', exact: true }).first().click();
+const synced = (page) => expect(page.getByText('同期済み', { exact: true })).toBeVisible();
+
+async function requestUid(page) {
+  await expect(page.getByText('共有ノートにアクセスできません。', { exact: false })).toBeVisible();
+  await page.getByText('管理者に伝える登録用UID').click();
+  return page.locator('.uid').innerText();
+}
+
+test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同期と競合・復元・再認証', async ({ browser, context, page }) => {
+  const second = await browser.newContext({ ...devices['iPhone 13'], baseURL: 'http://localhost:4173' });
+  const guest = await browser.newContext({ baseURL: 'http://localhost:4173' });
+  const partner = await second.newPage();
+  const outsider = await guest.newPage();
+  try {
+    await signIn(page, 'one');
+    const firstUid = await requestUid(page);
+    await signIn(partner, 'two');
+    const secondUid = await requestUid(partner);
+    const fixture = await initializeTestEnvironment({
+      projectId: 'demo-newlife', firestore: { rules: await readFile('firestore.rules', 'utf8') },
+    });
+    try {
+      await fixture.withSecurityRulesDisabled(async (admin) => {
+        const db = admin.firestore();
+        await setDoc(doc(db, groupPath), { memberUids: [firstUid, secondUid] });
+      });
+    } finally {
+      await fixture.cleanup();
+    }
+
+    for (const member of [page, partner]) {
+      await member.getByRole('button', { name: 'アクセスを再確認' }).click();
+      await synced(member);
+    }
+    await signIn(outsider, 'three');
+    await requestUid(outsider);
+    await expect(outsider.getByRole('navigation', { name: '主な画面' })).toHaveCount(0);
+
+    await settings(page);
+    const file = page.getByLabel('取り込むJSONを選ぶ');
+    const upload = (contents) => file.setInputFiles({ name: 'fixture.json', mimeType: 'application/json', buffer: Buffer.from(contents) });
+    await upload('{"schemaVersion":42}');
+    await expect(page.getByRole('alert')).toContainText('初期データ v1');
+    await upload(JSON.stringify(legacyFixture()));
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('74 件');
+    await expect(dialog).toContainText('48 件');
+    await expect(dialog).toContainText('36 件');
+    await dialog.getByRole('button', { name: '共有ノートに取り込む' }).click();
+    await expect(page.getByText('共有ノートに取り込みました。')).toBeVisible({ timeout: 30_000 });
+    await expect(partner.getByText('エミュレーターのノート')).toBeVisible();
+    await expect(partner.getByText('￥666,000', { exact: true }).first()).toBeVisible();
+
+    await choose(page, '買い物');
+    await page.getByRole('searchbox').fill('ありません');
+    await expect(page.getByText('条件に一致する項目がありません。')).toBeVisible();
+    await page.getByRole('searchbox').fill('架空');
+    await expect(page.getByRole('button', { name: '架空の商品', exact: true })).toHaveCount(74);
+    await page.getByLabel('分類', { exact: true }).selectOption('家具');
+    await page.getByLabel('並び順').selectOption('amount');
+    await page.getByRole('button', { name: '買い物に追加' }).click();
+    await dialog.getByLabel('商品名').fill('追加の照明');
+    await dialog.getByLabel('店舗を選ぶ').selectOption('ニトリ');
+    await dialog.getByLabel('店舗名を入力').fill('架空店舗');
+    await dialog.getByLabel('仮予算（品目合計・円）').fill('5000');
+    await dialog.getByLabel('実額（品目合計・円）').fill('0');
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.getByRole('searchbox').fill('追加');
+    await page.getByLabel('分類', { exact: true }).selectOption('');
+    await expect(page.getByRole('button', { name: '追加の照明', exact: true })).toBeVisible();
+
+    await choose(partner, '買い物');
+    for (const member of [page, partner]) await member.getByRole('button', { name: '追加の照明', exact: true }).click();
+    const partnerDialog = partner.getByRole('dialog');
+    await partnerDialog.getByLabel('メモ', { exact: true }).fill('共有相手が先に保存');
+    await partnerDialog.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(partnerDialog).toHaveCount(0);
+    await dialog.getByLabel('メモ', { exact: true }).fill('残しておく下書き');
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toContainText('別の編集が先に保存');
+    await expect(dialog.getByLabel('メモ', { exact: true })).toHaveValue('残しておく下書き');
+    await dialog.getByRole('button', { name: '閉じる' }).click();
+
+    await page.getByLabel('追加の照明の購入状況').selectOption('注文済み');
+    await expect(partner.getByLabel('追加の照明の購入状況')).toHaveValue('注文済み');
+    await page.locator('article').filter({ hasText: '追加の照明' }).getByRole('button', { name: '削除' }).click();
+    await dialog.getByRole('button', { name: 'ゴミ箱へ移動' }).click();
+    await expect(partner.getByRole('button', { name: '追加の照明', exact: true })).toHaveCount(0);
+    await settings(page);
+    await page.getByRole('button', { name: '復元', exact: true }).click();
+    await expect(partner.getByRole('button', { name: '追加の照明', exact: true })).toBeVisible();
+    const saveEvent = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'バックアップを保存' }).click();
+    const saved = JSON.parse(await readFile(await (await saveEvent).path(), 'utf8'));
+    expect(saved.data.items).toHaveLength(75);
+    expect(saved.data.meta.floorplanDataUrl).toMatch(/^data:image\/png;base64,/);
+    expect(saved.data.legacyRoot.future).toBe(true);
+
+    await page.getByRole('button', { name: '間取り', exact: true }).click();
+    await expect(page.getByAltText('共有の間取り図')).toBeVisible();
+    await choose(page, '手続き');
+    await expect(page.getByText('2028/02/29', { exact: false }).first()).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await context.setOffline(true);
+    await expect(page.getByText('オフライン', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '手続きに追加' })).toBeDisabled();
+    await context.setOffline(false);
+    await synced(page);
+
+    await page.reload();
+    await synced(page);
+    await settings(page);
+    await page.getByRole('button', { name: 'ログアウト' }).click();
+    await expect(page.getByRole('button', { name: 'Googleでログイン' })).toBeVisible();
+    await signIn(page, 'one', true);
+    await synced(page);
+    await expect(page.getByText('エミュレーターのノート')).toBeVisible();
+  } finally {
+    await second.close();
+    await guest.close();
+  }
+});
+
+test('本番ビルドのService Workerは公開アプリシェルだけをキャッシュする', async ({ page, context }) => {
+  await page.goto('http://localhost:4174/');
+  const keys = await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    const names = await caches.keys();
+    return (await (await caches.open(names.find((name) => name.startsWith('newlife-shell-')))).keys())
+      .map((request) => new URL(request.url).pathname);
+  });
+  expect(keys).toContain('/');
+  expect(keys).toContain('/manifest.webmanifest');
+  expect(keys.every((path) => /^\/$|^\/assets\/[\w.-]+\.(js|css)$|^\/manifest\.webmanifest$|^\/icon-\d+\.png$/.test(path))).toBe(true);
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: '新生活ノート' })).toBeVisible();
+  const bypass = await page.evaluate(async () => {
+    const results = await Promise.allSettled([
+      fetch('/__/auth/handler'), fetch('/?private-data=test'), fetch('/private-data.json'),
+    ]);
+    return results.every((result) => result.status === 'rejected');
+  });
+  expect(bypass).toBe(true);
+});
