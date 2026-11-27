@@ -1,0 +1,10 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "records", "fieldPath": "json", "indexes": [] },
+    { "collectionGroup": "records", "fieldPath": "deleted", "indexes": [] },
+    { "collectionGroup": "records", "fieldPath": "revision", "indexes": [] },
+    { "collectionGroup": "records", "fieldPath": "updatedAt", "indexes": [] },
+    { "collectionGroup": "records", "fieldPath": "updatedBy", "indexes": [] }
+  ]
+}

@@ -1,2 +1,69 @@
-# newlife-app
-2人用の新生活・家計管理アプリ
+# 新生活ノート
+
+2人で使う引っ越し準備のPWAです。買い物と所有品、手続き、採寸、配送、確認事項、連絡先、ネット・防犯、間取り、生活情報を共有します。
+
+## 管理者の初回セットアップ
+
+初回の公開と共有権限の登録は、利用者の確認を得てから実施してください。
+
+1. Firebase Consoleで**新生活ノート専用**のプロジェクトを作成し、プランが **Spark** であることを確認します。Firestore Database の標準エディションでデフォルトのデータベースを作成し、本番モードで開始します。[Firebase Console](https://console.firebase.google.com/)
+2. 同じ専用プロジェクトの **Authentication → Sign-in method** で Google を有効にします。サポートメールを選択し、**Settings → Authorized domains** に実際に開く Hosting のホスト名（例 `新生活用のプロジェクトID.web.app`）があることを確認します。Google Cloud Console の OAuth 2.0 クライアントで、そのホストの `https://ホスト名/__/auth/handler` が承認済みのリダイレクト URI に含まれていることも確認します。[リダイレクト認証の設定](https://firebase.google.com/docs/auth/web/redirect-best-practices#option1)
+3. **プロジェクトの設定 → マイアプリ** でウェブアプリを登録し、`.env.example` を `.env.local` にコピーします。SDK 構成の `apiKey`・`projectId`・`appId` を対応する項目に入力します。`VITE_FIREBASE_AUTH_DOMAIN` には手順2で確認した **アプリを開くホスト名** を入力します。両者を同じオリジンに揃えてください。
+4. Node.js 22.12 以上の入った端末でこのリポジトリを開き、次のコマンドを実行します。プロジェクトIDは手順1で作成したものに置き換え、事前に Hosting のサイトIDを確認してください。以下はデフォルトサイト（サイトID＝プロジェクトID）の場合です。
+
+   ```sh
+   npm ci
+   npm exec -- firebase login
+   export NEWLIFE_PROJECT_ID='ここを専用プロジェクトIDに置き換える'
+   npm exec -- firebase hosting:sites:list --project "$NEWLIFE_PROJECT_ID"
+   ```
+
+   Firebase Consoleと一覧で対象が新生活ノート専用だと確認できたら公開します。
+
+   ```sh
+   test -n "$NEWLIFE_PROJECT_ID" &&
+     test "$NEWLIFE_PROJECT_ID" != futarikakeibo-f281b &&
+     grep -Fxq -- "VITE_FIREBASE_PROJECT_ID=$NEWLIFE_PROJECT_ID" .env.local &&
+     npm run build &&
+     npm exec -- firebase target:apply hosting newlife "$NEWLIFE_PROJECT_ID" --project "$NEWLIFE_PROJECT_ID" &&
+     npm exec -- firebase deploy --config firebase.production.example.json --project "$NEWLIFE_PROJECT_ID" --only firestore:rules,firestore:indexes &&
+     npm exec -- firebase deploy --config firebase.production.example.json --project "$NEWLIFE_PROJECT_ID" --only hosting:newlife
+   ```
+
+5. 2人とも公開URLをSafariで開いてGoogleログインし、アクセス案内の **管理者に伝える登録用UID** を開きます。管理者は専用プロジェクトの **Authentication → Users** で2人のUIDを確認します。
+6. 専用プロジェクトの **Firestore Database → データ** にコレクション `newlifeGroups`、ドキュメントID `shared` を作り、`memberUids` を **array** 型で追加します。中身を2人分のUID（それぞれ **string** 型）に設定して保存してください。2人ともアプリで **アクセスを再確認** を押します。
+7. 架空データで下の実機チェックを済ませます。旧版を移行する場合は、2人のうち1人が **その他 → 設定・バックアップ → 取り込むJSONを選ぶ** から手元の非公開 v1 JSON を選びます。プレビューの件数と置き換え対象を確認して **共有ノートに取り込む** を押してください。買い物74・手続き48・採寸36・配送12・確認事項21・連絡先15・ネット／防犯16・生活情報41が元ファイルの想定件数です。間取りとホームの予算も確認してください。
+
+## iPhoneで始める
+
+1. Safariで設定済みの正規の公開URLを開き、**Googleでログイン** を押します。
+2. Safariの共有メニューから **ホーム画面に追加 → 追加** を押します。アイコンから開いて認証を求められたら、同じGoogleアカウントでログインします。
+3. 保存前に画面上部の **同期済み** を確認してください。オフラインの間は、開いていた画面で同期済みの内容を閲覧できます。編集の保存は再接続後に行えます。初回表示やアプリの再起動後は通信が必要です。
+4. **その他 → 設定・バックアップ** から、削除した項目の復元、非公開JSONの保存、ログアウトができます。
+
+### 実機チェック（初回公開後に記録）
+
+| 操作 | 確認すること | 結果 |
+| --- | --- | --- |
+| Safariの通常タブ | Google認証後にノートが開き、タブを開き直しても認証が保持される | 未実施 |
+| Safariのプライベートタブ | 閉じて開き直し、同じアカウントで再認証すると共有データが復元する。保存領域が制限される場合は案内が出る | 未実施 |
+| ホーム画面のアイコン | アイコンから起動して認証でき、画面下部と入力フォームを操作できる | 未実施 |
+| 2台のiPhone | 架空の品目を追加・編集して相手に反映する。同じ品目の編集が競合したら下書きを保持し、通知を出す | 未実施 |
+| 機内モードと再接続 | 画面に同期状態が出る。オフラインでは保存操作が無効になり、再接続後に保存できる | 未実施 |
+| アクセス権とログアウト | 未承認アカウントで共有内容は表示されず、ログアウト後はログイン画面に戻る | 未実施 |
+
+## 開発・検証
+
+Node.js 22.12 以上、Java 21 以上を使用します。自動テストのプロジェクトIDは `demo-newlife` で、テストデータはすべて架空です。
+
+```sh
+npm ci
+npm exec -- playwright install chromium
+npm test
+npm run test:rules
+npm run test:ui
+npm run build
+npm audit --omit=dev --audit-level=moderate
+```
+
+本番構成・旧家計簿の統合条件・バックアップ仕様は設計文書を参照してください。[設計と統合手順](docs/ARCHITECTURE.md) · [今後の家計簿連携](docs/ROADMAP.md)

@@ -1,0 +1,208 @@
+import { useEffect, useState } from 'react';
+import { Modal } from './editor.jsx';
+import { errorMessage } from './firebase.js';
+import { backupFiles, checkImageDecodes, IMAGE_BYTES, IMPORT_BYTES, parseImport, recordKey } from './model.js';
+import { tables } from './schema.js';
+
+export const otherTabs = ['delivery', 'questions', 'contacts', 'network', 'guides', 'floorplan', 'settings'];
+const otherLabels = { floorplan: '間取り', settings: '設定・バックアップ' };
+
+export function OtherNav({ section, select }) {
+  return <nav className="subnav" aria-label="その他の項目">
+    {otherTabs.map((kind) => <button key={kind} className={kind === section ? 'selected' : ''}
+      aria-current={kind === section ? 'page' : undefined} onClick={() => select(kind)}>
+      {otherLabels[kind] ?? tables[kind].label}
+    </button>)}
+  </nav>;
+}
+
+export function Floorplan({ store, canWrite, save }) {
+  const [state, setState] = useState({ loading: true, cached: true, row: null, error: '' });
+  const [value, setValue] = useState('');
+  const [reading, setReading] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => store.subscribeImage(
+    (row, cached) => setState((previous) => cached && previous.loading ? previous : { row, loading: false, cached, error: '' }),
+    (issue) => setState({ row: null, loading: false, cached: true, error: errorMessage(issue) }),
+  ), [store]);
+  const image = state.row?.data.value;
+  useEffect(() => {
+    let active = true;
+    setValue('');
+    checkImageDecodes(image).then(
+      () => { if (active) setValue(image || ''); },
+      () => { if (active) setError('保存済みの間取り画像を表示できません。'); },
+    );
+    return () => { active = false; };
+  }, [image]);
+
+  async function choose(event) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    setReading(true);
+    setError('');
+    try {
+      if (file.size > IMAGE_BYTES) throw new Error('画像は450 KiBまでです。');
+      const data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('画像ファイルを読めません。'));
+        reader.readAsDataURL(file);
+      });
+      await checkImageDecodes(data);
+      if (!await save({ kind: 'floorplan', data: { value: data } }, state.row?.revision ?? 0)) return;
+    } catch (issue) {
+      setError(errorMessage(issue));
+    } finally {
+      setReading(false);
+    }
+  }
+
+  const enabled = canWrite && !state.cached && !reading;
+  return <section className="section">
+    <h2>間取り</h2>
+    {state.loading ? <p className="empty">読み込み中…</p> : !state.error && value
+      ? <img className="floorplan" src={value} alt="共有の間取り図" />
+      : !state.error && <p className="empty">間取り画像がありません。</p>}
+    {(state.error || error) && <p className="alert" role="alert">{state.error || error}</p>}
+    <div className="data-card">
+      <label>間取り画像を追加・差し替え<input type="file" accept="image/png,image/jpeg,image/webp" onChange={choose} disabled={!enabled} /></label>
+      <p className="muted">PNG・JPEG・WebP、450 KiBまで。共有相手も画像を閲覧・保存できます。</p>
+      {image && <button className="button text-danger" type="button" disabled={!enabled} onClick={async () => {
+        if (window.confirm('間取り画像を削除しますか？ 必要なら先にJSONを保存してください。')) {
+          await save({ kind: 'floorplan', data: { value: '' } }, state.row.revision);
+        }
+      }}>間取り画像を削除</button>}
+    </div>
+  </section>;
+}
+
+function downloadFile(contents, index, total) {
+  const href = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
+  const link = document.createElement('a');
+  const date = new Date().toISOString().slice(0, 10);
+  try {
+    link.href = href;
+    link.download = `newlife-backup-${date}${total > 1 ? `-${index + 1}-of-${total}` : ''}.json`;
+    link.click();
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(href), 60_000);
+  }
+}
+
+export function Settings({ online, store, rows, editMeta, restore, logout, actor }) {
+  const [working, setWorking] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [showUid, setShowUid] = useState(false);
+  const [files, setFiles] = useState([]);
+  const trash = rows.filter((row) => row.deleted);
+
+  async function prepare(event) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    setWorking(true);
+    setError('');
+    setNotice('');
+    try {
+      if (file.size > IMPORT_BYTES) throw new Error('JSONは5 MBまでです。');
+      const records = parseImport(await file.text());
+      await checkImageDecodes(records.find((record) => record.kind === 'floorplan')?.data.value);
+      const current = new Map((await store.readAll()).map((row) => [row.key, row]));
+      const changes = records.map((record) => {
+        const existing = current.get(recordKey(record.kind, record.data.id));
+        return { record, revision: existing?.revision ?? 0 };
+      });
+      const counts = Object.entries(tables).map(([kind, { label }]) =>
+        [label, records.filter((record) => record.kind === kind).length]);
+      setPreview({
+        changes, counts, existing: changes.filter((change) => change.revision > 0).length,
+        trash: records.filter((record) => record.deleted).length,
+        hasFloorplan: records.some((record) => record.kind === 'floorplan'),
+      });
+    } catch (issue) {
+      setError(errorMessage(issue));
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function download() {
+    setWorking(true);
+    setError('');
+    setNotice('');
+    try {
+      const parts = backupFiles(await store.readAll());
+      if (parts.length === 1) {
+        setFiles([]);
+        downloadFile(parts[0], 0, 1);
+        setNotice('JSONの保存を開始しました。保存先を確認してください。');
+      } else {
+        setFiles(parts);
+        setNotice('バックアップが複数のファイルに分かれています。すべて保存してください。');
+      }
+    } catch (issue) {
+      setError(errorMessage(issue));
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function importPreview() {
+    setWorking(true);
+    setError('');
+    try {
+      await store.save(preview.changes);
+      setPreview(null);
+      setNotice('共有ノートに取り込みました。');
+    } catch (issue) {
+      setError(errorMessage(issue));
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  return <section className="section">
+    <h2>設定・バックアップ</h2>
+    <div className="data-card">
+      <h3>共有ノート</h3>
+      <button className="button secondary" onClick={editMeta}>入居日・ノート名を編集</button>
+    </div>
+    <div className="data-card">
+      <h3>JSONの取り込み・保存</h3>
+      <p>初期データ v1 とこのアプリのバックアップ v2 に対応しています。JSONには個人情報が含まれます。保存先と共有範囲を確認してください。</p>
+      <label>取り込むJSONを選ぶ<input type="file" accept=".json,application/json" disabled={working || !online} onChange={prepare} /></label>
+      <button className="button secondary" onClick={download} disabled={working || !online}>バックアップを保存</button>
+      {notice && <p role="status">{notice}</p>}
+      {files.map((contents, index) => <button key={index} className="button secondary" onClick={() => downloadFile(contents, index, files.length)}>
+        バックアップ {index + 1} / {files.length} を保存
+      </button>)}
+      {!preview && error && <p className="alert" role="alert">{error}</p>}
+    </div>
+    <div className="data-card">
+      <h3>ゴミ箱 <span className="muted">{trash.length} 件</span></h3>
+      {trash.length === 0 ? <p className="muted">削除した項目はありません。</p> : <ul className="trash">
+        {trash.map((row) => <li key={row.key}>
+          <span>{tables[row.kind].label} ・ {row.data[tables[row.kind].title] || '無題'}</span>
+          <button className="button secondary" disabled={!online} onClick={() => restore(row)}>復元</button>
+        </li>)}
+      </ul>}
+    </div>
+    <div className="data-card">
+      <h3>アカウント</h3>
+      <button className="button secondary" onClick={() => setShowUid(!showUid)} aria-expanded={showUid}>登録用UID</button>
+      {showUid && <p className="uid">{actor}</p>}
+      <button className="button secondary" onClick={logout} disabled={working}>ログアウト</button>
+    </div>
+    {preview && <Modal title="取り込む内容を確認" busy={working} close={() => { setPreview(null); setError(''); }}>
+      <p>同じIDの項目を置き換え、新しいIDを追加します。JSONに含まれない既存項目は保持します。</p>
+      <dl className="import-counts">{preview.counts.map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{count} 件</dd></div>)}</dl>
+      <p>置き換え {preview.existing} 件（設定を含む）・ゴミ箱 {preview.trash} 件・間取り {preview.hasFloorplan ? '更新対象' : '変更なし'}</p>
+      {error && <p className="alert" role="alert">{error}</p>}
+      <div className="dialog-foot"><button className="button primary" onClick={importPreview} disabled={working || !online}>{working ? '取り込み中…' : '共有ノートに取り込む'}</button></div>
+    </Modal>}
+  </section>;
+}

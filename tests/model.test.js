@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { backupFiles, budget, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
+import { floorplan, legacyFixture } from './fixtures.js';
+
+test('旧v1の全件・ID・候補・未知の項目を往復できる', () => {
+  const source = legacyFixture();
+  const records = parseImport(JSON.stringify(source));
+  assert.equal(records.length, 265);
+  assert.deepEqual(JSON.parse(JSON.stringify(createBackup(records))).data, source);
+  assert.deepEqual(parseImport(backupFiles(records)[0]), records);
+  assert.equal(recordKey('items', 'item/1'), 'items~item%2F1');
+});
+
+test('ゴミ箱と451件以上のデータを分割バックアップから全件復元できる', () => {
+  const original = parseImport(JSON.stringify(legacyFixture()));
+  original.find((entry) => entry.kind === 'tasks').deleted = true;
+  for (let i = 0; i < 200; i++) original.push({ kind: 'items', data: { id: `extra-${i}`, name: '架空の商品' } });
+  const files = backupFiles(original);
+  assert.equal(files.length, 2);
+  const sorted = (records) => records.map((entry) => pack(entry)).sort((a, b) => a.key.localeCompare(b.key));
+  assert.deepEqual(sorted(files.flatMap(parseImport)), sorted(original));
+});
+
+test('ファイルサイズによるバックアップ分割でも項目は欠落しない', () => {
+  const records = Array.from({ length: 100 }, (_, index) => ({
+    kind: 'guides', data: { id: `large-${index}`, detail: 'あ'.repeat(19_000) },
+  }));
+  const files = backupFiles(records);
+  assert.equal(files.length, 2);
+  assert.deepEqual(files.flatMap(parseImport), records);
+});
+
+test('不正な型、重複ID、サイズ超過を拒否し、nullと未知キーを保持する', () => {
+  assert.throws(() => parseImport('{"schemaVersion":3}'), /v1/);
+  assert.throws(() => parseImport('{"schemaVersion":1,"items":[{"id":"a"},{"id":"a"}]}'), /同一ID/);
+  assert.throws(() => parseImport('{"schemaVersion":1,"items":[{"id":"a","owned":"true"}]}'), /型/);
+  assert.throws(() => parseImport('{"schemaVersion":1,"meta":{"moveInConfirmed":"true"}}'), /型/);
+  assert.throws(() => pack({ kind: 'guides', data: { id: 'a', detail: 'あ'.repeat(30_000) } }), /サイズ/);
+  assert.throws(() => parseImport(' '.repeat(5_000_001)), /5 MB/);
+  const source = '{"schemaVersion":1,"meta":{"__proto__":{"special":true}},"items":[{"id":"a","qty":null,"estimatedPrice":-1,"status":"","candidates":null}],"__proto__":{"demo":1}}';
+  const backup = JSON.parse(backupFiles(parseImport(source))[0]);
+  assert.deepEqual(backup.data.items, JSON.parse(source).items);
+  assert.deepEqual(backup.data.meta['__proto__'], { special: true });
+  assert.deepEqual(backup.data['__proto__'], { demo: 1 });
+  assert.equal({}.special, undefined);
+});
+
+test('品目合計を数量で再乗算せず、実額と仮予算を二重計上しない', () => {
+  const rows = [
+    { qty: 3, estimatedPrice: 10_000, actualPrice: 12_000, status: '受取済み', owned: true },
+    { qty: 2, estimatedPrice: 5_000, actualPrice: null, status: '検討中' },
+    { estimatedPrice: 8_000, owned: true, actualPrice: 4_000 },
+    { estimatedPrice: 8_000, status: '見送り', purchasePlanned: true },
+    { estimatedPrice: 6_000, owned: true, purchasePlanned: true },
+    { estimatedPrice: 7_000, status: '注文済み', actualPrice: 0 },
+    { estimatedPrice: 2_000, status: '受取済み', actualPrice: 0, actualPriceRecorded: true },
+  ];
+  assert.deepEqual(budget(rows), { initial: 30_000, actual: 12_000, pending: 18_000, missingActual: 1 });
+  assert.equal(budget(legacyFixture().items).pending, 74 * 9000);
+});
+
+test('確定入居日の相対期限と固定日を扱う', () => {
+  const meta = { moveInDate: '2028-03-01', moveInConfirmed: true };
+  assert.equal(effectiveDay('tasks', { dueOffsetDays: -1 }, meta), '2028-02-29');
+  assert.equal(effectiveDay('delivery', { dueOffsetDays: 0 }, meta), '2028-03-01');
+  assert.equal(effectiveDay('tasks', { dueOffsetDays: -1 }, { ...meta, moveInConfirmed: false }), '');
+  assert.equal(effectiveDay('tasks', { due: '2028-01-01', dueOffsetDays: -1 }, meta), '2028-01-01');
+  assert.equal(effectiveDay('tasks', { due: '2028-02-31', dueOffsetDays: Number.MAX_SAFE_INTEGER }, meta), '');
+  assert.equal(validDay('2027-02-29'), false);
+});
+
+test('間取りを画像の形式・バイト数・画素数で検証し、リンクに許可した方式だけを表示する', () => {
+  assert.doesNotThrow(() => validateImage(floorplan));
+  assert.throws(() => validateImage('data:image/svg+xml;base64,PHN2Zz4='), /PNG/);
+  assert.throws(() => validateImage('data:image/png;base64,PHN2Zz4='), /拡張子/);
+  assert.throws(() => validateImage('data:image/png;base64,' + 'A'.repeat(620_000)), /450 KiB/);
+  const large = Buffer.from(floorplan.split(',')[1], 'base64');
+  large.writeUInt32BE(4001, 16);
+  large.writeUInt32BE(4000, 20);
+  assert.throws(() => validateImage('data:image/png;base64,' + large.toString('base64')), /画素/);
+  assert.equal(safeUrl('javascript:alert(1)'), '');
+  assert.equal(safeUrl('//example.invalid/'), '');
+  assert.equal(safeUrl('https://user:password@example.invalid/'), '');
+  assert.equal(safeUrl('https://example.invalid/'), 'https://example.invalid/');
+});

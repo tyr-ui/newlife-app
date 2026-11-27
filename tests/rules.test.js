@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { after, before, test } from 'node:test';
+import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, setLogLevel, where } from 'firebase/firestore';
+import { createStore, EditConflict } from '../src/store.js';
+import { parseImport } from '../src/model.js';
+import { groupPath, legacyFixture, rowPath, uidA, uidB, uidOutsider } from './fixtures.js';
+
+setLogLevel('silent');
+const rules = await readFile('firestore.rules', 'utf8');
+let environment;
+const projectId = 'demo-newlife';
+const google = { firebase: { sign_in_provider: 'google.com' } };
+const user = (uid) => environment.authenticatedContext(uid, google).firestore();
+const envelope = (uid, revision = 1) => ({
+  kind: 'items', json: '{"id":"test","name":"架空の商品"}', deleted: false, revision,
+  updatedBy: uid, updatedAt: serverTimestamp(),
+});
+const original = firestoreFixtureRules();
+
+function firestoreFixtureRules() {
+  const house = "    match /household/{path=**} { allow read, write: if request.auth.token.kakeibo == true; }";
+  return rules.replace('    match /newlifeGroups/shared {', house + '\n    match /newlifeGroups/shared {');
+}
+
+before(async () => {
+  assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'Firestore Emulatorが必要です');
+  environment = await initializeTestEnvironment({ projectId, firestore: { rules: original } });
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, groupPath), { memberUids: [uidA, uidB] });
+    await setDoc(doc(db, rowPath('items~test')), envelope(uidA));
+    await setDoc(doc(db, 'household/example'), { sample: true });
+  });
+});
+
+after(async () => { await environment?.cleanup(); });
+
+test('未認証・第三者・別の認証方式の同じUIDは読めず書けない', async () => {
+  const actors = [environment.unauthenticatedContext().firestore(), user(uidOutsider),
+    environment.authenticatedContext(uidA, { firebase: { sign_in_provider: 'password' } }).firestore()];
+  for (const db of actors) {
+    await assertFails(getDoc(doc(db, groupPath)));
+    await assertFails(getDoc(doc(db, rowPath('items~test'))));
+    await assertFails(getDocs(collection(db, groupPath + '/records')));
+    await assertFails(setDoc(doc(db, rowPath('items~test')), envelope(uidOutsider, 2)));
+  }
+});
+
+test('登録された2人は相互に閲覧・編集でき、更新者と改訂番号を偽装できない', async () => {
+  const alice = user(uidA);
+  const bob = user(uidB);
+  for (const db of [alice, bob]) {
+    await assertSucceeds(getDoc(doc(db, groupPath)));
+    await assertSucceeds(getDocs(query(collection(db, groupPath + '/records'), where('kind', '!=', 'floorplan'))));
+    await assertSucceeds(getDoc(doc(db, rowPath('items~test'))));
+    await assertFails(getDocs(collection(db, 'newlifeGroups')));
+    await assertFails(getDocs(collection(db, 'newlifeGroups/different/records')));
+  }
+  await assertSucceeds(setDoc(doc(bob, rowPath('items~test')), envelope(uidB, 2)));
+  await assertFails(setDoc(doc(alice, rowPath('items~test')), envelope(uidB, 3)));
+  await assertFails(setDoc(doc(alice, rowPath('items~test')), envelope(uidA, 2)));
+  await assertFails(setDoc(doc(alice, rowPath('items~test')), { ...envelope(uidA, 3), updatedAt: new Date(0) }));
+  await assertFails(setDoc(doc(alice, rowPath('items~test')), { ...envelope(uidA, 3), admin: true }));
+  await assertFails(setDoc(doc(alice, rowPath('items~test')), { ...envelope(uidA, 3), kind: 'meta' }));
+  await assertFails(setDoc(doc(alice, rowPath('items~test')), { ...envelope(uidA, 3), json: 'x'.repeat(64_001) }));
+  await assertSucceeds(setDoc(doc(alice, rowPath('items~test')), { ...envelope(uidA, 3), deleted: true }));
+  await assertFails(deleteDoc(doc(alice, rowPath('items~test'))));
+  await assertSucceeds(setDoc(doc(bob, rowPath('items~test')), envelope(uidB, 4)));
+});
+
+test('メンバーの自己登録・追加・権限昇格・家計簿への越境ができない', async () => {
+  for (const uid of [uidA, uidB, uidOutsider]) {
+    const db = user(uid);
+    await assertFails(setDoc(doc(db, groupPath), { memberUids: [uidA, uid] }));
+    await assertFails(setDoc(doc(db, 'newlifeGroups/third'), { memberUids: [uidA, uid] }));
+    await assertFails(setDoc(doc(db, groupPath + '/members/' + uid), { role: 'admin' }));
+    await assertFails(getDoc(doc(db, 'household/example')));
+    await assertFails(setDoc(doc(db, 'household/example'), { sample: false }));
+  }
+  const kakeibo = environment.authenticatedContext(uidOutsider, { ...google, kakeibo: true }).firestore();
+  await assertSucceeds(getDoc(doc(kakeibo, 'household/example')));
+  await assertFails(getDoc(doc(kakeibo, rowPath('items~test'))));
+});
+
+test('265件の移行・競合検知・別項目の同時保存と取り込みの原子性が動く', async () => {
+  const alice = createStore(user(uidA), uidA);
+  const bob = createStore(user(uidB), uidB);
+  const changes = parseImport(JSON.stringify(legacyFixture())).map((record) => ({ record, revision: 0 }));
+  await alice.save(changes);
+  const records = await bob.readAll();
+  assert.equal(records.length, 266);
+  const [first, second] = records.filter((row) => row.kind === 'tasks');
+  const change = (row, title) => ({ revision: row.revision, record: { ...row, data: { ...row.data, title } } });
+  const result = await Promise.allSettled([alice.save([change(first, '改訂A')]), bob.save([change(first, '改訂B')])]);
+  assert.equal(result.filter((entry) => entry.status === 'fulfilled').length, 1);
+  assert.ok(result.find((entry) => entry.status === 'rejected').reason instanceof EditConflict);
+  await assert.rejects(alice.save([change(second, '保持テスト'), change(first, '古い変更')]), EditConflict);
+  assert.equal((await alice.readAll()).find((entry) => entry.key === second.key).data.title, second.data.title);
+  const latest = (await alice.readAll()).find((entry) => entry.key === first.key);
+  await Promise.all([alice.save([change(latest, '別々の変更A')]), bob.save([change(second, '別々の変更B')])]);
+});
+
+test('旧ルールの認証済み全許可が残ると新生活の制限も破られる', async () => {
+  const broad = "    match /{path=**} { allow read: if request.auth != null; }";
+  const widened = rules.replace('    match /newlifeGroups/shared {', broad + '\n    match /newlifeGroups/shared {');
+  const integration = await initializeTestEnvironment({ projectId, firestore: { rules: widened } });
+  try {
+    const db = integration.authenticatedContext(uidOutsider, google).firestore();
+    const snapshot = await assertSucceeds(getDoc(doc(db, rowPath('items~test'))));
+    assert.ok(snapshot.exists(), '広範な旧ルールが新しい制限を無効にすることを確認');
+  } finally {
+    await initializeTestEnvironment({ projectId, firestore: { rules: original } }).then((context) => context.cleanup());
+    await integration.cleanup();
+  }
+});
