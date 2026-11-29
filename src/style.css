@@ -216,3 +216,9 @@ dialog::backdrop { background: #0b241db0; }
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filters select:last-child { grid-column: 1 / -1; }
 }
+
+.record-note { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; margin-block: .4rem; }
+.offer-editor, .offer-card { display: grid; gap: .55rem; min-width: 0; border: 1px solid var(--border); border-radius: 12px; padding: .75rem; overflow-wrap: anywhere; }
+.offer-costs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
+.offer-summary { margin-top: .5rem; }
+.offer-summary .offer-card { margin-top: .4rem; }

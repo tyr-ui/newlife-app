@@ -84,3 +84,18 @@ test('間取りを画像の形式・バイト数・画素数で検証し、リ�
   assert.equal(safeUrl('https://user:password@example.invalid/'), '');
   assert.equal(safeUrl('https://example.invalid/'), 'https://example.invalid/');
 });
+
+import { offerTotal, validateOffers, feedbackMarker } from '../src/offers.js';
+test('比較候補の不明額を0にせず、送料・手数料・値引きを含める',()=>{
+  const o={id:'o1',product:'架空モデル',price:10000,shipping:1000,fees:500,discount:300,points:200};
+  assert.equal(offerTotal(o),11200);
+  assert.equal(offerTotal({...o,shipping:null}),null);
+  assert.equal(offerTotal({...o,discount:99999}),null);
+  assert.throws(()=>validateOffers([{...o,url:'javascript:alert(1)'}]),/URL/);
+  assert.throws(()=>validateOffers([{...o,price:-1}]),/金額/);
+  assert.throws(()=>validateOffers([o,o]),/ID/);
+  assert.throws(()=>validateOffers([{...o,discount:99999}]),/値引き/);
+  const records=[{kind:'items',data:{id:'a',name:'架空',estimatedPrice:3000,candidates:['従来候補'],offers:[o]}},{kind:'questions',data:{id:'q',title:'架空要望',to:feedbackMarker,current:'変更',checked:false}}];
+  assert.deepEqual(parseImport(backupFiles(records)[0]),records);
+  assert.equal(budget([records[0].data]).pending,3000);
+});

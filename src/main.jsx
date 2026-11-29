@@ -6,6 +6,8 @@ import { Home, List } from './lists.jsx';
 import { defaultStores } from './schema.js';
 import { Floorplan, OtherNav, Settings } from './settings.jsx';
 import { createStore } from './store.js';
+import { Feedback } from './feedback.jsx';
+import { feedbackMarker } from './offers.js';
 import './style.css';
 
 const firebase = setupFirebase();
@@ -84,7 +86,7 @@ function Notebook({ user, logout, online }) {
     }
     window.scrollTo({ top: 0 });
   };
-  const edit = (kind, row) => { setError(''); setEditor({ kind, row }); };
+  const edit = (kind, row, feedback = false) => { setError(''); setEditor({ kind, row, feedback }); };
   const closeEditor = () => { setEditor(null); setError(''); };
   const closeDelete = () => { setDeleteRow(null); setError(''); };
 
@@ -138,7 +140,9 @@ function Notebook({ user, logout, online }) {
         ? <Settings online={canWrite && !busy} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
           restore={(row) => save({ ...row, deleted: false }, row.revision)} />
         : kind === 'floorplan' ? <Floorplan store={store} canWrite={canWrite && !busy} save={save} />
-          : <List key={kind} kind={kind} rows={visible.filter((row) => row.kind === kind)} meta={settings} enabled={canWrite && !busy}
+          : kind === 'feedback' ? <Feedback rows={visible.filter(row=>row.kind==='questions' && row.data.to===feedbackMarker)} enabled={canWrite && !busy} actor={uid}
+            edit={row=>edit('questions',row,true)} add={()=>edit('questions',undefined,true)} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)}/>
+          : <List key={kind} kind={kind} rows={visible.filter((row) => row.kind === kind && !(kind === 'questions' && row.data.to === feedbackMarker))} meta={settings} enabled={canWrite && !busy}
             edit={(row) => edit(kind, row)} add={() => edit(kind)}
             onDelete={(row) => { setError(''); setDeleteRow(row); }}
             change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}

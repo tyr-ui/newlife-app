@@ -4,8 +4,8 @@ import { errorMessage } from './firebase.js';
 import { backupFiles, checkImageDecodes, IMAGE_BYTES, IMPORT_BYTES, parseImport, recordKey } from './model.js';
 import { tables } from './schema.js';
 
-export const otherTabs = ['delivery', 'questions', 'contacts', 'network', 'guides', 'floorplan', 'settings'];
-const otherLabels = { floorplan: '間取り', settings: '設定・バックアップ' };
+export const otherTabs = ['delivery', 'questions', 'contacts', 'network', 'guides', 'floorplan', 'feedback', 'settings'];
+const otherLabels = { feedback: 'アプリ改善要望', floorplan: '間取り', settings: '設定・バックアップ' };
 
 export function OtherNav({ section, select }) {
   return <nav className="subnav" aria-label="その他の項目">
