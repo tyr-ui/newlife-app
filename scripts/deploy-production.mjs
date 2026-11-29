@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 const project = 'shinseikatsu-a8922';
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -29,7 +29,7 @@ try {
   const databases = run(['firestore:databases:list'], true);
   const db = databases?.find(d => d.name === 'projects/' + project + '/databases/(default)');
   if (!db || db.type !== 'FIRESTORE_NATIVE' || ![undefined, 'DATABASE_EDITION_UNSPECIFIED', 'STANDARD'].includes(db.databaseEdition)) throw new Error('Expected default Standard Firestore');
-  const sites = run(['hosting:sites:list'], true);
+  const sites = run(['hosting:sites:list'], true)?.sites;
   if (!Array.isArray(sites) || !sites.some(s => s.name === 'projects/' + project + '/sites/' + project || s.site === project || s.siteId === project || s.name?.endsWith('/sites/' + project))) throw new Error('Expected dedicated default Hosting site');
   console.log('Firebase Web app, database and Hosting target checked: ' + project);
   if (mode === '--deploy') {
