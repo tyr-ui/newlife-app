@@ -153,6 +153,14 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByAltText('共有の間取り図')).toBeVisible();
     await choose(page, '手続き');
     await expect(page.getByText('2028/02/29', { exact: false }).first()).toBeVisible();
+    await page.getByRole('button', { name: /を編集$/ }).first().click();
+    await expect(dialog.getByRole('heading', { name: '項目を編集' })).toBeVisible();
+    await dialog.getByRole('button', { name: '閉じる' }).click();
+    await choose(page, '採寸');
+    await page.getByRole('button', { name: /を編集$/ }).first().click();
+    await expect(dialog.getByRole('heading', { name: '項目を編集' })).toBeVisible();
+    await dialog.getByRole('button', { name: '閉じる' }).click();
+    await choose(page, '手続き');
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await context.setOffline(true);
     await expect(page.getByText('オフライン', { exact: true })).toBeVisible();
