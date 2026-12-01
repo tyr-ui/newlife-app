@@ -5,7 +5,8 @@ import { doc, setDoc } from 'firebase/firestore';
 import { groupPath, legacyFixture } from './fixtures.js';
 
 async function signIn(page, name, existing = false) {
-  await page.goto('/');
+  // After logout the login screen is already mounted; do not compete with its navigation.
+  if (!existing) await page.goto('/');
   const popupEvent = page.waitForEvent('popup', { timeout: 10000 });
   await page.getByRole('button', { name: 'Googleでログイン' }).click();
   const popup = await popupEvent;
@@ -77,6 +78,12 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
 
     await choose(page, 'ホーム');
     await page.getByRole('button',{name:'未購入 74 件'}).click();
+    await page.getByText(/生活必需品の登録確認/).click();
+    await page.getByRole('button',{name:'冷蔵庫を登録候補にする',exact:true}).click();
+    await expect(dialog.getByLabel('商品名',{exact:true})).toHaveValue('冷蔵庫');
+    await expect(dialog.getByLabel('分類',{exact:true})).toHaveValue('家具・家電');
+    await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+    await page.getByText(/生活必需品の登録確認/).click();
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('buy');
     await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(74);
     await page.getByLabel('状態',{exact:true}).selectOption('');

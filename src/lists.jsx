@@ -3,6 +3,7 @@ import { budget, effectiveDay, hasActual, includesPurchase, ownsItem, safeUrl, t
 import { itemStatuses, tables } from './schema.js';
 import { OfferComparison } from './offers.jsx';
 import { choreOverview } from './chores.js';
+import { EssentialCheck } from './essentials.jsx';
 
 const amount = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 });
 export const yen = (value) => amount.format(value);
@@ -169,6 +170,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, i
   });
   return <section>
     <div className="section-title list-title"><h2>{table.label}</h2><span className="muted">{filtered.length} 件</span></div>
+    {kind==='items'&&<EssentialCheck rows={rows} enabled={enabled} add={add} edit={edit}/>}
     <div className="filters">
       <input type="search" aria-label="項目を検索" placeholder="項目を検索" value={search} onChange={(event) => setSearch(event.target.value)} />
       <select aria-label="分類" value={group} onChange={(event) => setGroup(event.target.value)}>
@@ -192,6 +194,6 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, i
     {filtered.length > 0 ? <div className="record-list">{filtered.map((row) =>
       <Row key={row.key} row={row} meta={meta} edit={edit} change={change} enabled={enabled} onDelete={onDelete} />,
     )}</div> : <p className="empty">{rows.length ? '条件に一致する項目がありません。' : '項目はまだありません。'}</p>}
-    <button className="button primary fab" onClick={add} disabled={!enabled}>＋ {table.label}に追加</button>
+    <button className="button primary fab" onClick={()=>add()} disabled={!enabled}>＋ {table.label}に追加</button>
   </section>;
 }

@@ -138,3 +138,10 @@ test('購入漏れ確認は購入状況・対象・実額から判定し所有�
  const overview=purchaseOverview(rows);
  assert.equal(overview.buy.length,0);assert.equal(overview.receive.length,1);assert.equal(overview.amount.length,1);
 });
+
+import {essentialSuggestions} from '../src/essentials.js';
+test('必需品の確認は登録済み名称の候補だけを照合しゴミ箱・他分類を除外',()=>{
+ const rows=[{kind:'items',key:'a',data:{name:'小型 冷蔵庫',status:'見送り'}},{kind:'items',key:'b',deleted:true,data:{name:'洗濯機'}},{kind:'tasks',data:{name:'カーテン'}},{kind:'items',key:'c',data:{name:'ﾄｲﾚｯﾄﾍﾟｰﾊﾟｰ'}}];
+ const s=essentialSuggestions(rows),get=name=>s.find(x=>x.name===name).matches.map(x=>x.key);
+ assert.deepEqual(get('冷蔵庫'),['a']);assert.deepEqual(get('洗濯機'),[]);assert.deepEqual(get('カーテン'),[]);assert.deepEqual(get('トイレットペーパー'),['c']);assert.equal(rows.length,4);
+});
