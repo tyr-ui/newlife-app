@@ -100,7 +100,7 @@ test('比較候補の不明額を0にせず、送料・手数料・値引きを�
   assert.equal(budget([records[0].data]).pending,3000);
 });
 
-import {completeChore,validateChore,choreStatus,choreOverview} from '../src/chores.js';
+import {completeChore,validateChore,choreStatus,choreOverview,consumableCategory,consumableTemplates,templateMatches,restockNeededRows,setRestockNeeded} from '../src/chores.js';
 const chore={id:'chore1',title:'架空掃除',category:'掃除',interval:7,mode:'fixed',nextDue:'2026-12-01',active:true,assignee:'',notes:'',url:'',history:[]};
 test('定期家事の固定周期・実施日周期・早期/遅延・重複・停止を扱う',()=>{
  validateChore(chore);
@@ -144,4 +144,22 @@ test('必需品の確認は登録済み名称の候補だけを照合しゴミ�
  const rows=[{kind:'items',key:'a',data:{name:'小型 冷蔵庫',status:'見送り'}},{kind:'items',key:'b',deleted:true,data:{name:'洗濯機'}},{kind:'tasks',data:{name:'カーテン'}},{kind:'items',key:'c',data:{name:'ﾄｲﾚｯﾄﾍﾟｰﾊﾟｰ'}}];
  const s=essentialSuggestions(rows),get=name=>s.find(x=>x.name===name).matches.map(x=>x.key);
  assert.deepEqual(get('冷蔵庫'),['a']);assert.deepEqual(get('洗濯機'),[]);assert.deepEqual(get('カーテン'),[]);assert.deepEqual(get('トイレットペーパー'),['c']);assert.equal(rows.length,4);
+});
+
+test('消耗品の買い足しは明示状態のみ、残量確認完了と独立しバックアップで保持',()=>{
+ const d={...chore,...consumableTemplates[0]};
+ const marked=setRestockNeeded(d,true);
+ assert.equal(marked.restockNeeded,true);
+ assert.equal(d.restockNeeded,undefined);
+ const checked=completeChore(marked,'2026-12-03','a');
+ assert.equal(checked.restockNeeded,true);
+ assert.equal(setRestockNeeded(checked,false).restockNeeded,false);
+ assert.throws(()=>setRestockNeeded(chore,true));
+ assert.throws(()=>setRestockNeeded({...marked,active:false},false));
+ assert.throws(()=>validateChore({...marked,restockNeeded:'true'}));
+ const row=(key,data,extra={})=>({key,kind:'chores',data,...extra});
+ const rows=[row('a',marked),row('b',{...marked,active:false}),row('c',marked,{deleted:true}),row('d',d),row('e',marked,{kind:'items'})];
+ assert.deepEqual(restockNeededRows(rows).map(r=>r.key),['a']);
+ assert.deepEqual(templateMatches(rows,consumableTemplates[0]).map(r=>r.key),['a','b','d']);
+ assert.deepEqual(parseImport(backupFiles([{kind:'chores',data:marked}])[0]),[{kind:'chores',data:marked}]);
 });

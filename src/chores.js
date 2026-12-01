@@ -10,11 +10,34 @@ export const choreTemplates=[
  {title:'エアコンのフィルター確認',category:'家電',interval:14},
  {title:'換気扇のフィルター確認',category:'キッチン',interval:30},
 ];
+export const consumableCategory='消耗品';
+export const consumableTemplates=[
+ {title:'トイレットペーパーの残量確認',category:consumableCategory,interval:7},
+ {title:'ティッシュの残量確認',category:consumableCategory,interval:7},
+ {title:'ゴミ袋の残量確認',category:consumableCategory,interval:7},
+ {title:'洗濯用洗剤の残量確認',category:consumableCategory,interval:14},
+ {title:'食器用洗剤の残量確認',category:consumableCategory,interval:14},
+ {title:'ハンドソープの残量確認',category:consumableCategory,interval:14},
+ {title:'シャンプーの残量確認',category:consumableCategory,interval:14},
+];
+const titleKey=s=>String(s??'').normalize('NFKC').trim().replace(/\s+/g,'');
+export function templateMatches(rows,template){
+ return rows.filter(r=>r.kind==='chores'&&!r.deleted&&titleKey(r.data.title)===titleKey(template.title));
+}
+export function restockNeededRows(rows){
+ return rows.filter(r=>r.kind==='chores'&&!r.deleted&&r.data.active&&r.data.category===consumableCategory&&r.data.restockNeeded===true);
+}
+export function setRestockNeeded(data,needed){
+ validateChore(data);
+ if(data.category!==consumableCategory||!data.active||typeof needed!=='boolean')throw Error('有効な消耗品の買い足し状態を確認してください。');
+ return {...data,restockNeeded:needed};
+}
 const dayOK=s=>typeof s==='string'&&/^20\d\d-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
 const dayNumber=s=>Date.parse(s+'T00:00:00Z')/86400000;
 const dayString=n=>new Date(n*86400000).toISOString().slice(0,10);
 export function validateChore(d){
  if(typeof d.title!=='string'||!d.title.trim()||d.title.length>120||typeof d.category!=='string'||d.category.length>80||!Object.hasOwn(choreModes,d.mode)||!Number.isInteger(d.interval)||d.interval<1||d.interval>3650||!dayOK(d.nextDue)||typeof d.active!=='boolean'||typeof d.assignee!=='string'||d.assignee.length>80||typeof d.notes!=='string'||d.notes.length>2000||typeof d.url!=='string'||d.url.length>2000)throw Error('家事の名称・周期・次回予定日・入力内容を確認してください。');
+ if(d.restockNeeded!==undefined&&(typeof d.restockNeeded!=='boolean'||(d.restockNeeded&&d.category!==consumableCategory)))throw Error('消耗品の買い足し状態が正しくありません。');
  if(d.url){let u;try{u=new URL(d.url)}catch{throw Error('説明書URLを確認してください。')}if(!['http:','https:'].includes(u.protocol)||u.username||u.password)throw Error('説明書URLはhttpまたはhttpsにしてください。')}
  if(!Array.isArray(d.history)||d.history.length>365||d.history.some((h,i)=>!Array.isArray(h)||h.length!==3||!dayOK(h[0])||!dayOK(h[1])||typeof h[2]!=='string'||!h[2]||h[2].length>128||(i>0&&h[0]<=d.history[i-1][0])))throw Error('完了履歴の形式または上限（365件）を確認してください。');
 }
