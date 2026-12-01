@@ -63,14 +63,30 @@ function Notebook({ user, logout, online }) {
   const [deleteRow, setDeleteRow] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => store.subscribeRows((rows, cached) => setView((current) => {
-    if (cached && !current.ready) return current;
-    return { rows, cached, ready: true, error: '' };
-  }), (issue) => {
-    setEditor(null);
-    setDeleteRow(null);
-    setView({ rows: [], ready: false, cached: true, error: errorMessage(issue) });
-  }), [store, reload]);
+  useEffect(() => {
+    let active = true;
+    const timeout = window.setTimeout(() => {
+      if (active) setView(current => current.ready || current.error ? current : {
+        ...current, error: '共有ノートへの接続に時間がかかっています。通信を確認して再試行してください。',
+      });
+    }, 12000);
+    const unsubscribe = store.subscribeRows((rows, cached) => {
+      if (!active) return;
+      if (!cached) window.clearTimeout(timeout);
+      setView(current => cached && !current.ready ? current : { rows, cached, ready: true, error: '' });
+    }, (issue) => {
+      if (!active) return;
+      window.clearTimeout(timeout);
+      setEditor(null);
+      setDeleteRow(null);
+      setView({ rows: [], ready: false, cached: true, error: errorMessage(issue) });
+    });
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      unsubscribe();
+    };
+  }, [store, reload]);
 
   const canWrite = online && view.ready && !view.cached;
   const meta = view.rows.find((row) => row.kind === 'meta');

@@ -111,7 +111,7 @@ function Row({ row, meta, edit, change, enabled, onDelete }) {
     {kind === 'items' && data.notes && <p className="record-note">{data.notes}</p>}
     {kind === 'items' && <OfferComparison offers={data.offers}/>}
     <div className="record-actions">
-      {kind === 'items' && <button className="button secondary" aria-label={label + 'を編集'} onClick={()=>edit(row)}>編集</button>}
+      <button className="button secondary" aria-label={label + 'を編集'} onClick={()=>edit(row)}>編集</button>
       {kind === 'items' && <select aria-label={`${label}の購入状況`} value={data.status ?? ''} disabled={!enabled}
         onChange={(event) => change(row, { status: event.target.value })}>
         <option value="">購入状況</option>
