@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { backupFiles, budget, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
+import { backupFiles, budget, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
 
 test('旧v1の全件・ID・候補・未知の項目を往復できる', () => {
@@ -124,4 +124,17 @@ test('ホームの家事は期限超過・今日・7日先までを対象にし�
  assert.deepEqual(report.due.map(r=>r.key),['old','today','soon']);
  assert.equal(report.overdue,1);assert.equal(report.today,1);
  assert.equal(choreOverview(rows,'2026-12-30').today,0);
+});
+
+test('購入漏れ確認は購入状況・対象・実額から判定し所有済みや見送りを除外',()=>{
+ assert.deepEqual(purchaseIssues({status:'検討中',completed:true}),['buy']);
+ assert.deepEqual(purchaseIssues({status:'注文済み',actualPrice:0}),['receive','amount']);
+ assert.deepEqual(purchaseIssues({status:'受取済み',actualPrice:0,actualPriceRecorded:true}),[]);
+ assert.deepEqual(purchaseIssues({status:'所有',owned:true}),[]);
+ assert.deepEqual(purchaseIssues({status:'所有',owned:true,purchasePlanned:true}),['buy']);
+ assert.deepEqual(purchaseIssues({status:'見送り',purchasePlanned:true}),[]);
+ assert.deepEqual(purchaseIssues({status:'検討中',purchasePlanned:false}),[]);
+ const rows=[{kind:'items',data:{status:'注文済み'}},{kind:'items',deleted:true,data:{status:'検討中'}},{kind:'tasks',data:{}}];
+ const overview=purchaseOverview(rows);
+ assert.equal(overview.buy.length,0);assert.equal(overview.receive.length,1);assert.equal(overview.amount.length,1);
 });
