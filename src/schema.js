@@ -30,6 +30,7 @@ export const tables = {
       dueOffsetDays: offset, contact: '窓口', detail: details('メモ'), completed: check('完了'),
     },
   },
+  chores: { label: '定期家事', title: 'title', group: 'category', fields: {} },
   measurements: {
     label: '採寸', title: 'title', group: 'area', completion: 'checked',
     fields: {

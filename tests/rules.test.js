@@ -115,3 +115,14 @@ test('旧ルールの認証済み全許可が残ると新生活の制限も破�
     await integration.cleanup();
   }
 });
+
+test('定期家事は2人で共有され第三者は不可、完了競合を検知',async()=>{
+ const alice=createStore(user(uidA),uidA),bob=createStore(user(uidB),uidB);
+ const data={id:'chore-test',title:'架空掃除',category:'掃除',interval:7,mode:'fixed',nextDue:'2026-12-01',active:true,assignee:'',notes:'',url:'',history:[]};
+ await alice.save([{record:{kind:'chores',data},revision:0}]);
+ const row=(await bob.readAll()).find(r=>r.key==='chores~chore-test');assert.ok(row);
+ await assertFails(getDoc(doc(user(uidOutsider),rowPath('chores~chore-test'))));
+ const next={...row,data:{...row.data,nextDue:'2026-12-08',history:[['2026-12-01','2026-12-01',uidB]]}};
+ await bob.save([{record:next,revision:row.revision}]);
+ await assert.rejects(alice.save([{record:next,revision:row.revision}]),EditConflict);
+});

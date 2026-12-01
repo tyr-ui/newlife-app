@@ -1,0 +1,34 @@
+import {useState} from 'react';
+import {Modal} from './editor.jsx';
+import {choreModes,choreTemplates,validateChore,completeChore,choreStatus} from './chores.js';
+import {safeUrl} from './model.js';
+const blank=today=>({title:'',category:'',interval:7,mode:'done',nextDue:today,active:true,assignee:'',notes:'',url:'',history:[]});
+export function Chores({rows,today,actor,enabled,busy,save,remove}){
+ const [editing,setEditing]=useState(null),[error,setError]=useState('');
+ function open(row,template){setError('');setEditing({row,values:row?{...row.data}:{...blank(today),...template,id:crypto.randomUUID()}})}
+ const set=(k,v)=>setEditing(e=>({...e,values:{...e.values,[k]:v}}));
+ async function submit(e){e.preventDefault();if(!enabled||busy||!editing)return;try{const data={...editing.values,title:editing.values.title.trim()};validateChore(data);if(await save({kind:'chores',data},editing.row?.revision??0))setEditing(null)}catch(issue){setError(issue.message)}}
+ async function done(row){setError('');try{await save({...row,data:completeChore(row.data,today,actor)},row.revision)}catch(issue){setError(issue.message)}}
+ const ordered=[...rows].sort((a,b)=>Number(b.data.active)-Number(a.data.active)||a.data.nextDue.localeCompare(b.data.nextDue)||a.data.title.localeCompare(b.data.title,'ja'));
+ const v=editing?.values;
+ return <section className="section">
+ <h2>定期家事・メンテナンス</h2><p className="muted">2人で期限と履歴を共有。担当は任意。追加したテンプレートだけ有効です。周期は日数で設定します。通知はまだありません。</p>
+ <button className="button primary" disabled={!enabled} onClick={()=>open(null)}>＋ 家事を追加</button>
+ <details className="data-card"><summary>家事テンプレートから追加</summary><p className="muted">目安の周期です。説明書や使用状況に応じて変更してください。</p>{choreTemplates.map(t=><div className="row" key={t.title}><span>{t.title}（{t.interval}日）</span><button className="button secondary" disabled={!enabled} onClick={()=>open(null,t)}>{t.title}を追加</button></div>)}</details>
+ {!editing&&error&&<p role="alert" className="alert">{error}</p>}{!ordered.length&&<p className="empty">家事はまだ登録されていません。</p>}
+ {ordered.map(row=>{const d=row.data,last=d.history.at(-1);return <article className="record" key={row.key}><h3>{d.title}</h3><p className="muted">{d.category||'分類なし'} ・ {choreStatus(d,today)} ・ {d.interval}日ごと（{choreModes[d.mode]}）</p><p>次回：<time dateTime={d.nextDue}>{d.nextDue}</time> ／ 最終実施：{last?.[0]??'未実施'}</p><p className="muted">担当：{d.assignee||'指定なし'}</p>{d.notes&&<p className="record-note">{d.notes}</p>}{safeUrl(d.url)&&<a className="button secondary" href={safeUrl(d.url)} target="_blank" rel="noopener noreferrer">説明書・参照先</a>}
+ <div className="record-actions"><button type="button" className="button primary" disabled={!enabled||!d.active||last?.[0]>=today||d.history.length>=365} onClick={()=>done(row)}>{last?.[0]===today?'今日は完了済み':'今日の完了を記録'}</button><button type="button" className="button secondary" disabled={!enabled} onClick={()=>open(row)}>編集</button><button className="button text-danger" disabled={!enabled} onClick={()=>remove(row)}>削除</button></div>
+ <details><summary>完了履歴（{d.history.length}件）</summary><p className="muted">1項目365件まで。上限に達したら停止し、新しい項目を作成してください。履歴は自動削除しません。</p>{[...d.history].reverse().map(([date,due,uid])=><p key={date}>{date} ／ 予定 {due} ／ {uid===actor?'自分':'共有相手'}</p>)}</details></article>})}
+ {v&&<Modal title={editing.row?'家事を編集':'家事を追加'} busy={busy} close={()=>{setEditing(null);setError('')}}><form onSubmit={submit}><fieldset className="editor-fields" disabled={busy}>
+ <label>家事名<input required maxLength={120} value={v.title} onChange={e=>set('title',e.target.value)}/></label>
+ <label>分類<input maxLength={80} value={v.category} onChange={e=>set('category',e.target.value)}/></label>
+ <label>周期（日）<input type="number" min={1} max={3650} step={1} required value={v.interval} onChange={e=>set('interval',Number(e.target.value))}/></label>
+ <label>周期の基準<select value={v.mode} onChange={e=>set('mode',e.target.value)}>{Object.entries(choreModes).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></label>
+ <label>次回予定日<input type="date" required value={v.nextDue} onChange={e=>set('nextDue',e.target.value)}/></label>
+ <label>担当（任意）<input maxLength={80} value={v.assignee} onChange={e=>set('assignee',e.target.value)}/></label>
+ <label>メモ・型番・消耗品<textarea maxLength={2000} value={v.notes} onChange={e=>set('notes',e.target.value)}/></label>
+ <label>説明書URL<input maxLength={2000} value={v.url} onChange={e=>set('url',e.target.value)}/></label>
+ <label className="check-field"><input type="checkbox" checked={v.active} onChange={e=>set('active',e.target.checked)}/> 有効</label>
+ </fieldset>{error&&<p className="alert" role="alert">{error}</p>}<div className="dialog-foot"><button className="button primary" disabled={!enabled||busy}>保存</button></div></form></Modal>}
+ </section>
+}

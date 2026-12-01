@@ -29,7 +29,7 @@ service cloud.firestore {
         && (
           (key == 'meta' && next.kind == 'meta' && !next.deleted && next.json.size() <= 64000)
           || (key == 'floorplan' && next.kind == 'floorplan' && !next.deleted && next.json.size() <= 620000)
-          || (next.kind in ['items', 'tasks', 'measurements', 'delivery', 'questions', 'contacts', 'network', 'guides']
+          || (next.kind in ['items', 'tasks', 'measurements', 'delivery', 'questions', 'contacts', 'network', 'guides', 'chores']
             && key.size() <= 1000 && key.matches(next.kind + '~.+') && next.json.size() <= 64000)
         );
     }

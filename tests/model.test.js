@@ -99,3 +99,20 @@ test('比較候補の不明額を0にせず、送料・手数料・値引きを�
   assert.deepEqual(parseImport(backupFiles(records)[0]),records);
   assert.equal(budget([records[0].data]).pending,3000);
 });
+
+import {completeChore,validateChore,choreStatus} from '../src/chores.js';
+const chore={id:'chore1',title:'架空掃除',category:'掃除',interval:7,mode:'fixed',nextDue:'2026-12-01',active:true,assignee:'',notes:'',url:'',history:[]};
+test('定期家事の固定周期・実施日周期・早期/遅延・重複・停止を扱う',()=>{
+ validateChore(chore);
+ assert.equal(completeChore(chore,'2026-12-03','a').nextDue,'2026-12-08');
+ assert.equal(completeChore(chore,'2026-12-20','a').nextDue,'2026-12-22');
+ assert.equal(completeChore(chore,'2026-11-30','a').nextDue,'2026-12-08');
+ const actual=completeChore({...chore,mode:'done'},'2026-12-03','a');
+ assert.equal(actual.nextDue,'2026-12-10');assert.deepEqual(actual.history,[['2026-12-03','2026-12-01','a']]);
+ assert.throws(()=>completeChore(actual,'2026-12-03','b'),/完了済み/);
+ assert.throws(()=>completeChore({...chore,active:false},'2026-12-03','a'),/停止/);
+ assert.throws(()=>validateChore({...chore,interval:0}));assert.throws(()=>validateChore({...chore,nextDue:'2026-02-30'}));
+ assert.equal(choreStatus(chore,'2026-12-02'),'期限超過');
+ assert.equal(choreStatus(chore,'2026-12-01'),'今日が期限');
+ assert.deepEqual(parseImport(backupFiles([{kind:'chores',data:actual}])[0]),[{kind:'chores',data:actual}]);
+});
