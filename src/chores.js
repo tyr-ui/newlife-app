@@ -29,3 +29,12 @@ export function completeChore(d,today,actor){
  validateChore(result);return result;
 }
 export function choreStatus(d,today){return !d.active?'停止中':d.nextDue<today?'期限超過':d.nextDue===today?'今日が期限':'予定'}
+
+// Active chores only. Overdue records remain visible; the horizon includes today.
+export function choreOverview(rows,today){
+ if(!dayOK(today))throw Error('日付を確認してください。');
+ const end=dayNumber(today)+7;
+ const active=rows.filter(row=>row.kind==='chores'&&!row.deleted&&row.data.active&&dayOK(row.data.nextDue));
+ const due=active.filter(row=>dayNumber(row.data.nextDue)<=end).sort((a,b)=>a.data.nextDue.localeCompare(b.data.nextDue)||a.data.title.localeCompare(b.data.title,'ja'));
+ return {due,overdue:due.filter(row=>row.data.nextDue<today).length,today:due.filter(row=>row.data.nextDue===today).length};
+}
