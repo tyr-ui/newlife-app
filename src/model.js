@@ -280,3 +280,23 @@ export function todayIn(timezone) {
     return todayIn('Asia/Tokyo');
   }
 }
+
+// Purchase status is independent of the generic completion checkbox.
+// Do not assume that an estimated price is a confirmed payment.
+export function purchaseIssues(item) {
+  if (!includesPurchase(item)) return [];
+  const issues=[];
+  if (!ordered.includes(item.status)) {
+    if (!ownsItem(item)||item.purchasePlanned===true) issues.push('buy');
+  } else {
+    if (['注文済み','注文済','注文','ordered'].includes(item.status)) issues.push('receive');
+    if (!hasActual(item)) issues.push('amount');
+  }
+  return issues;
+}
+export function purchaseOverview(rows) {
+  const active=rows.filter(row=>row.kind==='items'&&!row.deleted);
+  const groups={buy:[],receive:[],amount:[]};
+  for(const row of active)for(const key of purchaseIssues(row.data))groups[key].push(row);
+  return groups;
+}
