@@ -60,6 +60,7 @@ function Notebook({ user, logout, online }) {
   const [view, setView] = useState({ rows: [], ready: false, cached: true, error: '' });
   const [reload, retry] = useState(0);
   const [tab, setTab] = useState('home');
+  const [purchaseFilter,setPurchaseFilter]=useState('');
   const [other, setOther] = useState('delivery');
   const [editor, setEditor] = useState(null);
   const [deleteRow, setDeleteRow] = useState(null);
@@ -95,8 +96,9 @@ function Notebook({ user, logout, online }) {
   const visible = view.rows.filter((row) => !row.deleted);
   const settings = { timezone: 'Asia/Tokyo', ...meta?.data.settings };
   const stores = [...new Set([...defaultStores, ...visible.filter((row) => row.kind === 'items').map((row) => row.data.store).filter(Boolean)])].sort();
-  const select = (next) => {
+  const select = (next,filter='') => {
     setError('');
+    setPurchaseFilter(next==='items'?filter:'');
     if (tabs.some(([key]) => key === next)) setTab(next);
     else {
       setTab('other');
@@ -151,8 +153,8 @@ function Notebook({ user, logout, online }) {
       {!canWrite && <p className="offline-note" role="status">最後に同期した内容を表示しています。編集・保存は通信の再開後にできます。</p>}
       {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
       {tab === 'other' && <OtherNav section={other} select={select} />}
-      {tab === 'home' ? <Home visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row) => {
-        select(next);
+      {tab === 'home' ? <Home visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
+        select(next,filter);
         if (row) edit(next, row);
       }} /> : kind === 'settings'
         ? <Settings online={canWrite && !busy} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
@@ -161,7 +163,7 @@ function Notebook({ user, logout, online }) {
           : kind === 'chores' ? <Chores rows={visible.filter(row=>row.kind==='chores')} today={todayIn(settings.timezone)} actor={uid} enabled={canWrite&&!busy} busy={busy} save={save} remove={row=>{setError('');setDeleteRow(row)}}/>
           : kind === 'feedback' ? <Feedback rows={visible.filter(row=>row.kind==='questions' && row.data.to===feedbackMarker)} enabled={canWrite && !busy} actor={uid}
             edit={row=>edit('questions',row,true)} add={()=>edit('questions',undefined,true)} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)}/>
-          : <List key={kind} kind={kind} rows={visible.filter((row) => row.kind === kind && !(kind === 'questions' && row.data.to === feedbackMarker))} meta={settings} enabled={canWrite && !busy}
+          : <List key={kind+':'+(kind==='items'?purchaseFilter:'')} initialStatus={kind==='items'?purchaseFilter:''} kind={kind} rows={visible.filter((row) => row.kind === kind && !(kind === 'questions' && row.data.to === feedbackMarker))} meta={settings} enabled={canWrite && !busy}
             edit={(row) => edit(kind, row)} add={() => edit(kind)}
             onDelete={(row) => { setError(''); setDeleteRow(row); }}
             change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
