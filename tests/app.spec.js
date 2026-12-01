@@ -75,7 +75,10 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(partner.getByText('エミュレーターのノート')).toBeVisible();
     await expect(partner.getByText('￥666,000', { exact: true }).first()).toBeVisible();
 
-    await choose(page, '買い物');
+    await page.getByRole('button',{name:'未購入 74 件'}).click();
+    await expect(page.getByLabel('状態',{exact:true})).toHaveValue('buy');
+    await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(74);
+    await page.getByLabel('状態',{exact:true}).selectOption('');
     await page.getByRole('searchbox').fill('ありません');
     await expect(page.getByText('条件に一致する項目がありません。')).toBeVisible();
     await page.getByRole('searchbox').fill('架空');
