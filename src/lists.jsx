@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { budget, effectiveDay, hasActual, includesPurchase, ownsItem, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview } from './model.js';
 import { itemStatuses, tables } from './schema.js';
 import { OfferComparison } from './offers.jsx';
-import { choreOverview } from './chores.js';
+import { choreOverview, restockNeededRows } from './chores.js';
 import { EssentialCheck } from './essentials.jsx';
 
 const amount = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 });
@@ -30,6 +30,7 @@ export function Home({ visible, meta, open, settings }) {
   const purchase= purchaseOverview(visible);
   const today = todayIn(meta.timezone);
   const chores = choreOverview(visible,today);
+  const restock = restockNeededRows(visible);
   const hasMove = validDay(meta.moveInDate);
   const days = hasMove ? (Date.parse(meta.moveInDate) - Date.parse(today)) / 86_400_000 : null;
   const upcoming = visible.filter(({ kind, data }) =>
@@ -81,6 +82,7 @@ export function Home({ visible, meta, open, settings }) {
       <section className="section">
         <div className="section-title"><h2>定期家事・メンテナンス</h2><button className="button secondary" onClick={()=>open('chores')}>定期家事を開く</button></div>
         <p>期限超過 {chores.overdue} 件 ／ 今日が期限 {chores.today} 件</p>
+        {restock.length>0&&<div><p>買い足しが必要な消耗品 {restock.length} 件</p><ul className="upcoming">{restock.slice(0,5).map(row=><li key={row.key}><button onClick={()=>open('chores')}>{row.data.title}</button></li>)}</ul>{restock.length>5&&<p className="muted">ほか {restock.length-5} 件</p>}</div>}
         {chores.due.length>0?<><p className="muted">期限超過を含む7日先までの予定：{chores.due.length} 件</p><ul className="upcoming">{chores.due.slice(0,5).map(row=><li key={row.key}><button onClick={()=>open('chores')}><span>{row.data.title}</span><time dateTime={row.data.nextDue} className={row.data.nextDue<today?'overdue':''}>{row.data.nextDue.replaceAll('-','/')}</time></button></li>)}</ul>{chores.due.length>5&&<p className="muted">ほか {chores.due.length-5} 件。定期家事の一覧で確認できます。</p>}</>:<p className="empty">期限超過・7日先までの有効な家事はありません。</p>}
       </section>
       <section className="section">
