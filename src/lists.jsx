@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { budget, effectiveDay, hasActual, includesPurchase, ownsItem, safeUrl, todayIn, validDay } from './model.js';
+import { budget, effectiveDay, hasActual, includesPurchase, ownsItem, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview } from './model.js';
 import { itemStatuses, tables } from './schema.js';
 import { OfferComparison } from './offers.jsx';
 import { choreOverview } from './chores.js';
@@ -26,6 +26,7 @@ export function Home({ visible, meta, open, settings }) {
   const tasks = visible.filter((row) => row.kind === 'tasks');
   const measurements = visible.filter((row) => row.kind === 'measurements');
   const sums = budget(items);
+  const purchase= purchaseOverview(visible);
   const today = todayIn(meta.timezone);
   const chores = choreOverview(visible,today);
   const hasMove = validDay(meta.moveInDate);
@@ -55,6 +56,11 @@ export function Home({ visible, meta, open, settings }) {
           <div><span>残りの仮予算</span><strong>{yen(sums.pending)}</strong></div>
         </div>
         {sums.missingActual > 0 && <p className="muted">注文・購入済みで実額未入力の品目が {sums.missingActual} 件あります。</p>}
+      </section>
+      <section className="section">
+        <h2>買い物の確認</h2>
+        <div className="progress-grid">{[['buy','未購入'],['receive','受取待ち'],['amount','実額未入力']].map(([key,label])=><button className="progress-card" key={key} onClick={()=>open('items',undefined,key)}><span>{label}</span><strong>{purchase[key].length}<small> 件</small></strong></button>)}</div>
+        <p className="muted">登録済みの購入対象を確認します。受取待ちと実額未入力は重なる場合があります。</p>
       </section>
       <section className="section">
         <h2>準備の進み具合</h2>
@@ -115,6 +121,7 @@ function Row({ row, meta, edit, change, enabled, onDelete }) {
         <strong>{yen(hasActual(data) ? (data.actualPrice || 0) : (data.estimatedPrice || 0))}</strong>
       </div>}
     </div>
+    {kind === 'items' && purchaseIssues(data).length>0 && <p className="muted">確認：{purchaseIssues(data).map(key=>({buy:'未購入',receive:'受取待ち',amount:'実額未入力'})[key]).join(' ・ ')}</p>}
     {kind === 'items' && data.notes && <p className="record-note">{data.notes}</p>}
     {kind === 'items' && <OfferComparison offers={data.offers}/>}
     <div className="record-actions">
@@ -138,10 +145,10 @@ function Row({ row, meta, edit, change, enabled, onDelete }) {
   </article>;
 }
 
-export function List({ kind, rows, meta, edit, add, change, enabled, onDelete }) {
+export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, initialStatus='' }) {
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(initialStatus);
   const [sort, setSort] = useState(kind === 'tasks' || kind === 'delivery' ? 'due' : 'updated');
   const table = tables[kind];
   const groups = [...new Set(rows.map(({ data }) => data[table.group]).filter(Boolean))].sort(ja.compare);
@@ -149,7 +156,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete })
   const query = search.trim().normalize('NFKC').toLocaleLowerCase('ja');
   const filtered = rows.filter(({ data }) =>
     (!group || group === data[table.group]) &&
-    (!status || (status === 'open' ? !data[table.completion] : status === 'owned' ? ownsItem(data) : status.slice(7) === data.status)) &&
+    (!status || (status === 'open' ? !data[table.completion] : status === 'owned' ? ownsItem(data) : ['buy','receive','amount'].includes(status) ? purchaseIssues(data).includes(status) : status.slice(7) === data.status)) &&
     (!query || Object.values(data).some((value) => (
       (typeof value === 'string' || Array.isArray(value)) && String(typeof value === 'string' ? value : JSON.stringify(value)).normalize('NFKC').toLocaleLowerCase('ja').includes(query)
     ))),
@@ -171,7 +178,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete })
       <select aria-label="状態" value={status} onChange={(event) => setStatus(event.target.value)}>
         <option value="">すべての状態</option>
         {table.completion && <option value="open">未完了・未確認</option>}
-        {kind === 'items' && <option value="owned">所有品</option>}
+        {kind === 'items' && <><option value="owned">所有品</option><option value="buy">未購入</option><option value="receive">受取待ち</option><option value="amount">実額未入力</option></>}
         {statuses.map((value) => <option key={value} value={`status:${value}`}>{value}</option>)}
       </select>
       <select aria-label="並び順" value={sort} onChange={(event) => setSort(event.target.value)}>
