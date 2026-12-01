@@ -100,7 +100,7 @@ test('比較候補の不明額を0にせず、送料・手数料・値引きを�
   assert.equal(budget([records[0].data]).pending,3000);
 });
 
-import {completeChore,validateChore,choreStatus} from '../src/chores.js';
+import {completeChore,validateChore,choreStatus,choreOverview} from '../src/chores.js';
 const chore={id:'chore1',title:'架空掃除',category:'掃除',interval:7,mode:'fixed',nextDue:'2026-12-01',active:true,assignee:'',notes:'',url:'',history:[]};
 test('定期家事の固定周期・実施日周期・早期/遅延・重複・停止を扱う',()=>{
  validateChore(chore);
@@ -115,4 +115,13 @@ test('定期家事の固定周期・実施日周期・早期/遅延・重複・�
  assert.equal(choreStatus(chore,'2026-12-02'),'期限超過');
  assert.equal(choreStatus(chore,'2026-12-01'),'今日が期限');
  assert.deepEqual(parseImport(backupFiles([{kind:'chores',data:actual}])[0]),[{kind:'chores',data:actual}]);
+});
+
+test('ホームの家事は期限超過・今日・7日先までを対象にし停止・削除・他分類を除く',()=>{
+ const row=(key,nextDue,extra={})=>({key,kind:'chores',data:{...chore,nextDue},...extra});
+ const rows=[row('later','2027-01-08'),row('soon','2027-01-07'),row('today','2026-12-31'),row('old','2026-12-01'),row('stopped','2026-12-01',{data:{...chore,active:false}}),row('deleted','2026-12-01',{deleted:true}),row('other','2026-12-01',{kind:'tasks'})];
+ const report=choreOverview(rows,'2026-12-31');
+ assert.deepEqual(report.due.map(r=>r.key),['old','today','soon']);
+ assert.equal(report.overdue,1);assert.equal(report.today,1);
+ assert.equal(choreOverview(rows,'2026-12-30').today,0);
 });
