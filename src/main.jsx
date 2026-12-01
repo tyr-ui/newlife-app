@@ -106,7 +106,7 @@ function Notebook({ user, logout, online }) {
     }
     window.scrollTo({ top: 0 });
   };
-  const edit = (kind, row, feedback = false) => { setError(''); setEditor({ kind, row, feedback }); };
+  const edit = (kind, row, feedback = false, draft) => { setError(''); setEditor({ kind, row, feedback, draft }); };
   const closeEditor = () => { setEditor(null); setError(''); };
   const closeDelete = () => { setDeleteRow(null); setError(''); };
 
@@ -164,7 +164,7 @@ function Notebook({ user, logout, online }) {
           : kind === 'feedback' ? <Feedback rows={visible.filter(row=>row.kind==='questions' && row.data.to===feedbackMarker)} enabled={canWrite && !busy} actor={uid}
             edit={row=>edit('questions',row,true)} add={()=>edit('questions',undefined,true)} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)}/>
           : <List key={kind+':'+(kind==='items'?purchaseFilter:'')} initialStatus={kind==='items'?purchaseFilter:''} kind={kind} rows={visible.filter((row) => row.kind === kind && !(kind === 'questions' && row.data.to === feedbackMarker))} meta={settings} enabled={canWrite && !busy}
-            edit={(row) => edit(kind, row)} add={() => edit(kind)}
+            edit={(row) => edit(kind, row)} add={(draft) => edit(kind, undefined, false, draft)}
             onDelete={(row) => { setError(''); setDeleteRow(row); }}
             change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
     </main>
