@@ -59,7 +59,7 @@ export function Home({ visible, meta, open, settings }) {
       </section>
       <section className="section">
         <h2>買い物の確認</h2>
-        <div className="progress-grid">{[['buy','未購入'],['receive','受取待ち'],['amount','実額未入力']].map(([key,label])=><button className="progress-card" key={key} onClick={()=>open('items',undefined,key)}><span>{label}</span><strong>{purchase[key].length}<small> 件</small></strong></button>)}</div>
+        <div className="progress-grid">{[['buy','未購入'],['receive','受取待ち'],['amount','実額未入力']].map(([key,label])=><button className="progress-card" key={key} aria-label={`${label} ${purchase[key].length} 件`} onClick={()=>open('items',undefined,key)}><span>{label}</span><strong>{purchase[key].length}<small> 件</small></strong></button>)}</div>
         <p className="muted">登録済みの購入対象を確認します。受取待ちと実額未入力は重なる場合があります。</p>
       </section>
       <section className="section">
