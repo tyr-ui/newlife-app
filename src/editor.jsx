@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { defaultStores, fieldSpec, metaFields, tables } from './schema.js';
 import { includesPurchase, safeUrl, validDay } from './model.js';
 import { OfferEditor } from './offers.jsx';
+import { PurchaseHandoff } from './purchase-handoff.jsx';
 import { feedbackMarker, validateOffers } from './offers.js';
 
 export function Modal({ title, close, busy, children }) {
@@ -135,6 +136,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
             />
           ))}
         </fieldset>
+        {kind==='items'&&row&&<PurchaseHandoff item={initial} dirty={Object.keys(changed).length>0}/>}
         {row?.updatedAt && <p className="muted">更新 {row.updatedAt.toDate().toLocaleString('ja-JP')}・{row.updatedBy === actor ? '自分' : '共有相手'}</p>}
         {(validation || error) && <p className="alert" role="alert">{validation || error}</p>}
         {!online && <p className="muted">通信が戻ると保存できます。</p>}
