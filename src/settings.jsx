@@ -4,7 +4,7 @@ import { errorMessage } from './firebase.js';
 import { backupFiles, checkImageDecodes, IMAGE_BYTES, IMPORT_BYTES, parseImport, recordKey } from './model.js';
 import { tables } from './schema.js';
 
-export const otherTabs = ['delivery', 'questions', 'contacts', 'network', 'guides', 'floorplan', 'feedback', 'settings'];
+export const otherTabs = ['delivery', 'questions', 'contacts', 'network', 'guides', 'floorplan', 'chores', 'feedback', 'settings'];
 const otherLabels = { feedback: 'アプリ改善要望', floorplan: '間取り', settings: '設定・バックアップ' };
 
 export function OtherNav({ section, select }) {

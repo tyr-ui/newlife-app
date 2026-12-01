@@ -131,6 +131,16 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByText('架空の改善要望',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'対応済みにする'}).click();
     await expect(partner.getByText('対応済み・最終編集：共有相手',{exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'定期家事',exact:true}).click();
+    await page.getByRole('button',{name:'＋ 家事を追加',exact:true}).click();
+    await dialog.getByLabel('家事名').fill('架空の定期家事');
+    await dialog.getByRole('button',{name:'保存',exact:true}).click();
+    await expect(dialog).toHaveCount(0);
+    await partner.getByRole('button',{name:'定期家事',exact:true}).click();
+    await expect(partner.getByRole('heading',{name:'架空の定期家事'})).toBeVisible();
+    await partner.getByRole('button',{name:'今日の完了を記録'}).click();
+    await expect(page.getByText('完了履歴（1件）',{exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'今日は完了済み'})).toBeDisabled();
     await choose(page,'買い物');
     await page.getByRole('searchbox').fill('追加');
     await choose(partner,'買い物');
