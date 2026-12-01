@@ -1,4 +1,5 @@
 import { fieldSpec, metaFields, tables } from './schema.js';
+import { validateOffers } from './offers.js';
 
 const encoder = new TextEncoder();
 const tableNames = Object.keys(tables);
@@ -106,6 +107,7 @@ function validateFields(data, fields) {
     const value = data[key];
     if (value === undefined || value === null || value === '') continue;
     const { type } = fieldSpec(definition);
+    if (type === 'offers') { validateOffers(value); continue; }
     const valid = type === 'number' ? Number.isSafeInteger(value)
       : type === 'checkbox' ? typeof value === 'boolean'
       : type === 'json' ? Array.isArray(value) : typeof value === 'string';

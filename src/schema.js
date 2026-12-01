@@ -11,13 +11,15 @@ export const tables = {
     label: '買い物', title: 'name', group: 'category', completion: 'completed',
     fields: {
       name: '商品名', category: '分類', product: '候補・型番',
+      manufacturer: 'メーカー（選定済み・予定）',
+      notes: details('メモ'), offers: { label: '購入候補の比較', type: 'offers' },
       candidates: { label: '候補一覧（JSON配列）', type: 'json' }, store: { label: '店舗', type: 'store' },
       url: '商品URL', qty: number('数量'), estimatedPrice: number('仮予算（品目合計・円）'),
       actualPrice: number('実額（品目合計・円）', { nullable: true }),
       phase: '購入時期', delivery: '受取方法', buyer: '購入者', owner: '所有者',
       status: choice('購入状況', itemStatuses), owned: check('所有している'),
       purchasePlanned: check('今回の購入に含める'), completed: check('完了'),
-      check: '確認事項', notes: details('メモ'),
+      check: '確認事項',
     },
   },
   tasks: {

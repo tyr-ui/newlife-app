@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { defaultStores, fieldSpec, metaFields, tables } from './schema.js';
 import { includesPurchase, safeUrl, validDay } from './model.js';
+import { OfferEditor } from './offers.jsx';
+import { feedbackMarker, validateOffers } from './offers.js';
 
 export function Modal({ title, close, busy, children }) {
   const dialog = useRef(null);
@@ -25,6 +27,7 @@ export function Modal({ title, close, busy, children }) {
 
 function Field({ name, field, initial, value, set, required, stores, plainCandidates }) {
   const { label, type, options, min, max } = fieldSpec(field);
+  if (type === 'offers') return <OfferEditor value={value} set={set}/>;
   if (type === 'checkbox') {
     return <label className="check-field"><input type="checkbox" checked={value === true} onChange={(event) => set(event.target.checked)} />{label}</label>;
   }
@@ -55,8 +58,8 @@ function Field({ name, field, initial, value, set, required, stores, plainCandid
     value={value} required={required} onChange={(event) => set(event.target.value)} /></label>;
 }
 
-export function Editor({ kind, row, stores, actor, save, close, online, busy, error }) {
-  const fields = kind === 'meta' ? metaFields : tables[kind].fields;
+export function Editor({ kind, row, stores, actor, save, close, online, busy, error, feedback = false }) {
+  const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? {};
   const plainCandidates = (Array.isArray(initial.candidates) ? initial.candidates : []).every((candidate) => typeof candidate === 'string' && !candidate.includes('\n'));
@@ -68,6 +71,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
       timezone: 'Asia/Tokyo',
     };
     if (key === 'purchasePlanned') return [key, fallback.purchasePlanned];
+    if (type === 'offers') return [key, Array.isArray(value) ? value : []];
     if (type === 'checkbox') return [key, value === true];
     if (type === 'json') return [key, plainCandidates ? (Array.isArray(value) ? value : []).join('\n') : JSON.stringify(value ?? [], null, 2)];
     return [key, value ?? (!row ? fallback[key] : '') ?? ''];
@@ -77,13 +81,14 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [validation, setValidation] = useState('');
   const submit = async (event) => {
     event.preventDefault();
-    const next = { ...initial };
+    const next = { ...initial, ...(feedback ? {to:feedbackMarker} : {}) };
     try {
       for (const [key, field] of Object.entries(fields)) {
         if (row && !Object.hasOwn(changed, key)) continue;
         const { type, nullable } = fieldSpec(field);
         const value = values[key];
         if (type === 'number') next[key] = value === '' ? (nullable ? null : 0) : Number(value);
+        else if (type === 'offers') { validateOffers(value); next[key] = value; }
         else if (type === 'json' && plainCandidates) next[key] = value.split('\n').map((line) => line.trim()).filter(Boolean);
         else if (type === 'json') {
           let parsed;
@@ -117,7 +122,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     }, row?.revision ?? 0);
   };
   return (
-    <Modal title={kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : `${tables[kind].label}に追加`} close={close} busy={busy}>
+    <Modal title={feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : `${tables[kind].label}に追加`} close={close} busy={busy}>
       <form onSubmit={submit}>
         <fieldset className="editor-fields" disabled={busy}>
           {Object.entries(fields).map(([key, field]) => (

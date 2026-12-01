@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { budget, effectiveDay, hasActual, includesPurchase, ownsItem, safeUrl, todayIn, validDay } from './model.js';
 import { itemStatuses, tables } from './schema.js';
+import { OfferComparison } from './offers.jsx';
 
 const amount = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 });
 export const yen = (value) => amount.format(value);
@@ -89,7 +90,7 @@ function Row({ row, meta, edit, change, enabled, onDelete }) {
   const picker = kind === 'items' && data.status && !itemStatuses.includes(data.status)
     ? [data.status, ...itemStatuses] : itemStatuses;
   const summary = {
-    items: [data.product, data.store, data.qty != null && data.qty !== '' ? `${data.qty} 点` : ''],
+    items: [data.manufacturer, data.product, data.store, data.qty != null && data.qty !== '' ? `${data.qty} 点` : ''],
     tasks: [deadline(kind, data, meta), data.assignee, data.phase],
     measurements: [data.answer && `${data.answer} ${data.unit ?? ''}`.trim(), data.carryIn, data.impact],
     delivery: [deadline(kind, data, meta), data.location, data.condition],
@@ -107,7 +108,10 @@ function Row({ row, meta, edit, change, enabled, onDelete }) {
         <strong>{yen(hasActual(data) ? (data.actualPrice || 0) : (data.estimatedPrice || 0))}</strong>
       </div>}
     </div>
+    {kind === 'items' && data.notes && <p className="record-note">{data.notes}</p>}
+    {kind === 'items' && <OfferComparison offers={data.offers}/>}
     <div className="record-actions">
+      {kind === 'items' && <button className="button secondary" aria-label={label + 'を編集'} onClick={()=>edit(row)}>編集</button>}
       {kind === 'items' && <select aria-label={`${label}の購入状況`} value={data.status ?? ''} disabled={!enabled}
         onChange={(event) => change(row, { status: event.target.value })}>
         <option value="">購入状況</option>

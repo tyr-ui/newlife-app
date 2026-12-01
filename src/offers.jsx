@@ -1,0 +1,36 @@
+import { costFields, offerTextFields, offerTotal, MAX_OFFERS } from './offers.js';
+import { safeUrl } from './model.js';
+const yen = n => new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
+export function OfferEditor({ value, set }) {
+  const offers = Array.isArray(value) ? value : [];
+  const update = (id, key, v) => set(offers.map(o => o.id === id ? {...o,[key]:v} : o));
+  return <fieldset className="offer-editor"><legend>メーカー・購入先の比較</legend>
+    <p className="muted">価格は必要数量分の税込合計。送料・手数料・値引きがない場合は0、分からない場合は空欄。推奨は2人で選んだ候補の印です。</p>
+    {offers.map((o,i) => <div className="offer-card" key={o.id}>
+      <h3>候補 {i+1}</h3>
+      {offerTextFields.map(([key,label]) => <label key={key}>{label}{key === 'notes'
+        ? <textarea rows="2" value={o[key] ?? ''} onChange={e=>update(o.id,key,e.target.value)} />
+        : <input type={key === 'date'?'date':'text'} required={key === 'product'} value={o[key] ?? ''} onChange={e=>update(o.id,key,e.target.value)} />}</label>)}
+      <div className="offer-costs">{[...costFields,['points','獲得予定ポイント（円相当）']].map(([key,label])=><label key={key}>{label}<input type="number" min="0" max="1000000000" step="1" inputMode="numeric" value={o[key] ?? ''} onChange={e=>update(o.id,key,e.target.value === '' ? null : Number(e.target.value))}/></label>)}</div>
+      <p>支払見込：{offerTotal(o) === null ? '未確定' : yen(offerTotal(o))}</p>
+      <label className="check-field"><input type="checkbox" checked={o.recommended === true} onChange={e=>update(o.id,'recommended',e.target.checked)} />推奨候補にする</label>
+      <button type="button" className="button text-danger" onClick={()=>set(offers.filter(v=>v.id!==o.id))}>この候補を削除</button>
+    </div>)}
+    <button type="button" className="button secondary" disabled={offers.length>=MAX_OFFERS} onClick={()=>set([...offers,{id:crypto.randomUUID(),product:''}])}>＋ 購入候補を追加</button>
+  </fieldset>;
+}
+export function OfferComparison({offers}) {
+  if (!Array.isArray(offers) || !offers.length) return null;
+  const ordered = [...offers].sort((a,b)=>(offerTotal(a)??Infinity)-(offerTotal(b)??Infinity));
+  return <details className="offer-summary"><summary>購入候補を比較（{offers.length}件）</summary>
+    <p className="muted">登録された支払見込の安い順。ポイントは別表示。価格は自動取得していません。</p>
+    {ordered.map(o=><div className="offer-card" key={o.id}>
+      <strong>{[o.manufacturer,o.product].filter(Boolean).join(' / ')} {o.recommended && <span className="tag">推奨候補</span>}</strong>
+      <p>{[o.store,o.method].filter(Boolean).join(' ・ ') || '購入先未設定'}</p>
+      <p>支払見込：{offerTotal(o) === null ? '未確定' : yen(offerTotal(o))}／ポイント：{o.points == null ? '未確認' : yen(o.points)}</p>
+      {o.date && <p className="muted">価格確認日：{o.date}</p>}
+      {o.notes && <p className="record-note">{o.notes}</p>}
+      {safeUrl(o.url) && <a className="button secondary" href={safeUrl(o.url)} target="_blank" rel="noopener noreferrer">商品ページ</a>}
+    </div>)}
+  </details>;
+}
