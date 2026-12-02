@@ -109,6 +109,15 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByLabel('並び順')).toHaveValue('title');
     await choose(page,'買い物');
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('buy');
+    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'手続き',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'生活情報',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'詳細表示にする',exact:true}).click();
+    await expect(page.locator('article.record-detailed').first()).toBeVisible();
+    await choose(page,'生活情報');
+    await choose(page,'買い物');
+    await expect(page.getByRole('button',{name:'コンパクト表示にする',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'コンパクト表示にする',exact:true}).click();
+    await expect(page.locator('article.record-compact').first()).toBeVisible();
     await page.getByRole('button',{name:'絞り込みを解除'}).click();
     await expect(page.getByRole('searchbox')).toHaveValue('');
     await expect(page.getByLabel('分類',{exact:true})).toHaveValue('');
