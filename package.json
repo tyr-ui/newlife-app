@@ -8,6 +8,8 @@
   },
   "scripts": {
     "dev": "vite --host 0.0.0.0",
+    "prepare:ocr": "node scripts/prepare-ocr.mjs",
+    "prebuild": "npm run prepare:ocr",
     "build": "vite build --config vite.config.js",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test tests/model.test.js tests/purchase-transfer.test.js",
