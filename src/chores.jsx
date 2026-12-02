@@ -3,8 +3,8 @@ import {Modal} from './editor.jsx';
 import {choreModes,choreTemplates,validateChore,completeChore,choreStatus,choreOverview,consumableCategory,consumableTemplates,templateMatches,restockNeededRows,setRestockNeeded} from './chores.js';
 import {safeUrl} from './model.js';
 const blank=today=>({title:'',category:'',interval:7,mode:'done',nextDue:today,active:true,assignee:'',notes:'',url:'',history:[]});
-export function Chores({rows,today,actor,enabled,busy,save,remove}){
- const [editing,setEditing]=useState(null),[error,setError]=useState(''),[filter,setFilter]=useState('all');
+export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilter}){
+ const [editing,setEditing]=useState(null),[error,setError]=useState('');
  function open(row,template){setError('');setEditing({row,values:row?{...row.data}:{...blank(today),...template,id:crypto.randomUUID()}})}
  const set=(k,v)=>setEditing(e=>({...e,values:{...e.values,[k]:v}}));
  async function submit(e){e.preventDefault();if(!enabled||busy||!editing)return;try{const data={...editing.values,title:editing.values.title.trim()};if(data.category!==consumableCategory)delete data.restockNeeded;validateChore(data);if(await save({kind:'chores',data},editing.row?.revision??0))setEditing(null)}catch(issue){setError(issue.message)}}
