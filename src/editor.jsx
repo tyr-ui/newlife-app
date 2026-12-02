@@ -7,6 +7,19 @@ import { ScreenshotIntake } from './screenshot-intake.jsx';
 import { intakePatch } from './screenshot-intake.js';
 import { feedbackMarker, validateOffers } from './offers.js';
 
+// Only warn while an unsaved draft exists; do not persist private input.
+export function useUnsavedClose(dirty, close) {
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = event => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+  return () => {
+    if (!dirty || window.confirm('未保存の入力があります。破棄して閉じますか？')) close();
+  };
+}
+
 export function Modal({ title, close, busy, children }) {
   const dialog = useRef(null);
   useEffect(() => {
@@ -82,6 +95,10 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [id] = useState(() => row?.data.id ?? (kind === 'meta' ? null : crypto.randomUUID()));
   const [changed, setChanged] = useState({});
   const [validation, setValidation] = useState('');
+  const [initialSignature] = useState(() => JSON.stringify(values));
+  const [ocrPending,setOcrPending] = useState(false);
+  const dirty = JSON.stringify(values) !== initialSignature || ocrPending;
+  const requestClose = useUnsavedClose(dirty, close);
   const submit = async (event) => {
     event.preventDefault();
     const next = { ...initial, ...(feedback ? {to:feedbackMarker} : {}) };
@@ -125,9 +142,10 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     }, row?.revision ?? 0);
   };
   return (
-    <Modal title={feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : `${tables[kind].label}に追加`} close={close} busy={busy}>
+    <Modal title={feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : `${tables[kind].label}に追加`} close={requestClose} busy={busy}>
       <form onSubmit={submit}>
-        {['items','contacts'].includes(kind)&&<ScreenshotIntake kind={kind} disabled={busy} apply={parsed=>{
+        {dirty&&<p className="muted" role="status">未保存の入力があります。</p>}
+        {['items','contacts'].includes(kind)&&<ScreenshotIntake kind={kind} disabled={busy} onPending={setOcrPending} apply={parsed=>{
           const patch=intakePatch(kind,values,parsed,crypto.randomUUID());
           if(!Object.keys(patch).length)return false;
           setValues(previous=>({...previous,...patch}));

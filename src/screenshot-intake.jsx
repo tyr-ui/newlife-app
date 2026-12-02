@@ -2,9 +2,11 @@ import {useEffect,useRef,useState} from 'react';
 import {recognizeScreenshotImage} from './screenshot-ocr.js';
 import {parseScreenshot} from './screenshot-intake.js';
 
-export function ScreenshotIntake({kind,apply,disabled}){
+export function ScreenshotIntake({kind,apply,disabled,onPending}){
   const [raw,setRaw]=useState('');
   const [busy,setBusy]=useState(false);
+  const [appliedRaw,setAppliedRaw]=useState('');
+  useEffect(()=>{onPending?.(busy||Boolean(raw.trim()&&raw!==appliedRaw))},[raw,busy,appliedRaw,onPending]);
   const [message,setMessage]=useState('');
   const running=useRef(null);
   useEffect(()=>()=>{running.current?.abort();running.current=null},[]);
@@ -28,7 +30,7 @@ export function ScreenshotIntake({kind,apply,disabled}){
     {busy&&<><p role="status">端末内で読み取り中…</p><button type="button" className="button secondary" onClick={()=>{running.current?.abort()}}>読み取りを中止</button></>}
     <label>認識テキスト（手入力・貼り付けも可）<textarea rows="5" maxLength={20000} value={raw} disabled={busy||disabled} onChange={e=>setRaw(e.target.value)}/></label>
     {raw.trim()&&<><p>読み取り候補：</p><ul>{fields.map(([key,label])=><li key={key}>{label}：{parsed[key]??'未確認'}</li>)}</ul>
-      <button type="button" className="button secondary" disabled={disabled||busy} onClick={()=>{setMessage(apply(parsed)?'編集欄に反映しました。内容を確認して保存してください。':'追加できる候補がありません。認識テキストを整えるか、編集欄へ手入力してください。')}}>{kind==='contacts'?'空欄へ取り込む':'購入候補へ取り込む'}</button>
+      <button type="button" className="button secondary" disabled={disabled||busy} onClick={()=>{const applied=apply(parsed);if(applied)setAppliedRaw(raw);setMessage(applied?'編集欄に反映しました。内容を確認して保存してください。':'追加できる候補がありません。認識テキストを整えるか、編集欄へ手入力してください。')}}>{kind==='contacts'?'空欄へ取り込む':'購入候補へ取り込む'}</button>
     </>}
     {message&&<p role="status">{message}</p>}
     <p className="muted">{kind==='contacts'?'既存の連絡先情報は上書きしません。':'価格は購入候補にのみ追加し、仮予算や実額には反映しません。既存品目に候補を追記できます。'}保存ボタンを押すまで共有されません。</p>
