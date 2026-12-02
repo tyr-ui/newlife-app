@@ -54,7 +54,12 @@ test('actual git baseline gate stops inactive, risky, and non-ancestor revisions
     git('update-ref','refs/remotes/origin/hosting-approved-base',base)
     writeFileSync(join(dir,'firestore.rules'),'fixture');git('add','firestore.rules');git('commit','-qm','rules')
     assert.match(gate(),/^eligible=false/)
-    // An explicit exact tree approval permits a reviewed non-CSS change.
+    // An explicit approval must not bypass a production Rules change.
+    git('update-ref','refs/remotes/origin/hosting-approved-release',git('rev-parse','HEAD'))
+    assert.match(gate(),/^eligible=false/)
+    git('rm','firestore.rules');git('commit','-qm','restore rules baseline')
+    writeFileSync(join(dir,'src','fixture.js'),'export const fixture=1');git('add','src/fixture.js');git('commit','-qm','reviewed feature')
+    // An exact tree approval permits a reviewed application change.
     const reviewed=git('rev-parse','HEAD')
     git('update-ref','refs/remotes/origin/hosting-approved-release',reviewed)
     assert.match(gate(),/^eligible=true/)
