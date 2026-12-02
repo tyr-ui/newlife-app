@@ -21,7 +21,7 @@ async function signIn(page, name, existing = false) {
   }
 }
 
-const choose = (page, name) => page.getByRole('navigation', { name: '主な画面' }).getByRole('button', { name, exact: true }).click();
+const choose = async (page, name) => { const nav=page.getByRole('navigation', { name: '主な画面' }); if(['手続き','採寸'].includes(name)){await nav.getByRole('button',{name:'その他',exact:true}).click();await page.getByRole('navigation',{name:'その他の項目'}).getByRole('button',{name,exact:true}).click();}else await nav.getByRole('button',{name,exact:true}).click(); };
 const settings = (page) => page.getByRole('button', { name: '設定・バックアップ', exact: true }).first().click();
 const synced = (page) => expect(page.getByText('同期済み', { exact: true })).toBeVisible();
 
@@ -173,7 +173,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByText('架空の改善要望',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'対応済みにする'}).click();
     await expect(partner.getByText('対応済み・最終編集：共有相手',{exact:true})).toBeVisible();
-    await page.getByRole('button',{name:'定期家事',exact:true}).click();
+    await choose(page,'家事');
     await page.getByRole('button',{name:'＋ 家事を追加',exact:true}).click();
     await dialog.getByLabel('家事名').fill('架空の定期家事');
     await dialog.getByRole('button',{name:'保存',exact:true}).click();
@@ -209,6 +209,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await choose(partner,'買い物');
     await page.getByLabel('追加の照明の購入状況').selectOption('注文済み');
     await expect(partner.getByLabel('追加の照明の購入状況')).toHaveValue('注文済み');
+    await page.locator('article').filter({ hasText: '追加の照明' }).getByText('詳細・操作',{exact:true}).click();
     await page.locator('article').filter({ hasText: '追加の照明' }).getByRole('button', { name: '削除' }).click();
     await dialog.getByRole('button', { name: 'ゴミ箱へ移動' }).click();
     await expect(partner.getByRole('button', { name: '追加の照明', exact: true })).toHaveCount(0);
@@ -222,6 +223,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     expect(saved.data.meta.floorplanDataUrl).toMatch(/^data:image\/png;base64,/);
     expect(saved.data.legacyRoot.future).toBe(true);
 
+    await choose(page,'その他');
     await page.getByRole('button', { name: '間取り', exact: true }).click();
     await expect(page.getByAltText('共有の間取り図')).toBeVisible();
     await choose(page, '手続き');
