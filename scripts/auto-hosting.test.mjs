@@ -54,6 +54,18 @@ test('actual git baseline gate stops inactive, risky, and non-ancestor revisions
     git('update-ref','refs/remotes/origin/hosting-approved-base',base)
     writeFileSync(join(dir,'firestore.rules'),'fixture');git('add','firestore.rules');git('commit','-qm','rules')
     assert.match(gate(),/^eligible=false/)
+    // An explicit exact tree approval permits a reviewed non-CSS change.
+    const reviewed=git('rev-parse','HEAD')
+    git('update-ref','refs/remotes/origin/hosting-approved-release',reviewed)
+    assert.match(gate(),/^eligible=true/)
+    assert.match(gate(),new RegExp('approved_release='+reviewed))
+    writeFileSync(join(dir,css),'body{color:red}');git('add',css);git('commit','-qm','unreviewed')
+    assert.match(gate(),/^eligible=false/)
+    git('update-ref','refs/remotes/origin/hosting-approved-release',git('rev-parse','HEAD'))
+    assert.match(gate(),/^eligible=true/)
+    git('update-ref','refs/remotes/origin/hosting-approved-base',unrelated)
+    assert.match(gate(),/^eligible=false/)
+    git('update-ref','refs/remotes/origin/hosting-approved-base',base)
     git('rm','package-lock.json');git('commit','-qm','remove lock')
     assert.match(gate(),/^eligible=false/)
   }finally{rmSync(dir,{recursive:true,force:true})}
