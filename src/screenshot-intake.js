@@ -4,9 +4,11 @@ export function parseScreenshot(kind,raw) {
   if(!['contacts','items'].includes(kind)||typeof raw!=='string'||raw.length>20000)return {};
   const lines=raw.normalize('NFKC').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
   const find=(labels)=>{
-    const matches=lines.flatMap(line=>{
-      const match=new RegExp('^(?:'+labels+')\\s*[:：]\\s*(.+)$','i').exec(line);
-      return match?[bounded(match[1])]:[];
+    const matches=lines.flatMap((line,index)=>{
+      const match=new RegExp('^(?:'+labels+')(?:\\s*[:：]\\s*|\\s+)(.+)$','i').exec(line);
+      if(match)return [bounded(match[1])];
+      if(new RegExp('^(?:'+labels+')\\s*[:：]?$','i').test(line)&&lines[index+1]&&!/[:：]/.test(lines[index+1]))return [bounded(lines[index+1])];
+      return [];
     });
     const unique=[...new Set(matches.filter(Boolean))];
     return unique.length===1?unique[0]:'';
