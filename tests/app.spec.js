@@ -154,7 +154,12 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(dialog.getByRole('alert')).toContainText('別の編集が先に保存');
     await expect(dialog.getByRole('textbox', { name: 'メモ', exact: true })).toHaveValue('残しておく下書き');
+    page.once('dialog', prompt=>prompt.dismiss());
     await dialog.getByRole('button', { name: '閉じる' }).click();
+    await expect(dialog.getByRole('textbox', { name: 'メモ', exact: true })).toHaveValue('残しておく下書き');
+    page.once('dialog', prompt=>prompt.accept());
+    await dialog.getByRole('button', { name: '閉じる' }).click();
+    await expect(dialog).toHaveCount(0);
 
     await page.getByRole('button', { name: '追加の照明を編集', exact: true }).click();
     await dialog.getByText('スクリーンショットから読み取る',{exact:true}).click();
@@ -279,6 +284,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await bulk.getByRole('button',{name:'選択した 1 件を反映'}).click();
     await expect(bulk.getByText('1件を共有ノートに反映しました。残り2件は候補に保持しました。',{exact:false})).toBeVisible();
     await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
+    await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
+    page.once('dialog',prompt=>prompt.dismiss());
+    await bulk.getByRole('button',{name:'閉じる'}).click();
     await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
     await bulk.getByRole('button',{name:'選択した 2 件を反映'}).click();
