@@ -259,6 +259,23 @@ export function budget(records) {
   }, { initial: 0, pending: 0, actual: 0, missingActual: 0 });
 }
 
+// The home totals and breakdown share the same inclusion and calculation rules.
+export function budgetBreakdown(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (row.kind !== 'items' || row.deleted || !includesPurchase(row.data)) continue;
+    const category = row.data.category?.trim() || '未分類';
+    if (!groups.has(category)) groups.set(category, []);
+    groups.get(category).push(row);
+  }
+  const order = new Intl.Collator('ja', { numeric: true });
+  return [...groups].sort(([a],[b])=>order.compare(a,b)).map(([category,items])=>({
+    category,
+    items: items.slice().sort((a,b)=>order.compare(a.data.name || '',b.data.name || '')),
+    sums: budget(items.map(row=>row.data)),
+  }));
+}
+
 export function effectiveDay(kind, data, meta) {
   const explicit = kind === 'delivery' ? data.date : data.due;
   if (validDay(explicit)) return explicit;

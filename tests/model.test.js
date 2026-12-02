@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { backupFiles, budget, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
+import { backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
 
 test('旧v1の全件・ID・候補・未知の項目を往復できる', () => {
@@ -58,6 +58,26 @@ test('品目合計を数量で再乗算せず、実額と仮予算を二重計�
   ];
   assert.deepEqual(budget(rows), { initial: 30_000, actual: 12_000, pending: 18_000, missingActual: 1 });
   assert.equal(budget(legacyFixture().items).pending, 74 * 9000);
+});
+
+test('分類別の予算内訳はホーム合計と一致し、対象外・削除を除外する', () => {
+  const rows=[
+    {key:'a',kind:'items',data:{name:'冷蔵庫',category:'家具',estimatedPrice:80000,actualPrice:65000,status:'検討中'}},
+    {key:'b',kind:'items',data:{name:'洗濯機',category:'家具',estimatedPrice:50000,status:'注文済み'}},
+    {key:'c',kind:'items',data:{name:'日用品',estimatedPrice:1000,actualPrice:0,actualPriceRecorded:true}},
+    {key:'d',kind:'items',data:{name:'見送り',estimatedPrice:500,status:'見送り'}},
+    {key:'e',kind:'items',data:{name:'所有',estimatedPrice:8000,owned:true}},
+    {key:'f',kind:'items',deleted:true,data:{name:'削除',estimatedPrice:999}},
+    {key:'g',kind:'tasks',data:{estimatedPrice:999}},
+    {key:'h',kind:'items',data:{name:'対象外',purchasePlanned:false,estimatedPrice:999}},
+  ];
+  const groups=budgetBreakdown(rows);
+  assert.equal(groups.length,2);
+  const furniture=groups.find(group=>group.category==='家具');
+  assert.deepEqual(furniture.sums,{initial:130000,actual:65000,pending:50000,missingActual:1});
+  assert.deepEqual(groups.find(group=>group.category==='未分類').sums,{initial:1000,actual:0,pending:0,missingActual:0});
+  assert.deepEqual(groups.flatMap(group=>group.items.map(row=>row.key)).sort(),['a','b','c']);
+  for(const key of ['initial','actual','pending','missingActual'])assert.equal(groups.reduce((sum,group)=>sum+group.sums[key],0),budget(rows.filter(row=>row.kind==='items'&&!row.deleted).map(row=>row.data))[key]);
 });
 
 test('確定入居日の相対期限と固定日を扱う', () => {
