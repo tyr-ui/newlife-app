@@ -16,6 +16,6 @@ export default defineConfig({
   },
   webServer: [
     { command: 'npm run dev -- --port 4173 --strictPort --bypass-lock', env: { VITE_USE_EMULATORS: 'true' }, url: 'http://localhost:4173' },
-    { command: 'npm run build && npm run preview -- --port 4174 --strictPort --bypass-lock', url: 'http://localhost:4174' },
+    { command: 'npm run preview -- --port 4174 --strictPort --bypass-lock', url: 'http://localhost:4174' },
   ],
 });
