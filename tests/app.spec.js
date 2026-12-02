@@ -102,8 +102,17 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByLabel('並び順').selectOption('title');
     await choose(page,'買い物');
     await expect(page.getByLabel('並び順')).toHaveValue('amount');
+    await expect(page.getByRole('searchbox')).toHaveValue('架空');
+    await expect(page.getByLabel('分類',{exact:true})).toHaveValue('家具');
+    await page.getByLabel('状態',{exact:true}).selectOption('buy');
     await choose(page,'手続き');
     await expect(page.getByLabel('並び順')).toHaveValue('title');
+    await choose(page,'買い物');
+    await expect(page.getByLabel('状態',{exact:true})).toHaveValue('buy');
+    await page.getByRole('button',{name:'絞り込みを解除'}).click();
+    await expect(page.getByRole('searchbox')).toHaveValue('');
+    await expect(page.getByLabel('分類',{exact:true})).toHaveValue('');
+    await expect(page.getByLabel('状態',{exact:true})).toHaveValue('');
     await choose(page,'ホーム');
     await page.getByRole('button',{name:'未購入 74 件'}).click();
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('buy');
@@ -134,10 +143,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await dialog.getByRole('button', { name: '閉じる' }).click();
 
     await page.getByRole('button', { name: '追加の照明を編集', exact: true }).click();
-    await dialog.getByRole('button', { name: '購入候補を追加' }).click();
-    await dialog.getByLabel('商品名・型番', { exact: true }).fill('架空型番A');
-    await dialog.getByLabel('メーカー', { exact: true }).fill('架空メーカー');
-    await dialog.getByLabel('商品代（税込・必要数量分）').fill('10000');
+    await dialog.getByText('スクリーンショットから読み取る',{exact:true}).click();
+    await dialog.getByLabel('認識テキスト（手入力・貼り付けも可）').fill('型番: 架空型番A\nメーカー: 架空メーカー\n税込価格: 10000円');
+    await dialog.getByRole('button',{name:'購入候補へ取り込む'}).click();
+    await expect(dialog.getByLabel('商品名・型番',{exact:true})).toHaveValue('架空型番A');
+    await expect(dialog.getByLabel('メーカー',{exact:true})).toHaveValue('架空メーカー');
+    await expect(dialog.getByLabel('商品代（税込・必要数量分）')).toHaveValue('10000');
+    await expect(dialog.getByLabel('実額（品目合計・円）')).toHaveValue('0');
     await dialog.getByLabel('送料', {exact:true}).fill('500');
     await dialog.getByLabel('設置・その他手数料').fill('0');
     await dialog.getByLabel('値引き', {exact:true}).fill('100');
@@ -146,6 +158,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await partner.getByText('購入候補を比較（1件）').click();
     await expect(partner.getByText('架空型番A', {exact:false})).toBeVisible();
     await expect(partner.getByText('支払見込：￥10,400', {exact:false})).toBeVisible();
+    await expect(partner.locator('.offer-summary').getByRole('link',{name:'価格.comで比較'})).toBeVisible();
     await choose(partner,'その他');
     await partner.getByRole('button',{name:'アプリ改善要望',exact:true}).click();
     await partner.getByRole('button',{name:'改善要望を追加'}).click();
