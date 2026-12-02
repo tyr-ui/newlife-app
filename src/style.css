@@ -244,3 +244,8 @@ dialog::backdrop { background: #0b241db0; }
 .essential-check {margin-bottom:.65rem;border:1px solid var(--border);border-radius:10px;background:var(--paper);padding:0 .65rem;}
 .essential-check summary {min-height:44px;cursor:pointer;}
 .record-compact .record-summary {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
+
+/* Keep filter text legible without triggering focus zoom on iPhone. */
+@media (max-width: 420px) {
+  .filters select { font-size: 1rem; }
+}
