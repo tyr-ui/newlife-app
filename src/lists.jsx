@@ -3,7 +3,7 @@ import { itemStatuses, tables } from './schema.js';
 import { OfferComparison } from './offers.jsx';
 import { choreOverview, restockNeededRows } from './chores.js';
 import { EssentialCheck } from './essentials.jsx';
-import { comparisonUrl } from './comparison-links.js';
+import { itemComparisonUrl } from './comparison-links.js';
 
 const amount = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 });
 export const yen = (value) => amount.format(value);
@@ -163,7 +163,7 @@ function Row({ row, meta, edit, change, enabled, onDelete }) {
         {complete(row, table.completion) ? '✓ ' : ''}{table.completion === 'checked' ? '確認済み' : '完了'}
       </button>}
       {kind === 'items' && ownsItem(data) && <span className="tag">所有</span>}
-      {kind==='items'&&comparisonUrl(data)&&<a className="button secondary" href={comparisonUrl(data)} target="_blank" rel="noopener noreferrer">価格.comで比較</a>}
+      {kind==='items'&&itemComparisonUrl(data)&&<a className="button secondary" href={itemComparisonUrl(data)} target="_blank" rel="noopener noreferrer">価格.comで比較</a>}
       {href && <a className="button secondary" href={href} target="_blank" rel="noopener noreferrer">{kind==='items'?'登録済み商品ページ':'リンク'}</a>}
       <button className="button text-danger" disabled={!enabled} onClick={() => onDelete(row)}>削除</button>
     </div>
