@@ -64,7 +64,12 @@ export function parseBulkScreenshot(raw, mode='auto') {
     const line=lines[i],next=lines[i+1]??'';
     const item=itemStart.exec(line),contact=contactStart.exec(line);
     if(item){start('items',item[2],line);continue;}
-    if(contact&&!phoneLine(contact[2])){start('contacts',contact[2],line);continue;}
+    if(contact){
+      const value=contact[2],phoneAt=phoneLine(value)?value.search(phonePattern):-1;
+      const heading=(phoneAt>=0?value.slice(0,phoneAt):value).replace(/(?:TEL|電話番号|電話)\s*[:：]?\s*$/i,'').trim();
+      if(heading){start('contacts',heading,line);continue;}
+      if(contact[1]==='管理会社'){start('contacts',contact[1],line);continue;}
+    }
     if(mode!=='items'&&/^(管理会社|管理窓口|電気|ガス|水道|インターネット|緊急窓口)$/.test(line)&&phoneLine(next)){start('contacts',line,line);continue;}
     const inline=phoneLine(line)?numbers(line)[0]:'';
     if(inline&&!labelLine.test(line)){
@@ -72,7 +77,7 @@ export function parseBulkScreenshot(raw, mode='auto') {
       const prefix=line.slice(0,first).replace(/(?:TEL|電話番号|電話|フリーダイヤル)\s*[:：]?\s*$/i,'').replace(/[\s:：|・]+$/,'').trim();
       if(first>0&&nameLike(prefix)){start('contacts',prefix,line);continue;}
     }
-    if(mode!=='items'&&nameLike(line)&&!phoneLine(line)&&phoneLine(next)&&(!current||current.kind==='contacts')){
+    if(mode!=='items'&&nameLike(line)&&!phoneLine(line)&&phoneLine(next)&&(!current||current.kind==='contacts'||/^(TEL|電話番号|電話|フリーダイヤル)(?:\s|[:：])/i.test(next))){
       start('contacts',line,line);continue;
     }
     if(current){current.lines.push(line);continue;}
