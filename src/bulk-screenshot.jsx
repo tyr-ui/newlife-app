@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {Modal} from './editor.jsx';
+import {Modal,useUnsavedClose} from './editor.jsx';
 import {recognizeScreenshotImage} from './screenshot-ocr.js';
 import {parseBulkScreenshot,previewBulk,bulkSignature,bulkChanges,BULK_LIMIT} from './bulk-screenshot.js';
 const labels={name:'名前',category:'分類',phone:'電話番号',hours:'受付時間',reference:'参照',url:'URL',notes:'メモ（住所・メール・FAXなど）',manufacturer:'メーカー',product:'商品名・型番',store:'購入先',price:'候補価格（円）'};
@@ -8,6 +8,9 @@ const displayKind=kind=>kind==='contacts'?'連絡先':'購入候補';
 
 export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto'}){
   const [raw,setRaw]=useState(''),[mode,setMode]=useState(initialMode),[candidates,setCandidates]=useState([]),[unassigned,setUnassigned]=useState([]),[baseRows,setBaseRows]=useState(rows),[selected,setSelected]=useState([]),[reading,setReading]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
+  const [rawPending,setRawPending]=useState(false);
+  const dirty=reading||rawPending||candidates.length>0;
+  const requestClose=useUnsavedClose(dirty,close);
   const running=useRef(null),latest=useRef(rows),available=useRef(enabled),locked=useRef(false);
   latest.current=rows;available.current=enabled;
   useEffect(()=>()=>{running.current?.abort();running.current=null},[]);
@@ -17,7 +20,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const changed=bulkSignature(plan)!==bulkSignature(currentPlan);
   const reset=()=>{setCandidates([]);setSelected([]);setUnassigned([]);setError('');setNotice('')};
   function analyze(text=raw,kind=mode){
-    reset();
+    reset();setRawPending(Boolean(text.trim()));
     try{const result=parseBulkScreenshot(text,kind);setCandidates(result.candidates);setUnassigned(result.unassigned);setBaseRows(latest.current);
       if(!result.candidates.length)setNotice('自動で分類できる候補がありません。認識テキストを整えるか、候補を手動追加してください。');
     }catch(e){setError(e.message)}
@@ -25,7 +28,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   async function read(file){
     if(!file||!enabled||running.current||locked.current)return;
     const controller=new AbortController();running.current=controller;setReading(true);setError('');setNotice('');
-    try{const text=await recognizeScreenshotImage(file,controller.signal);if(running.current===controller&&!controller.signal.aborted){setRaw(text);analyze(text,mode)}}
+    try{const text=await recognizeScreenshotImage(file,controller.signal);if(running.current===controller&&!controller.signal.aborted){setRaw(text);setRawPending(Boolean(text.trim()));analyze(text,mode)}}
     catch(e){if(running.current===controller)setError(e.message)}
     finally{if(running.current===controller){running.current=null;setReading(false)}}
   }
@@ -43,13 +46,13 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       if(await saveBatch(changes)){
         // Keep all unselected candidates, including manual corrections and blocked rows.
         const remaining=candidates.filter((_,i)=>!selected.includes(i));
-        setCandidates(remaining);setSelected([]);setBaseRows(latest.current);
+        setCandidates(remaining);setSelected([]);setBaseRows(latest.current);setRawPending(remaining.length>0);
         setNotice(changes.length+'件を共有ノートに反映しました。'+(remaining.length?'残り'+remaining.length+'件は候補に保持しました。続けて確認・登録できます。':'未分類の内容は認識テキストから確認できます。'));
       }
     }catch(e){setError(e.message)}finally{locked.current=false;setSaving(false)}
   }
   const disabled=busy||saving||reading;
-  return <Modal title="画像からまとめて登録" close={close} busy={busy||saving}>
+  return <Modal title="画像からまとめて登録" close={requestClose} busy={busy||saving}>
     <p className="muted">1枚のスクリーンショットから複数の連絡先・明示された商品情報を候補にします。画像と認識全文は端末内で処理し、選んだ項目だけ保存します。</p>
     <label>読み取り対象<select disabled={disabled} value={mode} onChange={e=>{setMode(e.target.value);reset()}}>
       <option value="auto">自動判別（連絡先・商品）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option>
@@ -57,7 +60,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     <label>まとめて読み取る画像<input type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled||!enabled} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';void read(f)}}/></label>
     {reading&&<><p role="status">端末内で読み取り中…</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
     <details open={candidates.length===0}><summary>認識テキストを確認・修正</summary>
-      <label>一括認識テキスト（貼り付け可）<textarea rows={6} maxLength={20000} value={raw} disabled={disabled} onChange={e=>{setRaw(e.target.value);reset()}}/></label>
+      <label>一括認識テキスト（貼り付け可）<textarea rows={6} maxLength={20000} value={raw} disabled={disabled} onChange={e=>{setRaw(e.target.value);setRawPending(Boolean(e.target.value.trim()));reset()}}/></label>
       <p className="muted">名前と電話番号、商品名と型番・価格などが別々の行にある場合も確認します。表の列順などが崩れたときはテキストを修正してください。</p>
     </details>
     <button type="button" className="button primary" disabled={disabled||!raw.trim()} onClick={()=>analyze()}>候補を抽出する</button>
