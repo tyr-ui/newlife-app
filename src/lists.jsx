@@ -1,9 +1,9 @@
-import { useState } from 'react';
 import { budget, budgetBreakdown, effectiveDay, hasActual, includesPurchase, ownsItem, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview } from './model.js';
 import { itemStatuses, tables } from './schema.js';
 import { OfferComparison } from './offers.jsx';
 import { choreOverview, restockNeededRows } from './chores.js';
 import { EssentialCheck } from './essentials.jsx';
+import { comparisonUrl } from './comparison-links.js';
 
 const amount = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 });
 export const yen = (value) => amount.format(value);
@@ -163,16 +163,19 @@ function Row({ row, meta, edit, change, enabled, onDelete }) {
         {complete(row, table.completion) ? '✓ ' : ''}{table.completion === 'checked' ? '確認済み' : '完了'}
       </button>}
       {kind === 'items' && ownsItem(data) && <span className="tag">所有</span>}
-      {href && <a className="button secondary" href={href} target="_blank" rel="noopener noreferrer">リンク</a>}
+      {kind==='items'&&comparisonUrl(data)&&<a className="button secondary" href={comparisonUrl(data)} target="_blank" rel="noopener noreferrer">価格.comで比較</a>}
+      {href && <a className="button secondary" href={href} target="_blank" rel="noopener noreferrer">{kind==='items'?'登録済み商品ページ':'リンク'}</a>}
       <button className="button text-danger" disabled={!enabled} onClick={() => onDelete(row)}>削除</button>
     </div>
   </article>;
 }
 
-export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, initialStatus='', sort, setSort }) {
-  const [search, setSearch] = useState('');
-  const [group, setGroup] = useState('');
-  const [status, setStatus] = useState(initialStatus);
+export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView }) {
+  const {search='',group='',status='',sort=kind==='tasks'||kind==='delivery'?'due':'updated'}=view;
+  const setSearch=search=>patchView({search});
+  const setGroup=group=>patchView({group});
+  const setStatus=status=>patchView({status});
+  const setSort=sort=>patchView({sort});
   const table = tables[kind];
   const groups = [...new Set(rows.map(({ data }) => data[table.group]).filter(Boolean))].sort(ja.compare);
   const statuses = [...new Set(rows.map(({ data }) => data.status).filter(Boolean))].sort(ja.compare);
@@ -197,12 +200,14 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, i
       <input type="search" aria-label="項目を検索" placeholder="項目を検索" value={search} onChange={(event) => setSearch(event.target.value)} />
       <select aria-label="分類" value={group} onChange={(event) => setGroup(event.target.value)}>
         <option value="">すべての分類</option>
+        {group&&!groups.includes(group)&&<option value={group}>{group}（該当なし）</option>}
         {groups.map((value) => <option key={value}>{value}</option>)}
       </select>
       <select aria-label="状態" value={status} onChange={(event) => setStatus(event.target.value)}>
         <option value="">すべての状態</option>
         {table.completion && <option value="open">未完了・未確認</option>}
         {kind === 'items' && <><option value="owned">所有品</option><option value="buy">未購入</option><option value="receive">受取待ち</option><option value="amount">実額未入力</option></>}
+        {status.startsWith('status:')&&!statuses.includes(status.slice(7))&&<option value={status}>{status.slice(7)}（該当なし）</option>}
         {statuses.map((value) => <option key={value} value={`status:${value}`}>{value}</option>)}
       </select>
       <select aria-label="並び順" value={sort} onChange={(event) => setSort(event.target.value)}>
@@ -213,6 +218,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, i
         {kind === 'items' && <option value="amount">金額が大きい順</option>}
       </select>
     </div>
+    {(search||group||status)&&<button className="button secondary" onClick={()=>patchView({search:'',group:'',status:''})}>絞り込みを解除</button>}
     {filtered.length > 0 ? <div className="record-list">{filtered.map((row) =>
       <Row key={row.key} row={row} meta={meta} edit={edit} change={change} enabled={enabled} onDelete={onDelete} />,
     )}</div> : <p className="empty">{rows.length ? '条件に一致する項目がありません。' : '項目はまだありません。'}</p>}
