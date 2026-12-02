@@ -26,14 +26,15 @@ function splitLines(raw) {
   const lines=raw.normalize('NFKC').split(/\r?\n/).flatMap(line=>line.trim().split(inlineLabel)).map(s=>s.trim()).filter(Boolean);
   const joined=[];
   for(let i=0;i<lines.length;i++){
-    if(labelOnly.test(lines[i])&&lines[i+1]&&!labelLine.test(lines[i+1]))joined.push(lines[i].replace(/[:：]$/,'')+': '+lines[++i]);
+    if(labelOnly.test(lines[i])&&lines[i+1]&&!labelLine.test(lines[i+1])&&(!/^(連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名)\s*[:：]?$/i.test(lines[i])||!phoneLine(lines[i+1])))joined.push(lines[i].replace(/[:：]$/,'')+': '+lines[++i]);
     else joined.push(lines[i]);
   }
   return joined;
 }
 function contactData(name, lines) {
   const phone=unique(lines.filter(phoneLine).flatMap(numbers)).join(' / ');
-  const hours=valuesOf(lines,'受付時間|営業時間|対応時間').join(' / ');
+  const explicitHours=valuesOf(lines,'受付時間|営業時間|対応時間');
+  const hours=unique([...explicitHours,...(explicitHours.length?[]:lines.filter(line=>/^(?:平日|土日祝?|毎日)?\s*\d{1,2}:\d{2}\s*[-~〜～–ー]\s*\d{1,2}:\d{2}(?:\s*\(.*\))?$/.test(line)))]).join(' / ');
   const category=valuesOf(lines,'分類').join(' / ');
   const reference=valuesOf(lines,'参照').join(' / ');
   const urls=unique(lines.flatMap(line=>line.match(/https?:\/\/[^\s、。<>「」]+/gi)||[]).map(s=>s.replace(/[)\]、。]+$/,'')).map(safeUrl));
@@ -63,7 +64,8 @@ export function parseBulkScreenshot(raw, mode='auto') {
     const line=lines[i],next=lines[i+1]??'';
     const item=itemStart.exec(line),contact=contactStart.exec(line);
     if(item){start('items',item[2],line);continue;}
-    if(contact){start('contacts',contact[2],line);continue;}
+    if(contact&&!phoneLine(contact[2])){start('contacts',contact[2],line);continue;}
+    if(mode!=='items'&&/^(管理会社|管理窓口|電気|ガス|水道|インターネット|緊急窓口)$/.test(line)&&phoneLine(next)){start('contacts',line,line);continue;}
     const inline=phoneLine(line)?numbers(line)[0]:'';
     if(inline&&!labelLine.test(line)){
       const first=line.search(phonePattern);
