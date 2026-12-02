@@ -267,16 +267,19 @@ test('1枚の認識文字から複数連絡先と商品を分離し、電話・�
   assert.equal(parseBulkScreenshot('会社名: 架空A 03-1234-5678').candidates[0].data.name,'架空A');
   assert.throws(()=>parseBulkScreenshot(Array.from({length:21},(_,i)=>'会社名: 架空'+i+'\nTEL: 03-1234-5678').join('\n')));
 });
-test('一括OCRは既存連絡先の空欄のみ補完し、競合・重複・ゴミ箱を保護する',async()=>{
+test('一括OCRは既存連絡先の差分更新と項目別保持に対応し、競合・重複・ゴミ箱を保護する',async()=>{
   const existing=bulkRow('contacts','original',{name:'架空管理会社',phone:'03-1111-2222',hours:'',notes:'既存メモ',checked:true,futureField:'保持'});
   const contacts=[bulkContact('架空管理会社','03-1111-2222',{hours:'9:00-17:00',notes:'新メモ'}),bulkContact('架空ガス','0120-123-456')];
   const plan=previewBulk(contacts,[existing]);
-  assert.equal(plan[0].action,'fill');assert.deepEqual(plan[0].patch,{hours:'9:00-17:00'});assert.deepEqual(plan[0].kept,['notes']);assert.equal(plan[1].action,'create');
-  const changes=await bulkChanges(plan,[0,1]);assert.equal(changes[0].revision,4);assert.equal(changes[0].record.data.notes,'既存メモ');assert.equal(changes[0].record.data.checked,true);assert.equal(changes[0].record.data.futureField,'保持');
+  assert.equal(plan[0].action,'update');assert.deepEqual(plan[0].patch,{hours:'9:00-17:00',notes:'既存メモ\n新メモ'});assert.deepEqual(plan[0].kept,[]);assert.equal(plan[1].action,'create');
+  const changes=await bulkChanges(plan,[0,1]);assert.equal(changes[0].revision,4);assert.equal(changes[0].record.data.notes,'既存メモ\n新メモ');assert.equal(changes[0].record.data.checked,true);assert.equal(changes[0].record.data.futureField,'保持');
   assert.equal(changes[1].revision,0);assert.equal(changes[1].record.data.checked,false);assert.match(changes[1].record.data.id,/^ocr-[a-f0-9]{64}$/);
   assert.equal((await bulkChanges(plan,[1]))[0].record.data.id,changes[1].record.data.id);
   assert.ok(!JSON.stringify(changes).includes('架空のOCR全文'));
-  assert.ok(previewBulk([bulkContact('架空管理会社','03-9999-8888')],[existing])[0].blocked);
+  const update=previewBulk([bulkContact('架空管理会社','03-9999-8888')],[existing]);assert.equal(update[0].action,'update');assert.deepEqual(update[0].differences,[{key:'phone',before:'03-1111-2222',after:'03-9999-8888',apply:true}]);assert.equal((await bulkChanges(update,[0]))[0].record.data.phone,'03-9999-8888');
+  const keep=previewBulk([{...contacts[0],keepFields:['notes']}],[existing]);assert.deepEqual(keep[0].patch,{hours:'9:00-17:00'});assert.equal((await bulkChanges(keep,[0]))[0].record.data.notes,'既存メモ');
+  assert.ok(previewBulk([{...bulkContact('架空管理会社','03-9999-8888'),keepFields:['phone']}],[existing])[0].blocked);
+  assert.ok(previewBulk([bulkContact('架空管理会社','03-9999-8888')],[existing,bulkRow('contacts','other',{name:'別窓口',phone:'03-9999-8888'})])[0].blocked);
   assert.ok(previewBulk([bulkContact('別名','03-1111-2222')],[existing])[0].blocked);
   assert.ok(previewBulk(contacts,[{...existing,deleted:true}])[0].blocked);
   assert.ok(previewBulk([contacts[1],contacts[1]],[]).every(p=>p.blocked));
