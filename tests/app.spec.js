@@ -370,6 +370,17 @@ test('本番ビルドのService Workerは公開アプリシェルだけをキャ
 
 test('端末内OCRが架空のPNGを同一オリジンの資材から認識する',async({page})=>{
   test.setTimeout(180_000);
+  // Build and OCR asset preparation finish before either web server starts.
+  // Both the dev server and the actual built site must serve the pinned worker assets.
+  for(const port of [4173,4174]){
+    for(const asset of ['tesseract.min.js','worker.min.js','core/tesseract-core-lstm.wasm.js','core/tesseract-core-simd-lstm.wasm.js','lang/jpn.traineddata.gz']){
+      const response=await page.request.get(`http://localhost:${port}/ocr/${asset}`);
+      expect(response.ok(),`OCR asset ${port}/${asset}`).toBeTruthy();
+      expect(response.headers()['content-type']??'').not.toContain('text/html');
+      expect((await response.body()).length).toBeGreaterThan(1024);
+      await response.dispose();
+    }
+  }
   await page.goto('/');
   const text=await page.evaluate(async()=>{
     const {recognizeScreenshotImage}=await import('/src/screenshot-ocr.js');
