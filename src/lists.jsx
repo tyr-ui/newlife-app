@@ -73,7 +73,7 @@ export function Home({ visible, meta, open, settings }) {
       <section className="section">
         <div className="section-title"><h2>買い物予算</h2><button className="button secondary" onClick={() => open('items')}>買い物を見る</button></div>
         <div className="budget">
-          <div className="budget-total"><span>支出見込み</span><strong>{yen(sums.actual + sums.pending)}</strong><small>当初の仮予算 {yen(sums.initial)}</small></div>
+          <div className="budget-total"><span>支出見込み</span><strong>{yen(sums.actual + sums.pending)}</strong><small>現在の仮予算 {yen(sums.initial)}</small></div>
           <div><span>実額</span><strong>{yen(sums.actual)}</strong></div>
           <div><span>残りの仮予算</span><strong>{yen(sums.pending)}</strong></div>
         </div>
@@ -119,7 +119,7 @@ export function Home({ visible, meta, open, settings }) {
   );
 }
 
-function Row({ row, meta, edit, change, enabled, onDelete }) {
+function Row({ row, meta, edit, change, enabled, onDelete, detailed }) {
   const { kind, data } = row;
   const table = tables[kind];
   const label = data[table.title] || '無題';
@@ -134,7 +134,7 @@ function Row({ row, meta, edit, change, enabled, onDelete }) {
     questions: [data.current, data.answer], contacts: [data.phone, data.hours],
     network: [data.provider, data.answer], guides: [data.detail, data.amount > 0 ? yen(data.amount) : ''],
   }[kind].filter(Boolean);
-  return <article className="record">
+  return <article className={`record ${detailed?'record-detailed':'record-compact'}`}>
     <div className="record-main">
       <div>{data[table.group] && <p className="record-category">{data[table.group]}</p>}
         <h3><button className="text-button" onClick={() => edit(row)}>{label}</button></h3>
@@ -146,7 +146,7 @@ function Row({ row, meta, edit, change, enabled, onDelete }) {
       </div>}
     </div>
     {kind === 'items' && purchaseIssues(data).length>0 && <p className="muted">確認：{purchaseIssues(data).map(key=>({buy:'未購入',receive:'受取待ち',amount:'実額未入力'})[key]).join(' ・ ')}</p>}
-    {kind === 'items' && data.notes && <p className="record-note">{data.notes}</p>}
+    {kind === 'items' && data.notes && detailed && <p className="record-note">{data.notes}</p>}
     {kind === 'items' && <OfferComparison offers={data.offers}/>}
     <div className="record-actions">
       <button className="button secondary" aria-label={label + 'を編集'} onClick={()=>edit(row)}>編集</button>
@@ -160,18 +160,18 @@ function Row({ row, meta, edit, change, enabled, onDelete }) {
         aria-label={`${label}の${table.completion === 'checked' ? '確認' : '完了'}を切り替え`}
         aria-pressed={Boolean(complete(row, table.completion))} disabled={!enabled}
         onClick={() => change(row, { [table.completion]: !complete(row, table.completion) })}>
-        {complete(row, table.completion) ? '✓ ' : ''}{table.completion === 'checked' ? '確認済み' : '完了'}
+        {complete(row, table.completion) ? '✓ ' : ''}{table.completion === 'checked' ? (complete(row,table.completion)?'確認済み':'未確認') : (complete(row,table.completion)?'完了済み':'未完了')}
       </button>}
       {kind === 'items' && ownsItem(data) && <span className="tag">所有</span>}
       {kind==='items'&&itemComparisonUrl(data)&&<a className="button secondary" href={itemComparisonUrl(data)} target="_blank" rel="noopener noreferrer">価格.comで比較</a>}
       {href && <a className="button secondary" href={href} target="_blank" rel="noopener noreferrer">{kind==='items'?'登録済み商品ページ':'リンク'}</a>}
-      <button className="button text-danger" disabled={!enabled} onClick={() => onDelete(row)}>削除</button>
+      <details className="record-more"><summary>詳細・操作</summary>{kind==='items'&&!detailed&&data.notes&&<p className="record-note">{data.notes}</p>}<button className="button text-danger" disabled={!enabled} onClick={() => onDelete(row)}>削除</button></details>
     </div>
   </article>;
 }
 
 export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView }) {
-  const {search='',group='',status='',sort=kind==='tasks'||kind==='delivery'?'due':'updated'}=view;
+  const {detailed=false,search='',group='',status='',sort=kind==='tasks'||kind==='delivery'?'due':'updated'}=view;
   const setSearch=search=>patchView({search});
   const setGroup=group=>patchView({group});
   const setStatus=status=>patchView({status});
@@ -194,34 +194,34 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     return ja.compare(a.data[table.title] ?? '', b.data[table.title] ?? '');
   });
   return <section>
-    <div className="section-title list-title"><h2>{table.label}</h2><span className="muted">{filtered.length} 件</span></div>
+    <div className="section-title list-title"><h2>{table.label}</h2><span className="muted">{filtered.length} / {rows.length} 件</span><button className="button primary" onClick={()=>add()} disabled={!enabled}>＋ {table.label}に追加</button></div>
     {kind==='items'&&<EssentialCheck rows={rows} enabled={enabled} add={add} edit={edit}/>}
     <div className="filters">
       <input type="search" aria-label="項目を検索" placeholder="項目を検索" value={search} onChange={(event) => setSearch(event.target.value)} />
       <select aria-label="分類" value={group} onChange={(event) => setGroup(event.target.value)}>
-        <option value="">すべての分類</option>
+        <option value="">全分類</option>
         {group&&!groups.includes(group)&&<option value={group}>{group}（該当なし）</option>}
         {groups.map((value) => <option key={value}>{value}</option>)}
       </select>
       <select aria-label="状態" value={status} onChange={(event) => setStatus(event.target.value)}>
-        <option value="">すべての状態</option>
+        <option value="">全状態</option>
         {table.completion && <option value="open">未完了・未確認</option>}
         {kind === 'items' && <><option value="owned">所有品</option><option value="buy">未購入</option><option value="receive">受取待ち</option><option value="amount">実額未入力</option></>}
         {status.startsWith('status:')&&!statuses.includes(status.slice(7))&&<option value={status}>{status.slice(7)}（該当なし）</option>}
         {statuses.map((value) => <option key={value} value={`status:${value}`}>{value}</option>)}
       </select>
       <select aria-label="並び順" value={sort} onChange={(event) => setSort(event.target.value)}>
-        <option value="updated">更新が新しい順</option>
+        <option value="updated">更新順</option>
         <option value="title">名前順</option>
         <option value="group">分類順</option>
-        {(kind === 'tasks' || kind === 'delivery') && <option value="due">期限が近い順</option>}
-        {kind === 'items' && <option value="amount">金額が大きい順</option>}
+        {(kind === 'tasks' || kind === 'delivery') && <option value="due">期限順</option>}
+        {kind === 'items' && <option value="amount">金額順</option>}
       </select>
     </div>
+    <button className="button secondary display-toggle" aria-pressed={detailed} onClick={()=>patchView({detailed:!detailed})}>{detailed?'コンパクト表示にする':'詳細表示にする'}</button>
     {(search||group||status)&&<button className="button secondary" onClick={()=>patchView({search:'',group:'',status:''})}>絞り込みを解除</button>}
     {filtered.length > 0 ? <div className="record-list">{filtered.map((row) =>
-      <Row key={row.key} row={row} meta={meta} edit={edit} change={change} enabled={enabled} onDelete={onDelete} />,
+      <Row key={row.key} detailed={detailed} row={row} meta={meta} edit={edit} change={change} enabled={enabled} onDelete={onDelete} />,
     )}</div> : <p className="empty">{rows.length ? '条件に一致する項目がありません。' : '項目はまだありません。'}</p>}
-    <button className="button primary fab" onClick={()=>add()} disabled={!enabled}>＋ {table.label}に追加</button>
   </section>;
 }
