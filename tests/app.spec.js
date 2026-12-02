@@ -272,9 +272,17 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await bulk.getByRole('button',{name:'候補を抽出する'}).click();
     await expect(bulk.getByRole('heading',{name:'3件の候補（登録可能 3件）'})).toBeVisible();
     await expect(bulk.getByRole('button',{name:'選択した 0 件を反映'})).toBeDisabled();
+    // Register one contact first: the corrected and unselected candidates must survive.
+    await bulk.locator('.bulk-candidate').filter({hasText:'架空一括ガス窓口'}).getByText('候補を修正・元の文字を確認').click();
+    await bulk.locator('.bulk-candidate').filter({hasText:'架空一括ガス窓口'}).getByLabel('受付時間',{exact:true}).fill('9:00-19:00');
+    await bulk.getByRole('checkbox',{name:'連絡先：架空一括管理会社',exact:true}).check();
+    await bulk.getByRole('button',{name:'選択した 1 件を反映'}).click();
+    await expect(bulk.getByText('1件を共有ノートに反映しました。残り2件は候補に保持しました。',{exact:false})).toBeVisible();
+    await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
+    await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
-    await bulk.getByRole('button',{name:'選択した 3 件を反映'}).click();
-    await expect(bulk.getByText('3件を共有ノートに反映しました。',{exact:false})).toBeVisible();
+    await bulk.getByRole('button',{name:'選択した 2 件を反映'}).click();
+    await expect(bulk.getByText('2件を共有ノートに反映しました。',{exact:false})).toBeVisible();
     await bulk.getByRole('button',{name:'閉じる'}).click();
     await choose(partner,'その他');
     await partner.getByRole('button',{name:'連絡先',exact:true}).click();
