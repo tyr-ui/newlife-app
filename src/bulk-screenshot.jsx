@@ -30,6 +30,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     finally{if(running.current===controller){running.current=null;setReading(false)}}
   }
   function edit(index,key,value){setCandidates(old=>old.map((c,i)=>i===index?{...c,data:{...c.data,[key]:value}}:c));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
+  function toggleDifference(index,key,apply){setCandidates(old=>old.map((c,i)=>i!==index?c:{...c,keepFields:apply?(c.keepFields??[]).filter(k=>k!==key):[...new Set([...(c.keepFields??[]),key])]}));setSelected([]);setError('');setNotice('')}
   function add(kind){if(candidates.length>=BULK_LIMIT)return;setCandidates(old=>[...old,{kind,data:{},evidence:''}]);setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
   function refresh(){setBaseRows(latest.current);setSelected([]);setError('');setNotice('最新データと照合しました。候補を選び直してください。')}
   async function apply(){
@@ -62,12 +63,13 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     </div>
     {plan.length>0&&<>
       <h3>{plan.length}件の候補（登録可能 {eligible.length}件）</h3>
-      <p className="muted">既存の入力済み情報は保持します。購入価格は候補としてのみ追加し、新規商品は購入対象外で登録します。</p>
+      <p className="muted">既存の連絡先も変更前後を確認して更新できます。読み取れなかった空欄は既存値を保持し、メモは追記します。購入価格は候補としてのみ追加します。</p>
       {changed&&<p role="alert" className="alert">同期中に関連情報が更新されました。最新データと照合してください。</p>}
       <div className="row bulk-controls"><button type="button" className="button secondary" disabled={disabled||changed||!eligible.length} onClick={()=>setSelected(eligible.map(p=>p.index))}>登録可能な候補をすべて選択</button><button type="button" className="button secondary" disabled={disabled} onClick={()=>setSelected([])}>選択解除</button><button type="button" className="button secondary" disabled={disabled} onClick={refresh}>最新データと照合</button></div>
       {plan.map(p=><article className="record bulk-candidate" key={p.index}>
         <label className="check-field"><input type="checkbox" checked={selected.includes(p.index)&&!p.blocked} disabled={disabled||changed||Boolean(p.blocked)} onChange={e=>setSelected(old=>e.target.checked?[...old,p.index]:old.filter(i=>i!==p.index))}/><strong>{displayKind(p.kind)}：{p.candidate.data.name||'名前未入力'}</strong></label>
-        <p className="muted">{p.blocked||({create:'新規登録',fill:'既存の空欄へ補完',offer:'既存商品の購入候補へ追加'}[p.action])}</p>
+        <p className="muted">{p.blocked||({create:'新規登録',fill:'既存の空欄へ補完',update:'既存情報を更新',offer:'既存商品の購入候補へ追加'}[p.action])}</p>
+        {p.differences?.length>0&&<div className="bulk-differences"><strong>既存情報との差分</strong>{p.differences.map(d=><div className="bulk-difference" key={d.key}><label className="check-field"><input type="checkbox" checked={d.apply} disabled={disabled||changed} onChange={e=>toggleDifference(p.index,d.key,e.target.checked)}/>{labels[d.key]}を{d.key==='notes'?'追記':'更新'}</label><p className="muted">現在：{d.before}</p><p>反映後：{d.after}</p></div>)}</div>}
         {p.kept?.length>0&&<p className="muted">保持する入力済み項目：{p.kept.map(k=>labels[k]).join('・')}</p>}
         <div className="bulk-values">{keys[p.kind].filter(k=>k!=='name'&&p.candidate.data[k]!=null&&p.candidate.data[k]!=='').map(k=><p key={k}>{labels[k]}：{p.candidate.data[k]}</p>)}</div>
         <details><summary>候補を修正・元の文字を確認</summary><fieldset className="editor-fields" disabled={disabled}>
