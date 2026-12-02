@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { parseScreenshot,intakePatch } from '../src/screenshot-intake.js';
+import { comparisonUrl } from '../src/comparison-links.js';
+import { checkScreenshotImage } from '../src/screenshot-ocr.js';
 import { backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
 
@@ -182,4 +185,29 @@ test('消耗品の買い足しは明示状態のみ、残量確認完了と独�
  assert.deepEqual(restockNeededRows(rows).map(r=>r.key),['a']);
  assert.deepEqual(templateMatches(rows,consumableTemplates[0]).map(r=>r.key),['a','b','d']);
  assert.deepEqual(parseImport(backupFiles([{kind:'chores',data:marked}])[0]),[{kind:'chores',data:marked}]);
+});
+
+test('画像認識候補は既存情報や実額を上書きせず曖昧な価格を採用しない',()=>{
+  const contact=parseScreenshot('contacts','会社名: 架空管理会社\nTEL: 03-1234-5678\n営業時間: 9:00-17:00');
+  assert.deepEqual(contact,{name:'架空管理会社',phone:'03-1234-5678',hours:'9:00-17:00'});
+  assert.deepEqual(intakePatch('contacts',{name:'既存'},contact,'id'),{phone:'03-1234-5678',hours:'9:00-17:00'});
+  const item=parseScreenshot('items','商品名: 洗濯機\nメーカー: 架空\n型番: ABC-123\n税込価格: 49,800円\n送料: 500円');
+  assert.equal(item.price,49800);
+  const previous={name:'既存洗濯機',actualPrice:10,estimatedPrice:20,offers:[]};
+  const patch=intakePatch('items',previous,item,'id');
+  assert.deepEqual(Object.keys(patch),['offers']);
+  assert.equal(patch.offers[0].price,49800);
+  assert.deepEqual(intakePatch('items',{...previous,...patch},item,'new-id'),{});
+  assert.equal(parseScreenshot('items','価格: 500円\n価格: 800円').price,null);
+  assert.throws(()=>checkScreenshotImage({type:'image/svg+xml',size:100}));
+  assert.throws(()=>checkScreenshotImage({type:'image/png',size:13*1024*1024}));
+  assert.doesNotThrow(()=>checkScreenshotImage({type:'image/png',size:100}));
+});
+test('価格.comの検索リンクは商品名と型番をエンコードしホストを固定する',()=>{
+  const url=new URL(comparisonUrl({name:'冷蔵庫',manufacturer:'架空',product:'AB/123?x=#'}));
+  assert.equal(url.origin,'https://search.kakaku.com');
+  assert.equal(decodeURIComponent(url.pathname),'/架空 AB/123?x=#/');
+  assert.equal(url.search,'');
+  assert.equal(url.hash,'');
+  assert.equal(comparisonUrl({name:''}),'');
 });
