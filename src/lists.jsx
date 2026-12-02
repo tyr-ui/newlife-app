@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { budget, effectiveDay, hasActual, includesPurchase, ownsItem, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview } from './model.js';
+import { budget, budgetBreakdown, effectiveDay, hasActual, includesPurchase, ownsItem, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview } from './model.js';
 import { itemStatuses, tables } from './schema.js';
 import { OfferComparison } from './offers.jsx';
 import { choreOverview, restockNeededRows } from './chores.js';
@@ -20,6 +20,26 @@ function deadline(kind, data, meta) {
   if (day) return day.replaceAll('-', '/');
   const explicit = kind === 'delivery' ? data.date : data.due;
   return explicit || offsetLabel(data.dueOffsetDays);
+}
+
+function BudgetDetails({ visible, open }) {
+  const groups = budgetBreakdown(visible);
+  return <details className="section">
+    <summary>予算の内訳（分類・品目別）</summary>
+    <p className="muted">仮予算は現在登録されている品目合計です。実額を入力・保存すると、残りの仮予算から実額へ切り替わります。購入状況や完了チェックだけでは切り替わりません。今回の購入対象外・見送り・ゴミ箱は除外します。</p>
+    {groups.length===0 ? <p className="empty">購入対象の品目がありません。</p> : groups.map(({category,items,sums})=>
+      <details key={category} className="record">
+        <summary>{category} ・ {items.length} 件 ・ 見込み {yen(sums.actual+sums.pending)}</summary>
+        <p>仮予算 {yen(sums.initial)} ／ 実額 {yen(sums.actual)} ／ 残り {yen(sums.pending)}</p>
+        <ul className="upcoming">{items.map(row=><li key={row.key}>
+          <button onClick={()=>open('items',row)} aria-label={(row.data.name||'無題')+'の予算を編集'}>
+            <span>{row.data.name||'無題'}<br/>仮予算 {yen(Number(row.data.estimatedPrice)||0)}</span>
+            <span>{hasActual(row.data)?'実額 '+yen(row.data.actualPrice):'実額未入力'}</span>
+          </button>
+        </li>)}</ul>
+      </details>
+    )}
+  </details>;
 }
 
 export function Home({ visible, meta, open, settings }) {
@@ -58,6 +78,7 @@ export function Home({ visible, meta, open, settings }) {
           <div><span>残りの仮予算</span><strong>{yen(sums.pending)}</strong></div>
         </div>
         {sums.missingActual > 0 && <p className="muted">注文・購入済みで実額未入力の品目が {sums.missingActual} 件あります。</p>}
+        <BudgetDetails visible={visible} open={open}/>
       </section>
       <section className="section">
         <h2>買い物の確認</h2>
@@ -148,11 +169,10 @@ function Row({ row, meta, edit, change, enabled, onDelete }) {
   </article>;
 }
 
-export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, initialStatus='' }) {
+export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, initialStatus='', sort, setSort }) {
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('');
   const [status, setStatus] = useState(initialStatus);
-  const [sort, setSort] = useState(kind === 'tasks' || kind === 'delivery' ? 'due' : 'updated');
   const table = tables[kind];
   const groups = [...new Set(rows.map(({ data }) => data[table.group]).filter(Boolean))].sort(ja.compare);
   const statuses = [...new Set(rows.map(({ data }) => data.status).filter(Boolean))].sort(ja.compare);
