@@ -293,18 +293,21 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
     await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('会社名: 架空一括管理会社\nTEL: 03-1111-2222\n受付時間: 10:00-16:00\n備考: 上書きしない\n会社名: 架空一括ガス窓口\nTEL: 03-9999-8888');
     await bulk.getByRole('button',{name:'候補を抽出する'}).click();
-    await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 1件）'})).toBeVisible();
+    await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
+    await expect(bulk.getByText('現在：0120-123-456',{exact:true})).toBeVisible();
+    await expect(bulk.getByText('反映後：03-9999-8888',{exact:true})).toBeVisible();
+    await bulk.getByLabel('メモ（住所・メール・FAXなど）を追記',{exact:true}).uncheck();
     await expect(bulk.getByText('保持する入力済み項目：メモ（住所・メール・FAXなど）',{exact:true})).toBeVisible();
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
-    await bulk.getByRole('button',{name:'選択した 1 件を反映'}).click();
-    await expect(bulk.getByText('1件を共有ノートに反映しました。',{exact:false})).toBeVisible();
+    await bulk.getByRole('button',{name:'選択した 2 件を反映'}).click();
+    await expect(bulk.getByText('2件を共有ノートに反映しました。',{exact:false})).toBeVisible();
     await bulk.getByRole('button',{name:'閉じる'}).click();
     await page.getByRole('button',{name:'架空一括管理会社',exact:true}).click();
     await expect(dialog.getByLabel('受付時間')).toHaveValue('10:00-16:00');
-    await expect(dialog.getByLabel('メモ')).toHaveValue('備考：既存メモとして保持');
+    await expect(dialog.getByLabel('メモ')).toHaveValue('備考:既存メモとして保持');
     await dialog.getByRole('button',{name:'閉じる'}).click();
     await page.getByRole('button',{name:'架空一括ガス窓口',exact:true}).click();
-    await expect(dialog.getByLabel('電話番号')).toHaveValue('0120-123-456');
+    await expect(dialog.getByLabel('電話番号')).toHaveValue('03-9999-8888');
     await dialog.getByRole('button',{name:'閉じる'}).click();
 
     await choose(page,'その他');
