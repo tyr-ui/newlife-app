@@ -232,3 +232,19 @@ test('一覧の商品比較は自由記述の候補条件、メーカー、メ�
   assert.equal(decodeURIComponent(new URL(comparisonUrl({manufacturer:'架空メーカー',product:'AB-123',notes:'架空メモ'})).pathname),'/架空メーカー AB-123/');
   assert.equal(comparisonUrl({manufacturer:'架空メーカー',product:'  '}),'');
 });
+
+import {parsePurchaseReview,purchaseReviewPreview,selectedPurchaseChanges} from '../src/purchase-review.js';
+test('購入見直しは同一の未確定品目のみ選択可能、購入/編集/削除/候補済みを保護',()=>{
+ const base={id:'demo',name:'架空の家電',category:'家電',status:'未検討',owned:false,actualPrice:0,completed:false,product:'旧条件',store:'旧店舗',estimatedPrice:100};
+ const next={product:'新条件',store:'',estimatedPrice:200,offers:[{id:'new',product:'架空型番',price:180}]};
+ const plan=parsePurchaseReview(JSON.stringify({format:'newlife-purchase-review-v1',items:[{expected:base,next,reason:'架空の提案'}],additions:[{id:'addition',name:'架空追加品',category:'家電',aliases:['架空別名'],reason:'架空',next}]}));
+ const row={kind:'items',data:base,revision:7,key:'items~demo'};
+ let p=purchaseReviewPreview([row],plan);assert.equal(p[0].change.revision,7);assert.equal(p[0].change.record.data.actualPrice,0);assert.equal(p[0].change.record.data.estimatedPrice,200);assert.equal(p[1].change.record.data.purchasePlanned,false);
+ assert.deepEqual(selectedPurchaseChanges(p,['demo']),[p[0].change]);assert.throws(()=>selectedPurchaseChanges(p,['missing']));
+ for(const patch of [{status:'注文済み'},{actualPrice:123},{actualPriceRecorded:true},{owned:true},{completed:true},{notes:'本人変更'},{offers:[{id:'old',product:'確定候補'}]},{manufacturer:'確定'}]){
+   p=purchaseReviewPreview([{...row,data:{...base,...patch}}],plan);assert.ok(p[0].blocked);assert.throws(()=>selectedPurchaseChanges(p,['demo']));
+ }
+ assert.ok(purchaseReviewPreview([{...row,deleted:true}],plan)[0].blocked);
+ assert.ok(purchaseReviewPreview([{...row,data:{...base,name:'架空別名を含む'}}],plan)[1].blocked);
+ assert.throws(()=>parsePurchaseReview(JSON.stringify({...plan,items:[{...plan.items[0],next:{...next,actualPrice:0}}]})));
+});
