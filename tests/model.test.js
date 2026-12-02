@@ -211,3 +211,11 @@ test('価格.comの検索リンクは商品名と型番をエンコードしホ�
   assert.equal(url.hash,'');
   assert.equal(comparisonUrl({name:''}),'');
 });
+
+test('OCRのラベルと値が別行の場合や空白区切りも候補にする',()=>{
+  const parsed=parseScreenshot('items','商品名\n冷蔵庫\nメーカー 架空メーカー\n型番\nAB-123\n税込価格 55000円');
+  assert.equal(parsed.name,'冷蔵庫');
+  assert.equal(parsed.manufacturer,'架空メーカー');
+  assert.equal(parsed.product,'AB-123');
+  assert.equal(parsed.price,55000);
+});
