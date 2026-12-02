@@ -170,7 +170,7 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed }) {
   </article>;
 }
 
-export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView }) {
+export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview }) {
   const {detailed=false,search='',group='',status='',sort=kind==='tasks'||kind==='delivery'?'due':'updated'}=view;
   const setSearch=search=>patchView({search});
   const setGroup=group=>patchView({group});
@@ -196,6 +196,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   return <section>
     <div className="section-title list-title"><h2>{table.label}</h2><span className="muted">{filtered.length} / {rows.length} 件</span><button className="button primary" onClick={()=>add()} disabled={!enabled}>＋ {table.label}に追加</button></div>
     {kind==='items'&&<EssentialCheck rows={rows} enabled={enabled} add={add} edit={edit}/>}
+    {purchaseReview}
     <div className="filters">
       <input type="search" aria-label="項目を検索" placeholder="項目を検索" value={search} onChange={(event) => setSearch(event.target.value)} />
       <select aria-label="分類" value={group} onChange={(event) => setGroup(event.target.value)}>
