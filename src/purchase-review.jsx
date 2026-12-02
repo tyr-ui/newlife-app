@@ -1,0 +1,51 @@
+import {useMemo,useState} from 'react';
+import {backupFiles} from './model.js';
+import {parsePurchaseReview,purchaseReviewPreview,selectedPurchaseChanges} from './purchase-review.js';
+import {Modal} from './editor.jsx';
+const yen=n=>Number(n??0).toLocaleString('ja-JP')+'円';
+function download(contents,i){
+  const href=URL.createObjectURL(new Blob([contents],{type:'application/json'}));
+  const a=document.createElement('a');a.href=href;a.download='newlife-purchase-before-'+(i+1)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(href),60000);
+}
+export function PurchaseReview({rows,enabled,busy,saveBatch}){
+  const [plan,setPlan]=useState(null),[ids,setIds]=useState([]),[error,setError]=useState(''),[notice,setNotice]=useState(''),[backup,setBackup]=useState(''),[reading,setReading]=useState(false);
+  const preview=useMemo(()=>plan?purchaseReviewPreview(rows,plan):[],[rows,plan]);
+  const eligible=preview.filter(p=>p.change);
+  const picked=preview.filter(p=>ids.includes(p.id)&&p.change);
+  const signature=JSON.stringify(picked.map(p=>[p.id,p.change.revision]));
+  const valid=ids.length>0&&picked.length===ids.length;
+  const select=next=>{setIds(next);setBackup('');setError('')};
+  async function load(event){
+    const file=event.target.files?.[0];event.target.value='';if(!file)return;
+    setReading(true);setError('');setNotice('');setPlan(null);select([]);
+    try{if(file.size>1_000_000)throw Error('提案JSONは1 MBまでです。');const p=parsePurchaseReview(await file.text());purchaseReviewPreview(rows,p);setPlan(p)}
+    catch(e){setError(e.message)}finally{setReading(false)}
+  }
+  function close(){setPlan(null);select([])}
+  function saveBackup(){try{const previous=picked.filter(p=>p.row).map(p=>p.row);if(previous.length)backupFiles(previous).forEach(download);setBackup(signature);setError('')}catch(e){setError(e.message)}}
+  async function apply(){
+    if(!enabled||busy||!valid||backup!==signature)return;
+    try{const changes=selectedPurchaseChanges(preview,ids);if(await saveBatch(changes)){setNotice(changes.length+'件の購入計画を更新しました。');close()}}
+    catch(e){setError(e.message)}
+  }
+  return <details className="essential-check"><summary>購入候補・仮予算の見直し</summary>
+    <p className="muted">専用の提案JSONを読み込み、変更前後を比較します。購入・所有・実額・編集済み項目を保護し、選択した未確定項目だけ更新。参考予算は見積もりです。</p>
+    <label>購入見直し提案JSON<input type="file" accept=".json,application/json" disabled={!enabled||busy||reading} onChange={load}/></label>
+    {notice&&<p role="status">{notice}</p>}
+    {!plan&&error&&<p role="alert" className="alert">{error}</p>}
+    {plan&&<Modal title="購入計画の変更を確認" busy={busy} close={close}>
+      <p>{eligible.length}件が更新候補、{preview.length-eligible.length}件は保護・除外。初期状態のままでも口頭などで確定したものは選ばないでください。</p>
+      <div className="row"><button className="button secondary" onClick={()=>select(eligible.filter(p=>!p.addition).map(p=>p.id))}>更新可能な既存品目を選択</button><button className="button secondary" onClick={()=>select([])}>選択解除</button></div>
+      <p className="muted">選択 {picked.length}件 ／ 仮予算差額 {yen(picked.filter(p=>p.row).reduce((sum,p)=>sum+p.next.estimatedPrice-(p.row.data.estimatedPrice??0),0))}。追加候補は購入対象外で登録します。</p>
+      {preview.map(p=><article className="record" key={p.id}>
+        <label className="check-field"><input type="checkbox" checked={ids.includes(p.id)&&Boolean(p.change)} disabled={!p.change||busy} onChange={e=>select(e.target.checked?[...ids,p.id]:ids.filter(id=>id!==p.id))}/><strong>{p.name}{p.addition?'（新規検討候補）':''}</strong></label>
+        {p.blocked?<p className="muted">{p.blocked}</p>:<><p>{p.reason}</p><p>仮予算：{p.row?yen(p.row.data.estimatedPrice)+' → ':''}{yen(p.next.estimatedPrice)}</p>
+        <details><summary>変更内容・購入先・候補</summary>{p.row&&<p className="muted">現在：{p.row.data.product} ／ {p.row.data.store||'未設定'}</p>}<p>提案：{p.next.product} ／ 購入先 {p.next.store||'未確定'}</p>{p.next.offers.map(o=><p key={o.id}>{o.manufacturer} {o.product} ／ {o.store||'購入先未確定'}{o.price!=null?' ／ 掲載例 '+yen(o.price):''}{o.notes?' ／ '+o.notes:''}</p>)}</details></>}
+      </article>)}
+      {error&&<p role="alert" className="alert">{error}</p>}
+      <div className="dialog-foot"><button type="button" className="button secondary" disabled={!valid||busy} onClick={saveBackup}>{backup===signature?(picked.some(p=>p.row)?'バックアップ開始済み':'新規品のみ・確認済み'):'変更前の対象品目をバックアップ（新規のみは確認）'}</button>
+        <p className="muted">ファイルの保存を確認してから反映してください。競合時は一括更新されません。</p>
+        <button type="button" className="button primary" disabled={!valid||backup!==signature||!enabled||busy} onClick={()=>void apply()}>選択した提案を反映</button></div>
+    </Modal>}
+  </details>
+}

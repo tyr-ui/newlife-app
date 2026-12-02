@@ -4,15 +4,17 @@ import { errorMessage } from './firebase.js';
 import { backupFiles, checkImageDecodes, IMAGE_BYTES, IMPORT_BYTES, parseImport, recordKey } from './model.js';
 import { tables } from './schema.js';
 
-export const otherTabs = ['delivery', 'questions', 'contacts', 'network', 'guides', 'floorplan', 'chores', 'feedback', 'settings'];
+const otherGroups = [
+  ['引っ越し・入居準備',['tasks','measurements','delivery','questions','floorplan']],
+  ['住まいの管理',['contacts','network']],
+  ['アプリ管理',['feedback','settings']],
+];
 const otherLabels = { feedback: 'アプリ改善要望', floorplan: '間取り', settings: '設定・バックアップ' };
-
 export function OtherNav({ section, select }) {
-  return <nav className="subnav" aria-label="その他の項目">
-    {otherTabs.map((kind) => <button key={kind} className={kind === section ? 'selected' : ''}
-      aria-current={kind === section ? 'page' : undefined} onClick={() => select(kind)}>
-      {otherLabels[kind] ?? tables[kind].label}
-    </button>)}
+  if(section!=='menu')return <nav className="subnav" aria-label="その他の項目"><button onClick={()=>select('other')}>‹ その他の一覧</button></nav>;
+  return <nav className="other-menu" aria-label="その他の項目">
+    <h2>その他</h2>
+    {otherGroups.map(([label,kinds])=><section key={label} className="data-card"><h3>{label}</h3>{kinds.map(kind=><button key={kind} className="button secondary" onClick={()=>select(kind)}>{otherLabels[kind]??tables[kind].label}<span aria-hidden="true">›</span></button>)}</section>)}
   </nav>;
 }
 

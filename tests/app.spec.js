@@ -21,7 +21,7 @@ async function signIn(page, name, existing = false) {
   }
 }
 
-const choose = (page, name) => page.getByRole('navigation', { name: '主な画面' }).getByRole('button', { name, exact: true }).click();
+const choose = async (page, name) => { const nav=page.getByRole('navigation', { name: '主な画面' }); if(['手続き','採寸'].includes(name)){await nav.getByRole('button',{name:'その他',exact:true}).click();await page.getByRole('navigation',{name:'その他の項目'}).getByRole('button',{name,exact:true}).click();}else await nav.getByRole('button',{name,exact:true}).click(); };
 const settings = (page) => page.getByRole('button', { name: '設定・バックアップ', exact: true }).first().click();
 const synced = (page) => expect(page.getByText('同期済み', { exact: true })).toBeVisible();
 
@@ -66,7 +66,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     const upload = (contents) => file.setInputFiles({ name: 'fixture.json', mimeType: 'application/json', buffer: Buffer.from(contents) });
     await upload('{"schemaVersion":42}');
     await expect(page.getByRole('alert')).toContainText('初期データ v1');
-    await upload(JSON.stringify(legacyFixture()));
+    const seed=legacyFixture();
+    Object.assign(seed.items[0],{status:'未検討',completed:false});
+    await upload(JSON.stringify(seed));
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('74 件');
     await expect(dialog).toContainText('48 件');
@@ -109,6 +111,15 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByLabel('並び順')).toHaveValue('title');
     await choose(page,'買い物');
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('buy');
+    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'手続き',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'生活情報',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'詳細表示にする',exact:true}).click();
+    await expect(page.locator('article.record-detailed').first()).toBeVisible();
+    await choose(page,'生活情報');
+    await choose(page,'買い物');
+    await expect(page.getByRole('button',{name:'コンパクト表示にする',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'コンパクト表示にする',exact:true}).click();
+    await expect(page.locator('article.record-compact').first()).toBeVisible();
     await page.getByRole('button',{name:'絞り込みを解除'}).click();
     await expect(page.getByRole('searchbox')).toHaveValue('');
     await expect(page.getByLabel('分類',{exact:true})).toHaveValue('');
@@ -173,7 +184,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByText('架空の改善要望',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'対応済みにする'}).click();
     await expect(partner.getByText('対応済み・最終編集：共有相手',{exact:true})).toBeVisible();
-    await page.getByRole('button',{name:'定期家事',exact:true}).click();
+    await choose(page,'家事');
     await page.getByRole('button',{name:'＋ 家事を追加',exact:true}).click();
     await dialog.getByLabel('家事名').fill('架空の定期家事');
     await dialog.getByRole('button',{name:'保存',exact:true}).click();
@@ -209,6 +220,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await choose(partner,'買い物');
     await page.getByLabel('追加の照明の購入状況').selectOption('注文済み');
     await expect(partner.getByLabel('追加の照明の購入状況')).toHaveValue('注文済み');
+    await page.locator('article').filter({ hasText: '追加の照明' }).getByText('詳細・操作',{exact:true}).click();
     await page.locator('article').filter({ hasText: '追加の照明' }).getByRole('button', { name: '削除' }).click();
     await dialog.getByRole('button', { name: 'ゴミ箱へ移動' }).click();
     await expect(partner.getByRole('button', { name: '追加の照明', exact: true })).toHaveCount(0);
@@ -222,6 +234,37 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     expect(saved.data.meta.floorplanDataUrl).toMatch(/^data:image\/png;base64,/);
     expect(saved.data.legacyRoot.future).toBe(true);
 
+    // Review one unchanged provisional item; another completed legacy item must stay protected.
+    const eligibleItem=saved.data.items.find(item=>item.id==='item/1');
+    const protectedItem=saved.data.items.find(item=>item.id==='item/2');
+    const next={product:'見直し後の架空候補',store:'',estimatedPrice:12345,offers:[]};
+    const proposal={format:'newlife-purchase-review-v1',items:[
+      {expected:eligibleItem,next,reason:'変更可能な架空の提案'},
+      {expected:protectedItem,next,reason:'保護対象の架空の提案'},
+    ],additions:[]};
+    await choose(page,'買い物');
+    await page.getByText('購入候補・仮予算の見直し',{exact:true}).click();
+    await page.getByLabel('購入見直し提案JSON').setInputFiles({name:'review.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(proposal))});
+    await expect(dialog).toContainText('1件が更新候補、1件は保護・除外');
+    await expect(dialog.getByRole('checkbox').nth(1)).toBeDisabled();
+    await expect(dialog.getByRole('button',{name:'選択した提案を反映'})).toBeDisabled();
+    await dialog.getByRole('button',{name:'更新可能な既存品目を選択'}).click();
+    await expect(dialog.getByRole('button',{name:'選択した提案を反映'})).toBeDisabled();
+    const reviewBackup=page.waitForEvent('download');
+    await dialog.getByRole('button',{name:/変更前の対象品目をバックアップ/}).click();
+    const previous=JSON.parse(await readFile(await (await reviewBackup).path(),'utf8'));
+    expect(previous.data.items).toEqual([eligibleItem]);
+    await dialog.getByRole('button',{name:'選択した提案を反映'}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText('1件の購入計画を更新しました。')).toBeVisible();
+    await partner.getByRole('searchbox').fill('見直し後の架空候補');
+    await expect(partner.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(1);
+    const updated=partner.locator('article').filter({hasText:'見直し後の架空候補'});
+    await expect(updated).toContainText('12,345');
+    await partner.getByRole('searchbox').fill('');
+    
+
+    await choose(page,'その他');
     await page.getByRole('button', { name: '間取り', exact: true }).click();
     await expect(page.getByAltText('共有の間取り図')).toBeVisible();
     await choose(page, '手続き');
