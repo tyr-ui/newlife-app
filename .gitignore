@@ -16,3 +16,7 @@ playwright-report/
 test-results/
 # Ephemeral Google GitHub Actions credentials
 gha-creds-*.json
+
+# Reproducible same-origin OCR resources generated during build
+public/ocr/
+public/ocr-staging/

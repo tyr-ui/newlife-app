@@ -60,9 +60,9 @@ function Notebook({ user, logout, online }) {
   const [view, setView] = useState({ rows: [], ready: false, cached: true, error: '' });
   const [reload, retry] = useState(0);
   const [tab, setTab] = useState('home');
-  const [purchaseFilter,setPurchaseFilter]=useState('');
-  // Per-screen presentation preferences belong to this signed-in notebook, not shared records.
-  const [listSorts,setListSorts]=useState({});
+  // Keep each list's presentation state within the signed-in notebook.
+  const [listViews,setListViews]=useState({});
+  const patchList=(kind,patch)=>setListViews(previous=>({...previous,[kind]:{...previous[kind],...patch}}));
   const [other, setOther] = useState('delivery');
   const [editor, setEditor] = useState(null);
   const [deleteRow, setDeleteRow] = useState(null);
@@ -100,7 +100,8 @@ function Notebook({ user, logout, online }) {
   const stores = [...new Set([...defaultStores, ...visible.filter((row) => row.kind === 'items').map((row) => row.data.store).filter(Boolean)])].sort();
   const select = (next,filter='') => {
     setError('');
-    setPurchaseFilter(next==='items'?filter:'');
+    // An explicit home shortcut must show its promised set, not a hidden old search.
+    if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter});
     if (tabs.some(([key]) => key === next)) setTab(next);
     else {
       setTab('other');
@@ -162,10 +163,10 @@ function Notebook({ user, logout, online }) {
         ? <Settings online={canWrite && !busy} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
           restore={(row) => save({ ...row, deleted: false }, row.revision)} />
         : kind === 'floorplan' ? <Floorplan store={store} canWrite={canWrite && !busy} save={save} />
-          : kind === 'chores' ? <Chores rows={visible.filter(row=>row.kind==='chores')} today={todayIn(settings.timezone)} actor={uid} enabled={canWrite&&!busy} busy={busy} save={save} remove={row=>{setError('');setDeleteRow(row)}}/>
+          : kind === 'chores' ? <Chores filter={listViews.chores?.filter??'all'} setFilter={filter=>patchList('chores',{filter})} rows={visible.filter(row=>row.kind==='chores')} today={todayIn(settings.timezone)} actor={uid} enabled={canWrite&&!busy} busy={busy} save={save} remove={row=>{setError('');setDeleteRow(row)}}/>
           : kind === 'feedback' ? <Feedback rows={visible.filter(row=>row.kind==='questions' && row.data.to===feedbackMarker)} enabled={canWrite && !busy} actor={uid}
             edit={row=>edit('questions',row,true)} add={()=>edit('questions',undefined,true)} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)}/>
-          : <List key={kind+':'+(kind==='items'?purchaseFilter:'')} initialStatus={kind==='items'?purchaseFilter:''} sort={listSorts[kind] ?? (kind==='tasks'||kind==='delivery'?'due':'updated')} setSort={value=>setListSorts(previous=>({...previous,[kind]:value}))} kind={kind} rows={visible.filter((row) => row.kind === kind && !(kind === 'questions' && row.data.to === feedbackMarker))} meta={settings} enabled={canWrite && !busy}
+          : <List key={kind} view={listViews[kind]??{}} patchView={patch=>patchList(kind,patch)} kind={kind} rows={visible.filter((row) => row.kind === kind && !(kind === 'questions' && row.data.to === feedbackMarker))} meta={settings} enabled={canWrite && !busy}
             edit={(row) => edit(kind, row)} add={(draft) => edit(kind, undefined, false, draft)}
             onDelete={(row) => { setError(''); setDeleteRow(row); }}
             change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}

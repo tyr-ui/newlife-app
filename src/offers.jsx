@@ -1,5 +1,6 @@
 import { costFields, offerTextFields, offerTotal, MAX_OFFERS } from './offers.js';
 import { safeUrl } from './model.js';
+import { comparisonUrl } from './comparison-links.js';
 const yen = n => new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
 export function OfferEditor({ value, set }) {
   const offers = Array.isArray(value) ? value : [];
@@ -30,6 +31,7 @@ export function OfferComparison({offers}) {
       <p>支払見込：{offerTotal(o) === null ? '未確定' : yen(offerTotal(o))}／ポイント：{o.points == null ? '未確認' : yen(o.points)}</p>
       {o.date && <p className="muted">価格確認日：{o.date}</p>}
       {o.notes && <p className="record-note">{o.notes}</p>}
+      {comparisonUrl(o)&&<a className="button secondary" href={comparisonUrl(o)} target="_blank" rel="noopener noreferrer">価格.comで比較</a>}
       {safeUrl(o.url) && <a className="button secondary" href={safeUrl(o.url)} target="_blank" rel="noopener noreferrer">商品ページ</a>}
     </div>)}
   </details>;
