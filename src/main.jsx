@@ -9,6 +9,7 @@ import { createStore } from './store.js';
 import { Feedback } from './feedback.jsx';
 import { feedbackMarker } from './offers.js';
 import {Chores} from './chores.jsx';
+import {PurchaseReview} from './purchase-review.jsx';
 import {todayIn} from './model.js';
 import './style.css';
 
@@ -134,6 +135,13 @@ function Notebook({ user, logout, online }) {
     }
   }
 
+  async function saveBatch(changes) {
+    if(!canWrite||busy)throw Error('同期完了後にもう一度操作してください。');
+    setBusy(true);setError('');
+    try{await store.save(changes);return true}
+    catch(issue){throw Error(errorMessage(issue))}
+    finally{setBusy(false)}
+  }
   if (!view.ready) return <main className="gate">
     <img src="/icon-192.png" alt="" width="70" height="70" />
     <h1>新生活ノート</h1>
@@ -172,7 +180,7 @@ function Notebook({ user, logout, online }) {
           : kind === 'chores' ? <Chores filter={listViews.chores?.filter??'all'} setFilter={filter=>patchList('chores',{filter})} rows={visible.filter(row=>row.kind==='chores')} today={todayIn(settings.timezone)} actor={uid} enabled={canWrite&&!busy} busy={busy} save={save} remove={row=>{setError('');setDeleteRow(row)}}/>
           : kind === 'feedback' ? <Feedback rows={visible.filter(row=>row.kind==='questions' && row.data.to===feedbackMarker)} enabled={canWrite && !busy} actor={uid}
             edit={row=>edit('questions',row,true)} add={()=>edit('questions',undefined,true)} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)}/>
-          : <List key={kind} view={listViews[kind]??{}} patchView={patch=>patchList(kind,patch)} kind={kind} rows={visible.filter((row) => row.kind === kind && !(kind === 'questions' && row.data.to === feedbackMarker))} meta={settings} enabled={canWrite && !busy}
+          : <List key={kind} purchaseReview={kind==='items'?<PurchaseReview rows={view.rows} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch}/>:null} view={listViews[kind]??{}} patchView={patch=>patchList(kind,patch)} kind={kind} rows={visible.filter((row) => row.kind === kind && !(kind === 'questions' && row.data.to === feedbackMarker))} meta={settings} enabled={canWrite && !busy}
             edit={(row) => edit(kind, row)} add={(draft) => edit(kind, undefined, false, draft)}
             onDelete={(row) => { setError(''); setDeleteRow(row); }}
             change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
