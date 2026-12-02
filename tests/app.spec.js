@@ -198,6 +198,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await choose(partner,'ホーム');
     await expect(partner.getByText('買い足しが必要な消耗品 1 件',{exact:true})).toBeVisible();
     await partner.getByRole('button',{name:'定期家事を開く'}).click();
+    await expect(partner.getByLabel('表示する家事')).toHaveValue('due');
     await partner.getByLabel('表示する家事').selectOption('restock');
     await partner.getByRole('button',{name:'買い足しの印を解除',exact:true}).click();
     await expect(partner.getByText('表示条件に合う家事がありません。')).toBeVisible();
@@ -274,4 +275,21 @@ test('本番ビルドのService Workerは公開アプリシェルだけをキャ
     return results.every((result) => result.status === 'rejected');
   });
   expect(bypass).toBe(true);
+});
+
+test('端末内OCRが架空のPNGを同一オリジンの資材から認識する',async({page})=>{
+  test.setTimeout(180_000);
+  await page.goto('/');
+  const text=await page.evaluate(async()=>{
+    const {recognizeScreenshotImage}=await import('/src/screenshot-ocr.js');
+    const canvas=document.createElement('canvas');
+    canvas.width=1000;canvas.height=230;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='white';ctx.fillRect(0,0,1000,230);
+    ctx.fillStyle='black';ctx.font='96px monospace';
+    ctx.fillText('1234567890',60,150);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    return recognizeScreenshotImage(new File([blob],'synthetic.png',{type:'image/png'}),new AbortController().signal);
+  });
+  expect(text.replace(/\D/g,'')).toContain('1234567890');
 });
