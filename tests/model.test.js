@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseScreenshot,intakePatch } from '../src/screenshot-intake.js';
-import { comparisonUrl } from '../src/comparison-links.js';
+import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
 import { checkScreenshotImage } from '../src/screenshot-ocr.js';
 import { backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
@@ -204,7 +204,7 @@ test('画像認識候補は既存情報や実額を上書きせず曖昧な価�
   assert.doesNotThrow(()=>checkScreenshotImage({type:'image/png',size:100}));
 });
 test('価格.comの検索リンクは商品名と型番をエンコードしホストを固定する',()=>{
-  const url=new URL(comparisonUrl({name:'冷蔵庫',manufacturer:'架空',product:'AB/123?x=#'}));
+  const url=new URL(comparisonUrl({manufacturer:'架空',product:'AB/123?x=#'}));
   assert.equal(url.origin,'https://search.kakaku.com');
   assert.equal(decodeURIComponent(url.pathname),'/架空 AB/123?x=#/');
   assert.equal(url.search,'');
@@ -218,4 +218,17 @@ test('OCRのラベルと値が別行の場合や空白区切りも候補にす�
   assert.equal(parsed.manufacturer,'架空メーカー');
   assert.equal(parsed.product,'AB-123');
   assert.equal(parsed.price,55000);
+});
+
+test('一覧の商品比較は自由記述の候補条件、メーカー、メモではなく品目名だけを検索する',()=>{
+  for(const name of ['電子レンジ','冷蔵庫','ロボット掃除機']){
+    const url=new URL(itemComparisonUrl({name,product:'容量未定／機能は後で判断',manufacturer:'未定',notes:'架空メモ',store:'架空店'}));
+    assert.equal(url.origin,'https://search.kakaku.com');
+    assert.equal(decodeURIComponent(url.pathname),'/'+name+'/');
+    assert.equal(url.search,'');
+    assert.equal(url.hash,'');
+  }
+  assert.equal(itemComparisonUrl({name:'  ',product:'架空メモ'}),'');
+  assert.equal(decodeURIComponent(new URL(comparisonUrl({manufacturer:'架空メーカー',product:'AB-123',notes:'架空メモ'})).pathname),'/架空メーカー AB-123/');
+  assert.equal(comparisonUrl({manufacturer:'架空メーカー',product:'  '}),'');
 });
