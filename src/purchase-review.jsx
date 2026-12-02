@@ -43,7 +43,7 @@ export function PurchaseReview({rows,enabled,busy,saveBatch}){
         <details><summary>変更内容・購入先・候補</summary>{p.row&&<p className="muted">現在：{p.row.data.product} ／ {p.row.data.store||'未設定'}</p>}<p>提案：{p.next.product} ／ 購入先 {p.next.store||'未確定'}</p>{p.next.offers.map(o=><p key={o.id}>{o.manufacturer} {o.product} ／ {o.store||'購入先未確定'}{o.price!=null?' ／ 掲載例 '+yen(o.price):''}{o.notes?' ／ '+o.notes:''}</p>)}</details></>}
       </article>)}
       {error&&<p role="alert" className="alert">{error}</p>}
-      <div className="dialog-foot"><button type="button" className="button secondary" disabled={!valid||busy} onClick={saveBackup}>{backup===signature?'バックアップ開始済み':'変更前の対象品目をバックアップ'}</button>
+      <div className="dialog-foot"><button type="button" className="button secondary" disabled={!valid||busy} onClick={saveBackup}>{backup===signature?(picked.some(p=>p.row)?'バックアップ開始済み':'新規品のみ・確認済み'):'変更前の対象品目をバックアップ（新規のみは確認）'}</button>
         <p className="muted">ファイルの保存を確認してから反映してください。競合時は一括更新されません。</p>
         <button type="button" className="button primary" disabled={!valid||backup!==signature||!enabled||busy} onClick={()=>void apply()}>選択した提案を反映</button></div>
     </Modal>}
