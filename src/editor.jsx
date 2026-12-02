@@ -3,6 +3,8 @@ import { defaultStores, fieldSpec, metaFields, tables } from './schema.js';
 import { includesPurchase, safeUrl, validDay } from './model.js';
 import { OfferEditor } from './offers.jsx';
 import { PurchaseHandoff } from './purchase-handoff.jsx';
+import { ScreenshotIntake } from './screenshot-intake.jsx';
+import { intakePatch } from './screenshot-intake.js';
 import { feedbackMarker, validateOffers } from './offers.js';
 
 export function Modal({ title, close, busy, children }) {
@@ -125,6 +127,13 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   return (
     <Modal title={feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : `${tables[kind].label}に追加`} close={close} busy={busy}>
       <form onSubmit={submit}>
+        {['items','contacts'].includes(kind)&&<ScreenshotIntake kind={kind} disabled={busy} apply={parsed=>{
+          const patch=intakePatch(kind,values,parsed,crypto.randomUUID());
+          if(!Object.keys(patch).length)return false;
+          setValues(previous=>({...previous,...patch}));
+          setChanged(previous=>({...previous,...Object.fromEntries(Object.keys(patch).map(key=>[key,true]))}));
+          return true;
+        }}/>}
         <fieldset className="editor-fields" disabled={busy}>
           {Object.entries(fields).map(([key, field]) => (
             <Field key={key} name={key} field={field} required={key === titleField && kind !== 'meta'}
