@@ -10,6 +10,7 @@ import { Feedback } from './feedback.jsx';
 import { feedbackMarker } from './offers.js';
 import {Chores} from './chores.jsx';
 import {PurchaseReview} from './purchase-review.jsx';
+import {BulkScreenshot} from './bulk-screenshot.jsx';
 import {todayIn} from './model.js';
 import './style.css';
 
@@ -71,6 +72,7 @@ function Notebook({ user, logout, online }) {
   useLayoutEffect(()=>{if(pendingScroll.current!==null){window.scrollTo(0,pendingScroll.current);pendingScroll.current=null}},[screen]);
   const [editor, setEditor] = useState(null);
   const [deleteRow, setDeleteRow] = useState(null);
+  const [bulkOpen,setBulkOpen]=useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -89,6 +91,7 @@ function Notebook({ user, logout, online }) {
       window.clearTimeout(timeout);
       setEditor(null);
       setDeleteRow(null);
+      setBulkOpen(false);
       setView({ rows: [], ready: false, cached: true, error: errorMessage(issue) });
     });
     return () => {
@@ -170,6 +173,7 @@ function Notebook({ user, logout, online }) {
       {!canWrite && <p className="offline-note" role="status">最後に同期した内容を表示しています。編集・保存は通信の再開後にできます。</p>}
       {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
       {tab === 'other' && <OtherNav section={other} select={select} />}
+      {['home','contacts','items','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>setBulkOpen(true)}>画像からまとめて登録</button></div>}
       {tab === 'home' ? <Home visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
         select(next,filter);
         if (row) edit(next, row);
@@ -190,6 +194,7 @@ function Notebook({ user, logout, online }) {
         <span aria-hidden="true">{icon}</span>{label}
       </button>)}
     </div></nav>
+    {bulkOpen&&<BulkScreenshot rows={view.rows} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} close={()=>setBulkOpen(false)}/>}
     {editor && <Editor {...editor} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor}
       save={async (record, revision) => { if (await save(record, revision)) closeEditor(); }} />}
     {deleteRow && <Modal title="項目をゴミ箱へ移動" close={closeDelete} busy={busy}>
