@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { defaultStores, fieldSpec, metaFields, tables } from './schema.js';
+import { fieldSpec, metaFields, tables } from './schema.js';
 import { includesPurchase, safeUrl, validDay } from './model.js';
 import { OfferEditor } from './offers.jsx';
 import { PurchaseHandoff } from './purchase-handoff.jsx';
@@ -74,6 +74,12 @@ function Field({ name, field, initial, value, set, required, stores, plainCandid
     value={value} required={required} onChange={(event) => set(event.target.value)} /></label>;
 }
 
+const purchaseGroups = [
+  { key: 'basic', label: '基本情報・購入状況', keys: ['name','category','status','purchasePlanned','owned','completed','qty','estimatedPrice','actualPrice','notes'] },
+  { key: 'product', label: '商品・店舗・購入候補', keys: ['product','manufacturer','store','url','offers','candidates'] },
+  { key: 'delivery', label: '購入時期・配送・担当', keys: ['phase','delivery','buyer','owner','check'] },
+];
+
 export function Editor({ kind, row, stores, actor, save, close, online, busy, error, feedback = false, draft }) {
   const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
@@ -97,8 +103,23 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [validation, setValidation] = useState('');
   const [initialSignature] = useState(() => JSON.stringify(values));
   const [ocrPending,setOcrPending] = useState(false);
+  const [expanded,setExpanded] = useState({ product:false, delivery:false });
   const dirty = JSON.stringify(values) !== initialSignature || ocrPending;
   const requestClose = useUnsavedClose(dirty, close);
+  const renderField = (key, field) => <Field key={key} name={key} field={field}
+    required={key === titleField && kind !== 'meta'}
+    initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates}
+    set={value => {
+      setValues(previous => ({ ...previous, [key]:value }));
+      setChanged(previous => ({ ...previous, [key]:true }));
+    }} />;
+  // Reveal a hidden invalid field before native constraint validation focuses it.
+  const revealInvalid = event => {
+    const section = event.target.closest('details[data-purchase-group]');
+    if (!section || section.open) return;
+    section.open = true;
+    setExpanded(previous => ({...previous,[section.dataset.purchaseGroup]:true}));
+  };
   const submit = async (event) => {
     event.preventDefault();
     const next = { ...initial, ...(feedback ? {to:feedbackMarker} : {}) };
@@ -143,25 +164,31 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   };
   return (
     <Modal title={feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : `${tables[kind].label}に追加`} close={requestClose} busy={busy}>
-      <form onSubmit={submit}>
+      <form onSubmit={submit} onInvalidCapture={revealInvalid}>
         {dirty&&<p className="muted" role="status">未保存の入力があります。</p>}
         {['items','contacts'].includes(kind)&&<ScreenshotIntake kind={kind} disabled={busy} onPending={setOcrPending} apply={parsed=>{
           const patch=intakePatch(kind,values,parsed,crypto.randomUUID());
           if(!Object.keys(patch).length)return false;
+          if(kind==='items' && Object.hasOwn(patch,'offers'))setExpanded(previous=>({...previous,product:true}));
           setValues(previous=>({...previous,...patch}));
           setChanged(previous=>({...previous,...Object.fromEntries(Object.keys(patch).map(key=>[key,true]))}));
           return true;
         }}/>}
         <fieldset className="editor-fields" disabled={busy}>
-          {Object.entries(fields).map(([key, field]) => (
-            <Field key={key} name={key} field={field} required={key === titleField && kind !== 'meta'}
-              initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates}
-              set={(value) => {
-                setValues((previous) => ({ ...previous, [key]: value }));
-                setChanged((previous) => ({ ...previous, [key]: true }));
-              }}
-            />
-          ))}
+          {kind==='items' ? purchaseGroups.map(group => group.key==='basic' ?
+            <section className="purchase-edit-section" key={group.key} aria-label={group.label}>
+              <h3>{group.label}</h3>
+              {group.keys.map(key=>renderField(key,fields[key]))}
+            </section> :
+            <details className="purchase-edit-section" key={group.key} data-purchase-group={group.key}
+              open={expanded[group.key]} onToggle={event=>{
+                const open=event.currentTarget.open;
+                setExpanded(previous=>previous[group.key]===open?previous:{...previous,[group.key]:open});
+              }}>
+              <summary>{group.label}{group.key==='product'&&values.offers.length>0&&`（候補${values.offers.length}件）`}</summary>
+              <div className="editor-fields">{group.keys.map(key=>renderField(key,fields[key]))}</div>
+            </details>
+          ) : Object.entries(fields).map(([key,field])=>renderField(key,field))}
         </fieldset>
         {kind==='items'&&<p className="muted">仮予算・実額は数量分の合計を入力してください。今回の購入対象で実額を保存すると予算集計に反映されます。空欄は未入力、明示した0円は実額0円です。購入状況や完了チェックだけでは実額になりません。</p>}
         {kind==='items'&&row&&<PurchaseHandoff item={initial} dirty={Object.keys(changed).length>0}/>}
