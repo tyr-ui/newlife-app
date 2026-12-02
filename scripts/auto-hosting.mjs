@@ -75,6 +75,10 @@ function gate() {
   if(classifyChanges(raw))return finish(true,base,'CSS-only release approved by cumulative diff.')
   // A separately reviewed commit can approve one exact source tree, not an open-ended path.
   // The baseline remains required and cannot be advanced before a confirmed deployment.
+  // These changes require a separately reviewed manual release even with an exact tree approval.
+  const protectedPaths=['firestore.rules','firestore.indexes.json','firebase.json','firebase.production.example.json','.firebaserc','src/firebase.js','package-lock.json','vite.config.js','.github/workflows/deploy-firebase.yml','scripts/deploy-production.mjs','scripts/setup-github-wif.sh','scripts/setup-auto-hosting-wif.sh']
+  const fields=raw.split('\0')
+  if(fields.some((field,i)=>i%2===1&&protectedPaths.includes(field)))return finish(false,base,'Protected production configuration changed; use manual release.')
   const approved=git(['rev-parse','--verify','--quiet',releaseRef],true)?.trim()
   if(raw&&approved){
     if(!validSha(approved))throw Error('Invalid reviewed release ref')
