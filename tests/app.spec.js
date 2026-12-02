@@ -32,6 +32,7 @@ async function requestUid(page) {
 }
 
 test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同期と競合・復元・再認証', async ({ browser, context, page }) => {
+  test.setTimeout(150_000);
   const second = await browser.newContext({ ...devices['iPhone 13'], baseURL: 'http://localhost:4173' });
   const guest = await browser.newContext({ baseURL: 'http://localhost:4173' });
   const partner = await second.newPage();
@@ -262,7 +263,52 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     const updated=partner.locator('article').filter({hasText:'見直し後の架空候補'});
     await expect(updated).toContainText('12,345');
     await partner.getByRole('searchbox').fill('');
-    
+
+    // Bulk OCR review accepts several record types and never replaces existing fields.
+    await choose(page,'ホーム');
+    await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+    const bulk=page.getByRole('dialog',{name:'画像からまとめて登録'});
+    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('会社名: 架空一括管理会社\nTEL: 03-1111-2222\n備考: 既存メモとして保持\n架空一括ガス窓口 0120-123-456\n営業時間: 9:00-18:00\n商品名: 架空一括冷蔵庫\n型番: BULK-123\n税込価格: 45,000円');
+    await bulk.getByRole('button',{name:'候補を抽出する'}).click();
+    await expect(bulk.getByRole('heading',{name:'3件の候補（登録可能 3件）'})).toBeVisible();
+    await expect(bulk.getByRole('button',{name:'選択した 0 件を反映'})).toBeDisabled();
+    await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
+    await bulk.getByRole('button',{name:'選択した 3 件を反映'}).click();
+    await expect(bulk.getByText('3件を共有ノートに反映しました。',{exact:false})).toBeVisible();
+    await bulk.getByRole('button',{name:'閉じる'}).click();
+    await choose(partner,'その他');
+    await partner.getByRole('button',{name:'連絡先',exact:true}).click();
+    await expect(partner.getByRole('button',{name:'架空一括管理会社',exact:true})).toHaveCount(1);
+    await expect(partner.getByRole('button',{name:'架空一括ガス窓口',exact:true})).toHaveCount(1);
+    await choose(partner,'買い物');
+    await partner.getByRole('searchbox').fill('架空一括冷蔵庫');
+    await expect(partner.getByRole('button',{name:'架空一括冷蔵庫',exact:true})).toHaveCount(1);
+    await partner.getByRole('button',{name:'架空一括冷蔵庫',exact:true}).click();
+    await expect(partner.getByRole('dialog').getByLabel('今回の購入に含める')).not.toBeChecked();
+    await expect(partner.getByRole('dialog').getByLabel('実額（品目合計・円）')).toHaveValue('');
+    await partner.getByRole('dialog').getByRole('button',{name:'閉じる'}).click();
+    await partner.getByRole('searchbox').fill('');
+    await choose(page,'その他');
+    await page.getByRole('button',{name:'連絡先',exact:true}).click();
+    await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('会社名: 架空一括管理会社\nTEL: 03-1111-2222\n受付時間: 10:00-16:00\n備考: 上書きしない\n会社名: 架空一括ガス窓口\nTEL: 03-9999-8888');
+    await bulk.getByRole('button',{name:'候補を抽出する'}).click();
+    await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
+    await expect(bulk.getByText('現在：0120-123-456',{exact:true})).toBeVisible();
+    await expect(bulk.getByText('反映後：03-9999-8888',{exact:true})).toBeVisible();
+    await bulk.getByLabel('メモ（住所・メール・FAXなど）を追記',{exact:true}).uncheck();
+    await expect(bulk.getByText('保持する入力済み項目：メモ（住所・メール・FAXなど）',{exact:true})).toBeVisible();
+    await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
+    await bulk.getByRole('button',{name:'選択した 2 件を反映'}).click();
+    await expect(bulk.getByText('2件を共有ノートに反映しました。',{exact:false})).toBeVisible();
+    await bulk.getByRole('button',{name:'閉じる'}).click();
+    await page.getByRole('button',{name:'架空一括管理会社',exact:true}).click();
+    await expect(dialog.getByLabel('受付時間')).toHaveValue('10:00-16:00');
+    await expect(dialog.getByLabel('メモ')).toHaveValue('備考:既存メモとして保持');
+    await dialog.getByRole('button',{name:'閉じる'}).click();
+    await page.getByRole('button',{name:'架空一括ガス窓口',exact:true}).click();
+    await expect(dialog.getByLabel('電話番号')).toHaveValue('03-9999-8888');
+    await dialog.getByRole('button',{name:'閉じる'}).click();
 
     await choose(page,'その他');
     await page.getByRole('button', { name: '間取り', exact: true }).click();

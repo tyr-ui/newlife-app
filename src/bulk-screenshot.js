@@ -1,0 +1,213 @@
+import { pack, recordKey, safeUrl, hasActual, ownsItem, includesPurchase } from './model.js';
+import { parseScreenshot, intakePatch } from './screenshot-intake.js';
+
+export const BULK_LIMIT = 20;
+const norm = value => String(value ?? '').normalize('NFKC').trim();
+const keyName = value => norm(value).replace(/\s+/g,'').toLowerCase();
+const phonePattern = /(?<![\d+\-])(?:\+81[\s-]?(?:\(0\)[\s-]?)?\d{1,4}[\s-]\d{1,4}[\s-]\d{3,4}|0\d{1,4}[\s-]\d{1,4}[\s-]\d{3,4}|0\d{9,10})(?![\d-])/g;
+const numbers = value => [...new Set((norm(value).match(phonePattern) ?? []).map(v=>v.replace(/\s+/g,'-')).filter(v=>{const digits=v.replace(/\D/g,'');return v.startsWith('+81')?digits.length>=11&&digits.length<=13:digits.length===10||digits.length===11;}))];
+const phoneKey = value => {const s=norm(value);return s.startsWith('+81')?'0'+s.replace(/^\+81[\s-]*(?:\(0\))?/,'').replace(/\D/g,''):s.replace(/\D/g,'');};
+const phoneKeys = value => numbers(value).map(phoneKey);
+const unique = values => [...new Set(values.filter(Boolean))];
+const contactStart = /^(連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口)(?:\s*[:：]\s*|\s+)(.+)$/i;
+const itemStart = /^(商品名|製品名|品名)(?:\s*[:：]\s*|\s+)(.+)$/i;
+const labels = '連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名|電話番号|電話|TEL|フリーダイヤル|FAX|受付時間|営業時間|対応時間|メールアドレス|メール|E-mail|Email|住所|所在地|定休日|担当者|備考|分類|参照|URL|ホームページ|メーカー|製造元|ブランド|型番|品番|モデル|販売店|店舗名|ショップ|販売元|税込価格|販売価格|商品価格|価格|送料|値引き|ポイント';
+const labelLine = new RegExp('^(?:'+labels+')(?:\\s*[:：]|\\s+|$)','i');
+const labelOnly = new RegExp('^(?:'+labels+')\\s*[:：]?$','i');
+const inlineLabel = new RegExp('\\s+(?=(?:'+labels+')\\s*[:：])','gi');
+const valuesOf = (lines, label) => unique(lines.flatMap(line=>{
+  const match=new RegExp('^(?:'+label+')(?:\\s*[:：]\\s*|\\s+)(.+)$','i').exec(line);
+  return match?[match[1].trim()]:[];
+}));
+const nameLike = line => line.length<=150 && /[^\d\s:：\-\/]/.test(line) && !labelLine.test(line)
+  && !/https?:\/\/|@|〒|円|[¥￥]|\d{1,2}[:：]\d{2}|^\d{3}-\d{4}$|^(連絡先一覧|連絡先|お問い合わせ|各種窓口|緊急連絡先|電話番号一覧|商品一覧|一覧|連絡先リスト)$/.test(line);
+const phoneLine = line => !/^(FAX|ファックス|住所|所在地|郵便番号|メール|E-mail|Email|URL|ホームページ|価格|税込価格|型番|品番|商品名|製品名|品名)(?:\s|[:：]|$)/i.test(line) && numbers(line).length>0;
+function splitLines(raw) {
+  const spacedLabels=new RegExp('(?:'+labels.split('|').sort((a,b)=>b.length-a.length).map(label=>Array.from(label).join('[ ]?')).join('|')+')(?=\\s*[:：])','gi');
+  const lines=raw.normalize('NFKC').split(/\r?\n/).flatMap(line=>line.trim()
+    .replace(spacedLabels,match=>match.replaceAll(' ',''))
+    .replace(/(?<=\d)[ \t]*[-‐‑‒–—−][ \t]*(?=\d)/g,'-')
+    .split(inlineLabel)).map(s=>s.trim()).filter(Boolean);
+  const joined=[];
+  for(let i=0;i<lines.length;i++){
+    if(labelOnly.test(lines[i])&&lines[i+1]&&!labelLine.test(lines[i+1])&&(!/^(連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名)\s*[:：]?$/i.test(lines[i])||!phoneLine(lines[i+1])))joined.push(lines[i].replace(/[:：]$/,'')+': '+lines[++i]);
+    else joined.push(lines[i]);
+  }
+  return joined;
+}
+function contactData(name, lines) {
+  const phone=unique(lines.filter(phoneLine).flatMap(numbers)).join(' / ');
+  const explicitHours=valuesOf(lines,'受付時間|営業時間|対応時間');
+  const hours=unique([...explicitHours,...(explicitHours.length?[]:lines.filter(line=>/^(?:平日|土日祝?|毎日)?\s*\d{1,2}:\d{2}\s*[-~〜～–ー]\s*\d{1,2}:\d{2}(?:\s*\(.*\))?$/.test(line)))]).join(' / ');
+  const category=valuesOf(lines,'分類').join(' / ');
+  const reference=valuesOf(lines,'参照').join(' / ');
+  const urls=unique(lines.flatMap(line=>line.match(/https?:\/\/[^\s、。<>「」]+/gi)||[]).map(s=>s.replace(/[)\]、。]+$/,'')).map(safeUrl));
+  const notes=[];
+  for(const [label,pattern] of [['住所','住所|所在地'],['メール','メールアドレス|メール|E-mail|Email'],['FAX','FAX|ファックス'],['定休日','定休日'],['担当者','担当者'],['備考','備考']]){
+    const vals=valuesOf(lines,pattern);
+    if(vals.length)notes.push(label+'：'+vals.join(' / '));
+  }
+  // Recognize unlabelled email addresses without copying the entire source.
+  const emails=unique(lines.flatMap(line=>line.match(/[\w.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+\.[A-Za-z]{2,}/g)||[]));
+  if(emails.length&&!notes.some(s=>s.startsWith('メール：')))notes.push('メール：'+emails.join(' / '));
+  if(urls.length>1)notes.push('URL候補：'+urls.join(' / '));
+  return {name,phone,hours,category,reference,url:urls.length===1?urls[0]:'',notes:notes.join('\n')};
+}
+
+// Split only on recognizable entity boundaries. Ambiguous lines remain available
+// in the raw text and the evidence, never guessed into a different record.
+export function parseBulkScreenshot(raw, mode='auto') {
+  if(typeof raw!=='string'||raw.length>20000)throw Error('認識テキストは20,000文字までです。');
+  if(!['auto','contacts','items'].includes(mode))throw Error('読み取り対象が不正です。');
+  const lines=splitLines(raw);
+  const blocks=[],unassigned=[];
+  let current=null;
+  const finish=()=>{if(current){blocks.push(current);current=null;}};
+  function start(kind,name,line){finish();current={kind,name:norm(name),lines:[line]};}
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i],next=lines[i+1]??'';
+    const item=itemStart.exec(line),contact=contactStart.exec(line);
+    if(item){start('items',item[2],line);continue;}
+    if(contact){
+      const value=contact[2],phoneAt=phoneLine(value)?value.search(phonePattern):-1;
+      const heading=(phoneAt>=0?value.slice(0,phoneAt):value).replace(/(?:TEL|電話番号|電話)\s*[:：]?\s*$/i,'').trim();
+      if(heading){start('contacts',heading,line);continue;}
+      if(contact[1]==='管理会社'){start('contacts',contact[1],line);continue;}
+    }
+    if(mode!=='items'&&/^(管理会社|管理窓口|電気|ガス|水道|インターネット|緊急窓口)$/.test(line)&&phoneLine(next)){start('contacts',line,line);continue;}
+    const inline=phoneLine(line)?numbers(line)[0]:'';
+    if(inline&&!labelLine.test(line)){
+      const first=line.search(phonePattern);
+      const prefix=line.slice(0,first).replace(/(?:TEL|電話番号|電話|フリーダイヤル)\s*[:：]?\s*$/i,'').replace(/[\s:：|・]+$/,'').trim();
+      if(first>0&&nameLike(prefix)){start('contacts',prefix,line);continue;}
+    }
+    if(mode!=='items'&&nameLike(line)&&!phoneLine(line)&&phoneLine(next)&&(!current||current.kind==='contacts'||/^(TEL|電話番号|電話|フリーダイヤル)(?:\s|[:：])/i.test(next))){
+      start('contacts',line,line);continue;
+    }
+    if(current){current.lines.push(line);continue;}
+    unassigned.push(line);
+  }
+  finish();
+  const candidates=[];
+  for(const block of blocks){
+    if(mode!=='auto'&&block.kind!==mode){unassigned.push(...block.lines);continue;}
+    let data;
+    if(block.kind==='contacts')data=contactData(block.name,block.lines);
+    else {
+      const parsed=parseScreenshot('items',block.lines.join('\n'));
+      data={name:block.name,manufacturer:parsed.manufacturer||'',product:parsed.product||block.name,store:parsed.store||'',price:parsed.price??null};
+    }
+    if(!data.name||data.name.length>300){unassigned.push(...block.lines);continue;}
+    // A contact title alone is not enough to infer a contact record.
+    if(block.kind==='contacts'&&!['phone','hours','url','notes','reference'].some(k=>data[k])){unassigned.push(...block.lines);continue;}
+    candidates.push({kind:block.kind,data,evidence:block.lines.join('\n')});
+  }
+  if(candidates.length>BULK_LIMIT)throw Error('一度に確認できる候補は20件までです。画像または認識テキストを分けてください。');
+  return {candidates,unassigned};
+}
+
+const contactFields=['name','category','phone','hours','reference','url','notes'];
+const itemFields=['name','manufacturer','product','store','price'];
+export function cleanBulkCandidate(candidate) {
+  if(!candidate||!['contacts','items'].includes(candidate.kind))throw Error('候補の分類が不正です。');
+  const data={};
+  for(const key of candidate.kind==='contacts'?contactFields:itemFields){
+    if(key==='price'){
+      const raw=candidate.data?.price;
+      const n=raw==null||raw===''?null:Number(raw);
+      if(n!==null&&(!Number.isSafeInteger(n)||n<0||n>1_000_000_000))throw Error('価格は0以上の整数で入力してください。');
+      data.price=n;
+    }else{
+      const s=norm(candidate.data?.[key]);
+      if(s.length>(key==='notes'?3000:300))throw Error('候補の入力文字数が長すぎます。');
+      data[key]=s;
+    }
+  }
+  if(!data.name)throw Error('名前を入力してください。');
+  if(data.url&&!safeUrl(data.url))throw Error('URLを確認してください。');
+  if(candidate.kind==='contacts'&&!['phone','hours','url','notes','reference'].some(k=>data[k]))throw Error('連絡先の情報を1つ以上入力してください。');
+  if(candidate.kind==='contacts'&&data.phone&&numbers(data.phone).length===0)throw Error('電話番号を確認してください。');
+  if(candidate.kind==='items'&&!data.product)throw Error('商品名・型番を入力してください。');
+  return data;
+}
+
+const matchesPhone=(a,b)=>phoneKeys(a).some(n=>phoneKeys(b).includes(n));
+const valuesEqual=(key,a,b)=>key==='phone'?phoneKeys(a).length>0&&phoneKeys(a).length===phoneKeys(b).length&&phoneKeys(a).every(n=>phoneKeys(b).includes(n)):keyName(a)===keyName(b);
+const provisional = new Set(['','未検討','検討中','比較中','寸法待ち']);
+export function previewBulk(candidates, rows) {
+  const results=candidates.map((candidate,index)=>{
+    const result={index,kind:candidate.kind,candidate};
+    let data;
+    try{data=cleanBulkCandidate(candidate);}catch(e){return {...result,blocked:e.message};}
+    const sameName=rows.filter(r=>r.kind===candidate.kind&&keyName(r.data.name)===keyName(data.name));
+    const samePhone=candidate.kind==='contacts'?rows.filter(r=>r.kind==='contacts'&&data.phone&&matchesPhone(data.phone,r.data.phone)):[];
+    const matches=[...new Map([...sameName,...samePhone].map(r=>[r.key,r])).values()];
+    if(matches.length>1||matches.some(r=>r.deleted))return {...result,blocked:'複数の登録先またはゴミ箱に一致。個別に確認してください。'};
+    const row=matches[0];
+    if(row&&sameName.length===0)return {...result,blocked:'同じ電話番号の別名の連絡先があります。名前を確認してください。'};
+    if(candidate.kind==='contacts'){
+      const patch={},kept=[],differences=[];
+      for(const key of contactFields){
+        if(key==='name'||!data[key])continue;
+        const before=row?.data[key]??'';
+        if(!row||!norm(before)){patch[key]=data[key];continue;}
+        if(valuesEqual(key,before,data[key]))continue;
+        // Preserve free-form notes, appending only lines not already present.
+        const after=key==='notes'
+          ? [before,...data[key].split('\n').filter(line=>!String(before).split('\n').some(old=>keyName(old)===keyName(line)))].join('\n')
+          : data[key];
+        if(after===before)continue;
+        const apply=candidate.keepFields?.includes(key)!==true;
+        differences.push({key,before,after,apply});
+        if(apply)patch[key]=after;else kept.push(key);
+      }
+      if(row&&!Object.keys(patch).length)return {...result,row,data,patch,kept,differences,blocked:differences.length?'変更を選択していません':'登録済み'};
+      return {...result,row,data,patch,kept,differences,action:row?(differences.some(d=>d.apply)?'update':'fill'):'create'};
+    }
+    if(row&&(hasActual(row.data)||ownsItem(row.data)||!includesPurchase(row.data)||row.data.completed===true||!provisional.has(row.data.status??'')))return {...result,row,blocked:'確定・所有・購入済み、または対象外の商品を保護'};
+    const patch=intakePatch('items',row?.data??{},data,'bulk-offer-'+index);
+    if(!patch.offers?.length||row&&patch.offers.length===(row.data.offers?.length??0))return {...result,row,blocked:'登録済みの購入候補、または候補数上限'};
+    return {...result,row,data,patch,kept:[],action:row?'offer':'create'};
+  });
+  // Two candidates targeting the same record must not cause a lost update.
+  const counts=new Map();
+  for(const p of results){if(p.blocked)continue;const k=p.row?.key??p.kind+':'+keyName(p.data.name);counts.set(k,(counts.get(k)||0)+1);}
+  return results.map(p=>{
+    if(p.blocked)return p;
+    const k=p.row?.key??p.kind+':'+keyName(p.data.name);
+    if(counts.get(k)>1||p.kind==='contacts'&&p.data.phone&&results.some(q=>q.index!==p.index&&!q.blocked&&q.kind==='contacts'&&matchesPhone(q.data.phone,p.data.phone)))return {...p,blocked:'画像内で同じ登録先・電話番号が重複しています。候補を整理してください。'};
+    return p;
+  });
+}
+
+export function bulkSignature(plan) {
+  return JSON.stringify(plan.map(p=>[p.index,p.blocked??'',p.row?.key??'',p.row?.revision??0,p.action??'',p.data??{},p.patch??{},p.kept??[],p.differences??[]]));
+}
+async function hashedId(kind,name){
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(kind+':'+keyName(name)));
+  return 'ocr-'+Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+export async function bulkChanges(plan, selected) {
+  if(!Array.isArray(selected)||!selected.length||selected.length>BULK_LIMIT||new Set(selected).size!==selected.length)throw Error('登録する候補を選択してください。');
+  const chosen=plan.filter(p=>selected.includes(p.index));
+  if(chosen.length!==selected.length||chosen.some(p=>p.blocked||!p.action))throw Error('登録対象を確認してください。');
+  const changes=[];
+  for(const p of chosen){
+    let next;
+    if(p.row)next={...p.row.data,...p.patch};
+    else {
+      const id=await hashedId(p.kind,p.data.name);
+      next=p.kind==='contacts'?{id,name:p.data.name,...p.patch,checked:false}:{id,name:p.data.name,offers:p.patch.offers,qty:1,status:'検討中',purchasePlanned:false,owned:false,completed:false,actualPrice:null};
+    }
+    // Stable offer IDs avoid collisions with offers added by earlier imports.
+    if(p.kind==='items'&&Array.isArray(next.offers)){
+      const old=p.row?.data.offers??[];
+      next.offers=[...old,...next.offers.slice(old.length).map(o=>({...o,id:crypto.randomUUID()}))];
+    }
+    const record={kind:p.kind,data:next};
+    pack(record);
+    changes.push({record,revision:p.row?.revision??0});
+  }
+  if(new Set(changes.map(c=>recordKey(c.record.kind,c.record.data.id))).size!==changes.length)throw Error('重複する登録先があります。');
+  return changes;
+}

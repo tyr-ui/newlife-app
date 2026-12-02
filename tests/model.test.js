@@ -248,3 +248,52 @@ test('購入見直しは同一の未確定品目のみ選択可能、購入/編�
  assert.ok(purchaseReviewPreview([{...row,data:{...base,name:'架空別名を含む'}}],plan)[1].blocked);
  assert.throws(()=>parsePurchaseReview(JSON.stringify({...plan,items:[{...plan.items[0],next:{...next,actualPrice:0}}]})));
 });
+
+import { parseBulkScreenshot, previewBulk, bulkChanges, bulkSignature } from '../src/bulk-screenshot.js';
+const bulkContact=(name,phone,other={})=>({kind:'contacts',data:{name,phone,...other},evidence:'架空のOCR全文'});
+const bulkRow=(kind,id,data,revision=4)=>({key:recordKey(kind,id),kind,data:{id,...data},revision});
+test('1枚の認識文字から複数連絡先と商品を分離し、電話・受付・URL・メール・FAXを保持する',()=>{
+  const text='連絡先一覧\n会社名: 架空管理会社 TEL: 03-1111-2222 FAX: 03-1111-2223\n受付時間: 9:00-17:00\n住所: 架空町1\nメール: info@example.invalid\nURL: https://example.invalid/contact\n\n架空ガス窓口 0120-123-456\n営業時間: 8:30-18:00\n\n商品名: 架空冷蔵庫\nメーカー: 架空電機\n型番: ABC-123\n税込価格: 49,800円\n送料: 500円\n\n架空水道窓口\nTEL: 03-2222-3333\n9:00-17:00';
+  const result=parseBulkScreenshot(text);
+  assert.deepEqual(result.candidates.map(c=>[c.kind,c.data.name]),[['contacts','架空管理会社'],['contacts','架空ガス窓口'],['items','架空冷蔵庫'],['contacts','架空水道窓口']]);
+  const [a,b,c,d]=result.candidates.map(p=>p.data);
+  assert.equal(a.phone,'03-1111-2222');assert.equal(a.hours,'9:00-17:00');assert.equal(a.url,'https://example.invalid/contact');assert.match(a.notes,/FAX：03-1111-2223/);assert.match(a.notes,/メール：info@example.invalid/);assert.match(a.notes,/住所：架空町1/);
+  assert.equal(b.phone,'0120-123-456');assert.equal(c.product,'ABC-123');assert.equal(c.price,49800);assert.equal(d.hours,'9:00-17:00');
+  assert.equal(parseBulkScreenshot(text,'contacts').candidates.length,3);
+  assert.equal(parseBulkScreenshot('採寸結果：100cm').candidates.length,0);
+  assert.equal(parseBulkScreenshot('商品名: 架空商品\n価格: 500円\n価格: 800円').candidates[0].data.price,null);
+  assert.deepEqual(parseBulkScreenshot('連絡先名\n架空A\n電話番号\n03-1234-5678\n連絡先名\n架空B\nTEL\n0120-123-456').candidates.map(c=>c.data.phone),['03-1234-5678','0120-123-456']);
+  assert.equal(parseBulkScreenshot('管理会社\n03-1234-5678').candidates[0].data.name,'管理会社');
+  assert.equal(parseBulkScreenshot('会社名: 架空A 03-1234-5678').candidates[0].data.name,'架空A');
+  assert.throws(()=>parseBulkScreenshot(Array.from({length:21},(_,i)=>'会社名: 架空'+i+'\nTEL: 03-1234-5678').join('\n')));
+});
+test('一括OCRは既存連絡先の差分更新と項目別保持に対応し、競合・重複・ゴミ箱を保護する',async()=>{
+  const existing=bulkRow('contacts','original',{name:'架空管理会社',phone:'03-1111-2222',hours:'',notes:'既存メモ',checked:true,futureField:'保持'});
+  const contacts=[bulkContact('架空管理会社','03-1111-2222',{hours:'9:00-17:00',notes:'新メモ'}),bulkContact('架空ガス','0120-123-456')];
+  const plan=previewBulk(contacts,[existing]);
+  assert.equal(plan[0].action,'update');assert.deepEqual(plan[0].patch,{hours:'9:00-17:00',notes:'既存メモ\n新メモ'});assert.deepEqual(plan[0].kept,[]);assert.equal(plan[1].action,'create');
+  const changes=await bulkChanges(plan,[0,1]);assert.equal(changes[0].revision,4);assert.equal(changes[0].record.data.notes,'既存メモ\n新メモ');assert.equal(changes[0].record.data.checked,true);assert.equal(changes[0].record.data.futureField,'保持');
+  assert.equal(changes[1].revision,0);assert.equal(changes[1].record.data.checked,false);assert.match(changes[1].record.data.id,/^ocr-[a-f0-9]{64}$/);
+  assert.equal((await bulkChanges(plan,[1]))[0].record.data.id,changes[1].record.data.id);
+  assert.ok(!JSON.stringify(changes).includes('架空のOCR全文'));
+  const update=previewBulk([bulkContact('架空管理会社','03-9999-8888')],[existing]);assert.equal(update[0].action,'update');assert.deepEqual(update[0].differences,[{key:'phone',before:'03-1111-2222',after:'03-9999-8888',apply:true}]);assert.equal((await bulkChanges(update,[0]))[0].record.data.phone,'03-9999-8888');
+  const keep=previewBulk([{...contacts[0],keepFields:['notes']}],[existing]);assert.deepEqual(keep[0].patch,{hours:'9:00-17:00'});assert.equal((await bulkChanges(keep,[0]))[0].record.data.notes,'既存メモ');
+  assert.ok(previewBulk([{...bulkContact('架空管理会社','03-9999-8888'),keepFields:['phone']}],[existing])[0].blocked);
+  assert.ok(previewBulk([bulkContact('架空管理会社','03-9999-8888')],[existing,bulkRow('contacts','other',{name:'別窓口',phone:'03-9999-8888'})])[0].blocked);
+  assert.ok(previewBulk([bulkContact('別名','03-1111-2222')],[existing])[0].blocked);
+  assert.ok(previewBulk(contacts,[{...existing,deleted:true}])[0].blocked);
+  assert.ok(previewBulk([contacts[1],contacts[1]],[]).every(p=>p.blocked));
+  assert.notEqual(bulkSignature(plan),bulkSignature(previewBulk(contacts,[{...existing,revision:5}])));
+  await assert.rejects(()=>bulkChanges(previewBulk([contacts[1],contacts[1]],[]),[0]));
+});
+test('一括OCRの商品は候補のみ追加し、実額や予算・確定品を変更しない',async()=>{
+  const existing=bulkRow('items','old',{name:'架空冷蔵庫',estimatedPrice:70000,actualPrice:null,status:'検討中',purchasePlanned:true,offers:[],notes:'既存'});
+  const candidates=parseBulkScreenshot('商品名: 架空冷蔵庫\n型番: ABC-123\n税込価格: 55,000円\n商品名: 架空新製品\n型番: XYZ-456\n価格: 100円').candidates;
+  const plan=previewBulk(candidates,[existing]);
+  const changes=await bulkChanges(plan,[0,1]);
+  assert.equal(changes[0].record.data.estimatedPrice,70000);assert.equal(changes[0].record.data.actualPrice,null);assert.equal(changes[0].record.data.offers[0].price,55000);assert.equal(changes[0].record.data.notes,'既存');
+  assert.equal(changes[1].record.data.purchasePlanned,false);assert.equal(changes[1].record.data.actualPrice,null);
+  assert.ok(previewBulk(candidates,[{...existing,data:{...existing.data,status:'注文済み'}}])[0].blocked);
+  assert.ok(previewBulk(candidates,[{...existing,data:{...existing.data,actualPrice:50000}}])[0].blocked);
+  assert.ok(previewBulk(candidates,[bulkRow('items','old',changes[0].record.data)])[0].blocked);
+});
