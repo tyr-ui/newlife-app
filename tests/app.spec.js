@@ -77,6 +77,10 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(partner.getByText('￥666,000', { exact: true }).first()).toBeVisible();
 
     await choose(page, 'ホーム');
+    await page.getByText('予算の内訳（分類・品目別）',{exact:true}).click();
+    await page.getByText('家具 ・ 74 件 ・ 見込み ￥666,000',{exact:true}).click();
+    await expect(page.getByRole('button',{name:'架空の商品の予算を編集',exact:true})).toHaveCount(74);
+    await expect(page.getByText('仮予算 ￥666,000 ／ 実額 ￥0 ／ 残り ￥666,000',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'未購入 74 件'}).click();
     await page.getByText(/生活必需品の登録確認/).click();
     await page.getByRole('button',{name:'冷蔵庫を登録候補にする',exact:true}).click();
@@ -93,6 +97,18 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('button', { name: '架空の商品', exact: true })).toHaveCount(74);
     await page.getByLabel('分類', { exact: true }).selectOption('家具');
     await page.getByLabel('並び順').selectOption('amount');
+    await choose(page,'手続き');
+    await expect(page.getByLabel('並び順')).toHaveValue('due');
+    await page.getByLabel('並び順').selectOption('title');
+    await choose(page,'買い物');
+    await expect(page.getByLabel('並び順')).toHaveValue('amount');
+    await choose(page,'手続き');
+    await expect(page.getByLabel('並び順')).toHaveValue('title');
+    await choose(page,'ホーム');
+    await page.getByRole('button',{name:'未購入 74 件'}).click();
+    await expect(page.getByLabel('状態',{exact:true})).toHaveValue('buy');
+    await expect(page.getByLabel('並び順')).toHaveValue('amount');
+    await page.getByLabel('状態',{exact:true}).selectOption('');
     await page.getByRole('button', { name: '買い物に追加' }).click();
     await dialog.getByLabel('商品名').fill('追加の照明');
     await dialog.getByLabel('店舗を選ぶ').selectOption('ニトリ');
