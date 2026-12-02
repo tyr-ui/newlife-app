@@ -40,7 +40,12 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       if(bulkSignature(plan)!==bulkSignature(previewBulk(candidates,latest.current)))throw Error('登録済み情報が変わりました。最新データで照合し直してください。');
       const changes=await bulkChanges(plan,selected);
       if(!available.current||bulkSignature(plan)!==bulkSignature(previewBulk(candidates,latest.current)))throw Error('同期状態または登録済み情報が変わりました。照合し直してください。');
-      if(await saveBatch(changes)){setNotice(changes.length+'件を共有ノートに反映しました。未分類の内容は認識テキストから確認できます。');setCandidates([]);setSelected([]);}
+      if(await saveBatch(changes)){
+        // Keep all unselected candidates, including manual corrections and blocked rows.
+        const remaining=candidates.filter((_,i)=>!selected.includes(i));
+        setCandidates(remaining);setSelected([]);setBaseRows(latest.current);
+        setNotice(changes.length+'件を共有ノートに反映しました。'+(remaining.length?'残り'+remaining.length+'件は候補に保持しました。続けて確認・登録できます。':'未分類の内容は認識テキストから確認できます。'));
+      }
     }catch(e){setError(e.message)}finally{locked.current=false;setSaving(false)}
   }
   const disabled=busy||saving||reading;
