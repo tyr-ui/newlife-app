@@ -120,6 +120,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByLabel('状態',{exact:true}).selectOption('');
     await page.getByRole('button', { name: '買い物に追加' }).click();
     await dialog.getByLabel('商品名').fill('追加の照明');
+    await dialog.getByLabel('候補・型番',{exact:true}).fill('明るさ未定／機能は後で判断');
     await dialog.getByLabel('店舗を選ぶ').selectOption('ニトリ');
     await dialog.getByLabel('店舗名を入力').fill('架空店舗');
     await dialog.getByLabel('仮予算（品目合計・円）').fill('5000');
@@ -129,6 +130,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('searchbox').fill('追加');
     await page.getByLabel('分類', { exact: true }).selectOption('');
     await expect(page.getByRole('button', { name: '追加の照明', exact: true })).toBeVisible();
+    await expect(page.getByRole('link',{name:'価格.comで比較',exact:true})).toHaveAttribute('href','https://search.kakaku.com/'+encodeURIComponent('追加の照明')+'/');
 
     await choose(partner, '買い物');
     for (const member of [page, partner]) await member.getByRole('button', { name: '追加の照明', exact: true }).click();
@@ -158,7 +160,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await partner.getByText('購入候補を比較（1件）').click();
     await expect(partner.getByText('架空型番A', {exact:false})).toBeVisible();
     await expect(partner.getByText('支払見込：￥10,400', {exact:false})).toBeVisible();
-    await expect(partner.locator('.offer-summary').getByRole('link',{name:'価格.comで比較'})).toBeVisible();
+    await expect(partner.locator('.offer-summary').getByRole('link',{name:'価格.comで比較'})).toHaveAttribute('href','https://search.kakaku.com/'+encodeURIComponent('架空メーカー 架空型番A')+'/');
     await choose(partner,'その他');
     await partner.getByRole('button',{name:'アプリ改善要望',exact:true}).click();
     await partner.getByRole('button',{name:'改善要望を追加'}).click();
