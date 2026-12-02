@@ -146,15 +146,23 @@ export function previewBulk(candidates, rows) {
     const row=matches[0];
     if(row&&sameName.length===0)return {...result,blocked:'同じ電話番号の別名の連絡先があります。名前を確認してください。'};
     if(candidate.kind==='contacts'){
-      if(row&&row.data.phone&&data.phone&&!matchesPhone(row.data.phone,data.phone))return {...result,blocked:'既存の電話番号と異なります。個別編集で確認してください。'};
-      const patch={},kept=[];
+      const patch={},kept=[],differences=[];
       for(const key of contactFields){
         if(key==='name'||!data[key])continue;
-        if(!row||!norm(row.data[key]))patch[key]=data[key];
-        else if(!valuesEqual(key,row.data[key],data[key]))kept.push(key);
+        const before=row?.data[key]??'';
+        if(!row||!norm(before)){patch[key]=data[key];continue;}
+        if(valuesEqual(key,before,data[key]))continue;
+        // Preserve free-form notes, appending only lines not already present.
+        const after=key==='notes'
+          ? [before,...data[key].split('\n').filter(line=>!String(before).split('\n').some(old=>keyName(old)===keyName(line)))].join('\n')
+          : data[key];
+        if(after===before)continue;
+        const apply=candidate.keepFields?.includes(key)!==true;
+        differences.push({key,before,after,apply});
+        if(apply)patch[key]=after;else kept.push(key);
       }
-      if(row&&!Object.keys(patch).length)return {...result,row,blocked:kept.length?'既存情報を保持（追加できる空欄なし）':'登録済み'};
-      return {...result,row,data,patch,kept,action:row?'fill':'create'};
+      if(row&&!Object.keys(patch).length)return {...result,row,data,patch,kept,differences,blocked:differences.length?'変更を選択していません':'登録済み'};
+      return {...result,row,data,patch,kept,differences,action:row?(differences.some(d=>d.apply)?'update':'fill'):'create'};
     }
     if(row&&(hasActual(row.data)||ownsItem(row.data)||!includesPurchase(row.data)||row.data.completed===true||!provisional.has(row.data.status??'')))return {...result,row,blocked:'確定・所有・購入済み、または対象外の商品を保護'};
     const patch=intakePatch('items',row?.data??{},data,'bulk-offer-'+index);
@@ -173,7 +181,7 @@ export function previewBulk(candidates, rows) {
 }
 
 export function bulkSignature(plan) {
-  return JSON.stringify(plan.map(p=>[p.index,p.blocked??'',p.row?.key??'',p.row?.revision??0,p.action??'',p.data??{},p.patch??{},p.kept??[]]));
+  return JSON.stringify(plan.map(p=>[p.index,p.blocked??'',p.row?.key??'',p.row?.revision??0,p.action??'',p.data??{},p.patch??{},p.kept??[],p.differences??[]]));
 }
 async function hashedId(kind,name){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(kind+':'+keyName(name)));
