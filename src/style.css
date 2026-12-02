@@ -222,3 +222,21 @@ dialog::backdrop { background: #0b241db0; }
 .offer-costs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
 .offer-summary { margin-top: .5rem; }
 .offer-summary .offer-card { margin-top: .4rem; }
+
+/* Daily navigation and compact lists; keep touch targets at 44px. */
+.other-menu {display:grid;gap:.75rem;}
+.other-menu .button {justify-content:space-between;width:100%;}
+.list-title {flex-wrap:wrap;}
+.list-title h2 {margin-right:auto;}
+.filters select {font-size:.875rem;padding-inline-start:.45rem;padding-inline-end:1.5rem;}
+.display-toggle {margin-block:0 .65rem;margin-inline-end:.4rem;}
+.record-compact {padding:.65rem;}
+.record-compact .record-summary {overflow-wrap:anywhere;}
+.record-compact .record-actions {margin-top:.3rem;}
+.record-compact .record-main .text-button {min-height:44px;}
+.record-more {min-width:0;max-width:100%;}
+.record-more[open] {flex-basis:100%;}
+.record-more summary {min-height:44px;cursor:pointer;font-size:.875rem;color:var(--green);}
+.record-more .text-danger {margin-inline-start:0;}
+.record-detailed .record-summary {overflow-wrap:anywhere;}
+@media(max-width:420px){.filters {grid-template-columns:repeat(2,minmax(0,1fr));}.filters select:last-child {grid-column:1/-1;}}
