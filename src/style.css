@@ -263,3 +263,10 @@ dialog::backdrop { background: #0b241db0; }
 @media (max-width: 420px) {
   .filters select { font-size: 1rem; }
 }
+
+/* Keep frequent purchase fields visible; optional fields stay mounted. */
+.purchase-edit-section { display: grid; gap: .75rem; min-width: 0; border: 1px solid var(--border); border-radius: 12px; padding: .75rem; }
+.purchase-edit-section h3 { margin: 0; }
+details.purchase-edit-section { display: block; }
+.purchase-edit-section > summary { min-height: 44px; font-weight: 600; color: var(--green); }
+.purchase-edit-section > .editor-fields { margin-top: .5rem; margin-bottom: 0; }
