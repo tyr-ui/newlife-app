@@ -23,7 +23,11 @@ const nameLike = line => line.length<=150 && /[^\d\s:：\-\/]/.test(line) && !la
   && !/https?:\/\/|@|〒|円|[¥￥]|\d{1,2}[:：]\d{2}|^\d{3}-\d{4}$|^(連絡先一覧|連絡先|お問い合わせ|各種窓口|緊急連絡先|電話番号一覧|商品一覧|一覧|連絡先リスト)$/.test(line);
 const phoneLine = line => !/^(FAX|ファックス|住所|所在地|郵便番号|メール|E-mail|Email|URL|ホームページ|価格|税込価格|型番|品番|商品名|製品名|品名)(?:\s|[:：]|$)/i.test(line) && numbers(line).length>0;
 function splitLines(raw) {
-  const lines=raw.normalize('NFKC').split(/\r?\n/).flatMap(line=>line.trim().split(inlineLabel)).map(s=>s.trim()).filter(Boolean);
+  const spacedLabels=new RegExp('(?:'+labels.split('|').sort((a,b)=>b.length-a.length).map(label=>Array.from(label).join('[ ]?')).join('|')+')(?=\\s*[:：])','gi');
+  const lines=raw.normalize('NFKC').split(/\r?\n/).flatMap(line=>line.trim()
+    .replace(spacedLabels,match=>match.replaceAll(' ',''))
+    .replace(/(?<=\d)[ \t]*[-‐‑‒–—−][ \t]*(?=\d)/g,'-')
+    .split(inlineLabel)).map(s=>s.trim()).filter(Boolean);
   const joined=[];
   for(let i=0;i<lines.length;i++){
     if(labelOnly.test(lines[i])&&lines[i+1]&&!labelLine.test(lines[i+1])&&(!/^(連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名)\s*[:：]?$/i.test(lines[i])||!phoneLine(lines[i+1])))joined.push(lines[i].replace(/[:：]$/,'')+': '+lines[++i]);
