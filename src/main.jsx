@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Editor, Modal } from './editor.jsx';
 import { emulator, errorMessage, setupFirebase } from './firebase.js';
@@ -14,8 +14,8 @@ import './style.css';
 
 const firebase = setupFirebase();
 const tabs = [
-  ['home', '⌂', 'ホーム'], ['items', '▤', '買い物'], ['tasks', '✓', '手続き'],
-  ['measurements', '⊞', '採寸'], ['other', '⋯', 'その他'],
+  ['home', '⌂', 'ホーム'], ['items', '▤', '買い物'], ['chores', '✓', '家事'],
+  ['guides', '▤', '生活情報'], ['other', '⋯', 'その他'],
 ];
 
 function useNetwork() {
@@ -63,7 +63,11 @@ function Notebook({ user, logout, online }) {
   // Keep each list's presentation state within the signed-in notebook.
   const [listViews,setListViews]=useState({});
   const patchList=(kind,patch)=>setListViews(previous=>({...previous,[kind]:{...previous[kind],...patch}}));
-  const [other, setOther] = useState('delivery');
+  const [other, setOther] = useState('menu');
+  const scrollPositions=useRef({});
+  const pendingScroll=useRef(null);
+  const screen=tab==='other'?other:tab;
+  useLayoutEffect(()=>{if(pendingScroll.current!==null){window.scrollTo(0,pendingScroll.current);pendingScroll.current=null}},[screen]);
   const [editor, setEditor] = useState(null);
   const [deleteRow, setDeleteRow] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -102,12 +106,14 @@ function Notebook({ user, logout, online }) {
     setError('');
     // An explicit home shortcut must show its promised set, not a hidden old search.
     if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter});
-    if (tabs.some(([key]) => key === next)) setTab(next);
-    else {
-      setTab('other');
-      setOther(next);
-    }
-    window.scrollTo({ top: 0 });
+    const target=next==='other'?'menu':next;
+    if(target===screen){if(filter)window.scrollTo(0,0);return;}
+    scrollPositions.current[screen]=window.scrollY;
+    pendingScroll.current=filter?0:(scrollPositions.current[target]??0);
+    if (next==='other') {setTab('other');setOther('menu');}
+    else if (tabs.some(([key]) => key === next)) setTab(next);
+    else {setTab('other');setOther(next);}
+
   };
   const edit = (kind, row, feedback = false, draft) => { setError(''); setEditor({ kind, row, feedback, draft }); };
   const closeEditor = () => { setEditor(null); setError(''); };
@@ -159,7 +165,7 @@ function Notebook({ user, logout, online }) {
       {tab === 'home' ? <Home visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
         select(next,filter);
         if (row) edit(next, row);
-      }} /> : kind === 'settings'
+      }} /> : kind === 'menu' ? null : kind === 'settings'
         ? <Settings online={canWrite && !busy} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
           restore={(row) => save({ ...row, deleted: false }, row.revision)} />
         : kind === 'floorplan' ? <Floorplan store={store} canWrite={canWrite && !busy} save={save} />
