@@ -254,3 +254,7 @@ dialog::backdrop { background: #0b241db0; }
 .bulk-candidate .check-field{align-items:flex-start;overflow-wrap:anywhere}
 .bulk-values{font-size:.88rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .bulk-evidence{max-height:12rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:.8rem;background:#f3f6f1;padding:.6rem;border-radius:8px}
+
+.bulk-differences{border:1px solid #d7c6a2;background:#faf7ef;border-radius:8px;padding:.6rem;margin:.5rem 0;overflow-wrap:anywhere}
+.bulk-difference+.bulk-difference{border-top:1px solid #d7c6a2;padding-top:.5rem;margin-top:.5rem}
+.bulk-difference p{font-size:.88rem;white-space:pre-wrap;margin:.3rem 0}
