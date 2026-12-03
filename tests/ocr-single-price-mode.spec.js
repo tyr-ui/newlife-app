@@ -5,6 +5,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { groupPath } from './fixtures.js';
 import {syntheticJapanesePng} from './ocr-fixture.js';
 import {extractPriceHints} from '../src/screenshot-intake.js';
+import {plausiblePriceRetry} from '../src/screenshot-ocr.js';
 
 test('個別OCRの金額モードで数字を推定値として提示し明示反映する', async ({page})=>{
   await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:'window.Tesseract={createWorker:async()=>{let numeric=false,psm;return {setParameters:async o=>{numeric||=Boolean(o.tessedit_char_whitelist);psm=o.tessedit_pageseg_mode},recognize:async()=>({data:{text:numeric?(psm==="7"?"19,990.":""):"商品名: 架空のライト"}}),terminate:async()=>{}}}};'}));
@@ -58,4 +59,9 @@ test('末尾ピリオドのある金額を数字限定モードでだけ推定�
   expect(extractPriceHints('19,990.')).toEqual([]);
   for(const text of ['2.5.','モデル19,990.','送料 19,990.'])expect(extractPriceHints(text,{priceOnly:true})).toEqual([]);
   expect(extractPriceHints('19,990.',{priceOnly:true})).toEqual([{amount:19990,uncertain:true,token:'19,990.'}]);
+});
+
+test('1行再試行では通貨表記のない単独1桁と画像ノイズを候補にしない',()=>{
+  for(const text of ['..','0','1','36','110\n300','2.5'])expect(plausiblePriceRetry(text)).toBe(false);
+  for(const text of ['8.990','9500','19,990.','50円','¥50'])expect(plausiblePriceRetry(text)).toBe(true);
 });

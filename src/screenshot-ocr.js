@@ -121,6 +121,13 @@ export function screenshotLayout(data){
   return lines;
 }
 
+// A one-line retry can invent one or two digits from a flat graphic.
+export function plausiblePriceRetry(value){
+  const line=value.normalize('NFKC').trim()
+  return /^(?:¥\s*)?(?:\d{3,9}|\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+)(?:\s*円|[.。])?$/.test(line)
+    || /^(?:¥\s*\d{1,2}|\d{1,2}\s*円)$/.test(line)
+}
+
 export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, {countCandidates,needsPriceRetry,onRetry=()=>{},priceOnly=false,onLayout}={}) {
   if (signal.aborted) throw Error('読み取りを中止しました。')
   onProgress('画像を準備しています…')
@@ -157,7 +164,8 @@ export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, 
       onProgress('1行の金額として再読み取りしています…')
       try {
         await bounded(worker.setParameters({tessedit_pageseg_mode:'7'}),signal,5000)
-        text=(await bounded(recognize(),signal,15000)).data.text.trim()
+        const retry=(await bounded(recognize(),signal,15000)).data.text.trim()
+        if(plausiblePriceRetry(retry))text=retry
       }catch(error){if(signal.aborted)throw error}
     }
     if (text.length > 20000) throw Error('認識結果が長すぎます。画像を分けてください。')
