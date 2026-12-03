@@ -712,3 +712,30 @@ test('縦長画像のOCR準備とImageBitmap非対応時の画像読込を確認
  expect(result.progress).toContain('大きな画像を縮小しました。OCR資材を読み込んでいます…');
  expect(result.progress).toContain('画像の文字を読み取っています…');
 });
+
+
+test('OCRの別方式は通常候補がない場合だけ再試行し改善しない場合は元の文字を保持する',async({page})=>{
+ await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:
+ 'window.ocrCalls=[];window.Tesseract={createWorker:async()=>{let sparse=false;return {setParameters:async(params)=>{if(params.tessedit_pageseg_mode!=="11")throw Error("unexpected mode");sparse=true},recognize:async(file)=>{window.ocrCalls.push([file.name,sparse]);if(file.name==="normal.png")return {data:{text:"商品名: 架空冷蔵庫"}};if(file.name==="retry-fails.png"&&sparse)throw Error("架空の再試行失敗");if(file.name==="recover.png"&&sparse)return {data:{text:"商品名: 架空洗濯機"}};if(file.name==="invalid.png"&&sparse)return {data:{text:"不正な候補"}};return {data:{text:sparse?"別の説明文":"元の説明文"}}},terminate:async()=>{}}}};'
+ }));
+ await page.goto('/');
+ const result=await page.evaluate(async(base64)=>{
+  const {recognizeScreenshotImage}=await import('/src/screenshot-ocr.js');
+  const {parseBulkScreenshot}=await import('/src/bulk-screenshot.js');
+  const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+  const runs=[];
+  for(const name of ['normal.png','recover.png','no-improvement.png','retry-fails.png','invalid.png']){
+   const progress=[],outcomes=[];
+   const text=await recognizeScreenshotImage(new File([bytes],name,{type:'image/png'}),new AbortController().signal,value=>progress.push(value),{
+    countCandidates:value=>value==='不正な候補'?-1:parseBulkScreenshot(value,'items').candidates.length,
+    onRetry:value=>outcomes.push(value)
+   });
+   runs.push({text,progress,outcomes});
+  }
+  return {runs,calls:window.ocrCalls};
+ },syntheticJapanesePng);
+ expect(result.runs.map(run=>run.text)).toEqual(['商品名: 架空冷蔵庫','商品名: 架空洗濯機','元の説明文','元の説明文','元の説明文']);
+ expect(result.runs.map(run=>run.outcomes)).toEqual([[],['used'],['kept'],['kept'],['kept']]);
+ expect(result.calls).toEqual([['normal.png',false],['recover.png',false],['recover.png',true],['no-improvement.png',false],['no-improvement.png',true],['retry-fails.png',false],['retry-fails.png',true],['invalid.png',false],['invalid.png',true]]);
+ expect(result.runs[1].progress).toContain('別の文字配置で再読み取りしています…');
+});
