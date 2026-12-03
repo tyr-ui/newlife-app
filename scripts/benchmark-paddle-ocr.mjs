@@ -1,6 +1,6 @@
 // Isolated browser benchmark. Only synthetic images. No application, credentials,
 // Firebase, real user data, or production dependencies are loaded.
-import { cpSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { cpSync, mkdirSync, writeFileSync, readFileSync, existsSync, createReadStream, statSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from '@playwright/test';
@@ -14,7 +14,23 @@ cpSync('tests/ocr-fixture.js',join(root,'ocr-fixture.js'));
 cpSync(join(root,'node_modules/onnxruntime-web/dist'),join(root,'public/ort'),{recursive:true});
 writeFileSync(join(root,'index.html'),'<!doctype html><html lang="ja"><meta charset="utf-8"><title>Synthetic OCR benchmark</title><body>Isolated benchmark</body></html>');
 writeFileSync(join(root,'bench.js'),readFileSync('tests/paddle-ocr-benchmark-browser.js'));
-const server=await createServer({root,configFile:false,server:{host:'127.0.0.1',port:4188,strictPort:true}});
+// ORT dynamically imports its own .mjs files. Serve them verbatim before
+// Vite's source transform middleware (which rejects public-dir imports).
+const rawOrtAssets={name:'raw-ort-assets',configureServer(server){
+ server.middlewares.use((req,res,next)=>{
+  const pathname=new URL(req.url,'http://localhost').pathname;
+  if(!pathname.startsWith('/ort/'))return next();
+  const name=pathname.slice('/ort/'.length);
+  if(!['GET','HEAD'].includes(req.method)||!/^[-a-zA-Z0-9_.]+\.(mjs|js|wasm)$/.test(name)){res.statusCode=404;return res.end();}
+  const file=join(root,'public/ort',name);
+  if(!existsSync(file)||!statSync(file).isFile()){res.statusCode=404;return res.end();}
+  res.setHeader('Content-Type',name.endsWith('.wasm')?'application/wasm':'text/javascript; charset=utf-8');
+  res.setHeader('Content-Length',statSync(file).size);
+  if(req.method==='HEAD')return res.end();
+  createReadStream(file).on('error',()=>res.destroy()).pipe(res);
+ });
+}};
+const server=await createServer({root,configFile:false,plugins:[rawOrtAssets],server:{host:'127.0.0.1',port:4188,strictPort:true}});
 let browser;
 try{
  await server.listen();
