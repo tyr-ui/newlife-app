@@ -504,3 +504,15 @@ test('ポイント参考額は確定した現金総額と有効なポイント�
  for(const change of [{points:null},{points:undefined},{points:10401},{points:-1},{points:1.5},{shipping:null}])assert.equal(offerAfterPoints({...offer,...change}),null);
  assert.equal(offerTotal(offer),10400);
 });
+
+test('商品OCRは別項目の直後の明示価格と無料設置費を区別する',()=>{
+ const p=parseScreenshot('items','送料\n税込価格: 50000円\n設置費無料');
+ assert.equal(p.price,50000);assert.equal(p.shipping,null);assert.equal(p.fees,0);
+ assert.equal(parseScreenshot('items','設置料: 無料').fees,0);
+ assert.equal(parseScreenshot('items','設置費\n無料').fees,0);
+ assert.equal(parseScreenshot('items','設置費無料\n設置費: 2000円').fees,null);
+ assert.equal(parseScreenshot('items','送料\n800円\n税込価格: 50000円').price,50000);
+ assert.equal(parseScreenshot('items','設置費\n800円').price,null);
+ assert.equal(parseScreenshot('items','設置費: 条件付き無料').fees,null);
+ assert.equal(parseScreenshot('items','送料\n税込価格\n50000円').price,50000);
+});
