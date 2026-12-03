@@ -13,6 +13,8 @@ const labels={method:'受取方法',date:'配送日（YYYY-MM-DD）',location:'�
 const keys={...extraFields,contacts:['name','category','phone','hours','reference','url','notes'],items:['name','category','manufacturer','product','store','price','shipping','fees','discount','points','notes']};
 const fieldLabel=(kind,key)=>kind==='guides'&&key==='detail'?'生活情報の詳細':kind==='items'&&key==='notes'?'購入候補の仕様・メモ':labels[key];
 const parseForMode=(text,mode)=>mode==='price'?{candidates:[],unassigned:text.split(/\r?\n/).filter(line=>line.trim())}:parseBulkScreenshot(text,mode);
+const hasLoosePrice=(text,mode)=>['auto','items','price'].includes(mode)&&extractPriceHints(text,{priceOnly:mode==='price'}).length>0;
+const loosePriceNotice='金額候補があります。元の画像・ページと照合して、使う金額を選んでください。';
 const candidatePriceHints=c=>c.kind==='items'&&(c.data.price==null||c.data.price==='')&&!c.priceOnly?extractPriceHints(c.evidence??''):[];
 const displayKind=kind=>({contacts:'連絡先',items:'購入候補',tasks:'手続き',measurements:'採寸',delivery:'配送',guides:'生活情報'}[kind]);
 
@@ -58,7 +60,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       const result=parseForMode(text,kind);
       if(!confirmed&&!confirmReplacement())return;
       reset();setRaw(text);setRawPending(Boolean(text.trim()));setCandidates(result.candidates);setUnassigned(result.unassigned);setBaseRows(latest.current);
-      if(!result.candidates.length)setNotice(kind==='price'?(extractPriceHints(text,{priceOnly:true}).length?'数字を抽出しました。下の金額を原本と照合してください。':'金額を判別できませんでした。価格部分だけの画像でお試しください。'):'自動で分類できる候補がありません。認識テキストを整えるか、候補を手動追加してください。');
+      if(!result.candidates.length)setNotice(hasLoosePrice(text,kind)?loosePriceNotice:kind==='price'?'金額を判別できませんでした。価格部分だけの画像でお試しください。':'自動で分類できる候補がありません。認識テキストを整えるか、候補を手動追加してください。');
     }catch(e){setError(e.message)}
   }
   function appendText(){
@@ -76,7 +78,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       setSelected([]);setError('');
       setNotice(result.candidates.length
         ? result.candidates.length+'件の候補を追加しました。修正した既存の候補は保持しています。'
-        : '候補を追加できませんでした。自動分類できなかったテキストをご確認ください。');
+        : hasLoosePrice(text,mode)?loosePriceNotice:'候補を追加できませんでした。自動分類できなかったテキストをご確認ください。');
     }catch(e){setError(e.message)}
   }
   async function read(files){
