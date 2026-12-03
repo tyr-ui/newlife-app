@@ -1,0 +1,27 @@
+name: PaddleOCR static bundle experiment
+on:
+  pull_request:
+    paths:
+      - 'scripts/test-paddle-static-bundle.mjs'
+      - '.github/workflows/paddle-static-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm exec -- playwright install --with-deps chromium
+      - name: Install SDK in temporary directory only
+        run: |
+          mkdir -p "$RUNNER_TEMP/paddle-static"
+          npm install --prefix "$RUNNER_TEMP/paddle-static" --ignore-scripts --no-fund --no-audit --save-exact @paddleocr/paddleocr-js@0.4.2
+      - run: node scripts/test-paddle-static-bundle.mjs "$RUNNER_TEMP/paddle-static"
