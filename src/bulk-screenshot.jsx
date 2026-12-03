@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {Modal,useUnsavedClose} from './editor.jsx';
+import {CategorySelect,Modal,useUnsavedClose} from './editor.jsx';
 import {recognizeScreenshotImage,screenshotImageAccept} from './screenshot-ocr.js';
 import {openPaddleSession,paddleEnabled} from './paddle-ocr-loader.js';
 import {OcrEngineChoice} from './ocr-engine-choice.jsx';
@@ -16,7 +16,7 @@ const parseForMode=(text,mode)=>mode==='price'?{candidates:[],unassigned:text.sp
 const candidatePriceHints=c=>c.kind==='items'&&(c.data.price==null||c.data.price==='')&&!c.priceOnly?extractPriceHints(c.evidence??''):[];
 const displayKind=kind=>({contacts:'連絡先',items:'購入候補',tasks:'手続き',measurements:'採寸',delivery:'配送',guides:'生活情報'}[kind]);
 
-export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto'}){
+export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto',itemCategories=[]}){
   const [raw,setRaw]=useState(''),[mode,setMode]=useState(initialMode),[candidates,setCandidates]=useState([]),[unassigned,setUnassigned]=useState([]),[baseRows,setBaseRows]=useState(rows),[selected,setSelected]=useState([]),[reading,setReading]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
   const [engine,setEngine]=useState('standard');
   const [rawPending,setRawPending]=useState(false);
@@ -215,6 +215,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
             </button>;
           })}</>:<p className="muted">ゴミ箱の品目には登録できません。必要な場合は閉じてゴミ箱から復元し、再度取り込んでください。</p>}
         </div>}
+        {p.kind==='items'&&(p.row?<p className="muted">登録先の品目の分類は変更しません。</p>:<fieldset className="editor-fields" disabled={disabled||changed}><legend>新しい品目の分類</legend><CategorySelect label="分類" value={p.candidate.data.category??''} set={value=>edit(p.index,'category',value)} categories={itemCategories}/></fieldset>)}
         {p.kind==='items'&&<label>購入候補の登録先<select value={p.candidate.targetKey||''} disabled={disabled||changed} onChange={e=>chooseTarget(p.index,e.target.value)}>
           <option value="">自動照合（同名なら既存、それ以外は新規）</option>
           {p.candidate.targetKey&&!purchaseTargets(baseRows,p.candidate.data).some(row=>row.key===p.candidate.targetKey)&&<option value={p.candidate.targetKey}>選択済みの登録先（要確認）</option>}
@@ -241,7 +242,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         </fieldset>}
         <details><summary>候補を修正・元の文字を確認</summary><fieldset className="editor-fields" disabled={disabled}>
           <legend>{p.index+1}件目の{displayKind(p.kind)}</legend>
-          {keys[p.kind].map(k=><label key={k}>{fieldLabel(p.kind,k)}{['notes','detail','impact'].includes(k)?<textarea rows={3} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>:<input inputMode={k==='phone'?'tel':['price','shipping','fees','discount','points','cost','amount'].includes(k)?'numeric':k==='url'?'url':undefined} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>}</label>)}
+          {keys[p.kind].filter(k=>p.kind!=='items'||k!=='category').map(k=><label key={k}>{fieldLabel(p.kind,k)}{['notes','detail','impact'].includes(k)?<textarea rows={3} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>:<input inputMode={k==='phone'?'tel':['price','shipping','fees','discount','points','cost','amount'].includes(k)?'numeric':k==='url'?'url':undefined} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>}</label>)}
         </fieldset>{p.candidate.evidence&&<pre className="bulk-evidence">{p.candidate.evidence}</pre>}
         <button type="button" className="button secondary" disabled={disabled} onClick={()=>{setCandidates(old=>old.filter((_,i)=>i!==p.index));setSelected([]);setBaseRows(latest.current)}}>この候補を除外</button></details>
         {!p.blocked&&<button type="button" className="button primary bulk-register" disabled={disabled||!enabled||changed} onClick={()=>void apply([p.index])}>この候補を登録する</button>}

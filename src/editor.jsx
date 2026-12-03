@@ -42,7 +42,7 @@ export function Modal({ title, close, busy, children }) {
   );
 }
 
-function CategorySelect({label,value,set,categories}){
+export function CategorySelect({label,value,set,categories}){
   const [custom,setCustom]=useState(false);
   const choices=[...new Set([...categories.filter(n=>n!=='未分類'),...(value&&!custom?[value]:[])])];
   return <><label>{label}<select aria-label={label} value={custom?'__new_category__':value} onChange={e=>{
