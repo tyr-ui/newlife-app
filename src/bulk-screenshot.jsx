@@ -125,7 +125,24 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     }finally{session?.close();if(running.current===controller){running.current=null;setReading(false)}}
   }
   function edit(index,key,value){setCandidates(old=>old.map((c,i)=>i===index?{...c,...(['name','product'].includes(key)?{layoutPriceHints:[]}:{}),...(['name','product','price','shipping','fees','discount'].includes(key)?{adoptBudget:false}:{}),data:{...c.data,[key]:value,...(c.priceOnly&&key==='name'&&(!c.data.product||c.data.product===c.data.name)?{product:value}:{})}}:c));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
-  function chooseTarget(index,targetKey){const row=baseRows.find(r=>r.key===targetKey);setCandidates(old=>old.map((c,i)=>i!==index?c:{...c,targetKey,adoptBudget:false,...(c.priceOnly&&row?{data:{...c.data,name:row.data.name,product:!c.data.product||c.data.product===c.data.name?row.data.name:c.data.product}}:{})}));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
+  function chooseTarget(index,targetKey){
+    const row=baseRows.find(r=>r.key===targetKey);
+    setCandidates(old=>old.map((candidate,i)=>{
+      if(i!==index)return candidate;
+      const next={...candidate,targetKey,adoptBudget:false};
+      if(!candidate.priceOnly)return next;
+      const before=candidate.priceOnlyPrefill;
+      // Return to the manually entered description when the user releases an
+      // explicit destination; never auto-match by a stale, copied item name.
+      const name=before&&candidate.data.name===before.appliedName?before.name:candidate.data.name;
+      const product=before?.appliedProduct&&candidate.data.product===before.appliedName?before.product:candidate.data.product;
+      if(!row)return {...next,priceOnlyPrefill:undefined,data:{...candidate.data,name,product}};
+      const appliedName=row.data.name;
+      const appliedProduct=!product||product===name;
+      return {...next,priceOnlyPrefill:{name,product,appliedName,appliedProduct},data:{...candidate.data,name:appliedName,product:appliedProduct?appliedName:product}};
+    }));
+    setSelected([]);setBaseRows(latest.current);setNotice('');setError('');
+  }
   function toggleDifference(index,key,apply){setCandidates(old=>old.map((c,i)=>i!==index?c:{...c,keepFields:apply?(c.keepFields??[]).filter(k=>k!==key):[...new Set([...(c.keepFields??[]),key])]}));setSelected([]);setError('');setNotice('')}
   function add(kind){if(candidates.length>=BULK_LIMIT)return;setCandidates(old=>[...old,{kind,data:{},evidence:''}]);setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
   function addPrice(hint){
