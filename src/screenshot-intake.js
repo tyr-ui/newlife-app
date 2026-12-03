@@ -19,14 +19,23 @@ export function parseScreenshot(kind,raw) {
     const name=find('連絡先名|会社名|店舗名|窓口|名称')||bounded(lines.find(line=>/(株式会社|有限会社|管理会社|管理センター|サービスセンター)/.test(line)&&!/電話|TEL|受付|https?:/i.test(line)));
     return {name,phone,hours:find('受付時間|営業時間|対応時間')};
   }
-  const name=find('商品名|製品名|品名');
+  const name=find('商品名|製品名|品名|商品タイトル');
   const manufacturer=find('メーカー|製造元|ブランド');
-  const model=find('型番|品番|モデル');
-  const priceCandidates=[...new Set(lines.flatMap(line=>{
+  const model=find('型番|品番|型式|モデル');
+  // A bare number is only a price when its field explicitly says so.
+  // Keep distinct price candidates ambiguous; never coerce malformed separators.
+  const priceLabel='(?:税込価格|販売価格|商品価格|価格|税込金額)';
+  const priceField=new RegExp('^'+priceLabel+'(?:\\s*[:：]\\s*|\\s+)(.+)$');
+  const priceOnly=new RegExp('^'+priceLabel+'\\s*[:：]?$');
+  const amountPattern=/^(?:(税込)\s*)?(¥\s*)?(\d+|\d{1,3}(?:,\d{3})+)\s*(円)?(?:\s*\(?税込\)?)?$/;
+  const priceCandidates=[...new Set(lines.flatMap((line,i)=>{
     if(/送料|ポイント|割引|値引|クーポン|税抜|月々|分割|通常価格|参考価格/.test(line))return [];
-    const m=/^(?:(?:税込価格|販売価格|商品価格|価格)\s*[:：]?\s*)?(?:[¥￥]\s*([\d,]+)|([\d,]+)\s*円)(?:\s*\(?税込\)?)?$/.exec(line);
-    if(!m)return [];
-    const n=Number((m[1]||m[2]).replaceAll(',',''));
+    const field=priceField.exec(line);
+    const separate=priceOnly.test(line)&&i+1<lines.length;
+    const amount=(field?field[1]:separate?lines[i+1]:line).trim();
+    const m=amountPattern.exec(amount);
+    if(!m||(!field&&!separate&&!m[1]&&!m[2]&&!m[4]&&!/税込$|税込\)$/.test(amount)))return [];
+    const n=Number(m[3].replaceAll(',',''));
     return Number.isSafeInteger(n)&&n>=0&&n<=1_000_000_000?[n]:[];
   }))];
   return {name,manufacturer,product:model||name||bounded(lines.find(line=>/^[A-Z][A-Z0-9-]{3,40}$/i.test(line)&&/\d/.test(line))),store:find('販売店|店舗名|ショップ|販売元'),price:priceCandidates.length===1?priceCandidates[0]:null};
