@@ -43,8 +43,8 @@ for(const name of ['@paddleocr/paddleocr-js','onnxruntime-web']){
  console.log('PADDLE_PACKAGE '+JSON.stringify({name:p.name,version:p.version,license:p.license}));
 }
 
- // Preserve upstream licensing material for the package tree. Fail closed if
- // a package has no declared license or cannot provide its license text.
+ // Preserve upstream licensing material for the package tree and report gaps.
+ // Production release must separately reject unresolved license-review entries.
  const notices=[];
  function collect(dir){
   if(!existsSync(dir))return;
