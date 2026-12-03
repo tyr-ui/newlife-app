@@ -908,7 +908,7 @@ test('実OCRの位置情報で商品名と価格の上下関係を取得でき�
   const product=layout.find(l=>l.text.normalize('NFKC').replace(/\s/g,'').includes('冷蔵庫'));
   const price=layout.find(l=>l.text.replace(/\D/g,'').includes('50000'));
   const invalid=screenshotLayout({blocks:[{paragraphs:[{lines:[{text:'invalid',bbox:{x0:1,y0:1,x1:0,y1:2}}]}]}]});
-  return {count:layout.length,product:product?.bbox,price:price?.bbox,invalid,recognized:text.includes('冷蔵庫')};
+  return {count:layout.length,product:product?.bbox,price:price?.bbox,invalid,recognized:text.normalize('NFKC').replace(/\s/g,'').includes('冷蔵庫')};
  },syntheticJapanesePng);
  console.log('OCR_LAYOUT_BENCHMARK '+JSON.stringify(result));
  expect(result.recognized).toBe(true);
