@@ -29,10 +29,14 @@ const retailMoney = s => {
  const m=/^(?:¥\s*)?(\d+|\d{1,3}(?:,\d{3})+)\s*(?:円)?\s*(?:\(?税込\)?)?$/.exec(s.trim());
  return m&&Number(m[1].replaceAll(',',''))<=1_000_000_000?Number(m[1].replaceAll(',','')):null;
 };
-const retailFurniture=/(ダイニングテーブル|ダイニングチェア|ダイニングセット|ベッド|ソファ|マットレス|収納棚|食器棚|テレビ台)/;
+const retailFurniture=/(ダイニングテーブル|ダイニングチェア|ダイニングセット|ベッド|ソファ|マットレス|収納棚|食器棚|テレビ台|冷蔵庫|冷凍庫|洗濯機|電子レンジ|オーブンレンジ|炊飯器|掃除機|エアコン|空気清浄機|除湿機|加湿器|シーリングライト|食器洗い乾燥機|電気圧力鍋|自動調理鍋)/;
 export function parseRetailProduct(raw){
  if(typeof raw!=='string'||raw.length>20000)return null;
- const lines=raw.normalize('NFKC').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ const lines=raw.normalize('NFKC').split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>s.replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[ \t]+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu,'')).reduce((acc,line)=>{
+  if(acc.at(-1)==='セット'&&line==='価格'){acc[acc.length-1]='セット価格';return acc;}
+  if(/^\d[\d, ]*$/.test(acc.at(-1)??'')&&/^(?:円|\(税込\)円|円\(税込\))$/.test(line)){acc[acc.length-1]+=line;return acc;}
+  acc.push(line);return acc;
+ },[]);
  const codeIndices=lines.map((s,i)=>/^(?:商品コード|商品番号|JANコード)(?:\s*[:：]?\s*)(?:[0-9]{8,14}(?:-[0-9]{8,14})*)?$/.test(s)?i:-1).filter(i=>i>=0);
  const moneyLines=lines.map(s=>s.replace(/\s*円\s*[(]?税込[)]?\s*$/,'円'));
  const store=lines.some(s=>s==='ニトリ'||s==='ニトリネット')?'ニトリ':'';
@@ -43,10 +47,11 @@ export function parseRetailProduct(raw){
   let title=lines[i-1]||'';
   if(i>=2&&retailFurniture.test(lines[i-2])&&!retailFurniture.test(title)&&!/:|円|商品コード/.test(title))title=lines[i-2]+title;
   if(!title||title.length>250||!retailFurniture.test(title)||/ランキング|一覧|送料|選び方|修理/.test(title))return null;
-  const tail=lines.slice(i+1);
+  const tail=lines.slice(i+1+(lines[i]===code?0:(/^(?:商品コード|商品番号|JANコード)\s*[:：]?$/.test(lines[i])?1:0)));
   const cut=tail.findIndex(s=>/^(?:数量を選択|受取方法|お届け先|送料(?:について)?|商品説明|仕様・サイズ)$/.test(s));
   const priceArea=cut<0?tail:tail.slice(0,cut);
   const prices=[...new Set(priceArea.flatMap((s,j)=>{
+   if(j>0&&nonProductLabel.test(priceArea[j-1]))return [];
    const candidate=s.replace(/\s*会員なら\s*[\d,]+\s*(?:pt|ポイント).*$/i,'');
    if(!/円|¥/.test(candidate)||/送料|値引|通常価格|月々|ポイント|クーポン|割引/.test(candidate))return [];
    const n=retailMoney(candidate);
@@ -56,7 +61,15 @@ export function parseRetailProduct(raw){
   const set=/ダイニングテーブル\s*3点セット/.test(title);
   const name=set?'ダイニングテーブル3点セット':title;
   // Only product specifications, not destination, account or page boilerplate.
-  const specs=lines.filter(s=>/^(?:\[テーブル\]|\[チェア\]|座面高|保証年数|カラー)(?:\s|:|$)/.test(s)&&s.length<=250).filter(s=>s!=='カラー'&&s!=='座面高'&&s!=='保証年数');
+  const specs=lines.flatMap((s,j)=>{
+   if(/^(?:\[テーブル\]|\[チェア\])\s*幅[\d.]+(?:cm|mm)?[×xX]/i.test(s)&&s.length<=250)return [s];
+   if(/^(座面高|保証年数|カラー)(?:\s*:?\s*)$/.test(s)){
+    const next=lines[j+1]??'';
+    if(s==='座面高'&&/^約?[\d.]+\s*(?:cm|mm)$/.test(next)||s==='保証年数'&&/^(?:\[テーブル\]|\[チェア\]|\d)/.test(next)&&/\d+\s*年/.test(next)||s==='カラー'&&/^[\p{Script=Katakana}ー/・\s]{2,40}$/u.test(next))return [s+': '+next];
+   }
+   if(/^(?:座面高|保証年数|カラー)(?:\s|:)/.test(s)&&s.length<=150)return [s];
+   return [];
+  });
   return {name,category:'家具・家電',manufacturer:'',store,product:title,price:prices.length===1?prices[0]:null,points:points.length===1&&Number.isSafeInteger(points[0])&&points[0]<=1e9?points[0]:null,notes:['商品コード: '+code,...specs].join('\n'),shipping:null,fees:null,discount:null};
  }
  if(setIndices.length===1&&lines.some(s=>/ダイニングテーブル/.test(s))&&lines.some(s=>/ダイニングチェア/.test(s))){
