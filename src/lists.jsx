@@ -178,7 +178,7 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed }) {
 }
 
 export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout }) {
-  const {detailed=false,search='',group='',status=listDefaultStatus(kind),sort=kind==='tasks'||kind==='delivery'?'due':'updated',page=0}=view;
+  const {detailed=false,search='',group='',status=listDefaultStatus(kind),sort=kind==='tasks'||kind==='delivery'?'due':'updated',page=0,layout='auto'}=view;
   const setSearch=search=>patchView({search,page:0});
   const setGroup=group=>patchView({group,page:0});
   const setStatus=status=>patchView({status,page:0});
@@ -206,7 +206,8 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   for(const row of filtered){const name=categoryName(kind,row.data,meta);byGroup.set(name,(byGroup.get(name)||0)+1)}
   const showEmpty=categoryKinds.includes(kind)&&entries.some(e=>e.count===0);
   if(showEmpty&&!query&&!group)for(const e of entries)if(e.count===0)byGroup.set(e.name,0);
-  const categoryView=!query&&!group&&(filtered.length>pageSize||showEmpty)&&!['buy','receive','amount'].includes(status);
+  const canChooseLayout=!query&&!group&&(filtered.length>pageSize||showEmpty)&&!['buy','receive','amount'].includes(status);
+  const categoryView=canChooseLayout&&layout!=='flat';
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const currentPage=Math.max(0,Math.min(page,pages-1));
   const pageRows=filtered.slice(currentPage*pageSize,(currentPage+1)*pageSize);
@@ -240,7 +241,8 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     </div>
     <button className="button secondary display-toggle" aria-pressed={detailed} onClick={()=>patchView({detailed:!detailed})}>{detailed?'コンパクト表示にする':'詳細表示にする'}</button>
     {(search||group||status!==listDefaultStatus(kind))&&<button className="button secondary" onClick={()=>patchView({search:'',group:'',status:listDefaultStatus(kind),page:0})}>絞り込みを解除</button>}
-    {group&&<button className="button secondary" onClick={()=>setGroup('')}>‹ 分類一覧に戻る</button>}
+    {canChooseLayout&&<button type="button" className="button secondary" aria-pressed={layout==='flat'} onClick={()=>patchView({layout:layout==='flat'?'auto':'flat',page:0})}>{layout==='flat'?'分類一覧を表示':'全分類の項目を表示'}</button>}
+    {group&&<button className="button secondary" onClick={()=>patchView({group:'',layout:'auto',page:0})}>‹ 分類一覧に戻る</button>}
     {categoryView?<div className="category-overview" aria-label="分類一覧"><p className="muted">分類を選んで品目を表示します。検索は全分類から探せます（分類指定時はその分類内）。</p>{[...byGroup].sort(([a],[b])=>ja.compare(a,b)).map(([name,count])=><button type="button" className="category-link" key={name} onClick={()=>setGroup(name)}><strong>{name}</strong><span>{count}件 ›</span></button>)}</div>:filtered.length > 0 ? <>
       <p className="muted" role="status">{currentPage*pageSize+1}〜{currentPage*pageSize+pageRows.length} / {filtered.length} 件</p>
       <div className="record-list">{pageRows.map(row=><Row key={row.key} detailed={detailed} row={row} meta={meta} edit={edit} change={change} enabled={enabled} onDelete={onDelete}/>)}</div>

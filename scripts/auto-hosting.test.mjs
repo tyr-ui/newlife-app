@@ -83,8 +83,8 @@ test('actual git baseline gate stops inactive, risky, and non-ancestor revisions
   }finally{rmSync(dir,{recursive:true,force:true})}
 })
 
-test('only exact reviewed development dependency blobs can pass the package check',()=>{
-  const reviewed=["18d0dd1c476e8d15429d4a9bd56e1b4efb1ebbdd","26c2445c432f026672fed1bab45eeeb3ba63d9be","18d0dd1c476e8d15429d4a9bd56e1b4efb1ebbdd","e4b66ed1acaf55675fe91a116e98fd09c1105f6a"];
+test('only exact reviewed security dependency blobs can pass the package check',()=>{
+  const reviewed=["18d0dd1c476e8d15429d4a9bd56e1b4efb1ebbdd","e4b66ed1acaf55675fe91a116e98fd09c1105f6a","18d0dd1c476e8d15429d4a9bd56e1b4efb1ebbdd","6401af2795d894668c24283ec3dfa4f69ebe0cce"];
   assert.equal(reviewedDevDependencyPatch(...reviewed),true);
   for(let i=0;i<reviewed.length;i++){const altered=[...reviewed];altered[i]='0'.repeat(40);assert.equal(reviewedDevDependencyPatch(...altered),false)}
   assert.equal(reviewedDevDependencyPatch(...reviewed.slice(0,3)),false);

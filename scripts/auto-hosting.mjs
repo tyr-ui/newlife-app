@@ -14,10 +14,10 @@ const releaseRef = 'refs/remotes/origin/hosting-approved-release'
 const validSha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value)
 
 // Deliberately narrow: do not infer that a JS/TS change is presentation-only.
-// Exact, one-time development dependency patch. Other package changes remain blocked.
+// Exact, one-time security dependency patch. Other package changes remain blocked.
 export function reviewedDevDependencyPatch(beforePackage,beforeLock,afterPackage,afterLock) {
-  return beforePackage==='18d0dd1c476e8d15429d4a9bd56e1b4efb1ebbdd' && beforeLock==='26c2445c432f026672fed1bab45eeeb3ba63d9be' &&
-    afterPackage==='18d0dd1c476e8d15429d4a9bd56e1b4efb1ebbdd' && afterLock==='e4b66ed1acaf55675fe91a116e98fd09c1105f6a'
+  return beforePackage==='18d0dd1c476e8d15429d4a9bd56e1b4efb1ebbdd' && beforeLock==='e4b66ed1acaf55675fe91a116e98fd09c1105f6a' &&
+    afterPackage==='18d0dd1c476e8d15429d4a9bd56e1b4efb1ebbdd' && afterLock==='6401af2795d894668c24283ec3dfa4f69ebe0cce'
 }
 
 export function classifyChanges(raw) {
