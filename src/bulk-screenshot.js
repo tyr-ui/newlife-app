@@ -1,4 +1,4 @@
-import { pack, recordKey, safeUrl, hasActual, ownsItem, includesPurchase } from './model.js';
+import { pack, recordKey, safeUrl, canAdoptOfferBudget, includesPurchase } from './model.js';
 import {offerBudget} from './offers.js';
 import { parseScreenshot, parseRetailProduct, intakePatch, offerCostKeys } from './screenshot-intake.js';
 import {extraKinds,extraFields,extraData,validateExtra,extraPatch,newExtra} from './bulk-extra.js';
@@ -164,11 +164,10 @@ export function cleanBulkCandidate(candidate) {
 
 const matchesPhone=(a,b)=>phoneKeys(a).some(n=>phoneKeys(b).includes(n));
 const valuesEqual=(key,a,b)=>key==='phone'?phoneKeys(a).length>0&&phoneKeys(a).length===phoneKeys(b).length&&phoneKeys(a).every(n=>phoneKeys(b).includes(n)):keyName(a)===keyName(b);
-const provisional = new Set(['','未検討','検討中','比較中','寸法待ち']);
 // Unplanned items are eligible only when they already have comparison offers.
 // This includes the candidate-only records created by the OCR flow itself.
 export function canAttachOffer(row){
- return row?.kind==='items'&&!row.deleted&&!hasActual(row.data)&&!ownsItem(row.data)&&row.data.completed!==true&&provisional.has(row.data.status??'')&&(includesPurchase(row.data)||Array.isArray(row.data.offers)&&row.data.offers.length>0);
+ return row?.kind==='items'&&!row.deleted&&canAdoptOfferBudget(row.data)&&(includesPurchase(row.data)||Array.isArray(row.data.offers)&&row.data.offers.length>0);
 }
 // Match complete, explicitly labelled product codes (including all set components).
 // Numeric codes are store-specific unless explicitly labelled JAN. Never match

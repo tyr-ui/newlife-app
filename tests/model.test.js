@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { parseScreenshot,intakePatch,extractPriceHints } from '../src/screenshot-intake.js';
 import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
 import { checkScreenshotImage, ocrImageSize, screenshotImageType } from '../src/screenshot-ocr.js';
-import { itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
+import { canAdoptOfferBudget, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
 import {normalizeLayout,moveItem,defaultTabs,homeSections} from '../src/layout-preferences.js';
 import { suggestedPurchaseCategory, formatPurchaseHandoff } from '../src/purchase-transfer.js';
@@ -929,4 +929,11 @@ test('AI画像認識の明示備考と型番・店舗を保持し、不明価格
  assert.equal(result.manufacturer,'架空家具');
  assert.equal(result.notes,'商品コード: 1234567890123\n単品価格は画像から判別できない\nセットと単品は別売り');
  assert.equal(intakePatch('items',{},result,'note-test').offers[0].notes,result.notes);
+});
+
+test('仮予算の採用は旧検討ステータスも許可し、支払済みや所有品を保護する',()=>{
+ for(const status of ['','未検討','検討中','比較中','寸法待ち'])assert.equal(canAdoptOfferBudget({status,actualPrice:null}),true,status);
+ for(const status of ['注文済み','受取済み','所有','見送り','購入済み','不明な状態'])assert.equal(canAdoptOfferBudget({status,actualPrice:null}),false,status);
+ for(const data of [{actualPrice:1000},{actualPrice:0,actualPriceRecorded:true},{owned:true},{completed:true}])assert.equal(canAdoptOfferBudget({status:'検討中',...data}),false);
+ assert.equal(canAdoptOfferBudget({status:'未検討',actualPrice:0}),true);
 });

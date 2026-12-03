@@ -238,6 +238,13 @@ const ownedStatus = ['所有', '所有済み', '所持', 'owned'];
 export const ownsItem = (item) => item.owned === true || ownedStatus.includes(item.status);
 export const hasActual = (item) => Number.isSafeInteger(item.actualPrice) && (item.actualPrice !== 0 || item.actualPriceRecorded === true);
 
+// Both individual editing and bulk OCR must protect finalized purchases while
+// allowing the same legacy provisional statuses.
+const provisionalPurchaseStatuses=new Set(['','未検討','検討中','比較中','寸法待ち']);
+export function canAdoptOfferBudget(item){
+  return Boolean(item)&&!hasActual(item)&&!ownsItem(item)&&item.completed!==true&&provisionalPurchaseStatuses.has(item.status??'');
+}
+
 export function includesPurchase(item) {
   if (skipped.includes(item.status)) return false;
   if (typeof item.purchasePlanned === 'boolean') return item.purchasePlanned;
