@@ -104,6 +104,8 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
   const [notice, setNotice] = useState('');
   const [showUid, setShowUid] = useState(false);
   const [files, setFiles] = useState([]);
+  const [trashOpen,setTrashOpen]=useState(false);
+  const [trashLimit,setTrashLimit]=useState(20);
   const trash = rows.filter((row) => row.deleted);
 
   async function prepare(event) {
@@ -189,13 +191,17 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
       {!preview && error && <p className="alert" role="alert">{error}</p>}
     </div>
     <div className="data-card">
-      <h3>ゴミ箱 <span className="muted">{trash.length} 件</span></h3>
-      {trash.length === 0 ? <p className="muted">削除した項目はありません。</p> : <ul className="trash">
-        {trash.map((row) => <li key={row.key}>
-          <span>{tables[row.kind].label} ・ {row.data[tables[row.kind].title] || '無題'}</span>
-          <button className="button secondary" disabled={!online} onClick={() => restore(row)}>復元</button>
-        </li>)}
-      </ul>}
+      <h3><button type="button" className="button secondary" aria-expanded={trashOpen} onClick={()=>{setTrashOpen(v=>!v);setTrashLimit(20)}}>ゴミ箱（{trash.length}件）{trashOpen?'を閉じる':'を開く'}</button></h3>
+      {trashOpen&&(trash.length === 0 ? <p className="muted">削除した項目はありません。</p> : <>
+        <p className="muted">{Math.min(trashLimit,trash.length)} / {trash.length}件を表示</p>
+        <ul className="trash">
+          {trash.slice(0,trashLimit).map((row) => <li key={row.key}>
+            <span>{tables[row.kind].label} ・ {row.data[tables[row.kind].title] || '無題'}</span>
+            <button className="button secondary" disabled={!online} onClick={() => restore(row)}>復元</button>
+          </li>)}
+        </ul>
+        {trashLimit<trash.length&&<button type="button" className="button secondary" onClick={()=>setTrashLimit(v=>v+20)}>さらに{Math.min(20,trash.length-trashLimit)}件表示</button>}
+      </>)}
     </div>
     <div className="data-card">
       <h3>アカウント</h3>
