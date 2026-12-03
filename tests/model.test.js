@@ -543,3 +543,45 @@ test('表示順は未知・重複・欠落を補正し全機能を維持する',
  assert.deepEqual(moveItem(defaults.tabs,'unknown',1),defaults.tabs);
  assert.deepEqual(normalizeLayout({tabs:'bad',home:7}),defaults);
 });
+
+test('通販の家具詳細ページを商品コード・セット価格・仕様から自動分類する',async()=>{
+ const raw='ニトリ\n[ハイタイプ] ダイニングテーブル3点セット (OM004\n-2H 80/80 GY/BK/DC2脚 SH103-2H GY/BK)\n商品コード 2110100030659-2110100030543\nカラー\nグレー/ブラック\n19,990円 会員なら90pt\n数量を選択\n受取方法\n個別送料: 1点につき2,750円\n仕様・サイズ\n[テーブル] 幅80×奥行80×高さ75cm\n[チェア] 幅44×奥行56×高さ82cm\n座面高\n約46cm\n保証年数\n[テーブル] 5年 [チェア] 1年';
+ const result=parseBulkScreenshot(raw);
+ assert.equal(result.candidates.length,1);
+ const p=result.candidates[0].data;
+ assert.equal(p.name,'ダイニングテーブル3点セット');
+ assert.equal(p.category,'家具・家電');
+ assert.equal(p.store,'ニトリ');
+ assert.equal(p.price,19990);
+ assert.equal(p.points,90);
+ assert.equal(p.shipping,null);
+ assert.match(p.product,/OM004-2H/);
+ assert.match(p.notes,/幅80×奥行80×高さ75cm/);
+ assert.match(p.notes,/座面高: 約46cm/);
+ const single=parseScreenshot('items',raw);
+ assert.equal(single.price,19990);
+ const plan=previewBulk(result.candidates,[]);
+ const changes=await bulkChanges(plan,[0]);
+ assert.equal(changes[0].record.data.category,'家具・家電');
+ assert.equal(changes[0].record.data.offers[0].price,19990);
+ assert.equal(changes[0].record.data.actualPrice,null);
+ assert.equal(changes[0].record.data.purchasePlanned,false);
+ assert.match(changes[0].record.data.offers[0].notes,/商品コード/);
+ assert.equal(parseBulkScreenshot(raw,'contacts').candidates.length,0);
+});
+test('売場のセット価格を単品価格・数量と混同しない',()=>{
+ const raw='組み合わせ例\nセット\n価格\n18,490\n円\nダイニングテーブル(ハイ)\nDT 80/80 OM004-2H GY/BK\n8,990円 ×1\nダイニングチェア(2点セット・ハイ)\nDC2テンセット SH103-2H GYBK\n9,500円 ×1';
+ const result=parseBulkScreenshot(raw);
+ assert.equal(result.candidates.length,1);
+ assert.equal(result.candidates[0].data.price,18490);
+ assert.equal(result.candidates[0].data.name,'ダイニングテーブル3点セット');
+ assert.equal(result.candidates[0].data.store,'');
+ assert.equal(result.candidates[0].data.shipping,null);
+});
+test('通販候補の曖昧な価格は未確定、広告と商品コードのみでは登録しない',()=>{
+ const raw='ニトリ\n冷蔵庫 AB-123\n商品コード 1234567890123\n49,800円\n59,800円\n受取方法\n送料 1,000円';
+ assert.equal(parseBulkScreenshot(raw).candidates[0].data.price,null);
+ for(const text of ['冷蔵庫ランキング\n商品コード 1234567890123\n49,800円','商品コード 1234567890123\n49,800円','セット価格 18490円']){
+  assert.equal(parseBulkScreenshot(text).candidates.filter(c=>c.kind==='items').length,0);
+ }
+});

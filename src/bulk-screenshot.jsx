@@ -4,8 +4,8 @@ import {recognizeScreenshotImage} from './screenshot-ocr.js';
 import {parseBulkScreenshot,previewBulk,bulkSignature,bulkChanges,BULK_LIMIT} from './bulk-screenshot.js';
 import {extraFields} from './bulk-extra.js';
 const labels={method:'受取方法',date:'配送日（YYYY-MM-DD）',location:'場所',condition:'受取条件',cost:'配送料（円）',topic:'生活情報の分類',amount:'金額（円）',stage:'手続きの分類',phase:'時期',assignee:'担当',due:'固定の期限（YYYY-MM-DD）',contact:'窓口',detail:'手続きメモ',area:'場所',answer:'採寸結果',unit:'単位（mm/cm/m）',when:'測る時期',impact:'搬入・設置の確認事項',name:'名前',category:'分類',phone:'電話番号',hours:'受付時間',reference:'参照',url:'URL',notes:'メモ（住所・メール・FAXなど）',manufacturer:'メーカー',product:'商品名・型番',store:'購入先',price:'候補価格（円）',shipping:'送料（円）',fees:'設置費（円）',discount:'値引き（円）',points:'獲得予定ポイント'};
-const keys={...extraFields,contacts:['name','category','phone','hours','reference','url','notes'],items:['name','manufacturer','product','store','price','shipping','fees','discount','points']};
-const fieldLabel=(kind,key)=>kind==='guides'&&key==='detail'?'生活情報の詳細':labels[key];
+const keys={...extraFields,contacts:['name','category','phone','hours','reference','url','notes'],items:['name','category','manufacturer','product','store','price','shipping','fees','discount','points','notes']};
+const fieldLabel=(kind,key)=>kind==='guides'&&key==='detail'?'生活情報の詳細':kind==='items'&&key==='notes'?'購入候補の仕様・メモ':labels[key];
 const displayKind=kind=>({contacts:'連絡先',items:'購入候補',tasks:'手続き',measurements:'採寸',delivery:'配送',guides:'生活情報'}[kind]);
 
 export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto'}){
@@ -65,9 +65,10 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     </select></label>
     <label>まとめて読み取る画像<input type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled||!enabled} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';void read(f)}}/></label>
     {reading&&<><p role="status">端末内で読み取り中…</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
-    <details open={candidates.length===0}><summary>認識テキストを確認・修正</summary>
+    {error&&<p role="alert" className="alert">{error} 読み取りが難しい場合は、下の欄に写真アプリの認識文字またはWebページの文字を貼り付けてください。</p>}
+    <details open={candidates.length===0}><summary>Webページの文字を貼り付け・認識結果を修正</summary>
       <label>一括認識テキスト（貼り付け可）<textarea rows={6} maxLength={20000} value={raw} disabled={disabled} onChange={e=>{if(!confirmReplacement())return;setRaw(e.target.value);setRawPending(Boolean(e.target.value.trim()));reset()}}/></label>
-      <p className="muted">名前と電話番号、商品名と型番・価格などが別々の行にある場合も確認します。手続きは「手続き名」、採寸は「採寸箇所」、配送は「配送品」、生活情報は「生活情報名」の見出しが必要です。表の列順などが崩れたときはテキストを修正してください。</p>
+      <p className="muted">通販の商品ページからコピーした文字はそのまま貼り付け、「候補を抽出する」を押してください。名前と電話番号、商品名と型番・価格などが別々の行にある場合も確認します。手続きは「手続き名」、採寸は「採寸箇所」、配送は「配送品」、生活情報は「生活情報名」の見出しが必要です。表の列順などが崩れたときはテキストを修正してください。</p>
     </details>
     <button type="button" className="button primary" disabled={disabled||!raw.trim()} onClick={()=>analyze()}>候補を抽出する</button>
     {unassigned.length>0&&<details><summary>自動分類できなかったテキスト（{unassigned.length}行）</summary><pre className="bulk-evidence">{unassigned.join('\n')}</pre><p className="muted">必要な情報は手動追加または既存の編集画面で登録してください。</p></details>}
@@ -99,7 +100,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       </article>)}
       <div className="dialog-foot"><button type="button" className="button primary" disabled={disabled||!enabled||changed||!selected.length} onClick={()=>void apply()}>{saving?'登録中…':`選択した ${selected.length} 件を反映`}</button></div>
     </>}
-    {error&&<p role="alert" className="alert">{error}</p>}
+    
     {notice&&<p role="status">{notice}</p>}
   </Modal>
 }

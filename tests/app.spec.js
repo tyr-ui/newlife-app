@@ -426,7 +426,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await bulk.getByRole('button',{name:'候補を抽出する'}).click();
     await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
     await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
-    await bulk.getByText('認識テキストを確認・修正',{exact:true}).click();
+    await bulk.getByText('Webページの文字を貼り付け・認識結果を修正',{exact:true}).click();
     const rawBulk=bulk.getByLabel('一括認識テキスト（貼り付け可）');
     const priorRaw=await rawBulk.inputValue();
     page.once('dialog',prompt=>prompt.dismiss());
@@ -481,6 +481,17 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(dialog.getByLabel('電話番号')).toHaveValue('03-9999-8888');
     await dialog.getByRole('button',{name:'閉じる'}).click();
 
+    await choose(page,'ホーム');
+    await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('ニトリ\nダイニングテーブル3点セット (OM004-2H)\n商品コード 2110100030659-2110100030543\n19,990円 会員なら90pt\n数量を選択\n受取方法\n送料: 2,750円');
+    await bulk.getByRole('button',{name:'候補を抽出する'}).click();
+    await expect(bulk.getByRole('heading',{name:'1件の候補（登録可能 1件）'})).toBeVisible();
+    await expect(bulk.getByText('分類：家具・家電',{exact:true})).toBeVisible();
+    await expect(bulk.getByText('候補価格（円）：19990',{exact:true})).toBeVisible();
+    await expect(bulk.getByText('獲得予定ポイント：90',{exact:true})).toBeVisible();
+    await expect(bulk.getByRole('button',{name:'選択した 0 件を反映'})).toBeDisabled();
+    page.once('dialog',prompt=>prompt.accept());
+    await bulk.getByRole('button',{name:'閉じる'}).click();
     await choose(page,'手続き');
     await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
     await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('手続き名: 架空OCR手続き\n期限: 2028年3月5日\n担当: 架空担当\n採寸箇所: 架空OCR設置幅\n場所: 架空台所\n採寸結果: 65cm');
