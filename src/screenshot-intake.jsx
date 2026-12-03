@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {recognizeScreenshotImage,screenshotImageAccept} from './screenshot-ocr.js';
 import {parseScreenshot,extractPriceHints} from './screenshot-intake.js';
 
-export function ScreenshotIntake({kind,apply,disabled,onPending}){
+export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
   const [raw,setRaw]=useState('');
   const [busy,setBusy]=useState(false);
   const [progress,setProgress]=useState('');
@@ -28,9 +28,14 @@ export function ScreenshotIntake({kind,apply,disabled,onPending}){
     finally{if(running.current===controller){running.current=null;setBusy(false)}}
   }
   const [chosenPrice,setChosenPrice]=useState('');
-  useEffect(()=>setChosenPrice(''),[raw]);
+  const [priceTarget,setPriceTarget]=useState('');
+  useEffect(()=>{setChosenPrice('');setPriceTarget('')},[raw]);
   const parsed=parseScreenshot(kind,raw);
-  const hints=kind==='items'&&parsed.product&&parsed.price==null?[...new Map([...retryHints,...extractPriceHints(raw)].map(h=>[h.amount,h])).values()].slice(0,12):[];
+  const priceOnly=kind==='items'&&!parsed.product;
+  const hints=kind==='items'&&(priceOnly||parsed.price==null)?[...new Map([...retryHints,...extractPriceHints(raw),...(priceOnly&&parsed.price!=null?[{amount:parsed.price,uncertain:false}]:[])].map(h=>[h.amount,h])).values()].slice(0,12):[];
+  const emptyOffers=(itemValues?.offers??[]).filter(o=>o.price==null||o.price==='');
+  const canNew=Boolean(String(itemValues?.product||itemValues?.name||'').trim())&&(itemValues?.offers??[]).length<20;
+  const validTarget=priceTarget==='new'?canNew:emptyOffers.some(o=>o.id===priceTarget);
   const reviewed=chosenPrice!==''&&hints.some(h=>String(h.amount)===chosenPrice)?{...parsed,price:Number(chosenPrice)}:parsed;
   const fields=kind==='contacts'?[['name','連絡先名'],['phone','電話番号'],['hours','受付時間']]:[['name','商品名'],['category','分類'],['manufacturer','メーカー'],['product','商品名・型番'],['store','店舗'],['price','候補価格（円）'],['shipping','送料（円）'],['fees','設置費（円）'],['discount','値引き（円）'],['points','獲得予定ポイント'],['notes','購入候補の仕様・メモ']];
   return <details className="record">
@@ -41,7 +46,8 @@ export function ScreenshotIntake({kind,apply,disabled,onPending}){
     <label>認識テキスト（手入力・貼り付けも可）<textarea rows="5" maxLength={20000} value={raw} disabled={busy||disabled} onChange={e=>{setRaw(e.target.value);setRetryHints([]);setChosenPrice('')}}/></label>
     {raw.trim()&&<><p>読み取り候補：</p><ul>{fields.map(([key,label])=><li key={key}>{label}：{reviewed[key]??'未確認'}</li>)}</ul>
       {hints.length>0&&<label>商品に反映する価格（原本を確認）<select aria-label="商品に反映する価格（原本を確認）" value={chosenPrice} disabled={disabled||busy} onChange={e=>setChosenPrice(e.target.value)}><option value="">価格は未確認のまま</option>{hints.map(h=><option key={h.amount} value={h.amount}>{h.amount.toLocaleString('ja-JP')}円{h.uncertain?'（推定）':''}</option>)}</select></label>}
-      <button type="button" className="button secondary" disabled={disabled||busy} onClick={()=>{const applied=apply(reviewed);if(applied)setAppliedRaw(raw);setMessage(applied?'編集欄に反映しました。内容を確認して保存してください。':'追加できる候補がありません。認識テキストを整えるか、編集欄へ手入力してください。')}}>{kind==='contacts'?'空欄へ取り込む':'購入候補へ取り込む'}</button>
+      {priceOnly&&hints.length>0&&<label>金額の反映先<select aria-label="金額の反映先" value={priceTarget} disabled={disabled||busy} onChange={e=>setPriceTarget(e.target.value)}><option value="">選択してください</option>{emptyOffers.map((o,i)=><option key={o.id} value={o.id}>{o.product||'購入候補'}{o.store?'（'+o.store+'）':''}・価格未入力 {i+1}</option>)}{canNew&&<option value="new">この品目の新しい購入候補</option>}</select></label>}
+      <button type="button" className="button secondary" disabled={disabled||busy||(priceOnly&&(!chosenPrice||!validTarget))} onClick={()=>{const applied=apply(priceOnly?{...reviewed,priceOnlyTarget:priceTarget}:reviewed);if(applied){setAppliedRaw(raw);setPriceTarget('');setChosenPrice('');}setMessage(applied?'編集欄に反映しました。内容を確認して保存してください。':'追加できる候補がありません。認識テキストを整えるか、編集欄へ手入力してください。')}}>{kind==='contacts'?'空欄へ取り込む':'購入候補へ取り込む'}</button>
     </>}
     {message&&<p role="status">{message}</p>}
     <p className="muted">{kind==='contacts'?'既存の連絡先情報は上書きしません。':'価格は購入候補にのみ追加し、仮予算や実額には反映しません。既存品目に候補を追記できます。'}保存ボタンを押すまで共有されません。</p>
