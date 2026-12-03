@@ -100,7 +100,7 @@ async function prepareImage(file,signal){
  }finally{decoded.release()}
 }
 
-export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, {countCandidates,onRetry=()=>{}}={}) {
+export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, {countCandidates,onRetry=()=>{},priceOnly=false}={}) {
   if (signal.aborted) throw Error('読み取りを中止しました。')
   onProgress('画像を準備しています…')
   const image=await imageWithKnownType(file,signal)
@@ -123,13 +123,17 @@ export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, 
   try {
     worker = await bounded(initialization, signal, 60000)
     if (signal.aborted) throw Error('読み取りを中止しました。')
-    onProgress('画像の文字を読み取っています…')
+    if(priceOnly){
+      onProgress('金額に絞った認識を準備しています…')
+      await bounded(worker.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:'0123456789０１２３４５６７８９,.，．¥￥円'}),signal,5000)
+    }
+    onProgress(priceOnly?'画像の数字を読み取っています…':'画像の文字を読み取っています…')
     const result = await bounded(worker.recognize(input), signal, 90000)
     const text = result.data.text.trim()
     if (text.length > 20000) throw Error('認識結果が長すぎます。画像を分けてください。')
     // Only bulk intake opts in, and only when normal recognition produced no
     // candidates. Reuse the same worker and image; never merge competing reads.
-    if (countCandidates && countCandidates(text)===0 && typeof worker.setParameters === 'function') {
+    if (!priceOnly && countCandidates && countCandidates(text)===0 && typeof worker.setParameters === 'function') {
       let alternative = ''
       onProgress('別の文字配置で再読み取りしています…')
       try {
