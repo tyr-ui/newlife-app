@@ -144,7 +144,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       }
     }finally{session?.close();if(running.current===controller){running.current=null;setReading(false)}}
   }
-  function edit(index,key,value){setCandidates(old=>old.map((c,i)=>i===index?{...c,...(['name','product'].includes(key)?{layoutPriceHints:[]}:{}),...(['name','product','price','shipping','fees','discount'].includes(key)?{adoptBudget:false}:{}),data:{...c.data,[key]:value,...(c.priceOnly&&key==='name'&&(!c.data.product||c.data.product===c.data.name)?{product:value}:{})}}:c));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
+  function edit(index,key,value,appliedLoosePrice){setCandidates(old=>old.map((c,i)=>i===index?{...c,...(key==='price'?{appliedLoosePrice}:{}),...(['name','product'].includes(key)?{layoutPriceHints:[]}:{}),...(['name','product','price','shipping','fees','discount'].includes(key)?{adoptBudget:false}:{}),data:{...c.data,[key]:value,...(c.priceOnly&&key==='name'&&(!c.data.product||c.data.product===c.data.name)?{product:value}:{})}}:c));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
   function chooseTarget(index,targetKey){
     const row=baseRows.find(r=>r.key===targetKey);
     setCandidates(old=>old.map((candidate,i)=>{
@@ -170,12 +170,12 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     if(!addingStandalonePrice){
       const index=Number(priceDestination),target=candidates[index];
       if(!target||target.kind!=='items'||target.priceOnly||!target.data.name||!(target.data.price==null||target.data.price===''))return;
-      edit(index,'price',hint.amount);
+      edit(index,'price',hint.amount,hint.amount);
       setNotice('商品候補に金額を反映しました。元の画像と照合してから登録してください。');
       return;
     }
     if(candidates.length>=BULK_LIMIT)return;
-    setCandidates(old=>[...old,{kind:'items',priceOnly:true,data:{name:'',product:'',price:hint.amount,notes:'画像・テキストから取得した金額（要確認）'},evidence:hint.token}]);
+    setCandidates(old=>[...old,{kind:'items',priceOnly:true,appliedLoosePrice:hint.amount,data:{name:'',product:'',price:hint.amount,notes:'画像・テキストから取得した金額（要確認）'},evidence:hint.token}]);
     setSelected([]);setBaseRows(latest.current);setNotice('金額を購入候補に入力しました。品目を選択または入力し、実際の金額を確認してください。');setError('');
   }
   function refresh(){setBaseRows(latest.current);setSelected([]);setError('');setNotice('最新データと照合しました。候補を選び直してください。')}
@@ -189,6 +189,9 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       if(await saveBatch(changes)){
         // Keep all unselected candidates, including manual corrections and blocked rows.
         const remaining=candidates.filter((_,i)=>!indices.includes(i));
+        // Retire explicitly used retry amounts only after saving; unreviewed hints stay available.
+        const used=new Set(indices.map(i=>candidates[i]?.appliedLoosePrice).filter(value=>value!=null));
+        if(used.size)setRetryPrices(old=>old.filter(hint=>!used.has(hint.amount)));
         setCandidates(remaining);setSelected([]);setBaseRows(latest.current);setRawPending(remaining.length>0||unassigned.length>0);
         setNotice(changes.length+'件を共有ノートに反映しました。'+(changes.length<indices.length?'（'+indices.length+'候補をまとめて反映）':'')+(remaining.length?'残り'+remaining.length+'件は候補に保持しました。続けて確認・登録できます。':unassigned.length?'未分類の内容が残っています。確認してから閉じてください。':'すべての候補を反映しました。'));
       }
