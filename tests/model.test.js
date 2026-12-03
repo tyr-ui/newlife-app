@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { parseScreenshot,intakePatch,extractPriceHints } from '../src/screenshot-intake.js';
 import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
 import { checkScreenshotImage, ocrImageSize, screenshotImageType } from '../src/screenshot-ocr.js';
-import { canAdoptOfferBudget, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
+import { hasEstimate, missingEstimateCount, canAdoptOfferBudget, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
 import {normalizeLayout,moveItem,defaultTabs,homeSections} from '../src/layout-preferences.js';
 import { suggestedPurchaseCategory, formatPurchaseHandoff } from '../src/purchase-transfer.js';
@@ -959,4 +959,14 @@ test('OCRで同名品目とゴミ箱が一致しても有効な登録先を明�
  assert.equal(onlyTrash.conflict.live,0);
  assert.deepEqual(onlyTrash.conflict.targetKeys,[]);
  assert.match(onlyTrash.blocked,/復元/);
+});
+
+test('仮予算未入力と登録済み0円を区別し、購入対象外や実額登録済みは未入力件数から除く',()=>{
+ const rows=[{purchasePlanned:true,estimatedPrice:null},{purchasePlanned:true,estimatedPrice:''},{purchasePlanned:true,estimatedPrice:0},{purchasePlanned:true,estimatedPrice:2000},{purchasePlanned:false,estimatedPrice:null},{purchasePlanned:true,actualPrice:400},{purchasePlanned:true,actualPrice:0,actualPriceRecorded:true},{purchasePlanned:true,status:'見送り'}];
+ assert.equal(hasEstimate(rows[0]),false);
+ assert.equal(hasEstimate(rows[1]),false);
+ assert.equal(hasEstimate(rows[2]),true);
+ assert.equal(missingEstimateCount(rows),2);
+ assert.equal(budget(rows).pending,2000);
+ assert.equal(budget(rows).actual,400);
 });
