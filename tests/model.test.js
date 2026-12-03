@@ -422,3 +422,25 @@ test('商品OCRの送料・設置費・値引き・ポイントを明示情報�
  assert.equal(parseScreenshot('items','設置費: 1,2,3円').fees,null);
  assert.equal(parseScreenshot('items','獲得ポイント: 5%').points,null);
 });
+
+
+test('一括OCRで明示型番を伴うラベルなし家電見出しだけを候補化する',()=>{
+ const raw='架空冷蔵庫 300L\nメーカー: 架空電機\n型式: AB-123\n税込価格: 50000円\n架空洗濯機 8kg\n型番: CD-456\n送料: 無料\n価格: 40000円';
+ const result=parseBulkScreenshot(raw);
+ assert.equal(result.candidates.length,2);
+ assert.equal(result.candidates[0].kind,'items');
+ assert.equal(result.candidates[0].data.name,'架空冷蔵庫 300L');
+ assert.equal(result.candidates[0].data.product,'AB-123');
+ assert.equal(result.candidates[0].data.price,50000);
+ assert.equal(result.candidates[1].data.name,'架空洗濯機 8kg');
+ assert.equal(result.candidates[1].data.product,'CD-456');
+ assert.equal(result.candidates[1].data.shipping,0);
+ assert.equal(result.candidates[1].data.price,40000);
+ for(const input of ['冷蔵庫ランキング\n型番: ABC-123','冷蔵庫\n価格: 50000円','冷蔵庫\n型番: 123456','冷蔵庫の修理\n型番: ABC-123','冷蔵庫\n電話: 03-1111-2222']){
+  assert.equal(parseBulkScreenshot(input).candidates.filter(c=>c.kind==='items').length,0,input);
+ }
+ assert.equal(parseBulkScreenshot(raw,'contacts').candidates.length,0);
+ const mixed=parseBulkScreenshot('会社名: 架空管理会社\n電話: 03-1111-2222\n'+raw);
+ assert.deepEqual(mixed.candidates.map(c=>c.kind),['contacts','items','items']);
+ assert.equal(mixed.candidates[0].data.phone,'03-1111-2222');
+});
