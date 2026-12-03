@@ -489,6 +489,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(bulk.getByText('分類：家具・家電',{exact:true})).toBeVisible();
     await expect(bulk.getByText('候補価格（円）：19990',{exact:true})).toBeVisible();
     await expect(bulk.getByText('獲得予定ポイント：90',{exact:true})).toBeVisible();
+    const destination=bulk.getByLabel('購入候補の登録先');
+    await expect(destination).toHaveValue('');
+    const option=destination.locator('option').filter({hasText:'架空一括冷蔵庫'});
+    await destination.selectOption(await option.getAttribute('value'));
+    await expect(bulk.getByText('反映先：架空一括冷蔵庫（購入候補を追加）',{exact:true})).toBeVisible();
+    await destination.selectOption('');
+
     await expect(bulk.getByRole('button',{name:'選択した 0 件を反映'})).toBeDisabled();
     page.once('dialog',prompt=>prompt.accept());
     await bulk.getByRole('button',{name:'閉じる'}).click();
