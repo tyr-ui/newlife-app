@@ -1,8 +1,11 @@
 import {useEffect,useRef,useState} from 'react';
 import {recognizeScreenshotImage,screenshotImageAccept} from './screenshot-ocr.js';
+import {openPaddleSession,paddleEnabled} from './paddle-ocr-loader.js';
+import {OcrEngineChoice} from './ocr-engine-choice.jsx';
 import {parseScreenshot,extractPriceHints} from './screenshot-intake.js';
 
 export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
+  const [engine,setEngine]=useState('standard');
   const [raw,setRaw]=useState('');
   const [busy,setBusy]=useState(false);
   const [progress,setProgress]=useState('');
@@ -17,15 +20,19 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
     const controller=new AbortController();
     running.current=controller;
     setProgress('');setBusy(true);setMessage('');
+    let session;
     try{
       let alternate=[];
-      const text=await recognizeScreenshotImage(file,controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted)setProgress(message)},{
+      const report=message=>{if(running.current===controller&&!controller.signal.aborted)setProgress(message)};
+      let text;
+      if(paddleEnabled&&engine==='paddle'){session=openPaddleSession();text=(await session.recognize(file,controller.signal,report)).text;}
+      else text=await recognizeScreenshotImage(file,controller.signal,report,{
         needsPriceRetry:kind==='items'?value=>{const p=parseScreenshot(kind,value);return Boolean(p.product)&&p.price==null&&!extractPriceHints(value).length}:undefined,
         onRetry:(_,value)=>{if(value)alternate=extractPriceHints(value)}
       });
       if(running.current===controller&&!controller.signal.aborted){setRaw(text);setRetryHints(alternate);setChosenPrice('');setAppliedRaw('');}
     }catch(error){if(running.current===controller)setMessage(error.message)}
-    finally{if(running.current===controller){running.current=null;setBusy(false)}}
+    finally{session?.close();if(running.current===controller){running.current=null;setBusy(false)}}
   }
   const [chosenPrice,setChosenPrice]=useState('');
   const [priceTarget,setPriceTarget]=useState('');
@@ -41,6 +48,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
   return <details className="record">
     <summary>スクリーンショットから読み取る</summary>
     <p className="muted">JPEG・PNG・WebP、12MB以下。画像と認識全文は端末内だけで処理し、保存しません。誤認識や複数価格は手動で確認してください。</p>
+    <OcrEngineChoice value={engine} onChange={setEngine} disabled={disabled||busy}/>
     <label>画像を選ぶ<input type="file" accept={screenshotImageAccept} disabled={disabled||busy} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';void read(file)}}/></label>
     {busy&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>{running.current?.abort()}}>読み取りを中止</button></>}
     <label>認識テキスト（手入力・貼り付けも可）<textarea rows="5" maxLength={20000} value={raw} disabled={busy||disabled} onChange={e=>{setRaw(e.target.value);setRetryHints([]);setChosenPrice('')}}/></label>

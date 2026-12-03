@@ -1,6 +1,8 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Modal,useUnsavedClose} from './editor.jsx';
 import {recognizeScreenshotImage,screenshotImageAccept} from './screenshot-ocr.js';
+import {openPaddleSession,paddleEnabled} from './paddle-ocr-loader.js';
+import {OcrEngineChoice} from './ocr-engine-choice.jsx';
 import {parseBulkScreenshot,previewBulk,bulkSignature,bulkChanges,BULK_LIMIT,purchaseTargets,purchaseMatchReason} from './bulk-screenshot.js';
 import {extraFields} from './bulk-extra.js';
 import {extractPriceHints} from './screenshot-intake.js';
@@ -14,6 +16,7 @@ const displayKind=kind=>({contacts:'連絡先',items:'購入候補',tasks:'手�
 
 export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto'}){
   const [raw,setRaw]=useState(''),[mode,setMode]=useState(initialMode),[candidates,setCandidates]=useState([]),[unassigned,setUnassigned]=useState([]),[baseRows,setBaseRows]=useState(rows),[selected,setSelected]=useState([]),[reading,setReading]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
+  const [engine,setEngine]=useState('standard');
   const [rawPending,setRawPending]=useState(false);
   const [extraText,setExtraText]=useState('');
   const [progress,setProgress]=useState('');
@@ -74,15 +77,19 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     // Keep typed but not yet analyzed text as well, rather than discarding it.
     if(rawPending&&!candidates.length&&!unassigned.length&&raw.trim())nextUnassigned.push(raw);
     const failures=[],unclassified=[],retried=[];
-    let successes=0;
+    let successes=0,session;
     try{
+      if(paddleEnabled&&engine==='paddle'&&mode!=='price')session=openPaddleSession();
       for(let i=0;i<files.length;i++){
         if(controller.signal.aborted)break;
         const prefix=(i+1)+'/'+files.length+'枚目：';
         let stage='画像の準備・文字認識';
         try{
           let layout=[];
-          const text=await recognizeScreenshotImage(files[i],controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted){stage=message.replace(/…$/,'');setProgress(prefix+message)}},{
+          const report=message=>{if(running.current===controller&&!controller.signal.aborted){stage=message.replace(/…$/,'');setProgress(prefix+message)}};
+          let text;
+          if(session){const result=await session.recognize(files[i],controller.signal,report);text=result.text;layout=result.layout;}
+          else text=await recognizeScreenshotImage(files[i],controller.signal,report,{
             priceOnly:mode==='price',
             onLayout:['auto','items'].includes(mode)?lines=>{layout=lines}:undefined,
             countCandidates:mode==='price'?undefined:value=>{try{return parseBulkScreenshot(value,mode).candidates.length}catch{return -1}},
@@ -106,14 +113,14 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           // Commit the local review state after each successful image, even if a later image fails.
           if(successes===1&&!candidates.length)setBaseRows(latest.current);
           setRaw(nextRaw);setRawPending(true);setCandidates([...nextCandidates]);setUnassigned([...nextUnassigned]);setSelected([]);
-        }catch(e){if(!controller.signal.aborted)failures.push((i+1)+'枚目（'+stage+'）：'+e.message);}
+        }catch(e){if(!controller.signal.aborted)failures.push((i+1)+'枚目（'+stage+'）：'+e.message);if(session){if(!controller.signal.aborted)failures.push('高精度読み取りを停止しました。残りの画像は未処理です。通常読み取りに切り替えて再試行できます。');break;}}
       }
       if(running.current===controller){
         if(successes&&mode==='price')setNotice(successes+'枚の数字を読み取りました。金額候補があれば原本と照合してください。金額が表示されなければ価格部分だけに切り取った画像をお試しください。');
         else if(successes)setNotice(successes+'枚の読み取り結果を追加しました。'+nextCandidates.length+'件の候補を確認してください。'+(retried.length?' '+retried.join('・')+'は別の読み取り方式で候補を抽出しました。':'')+(unclassified.length?' '+unclassified.join('・')+'は文字を認識しましたが、自動分類できませんでした。認識テキストをご確認ください。':''));
         if(failures.length||controller.signal.aborted)setError([...failures,...(controller.signal.aborted?['読み取りを中止しました。処理済みの候補は保持しています。']:[])].join(' / '));
       }
-    }finally{if(running.current===controller){running.current=null;setReading(false)}}
+    }finally{session?.close();if(running.current===controller){running.current=null;setReading(false)}}
   }
   function edit(index,key,value){setCandidates(old=>old.map((c,i)=>i===index?{...c,...(['name','product'].includes(key)?{layoutPriceHints:[]}:{}),data:{...c.data,[key]:value,...(c.priceOnly&&key==='name'&&(!c.data.product||c.data.product===c.data.name)?{product:value}:{})}}:c));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
   function chooseTarget(index,targetKey){const row=baseRows.find(r=>r.key===targetKey);setCandidates(old=>old.map((c,i)=>i!==index?c:{...c,targetKey,...(c.priceOnly&&row?{data:{...c.data,name:row.data.name,product:!c.data.product||c.data.product===c.data.name?row.data.name:c.data.product}}:{})}));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
@@ -156,6 +163,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       <option value="auto">自動判別（連絡先・商品・手続き・採寸・配送・生活情報）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option><option value="price">金額だけ（値札・価格部分）</option><option value="tasks">手続きのみ</option><option value="measurements">採寸のみ</option><option value="delivery">配送のみ</option><option value="guides">生活情報のみ</option>
     </select></label>
     {mode==='price'&&<p className="muted">写真アプリで金額部分だけに切り取った画像が適しています。数字を優先して読み取るため、ポイントや数量も金額候補に混ざることがあります。原本と照合してください。</p>}
+    <OcrEngineChoice value={engine} onChange={setEngine} disabled={disabled||!enabled} priceOnly={mode==='price'}/>
     <label>まとめて読み取る画像<input type="file" multiple accept={screenshotImageAccept} disabled={disabled||!enabled} onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void read(files)}}/></label>
     {reading&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
     {notice&&<p role="status">{notice}</p>}
