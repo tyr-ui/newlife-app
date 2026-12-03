@@ -124,7 +124,7 @@ export function parseBulkScreenshot(raw, mode='auto') {
     else if(extraKinds.includes(block.kind))data=extraData(block.kind,block.name,label=>valuesOf(block.lines,label));
     else {
       const parsed=parseScreenshot('items',block.lines.join('\n'));
-      data={name:block.name,manufacturer:parsed.manufacturer||'',product:parsed.product||block.name,store:parsed.store||'',price:parsed.price??null,...Object.fromEntries(offerCostKeys.map(key=>[key,parsed[key]??null]))};
+      data={name:block.name,manufacturer:parsed.manufacturer||'',product:parsed.product||block.name,store:parsed.store||'',...(parsed.notes?{notes:parsed.notes}:{}),price:parsed.price??null,...Object.fromEntries(offerCostKeys.map(key=>[key,parsed[key]??null]))};
     }
     if(!data.name||data.name.length>300){unassigned.push(...block.lines);continue;}
     // A contact title alone is not enough to infer a contact record.
@@ -169,9 +169,43 @@ const provisional = new Set(['','未検討','検討中','比較中','寸法待�
 export function canAttachOffer(row){
  return row?.kind==='items'&&!row.deleted&&!hasActual(row.data)&&!ownsItem(row.data)&&row.data.completed!==true&&provisional.has(row.data.status??'')&&(includesPurchase(row.data)||Array.isArray(row.data.offers)&&row.data.offers.length>0);
 }
-export function purchaseTargets(rows,name){
- const key=keyName(name);
- const score=row=>{const n=keyName(row.data.name);return n&&key===n?0:n&&key&&(n.includes(key)||key.includes(n))?1:2};
+// Match complete, explicitly labelled product codes (including all set components).
+// Numeric codes are store-specific unless explicitly labelled JAN. Never match
+// individual component codes, dimensions, or prices as a product identity.
+function productCodes(data){
+ const lines=norm(data?.notes).split(/\r?\n/);
+ return unique(lines.flatMap(line=>{
+  const m=/^(商品コード|商品番号|JANコード)\s*:\s*(\d{8,14}(?:-\d{8,14})*)$/i.exec(line.trim());
+  if(!m)return [];
+  const jan=m[1].toUpperCase()==='JANコード';
+  if(jan&&!/^(?:\d{8}|\d{13})$/.test(m[2]))return [];
+  const scope=jan?'jan':keyName(data.store);
+  return scope?[scope+':'+m[2]]:[];
+ }));
+}
+function exactModel(data){
+ const model=norm(data?.product).toUpperCase();
+ return /^[A-Z0-9][A-Z0-9._/-]{3,39}$/.test(model)&&/[A-Z]/.test(model)&&/\d/.test(model)?model:'';
+}
+export function purchaseMatchReason(row,data){
+ if(!data||typeof data!=='object')return '';
+ const sources=[row.data,...(Array.isArray(row.data.offers)?row.data.offers:[])];
+ const codes=productCodes(data);
+ if(codes.length&&sources.some(source=>productCodes(source).some(code=>codes.includes(code))))return '商品コード一致';
+ const model=exactModel(data);
+ if(model&&sources.some(source=>exactModel(source)===model&&(!keyName(data.manufacturer)||!keyName(source.manufacturer)||keyName(data.manufacturer)===keyName(source.manufacturer))))return '型番一致';
+ return '';
+}
+export function purchaseTargets(rows,input){
+ const data=typeof input==='string'?{name:input}:input??{};
+ const key=keyName(data.name);
+ const score=row=>{
+  const reason=purchaseMatchReason(row,data);
+  if(reason==='商品コード一致')return 0;
+  if(reason==='型番一致')return 1;
+  const n=keyName(row.data.name);
+  return n&&key===n?2:n&&key&&(n.includes(key)||key.includes(n))?3:4;
+ };
  return rows.filter(canAttachOffer).sort((a,b)=>score(a)-score(b)||String(a.data.name).localeCompare(String(b.data.name),'ja'));
 }
 export function previewBulk(candidates, rows) {
@@ -184,6 +218,10 @@ export function previewBulk(candidates, rows) {
     const explicit=candidate.kind==='items'&&typeof candidate.targetKey==='string'&&candidate.targetKey!=='';
     const target=explicit?rows.find(r=>r.key===candidate.targetKey&&r.kind==='items'):null;
     if(explicit&&!target)return {...result,blocked:'選んだ登録先が見つかりません。登録先を選び直してください。'};
+    if(candidate.kind==='items'&&!explicit){
+      const codeMatches=rows.filter(r=>r.kind==='items'&&purchaseMatchReason(r,data)==='商品コード一致');
+      if(codeMatches.some(r=>!sameName.some(n=>n.key===r.key)))return {...result,data,blocked:'商品コードが一致する別名の品目があります。登録先を選択してください。'};
+    }
     const matches=explicit?[target]:[...new Map([...sameName,...samePhone].map(r=>[r.key,r])).values()];
     if(matches.length>1||matches.some(r=>r.deleted))return {...result,blocked:'複数の登録先またはゴミ箱に一致。個別に確認してください。'};
     const row=matches[0];

@@ -251,7 +251,7 @@ test('購入見直しは同一の未確定品目のみ選択可能、購入/編�
  assert.throws(()=>parsePurchaseReview(JSON.stringify({...plan,items:[{...plan.items[0],next:{...next,actualPrice:0}}]})));
 });
 
-import { parseBulkScreenshot, previewBulk, bulkChanges, bulkSignature, purchaseTargets } from '../src/bulk-screenshot.js';
+import { parseBulkScreenshot, previewBulk, bulkChanges, bulkSignature, purchaseTargets, purchaseMatchReason } from '../src/bulk-screenshot.js';
 const bulkContact=(name,phone,other={})=>({kind:'contacts',data:{name,phone,...other},evidence:'架空のOCR全文'});
 const bulkRow=(kind,id,data,revision=4)=>({key:recordKey(kind,id),kind,data:{id,...data},revision});
 test('1枚の認識文字から複数連絡先と商品を分離し、電話・受付・URL・メール・FAXを保持する',()=>{
@@ -659,4 +659,30 @@ test('複数の画像から得た別価格を同じ品目へ一括反映し重�
  const full={...existing,data:{...existing.data,offers:Array.from({length:19},(_,i)=>({id:'old'+i,product:'既存'+i,price:30000}))}};
  assert.ok(previewBulk(selected,[full]).every(p=>p.blocked));
  assert.ok(previewBulk([{...first,data:{...first.data,category:'家具'}},{...second,data:{...second.data,category:'家電'}}],[]).every(p=>p.blocked));
+});
+
+
+test('商品コード・型番から別名の既存品目を探し完全一致だけを照合する',async()=>{
+ const data={name:'テーブルと椅子のセット',product:'ダイニングテーブル3点セット (OM004-2H)',store:'ニトリ',notes:'商品コード: 2110100030659-2110100030543',price:18490};
+ const candidate={kind:'items',data};
+ const match=bulkRow('items','table',{name:'食卓',status:'検討中',purchasePlanned:true,offers:[{id:'web',product:'ダイニングテーブル3点セット',store:'ニトリ',notes:data.notes,price:19990}]});
+ const partial=bulkRow('items','chair',{name:'テーブルと椅子',status:'検討中',purchasePlanned:true,offers:[{id:'chair',product:'椅子',store:'ニトリ',notes:'商品コード: 2110100030543',price:9500}]});
+ const otherStore=bulkRow('items','other',{name:'別店舗の食卓',status:'検討中',purchasePlanned:true,offers:[{id:'other',product:'食卓',store:'別店舗',notes:data.notes,price:19990}]});
+ assert.equal(purchaseMatchReason(match,data),'商品コード一致');
+ assert.equal(purchaseMatchReason(partial,data),'');
+ assert.equal(purchaseMatchReason(otherStore,data),'');
+ assert.equal(purchaseTargets([partial,otherStore,match],data)[0].key,match.key);
+ assert.match(previewBulk([candidate],[match])[0].blocked,/登録先を選択/);
+ const plan=previewBulk([{...candidate,targetKey:match.key}],[match]);
+ const [change]=await bulkChanges(plan,[0]);
+ assert.equal(change.record.data.name,'食卓');
+ assert.deepEqual(change.record.data.offers.map(o=>o.price),[19990,18490]);
+ assert.ok(previewBulk([candidate],[{...match,deleted:true}])[0].blocked);
+ const model=bulkRow('items','fridge',{name:'冷蔵庫',status:'検討中',purchasePlanned:true,product:'ABC-123',manufacturer:'架空A'});
+ assert.equal(purchaseMatchReason(model,{product:'ＡＢＣ-１２３',manufacturer:'架空A'}),'型番一致');
+ assert.equal(purchaseMatchReason(model,{product:'ABC-123',manufacturer:'架空B'}),'');
+ assert.equal(purchaseMatchReason(model,{product:'ABC-123X'}),'');
+ const jan=parseBulkScreenshot('商品名: 架空冷蔵庫\n型番: ABC-123\nJANコード: 4901234567890\n価格: 40000円').candidates[0];
+ assert.equal(jan.data.notes,'JANコード: 4901234567890');
+ assert.equal(purchaseMatchReason({...model,data:{...model.data,offers:[{notes:'JANコード: 4901234567890',store:'別店舗'}]}},jan.data),'商品コード一致');
 });

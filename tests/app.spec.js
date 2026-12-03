@@ -514,6 +514,18 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await bulk.getByRole('button',{name:'選択した 2 件を反映'}).click();
     await expect(bulk.getByText('1件を共有ノートに反映しました。（2候補をまとめて反映）',{exact:false})).toBeVisible();
     await page.unroute('**/ocr/tesseract.min.js');
+    await bulk.getByRole('button',{name:'閉じる'}).click();
+    await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空の食卓セット\n型番: OM004-2H\n販売店: ニトリ\n商品コード: 2110100030659-2110100030543\n税込価格: 20990円');
+    await bulk.getByRole('button',{name:'候補を抽出する'}).click();
+    await expect(bulk.getByText('商品コードが一致する別名の品目があります。登録先を選択してください。',{exact:true})).toBeVisible();
+    const codeTarget=bulk.getByLabel('購入候補の登録先');
+    const matched=codeTarget.locator('option').filter({hasText:'商品コード一致'});
+    await expect(matched).toHaveCount(1);
+    await codeTarget.selectOption(await matched.getAttribute('value'));
+    await expect(bulk.getByRole('heading',{name:'1件の候補（登録可能 1件）'})).toBeVisible();
+    page.once('dialog',prompt=>prompt.accept());
+
 
     await bulk.getByRole('button',{name:'閉じる'}).click();
     await choose(page,'手続き');
