@@ -26,6 +26,8 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=moderate
+      - name: Report known vulnerabilities including development tooling
+        run: npm audit --audit-level=none
       - run: npm run test:rules
       - run: npm exec -- playwright install --with-deps chromium
       - run: npm run test:ui
