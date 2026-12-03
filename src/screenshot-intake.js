@@ -43,6 +43,7 @@ export function parseRetailProduct(raw){
  const setIndices=lines.map((s,i)=>/^セット価格(?:\s*[:：]?\s*(?:¥\s*)?[\d,]+\s*円?(?:\s*\(?税込\)?)?)?$/.test(s)?i:-1).filter(i=>i>=0);
  if(codeIndices.length===1){
   const i=codeIndices[0],code=lines[i].replace(/^(?:商品コード|商品番号|JANコード)\s*[:：]?\s*/,'')||lines[i+1]||'';
+  const codeLabel=/^(商品コード|商品番号|JANコード)/.exec(lines[i])?.[1]??'商品コード';
   if(!/^\d{8,14}(?:-\d{8,14})*$/.test(code))return null;
   let title=lines[i-1]||'';
   if(i>=2&&retailFurniture.test(lines[i-2])&&!retailFurniture.test(title)&&!/:|円|商品コード/.test(title))title=lines[i-2]+title;
@@ -70,7 +71,7 @@ export function parseRetailProduct(raw){
    if(/^(?:座面高|保証年数|カラー)(?:\s|:)/.test(s)&&s.length<=150)return [s];
    return [];
   });
-  return {name,category:'家具・家電',manufacturer:'',store,product:title,price:prices.length===1?prices[0]:null,points:points.length===1&&Number.isSafeInteger(points[0])&&points[0]<=1e9?points[0]:null,notes:['商品コード: '+code,...specs].join('\n'),shipping:null,fees:null,discount:null};
+  return {name,category:'家具・家電',manufacturer:'',store,product:title,price:prices.length===1?prices[0]:null,points:points.length===1&&Number.isSafeInteger(points[0])&&points[0]<=1e9?points[0]:null,notes:[codeLabel+': '+code,...specs].join('\n'),shipping:null,fees:null,discount:null};
  }
  if(setIndices.length===1&&lines.some(s=>/ダイニングテーブル/.test(s))&&lines.some(s=>/ダイニングチェア/.test(s))){
   const i=setIndices[0],inline=lines[i].replace(/^セット価格\s*[:：]?\s*/,'');
@@ -107,6 +108,10 @@ export function parseScreenshot(kind,raw) {
   const name=find('商品名|製品名|品名|商品タイトル');
   const manufacturer=find('メーカー|製造元|ブランド');
   const model=find('型番|品番|型式|モデル');
+  const identifiers=['商品コード','商品番号','JANコード'].flatMap(label=>{
+    const code=find(label);
+    return /^\d{8,14}(?:-\d{8,14})*$/.test(code)?[label+': '+code]:[];
+  });
   // A bare number is only a price when its field explicitly says so.
   // Keep distinct price candidates ambiguous; never coerce malformed separators.
   const priceLabel='(?:税込価格|販売価格|商品価格|価格|税込金額)';
@@ -124,7 +129,7 @@ export function parseScreenshot(kind,raw) {
     const n=Number(m[3].replaceAll(',',''));
     return Number.isSafeInteger(n)&&n>=0&&n<=1_000_000_000?[n]:[];
   }))];
-  return {name,manufacturer,product:model||name||bounded(lines.find(line=>/^[A-Z][A-Z0-9-]{3,40}$/i.test(line)&&/\d/.test(line))),store:find('販売店|店舗名|ショップ|販売元'),price:priceCandidates.length===1?priceCandidates[0]:null,...Object.fromEntries(offerCostKeys.map(key=>[key,explicitCost(lines,key)]))};
+  return {name,manufacturer,product:model||name||bounded(lines.find(line=>/^[A-Z][A-Z0-9-]{3,40}$/i.test(line)&&/\d/.test(line))),store:find('販売店|店舗名|ショップ|販売元'),...(identifiers.length?{notes:identifiers.join('\n')}:{}),price:priceCandidates.length===1?priceCandidates[0]:null,...Object.fromEntries(offerCostKeys.map(key=>[key,explicitCost(lines,key)]))};
 }
 export function intakePatch(kind,values,parsed,id) {
   const patch={};
