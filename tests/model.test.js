@@ -401,3 +401,24 @@ test('商品OCRの明示価格・型式・別行表記に対応し曖昧な価�
   assert.equal(parseScreenshot('items','税込 49,800円').price,49800);
   assert.equal(parseScreenshot('items','税込価格49,800円').price,49800);
 });
+
+
+test('商品OCRの送料・設置費・値引き・ポイントを明示情報だけから候補にする',async()=>{
+ const raw='商品名: 架空洗濯機\n型番: XYZ-123\n税込価格: 50000円\n送料無料\n設置費: 2000円\n値引き: 1000円\n獲得ポイント: 500ポイント';
+ const parsed=parseScreenshot('items',raw);
+ assert.equal(parsed.price,50000);assert.equal(parsed.shipping,0);assert.equal(parsed.fees,2000);assert.equal(parsed.discount,1000);assert.equal(parsed.points,500);
+ const candidates=parseBulkScreenshot(raw).candidates;
+ const plan=previewBulk(candidates,[]);
+ const changes=await bulkChanges(plan,[0]);
+ assert.equal(offerTotal(changes[0].record.data.offers[0]),51000);
+ assert.equal(changes[0].record.data.offers[0].points,500);
+ assert.deepEqual(Object.fromEntries(['price','shipping','fees','discount','points'].map(k=>[k,changes[0].record.data.offers[0][k]])),{price:50000,shipping:0,fees:2000,discount:1000,points:500});
+ assert.ok(previewBulk([{...candidates[0],data:{...candidates[0].data,shipping:-1}}],[])[0].blocked);
+ assert.equal(changes[0].record.data.actualPrice,null);
+ assert.equal(parseScreenshot('items','価格: 10000円\n送料\n800円').price,10000);
+ assert.equal(parseScreenshot('items','価格: 10000円\n送料\n800円').shipping,800);
+ assert.equal(parseScreenshot('items','価格: 10000円').shipping,null);
+ assert.equal(parseScreenshot('items','送料: 無料\n送料: 800円').shipping,null);
+ assert.equal(parseScreenshot('items','設置費: 1,2,3円').fees,null);
+ assert.equal(parseScreenshot('items','獲得ポイント: 5%').points,null);
+});
