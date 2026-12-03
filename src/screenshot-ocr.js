@@ -35,18 +35,65 @@ function loadApi(base) {
   return loader
 }
 
-export async function recognizeScreenshotImage(file, signal) {
+
+// Keep the original resolution whenever possible; resize only when a canvas/worker
+// would otherwise face excessive dimensions. Never upload the image.
+export function ocrImageSize(width,height){
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>64_000_000)throw Error('画像が大きすぎます。必要な範囲を切り取ってください。')
+ const scale=Math.min(1,Math.sqrt(12_000_000/(width*height)),8192/Math.max(width,height))
+ return {width:Math.max(1,Math.floor(width*scale)),height:Math.max(1,Math.floor(height*scale))}
+}
+async function decodeImage(file,signal){
+ if(typeof createImageBitmap==='function'){
+  let accepting=true
+  const pending=Promise.resolve().then(()=>createImageBitmap(file))
+  void pending.then(bitmap=>{if(!accepting)bitmap.close()},()=>undefined)
+  try{
+   const bitmap=await bounded(pending,signal,15000)
+   return {source:bitmap,width:bitmap.width,height:bitmap.height,release:()=>bitmap.close()}
+  }catch(error){accepting=false;if(signal.aborted)throw error}
+ }
+ const url=URL.createObjectURL(file),image=new Image()
+ try{
+  await bounded(new Promise((resolve,reject)=>{
+   image.onload=resolve;image.onerror=()=>reject(Error('画像の形式を読み取れません。JPEGまたはPNGで保存してください。'));image.src=url
+  }),signal,15000)
+  return {source:image,width:image.naturalWidth,height:image.naturalHeight,release:()=>{image.onload=null;image.onerror=null;image.removeAttribute('src');URL.revokeObjectURL(url)}}
+ }catch(error){image.onload=null;image.onerror=null;image.removeAttribute('src');URL.revokeObjectURL(url);throw error}
+}
+async function prepareImage(file,signal){
+ const decoded=await decodeImage(file,signal)
+ try{
+  if(signal.aborted)throw Error('読み取りを中止しました。')
+  const size=ocrImageSize(decoded.width,decoded.height)
+  // Pass small images through unchanged. Canvas is only used for large inputs.
+  if(size.width===decoded.width&&size.height===decoded.height)return {input:file,resized:false}
+  const canvas=document.createElement('canvas')
+  canvas.width=size.width;canvas.height=size.height
+  try{
+   const context=canvas.getContext('2d',{alpha:false})
+   if(!context)throw Error('画像を縮小できません。必要な範囲を切り取ってください。')
+   context.fillStyle='#fff';context.fillRect(0,0,size.width,size.height)
+   context.drawImage(decoded.source,0,0,size.width,size.height)
+   const blob=await bounded(new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(Error('画像を縮小できません。必要な範囲を切り取ってください。')),'image/png')),signal,15000)
+   return {input:blob,resized:true}
+  }finally{canvas.width=1;canvas.height=1}
+ }finally{decoded.release()}
+}
+
+export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}) {
   checkScreenshotImage(file)
   if (signal.aborted) throw Error('読み取りを中止しました。')
-  const bitmap=await createImageBitmap(file)
-  try {
-    if(bitmap.width*bitmap.height>16_000_000)throw Error('画像は1,600万画素以下にしてください。')
-  } finally {bitmap.close()}
+  onProgress('画像を準備しています…')
+  const {input,resized}=await prepareImage(file,signal)
+  if(signal.aborted)throw Error('読み取りを中止しました。')
+  onProgress(resized?'大きな画像を縮小しました。OCR資材を読み込んでいます…':'OCR資材を読み込んでいます…')
   const base = new URL('/ocr/', window.location.origin)
   if (base.origin !== window.location.origin) throw Error('同一配信元のOCR資材だけを使用します。')
   const api = await bounded(loadApi(base), signal, 25000)
   let worker
   let accepting = true
+  onProgress('日本語の文字認識を準備しています…')
   const initialization = api.createWorker('jpn', 1, {
     workerPath: new URL('worker.min.js', base).href,
     corePath: new URL('core/', base).href,
@@ -57,7 +104,8 @@ export async function recognizeScreenshotImage(file, signal) {
   try {
     worker = await bounded(initialization, signal, 60000)
     if (signal.aborted) throw Error('読み取りを中止しました。')
-    const result = await bounded(worker.recognize(file), signal, 90000)
+    onProgress('画像の文字を読み取っています…')
+    const result = await bounded(worker.recognize(input), signal, 90000)
     const text = result.data.text.trim()
     if (!text) throw Error('文字が認識できませんでした。')
     if (text.length > 20000) throw Error('認識結果が長すぎます。画像を分けてください。')
