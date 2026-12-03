@@ -125,10 +125,10 @@ export function cleanBulkCandidate(candidate) {
   const data={};
   for(const key of candidate.kind==='contacts'?contactFields:candidate.kind==='items'?itemFields:extraFields[candidate.kind]){
     if(key==='price'||candidate.kind==='items'&&offerCostKeys.includes(key)){
-      const raw=candidate.data?.price;
+      const raw=candidate.data?.[key];
       const n=raw==null||raw===''?null:Number(raw);
-      if(n!==null&&(!Number.isSafeInteger(n)||n<0||n>1_000_000_000))throw Error('価格は0以上の整数で入力してください。');
-      data.price=n;
+      if(n!==null&&(!Number.isSafeInteger(n)||n<0||n>1_000_000_000))throw Error('金額・ポイントは0以上の整数で入力してください。');
+      data[key]=n;
     }else{
       const s=norm(candidate.data?.[key]);
       if(s.length>(['notes','detail','impact'].includes(key)?3000:300))throw Error('候補の入力文字数が長すぎます。');
