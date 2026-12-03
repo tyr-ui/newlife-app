@@ -81,17 +81,18 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         : hasLoosePrice(text,mode)?loosePriceNotice:'候補を追加できませんでした。自動分類できなかったテキストをご確認ください。');
     }catch(e){setError(e.message)}
   }
-  async function read(files){
+  async function read(files,readMode=mode){
     if(!files.length||!enabled||running.current||locked.current)return;
     if(files.length>5){setError('一度に選ぶ画像は5枚までです。');return;}
+    const priceForExisting=readMode==='price'&&mode!=='price';
     const controller=new AbortController();running.current=controller;setProgress('');setReading(true);setError('');setNotice('');
     let nextRaw=rawPending?raw:'',nextCandidates=[...candidates],nextUnassigned=[...unassigned];
     // Keep typed but not yet analyzed text as well, rather than discarding it.
     if(rawPending&&!candidates.length&&!unassigned.length&&raw.trim())nextUnassigned.push(raw);
     const failures=[],unclassified=[],retried=[];
-    let successes=0,session;
+    let successes=0,extractedPrices=0,session;
     try{
-      if(paddleEnabled&&engine==='paddle'&&mode!=='price')session=openPaddleSession();
+      if(paddleEnabled&&engine==='paddle'&&readMode!=='price')session=openPaddleSession();
       for(let i=0;i<files.length;i++){
         if(controller.signal.aborted)break;
         const prefix=(i+1)+'/'+files.length+'枚目：';
@@ -104,25 +105,29 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           let text;
           if(session){const result=await session.recognize(files[i],controller.signal,report);text=result.text;layout=result.layout;}
           else text=await recognizeScreenshotImage(files[i],controller.signal,report,{
-            priceOnly:mode==='price',
-            onLayout:['auto','items'].includes(mode)?lines=>{layout=lines}:undefined,
-            countCandidates:mode==='price'?undefined:value=>{try{return parseBulkScreenshot(value,mode).candidates.length}catch{return -1}},
-            needsPriceRetry:['auto','items'].includes(mode)?value=>{
+            priceOnly:readMode==='price',
+            onLayout:['auto','items'].includes(readMode)?lines=>{layout=lines}:undefined,
+            countCandidates:readMode==='price'?undefined:value=>{try{return parseBulkScreenshot(value,readMode).candidates.length}catch{return -1}},
+            needsPriceRetry:['auto','items'].includes(readMode)?value=>{
               try{
-                const result=parseBulkScreenshot(value,mode);
+                const result=parseBulkScreenshot(value,readMode);
                 return result.candidates.some(c=>c.kind==='items'&&c.data.name&&(c.data.price==null||c.data.price==='')&&!candidatePriceHints(c).length)&&!extractPriceHints(result.unassigned.join('\n')).length;
               }catch{return false}
             }:undefined,
-            onRetry:(outcome,alternative)=>{if(outcome==='used')imageUsedRetry=true;else if(alternative&&['auto','items'].includes(mode)){imageRetryHints=extractPriceHints(alternative)}}
+            onRetry:(outcome,alternative)=>{if(outcome==='used')imageUsedRetry=true;else if(alternative&&['auto','items'].includes(readMode)){imageRetryHints=extractPriceHints(alternative)}}
           });
           if(running.current!==controller||controller.signal.aborted)break;
           stage='文字認識後の候補抽出';
-          const result=parseForMode(text,mode);
+          const result=parseForMode(text,readMode);
           const joined=[nextRaw,text].filter(Boolean).join('\n\n');
           if(joined.length>20000||nextCandidates.length+result.candidates.length>BULK_LIMIT)throw Error('候補または認識テキストの上限です。先に登録・整理してください。');
           const spatial=spatialPriceHints(result.candidates,layout);
           const reviewed=result.candidates.map((c,index)=>({...c,layoutPriceHints:spatial.filter(h=>h.index===index)}));
-          nextRaw=joined;nextCandidates.push(...reviewed);nextUnassigned.push(...result.unassigned);successes++;
+          if(priceForExisting){
+            imageRetryHints=extractPriceHints(text,{priceOnly:true}).map(hint=>({...hint,uncertain:true}));
+            extractedPrices+=imageRetryHints.length;
+          }else nextUnassigned.push(...result.unassigned);
+          nextRaw=joined;nextCandidates.push(...reviewed);successes++;
           if(!result.candidates.length)unclassified.push((i+1)+'枚目');
           // Commit the local review state after each successful image, even if a later image fails.
           if(successes===1&&!candidates.length)setBaseRows(latest.current);
@@ -132,7 +137,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         }catch(e){if(!controller.signal.aborted)failures.push((i+1)+'枚目（'+stage+'）：'+e.message);if(session){if(!controller.signal.aborted)failures.push('高精度読み取りを停止しました。残りの画像は未処理です。通常読み取りに切り替えて再試行できます。');break;}}
       }
       if(running.current===controller){
-        if(successes&&mode==='price')setNotice(successes+'枚の数字を読み取りました。金額候補があれば原本と照合してください。金額が表示されなければ価格部分だけに切り取った画像をお試しください。');
+        if(successes&&priceForExisting)setNotice(extractedPrices?loosePriceNotice:'金額を判別できませんでした。商品候補は保持しています。');
+        else if(successes&&readMode==='price')setNotice(successes+'枚の数字を読み取りました。金額候補があれば原本と照合してください。金額が表示されなければ価格部分だけに切り取った画像をお試しください。');
         else if(successes)setNotice(successes+'枚の読み取り結果を追加しました。'+nextCandidates.length+'件の候補を確認してください。'+(retried.length?' '+retried.join('・')+'は別の読み取り方式で候補を抽出しました。':'')+(unclassified.length?' '+unclassified.join('・')+'は文字を認識しましたが、自動分類できませんでした。認識テキストをご確認ください。':''));
         if(failures.length||controller.signal.aborted)setError([...failures,...(controller.signal.aborted?['読み取りを中止しました。処理済みの候補は保持しています。']:[])].join(' / '));
       }
@@ -201,6 +207,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     {mode==='price'&&<p className="muted">写真アプリで金額部分だけに切り取った画像が適しています。数字を優先して読み取るため、ポイントや数量も金額候補に混ざることがあります。原本と照合してください。</p>}
     <OcrEngineChoice value={engine} onChange={setEngine} disabled={disabled||!enabled} priceOnly={mode==='price'}/>
     <label>まとめて読み取る画像<input type="file" multiple accept={screenshotImageAccept} disabled={disabled||!enabled} onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void read(files)}}/></label>
+    {['auto','items'].includes(mode)&&priceDestinations.length>0&&<label>金額部分だけの追加画像（商品候補は保持）<input type="file" accept={screenshotImageAccept} disabled={disabled||!enabled} onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void read(files,'price')}}/></label>}
     {reading&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
     {notice&&<p role="status">{notice}</p>}
     {notice&&plan.length===0&&!reading&&notice.includes('共有ノートに反映しました。')&&<button type="button" className="button primary" onClick={requestClose}>登録を終了する</button>}
