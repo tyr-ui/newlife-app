@@ -25,37 +25,7 @@ export function parseScreenshot(kind,raw) {
   // A bare number is only a price when its field explicitly says so.
   // Keep distinct price candidates ambiguous; never coerce malformed separators.
   const priceLabel='(?:税込価格|販売価格|商品価格|価格|税込金額)';
-  const priceField=new RegExp('^'+priceLabel+'(?:\\s*[:：]\\s*|\\s+|(?=[¥\\d]))(.+)
-  const priceOnly=new RegExp('^'+priceLabel+'\\s*[:：]?$');
-  const amountPattern=/^(?:(税込)\s*)?(¥\s*)?(\d+|\d{1,3}(?:,\d{3})+)\s*(円)?(?:\s*\(?税込\)?)?$/;
-  const priceCandidates=[...new Set(lines.flatMap((line,i)=>{
-    if(/送料|ポイント|割引|値引|クーポン|税抜|月々|分割|通常価格|参考価格/.test(line))return [];
-    const field=priceField.exec(line);
-    const separate=priceOnly.test(line)&&i+1<lines.length;
-    const amount=(field?field[1]:separate?lines[i+1]:line).trim();
-    const m=amountPattern.exec(amount);
-    if(!m||(!field&&!separate&&!m[1]&&!m[2]&&!m[4]&&!/税込$|税込\)$/.test(amount)))return [];
-    const n=Number(m[3].replaceAll(',',''));
-    return Number.isSafeInteger(n)&&n>=0&&n<=1_000_000_000?[n]:[];
-  }))];
-  return {name,manufacturer,product:model||name||bounded(lines.find(line=>/^[A-Z][A-Z0-9-]{3,40}$/i.test(line)&&/\d/.test(line))),store:find('販売店|店舗名|ショップ|販売元'),price:priceCandidates.length===1?priceCandidates[0]:null};
-}
-export function intakePatch(kind,values,parsed,id) {
-  const patch={};
-  if(kind==='contacts'){
-    for(const key of ['name','phone','hours'])if(!String(values[key]??'').trim()&&parsed[key])patch[key]=parsed[key];
-  }else if(kind==='items'){
-    if(!String(values.name??'').trim()&&parsed.name)patch.name=parsed.name;
-    const offers=Array.isArray(values.offers)?values.offers:[];
-    if(parsed.product&&offers.length<20){
-      const normalized=s=>String(s??'').normalize('NFKC').trim().toLowerCase();
-      const existing=offers.some(o=>normalized(o.product)===normalized(parsed.product)&&normalized(o.manufacturer)===normalized(parsed.manufacturer)&&normalized(o.store)===normalized(parsed.store)&& (o.price??null)===(parsed.price??null));
-      if(!existing)patch.offers=[...offers,{id,product:parsed.product,manufacturer:parsed.manufacturer||'',store:parsed.store||'',price:parsed.price??null}];
-    }
-  }
-  return patch;
-}
-);
+  const priceField=new RegExp('^'+priceLabel+'(?:\\s*[:：]\\s*|\\s+|(?=[¥\\d]))(.+)$');
   const priceOnly=new RegExp('^'+priceLabel+'\\s*[:：]?$');
   const amountPattern=/^(?:(税込)\s*)?(¥\s*)?(\d+|\d{1,3}(?:,\d{3})+)\s*(円)?(?:\s*\(?税込\)?)?$/;
   const priceCandidates=[...new Set(lines.flatMap((line,i)=>{
