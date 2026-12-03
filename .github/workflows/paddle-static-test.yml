@@ -4,6 +4,8 @@ on:
     paths:
       - 'scripts/test-paddle-static-bundle.mjs'
       - 'scripts/prepare-paddle-assets.mjs'
+      - 'scripts/paddle-runtime/**'
+      - 'scripts/build-paddle-preview.mjs'
       - 'src/paddle-ocr-adapter.js'
       - 'src/screenshot-ocr.js'
       - '.github/workflows/paddle-static-test.yml'
@@ -23,9 +25,18 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts
       - run: npm exec -- playwright install --with-deps chromium
-      - name: Install SDK in temporary directory only
+      - name: Install reviewed dependency lock in temporary directory
         run: |
           mkdir -p "$RUNNER_TEMP/paddle-static"
-          npm install --prefix "$RUNNER_TEMP/paddle-static" --ignore-scripts --no-fund --no-audit --save-exact @paddleocr/paddleocr-js@0.4.2
-          node -e "const fs=require('fs');const lock=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/paddle-static/package-lock.json','utf8'));console.log('PADDLE_LOCK '+JSON.stringify(lock))"
+          cp scripts/paddle-runtime/package*.json "$RUNNER_TEMP/paddle-static/"
+          npm ci --prefix "$RUNNER_TEMP/paddle-static" --ignore-scripts --no-fund --no-audit
+          npm audit --prefix "$RUNNER_TEMP/paddle-static" --omit=dev --audit-level=moderate
+      - name: Identify exact upstream metadata for missing license documents
+        run: |
+          for pkg in '@paddleocr/paddleocr-js@0.4.2' 'clipper-lib@6.4.2' 'guid-typescript@1.0.9' 'onnxruntime-common@1.31.1' 'onnxruntime-web@1.31.1'; do
+            echo "PADDLE_UPSTREAM $pkg"
+            npm view "$pkg" repository gitHead license --json
+          done
       - run: node scripts/test-paddle-static-bundle.mjs "$RUNNER_TEMP/paddle-static"
+      - name: Verify isolated application preview build
+        run: node scripts/build-paddle-preview.mjs "$RUNNER_TEMP/paddle-static"
