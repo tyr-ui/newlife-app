@@ -285,6 +285,14 @@ export function extractPriceHints(raw,{priceOnly=false}={}){
  for(let i=0;i<lines.length;i++){
   const line=lines[i],prev=lines[i-1]??'';
   if(excluded.test(line)||netPriceLabel.test(prev)&&!grossPriceLine.test(line)||excluded.test(prev)&&/^[^\d:：]+[:：]?\s*$/.test(prev)&&!label.test(line)&&!grossPriceLine.test(line))continue;
+  // In digits-only mode, a trailing period after a complete grouped price
+  // may be a misread currency glyph. Never infer it in general product text.
+  const trailing=priceOnly&&/^(?:¥\s*)?(\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+)\.$/.exec(line);
+  if(trailing){
+   const amount=Number(trailing[1].replace(/[,.]/g,''));
+   if(Number.isSafeInteger(amount)&&amount>0&&amount<=1e9&&!found.has(amount))found.set(amount,{amount,uncertain:true,token:line.slice(0,40)});
+   continue;
+  }
   // A duplicated separator is a common OCR artifact, not an exact price.
   // Recover only an entire grouped-number line (optional currency/period suffix).
   const malformed=/^\s*(?:(?:セット価格|販売価格|税込価格|商品価格|価格|税込金額)\s*[:：]?\s*)?(?:¥\s*)?(\d{1,3}(?:(?:,\.|\.,|,,|\.\.|,|\.)\d{3})+)\s*(?:円|。)?\s*$/.exec(line);

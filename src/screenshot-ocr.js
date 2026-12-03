@@ -121,6 +121,13 @@ export function screenshotLayout(data){
   return lines;
 }
 
+// A one-line retry can invent one or two digits from a flat graphic.
+export function plausiblePriceRetry(value){
+  const line=value.normalize('NFKC').trim()
+  return /^(?:¥\s*)?(?:\d{3,9}|\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+)(?:\s*円|[.。])?$/.test(line)
+    || /^(?:¥\s*\d{1,2}|\d{1,2}\s*円)$/.test(line)
+}
+
 export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, {countCandidates,needsPriceRetry,onRetry=()=>{},priceOnly=false,onLayout}={}) {
   if (signal.aborted) throw Error('読み取りを中止しました。')
   onProgress('画像を準備しています…')
@@ -150,7 +157,17 @@ export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, 
     onProgress(priceOnly?'画像の数字を読み取っています…':'画像の文字を読み取っています…')
     const recognize=()=>typeof onLayout==='function'?worker.recognize(input,{}, {blocks:true,text:true}):worker.recognize(input)
     const result = await bounded(recognize(), signal, 90000)
-    const text = result.data.text.trim()
+    let text = result.data.text.trim()
+    // Sparse mode can miss a cropped line of large digits, especially on a
+    // solid-color price card. Retry once, only if it found no text.
+    if(priceOnly&&!text){
+      onProgress('1行の金額として再読み取りしています…')
+      try {
+        await bounded(worker.setParameters({tessedit_pageseg_mode:'7'}),signal,5000)
+        const retry=(await bounded(recognize(),signal,15000)).data.text.trim()
+        if(plausiblePriceRetry(retry))text=retry
+      }catch(error){if(signal.aborted)throw error}
+    }
     if (text.length > 20000) throw Error('認識結果が長すぎます。画像を分けてください。')
     // At most one optional second pass. Try sparse layout even in the single-item
     // editor if the standard pass found no text. For a missing price, keep the

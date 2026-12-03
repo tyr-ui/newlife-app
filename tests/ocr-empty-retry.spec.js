@@ -24,7 +24,9 @@ test('通常のOCRが空の場合は1回だけ再試行し、分類できなく�
       bulkUnclassified:await run(['','分類できない案内'],{countCandidates:()=>0}),
       bulkClassified:await run(['','候補の文字'],{countCandidates:text=>text?1:0}),
       firstText:await run(['最初の認識結果','不要な2回目']),
-      priceOnly:await run(['','禁止された2回目'],{priceOnly:true}),
+      priceOnlyNoise:await run(['','1','禁止された3回目'],{priceOnly:true}),
+      priceOnlyValid:await run(['','8.990'],{priceOnly:true}),
+      priceOnlyFirst:await run(['1950','不要な2回目'],{priceOnly:true}),
       bothEmpty:await run(['','']),
     }
   },syntheticJapanesePng)
@@ -32,6 +34,8 @@ test('通常のOCRが空の場合は1回だけ再試行し、分類できなく�
   expect(outcomes.bulkUnclassified).toMatchObject({text:'分類できない案内',passes:2,modes:['11'],retry:['text-only']})
   expect(outcomes.bulkClassified).toMatchObject({text:'候補の文字',passes:2,modes:['11'],retry:['used']})
   expect(outcomes.firstText).toMatchObject({text:'最初の認識結果',passes:1,modes:[],retry:[]})
-  expect(outcomes.priceOnly).toMatchObject({error:'文字が認識できませんでした。',passes:1,modes:['11'],retry:[]})
+  expect(outcomes.priceOnlyNoise).toMatchObject({error:'文字が認識できませんでした。',passes:2,modes:['11','7'],retry:[]})
+  expect(outcomes.priceOnlyValid).toMatchObject({text:'8.990',passes:2,modes:['11','7'],retry:[]})
+  expect(outcomes.priceOnlyFirst).toMatchObject({text:'1950',passes:1,modes:['11'],retry:[]})
   expect(outcomes.bothEmpty).toMatchObject({error:'文字が認識できませんでした。',passes:2,modes:['11'],retry:['kept']})
 })

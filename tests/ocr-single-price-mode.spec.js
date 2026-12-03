@@ -4,9 +4,11 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, setDoc } from 'firebase/firestore';
 import { groupPath } from './fixtures.js';
 import {syntheticJapanesePng} from './ocr-fixture.js';
+import {extractPriceHints} from '../src/screenshot-intake.js';
+import {plausiblePriceRetry} from '../src/screenshot-ocr.js';
 
 test('個別OCRの金額モードで数字を推定値として提示し明示反映する', async ({page})=>{
-  await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:'window.Tesseract={createWorker:async()=>{let numeric=false;return {setParameters:async o=>{numeric=Boolean(o.tessedit_char_whitelist)},recognize:async()=>({data:{text:numeric?"18490":"商品名: 架空のライト"}}),terminate:async()=>{}}}};'}));
+  await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:'window.Tesseract={createWorker:async()=>{let numeric=false,psm;return {setParameters:async o=>{numeric||=Boolean(o.tessedit_char_whitelist);psm=o.tessedit_pageseg_mode},recognize:async()=>({data:{text:numeric?(psm==="7"?"19,990.":""):"商品名: 架空のライト"}}),terminate:async()=>{}}}};'}));
   await page.goto('/');
   const opened=page.waitForEvent('popup');
   await page.getByRole('button',{name:'Googleでログイン'}).click();
@@ -32,12 +34,12 @@ test('個別OCRの金額モードで数字を推定値として提示し明示�
   await dialog.getByRole('checkbox',{name:'金額だけ読み取る（次に選ぶ画像）'}).check();
   await dialog.getByLabel('画像を選ぶ').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')});
   const source=dialog.getByLabel('認識テキスト（手入力・貼り付けも可）');
-  await expect(source).toHaveValue('18490');
+  await expect(source).toHaveValue('19,990.');
   const price=dialog.getByLabel('商品に反映する価格（原本を確認）');
-  await expect(price.locator('option[value="18490"]')).toHaveText('18,490円（推定）');
+  await expect(price.locator('option[value="19990"]')).toHaveText('19,990円（推定）');
   const apply=dialog.getByRole('button',{name:'購入候補へ取り込む'});
   await expect(apply).toBeDisabled();
-  await price.selectOption('18490');
+  await price.selectOption('19990');
   await expect(apply).toBeDisabled();
   await dialog.getByLabel('金額の反映先').selectOption('new');
   await expect(apply).toBeEnabled();
@@ -51,4 +53,15 @@ test('個別OCRの金額モードで数字を推定値として提示し明示�
   await expect(dialog.getByText('商品名・型番：架空のデスク A-901',{exact:true})).toBeVisible();
   await expect(dialog.getByLabel('金額の反映先')).toHaveCount(0);
   await expect(apply).toBeEnabled();
+});
+
+test('末尾ピリオドのある金額を数字限定モードでだけ推定し、曖昧な数値は拾わない',()=>{
+  expect(extractPriceHints('19,990.')).toEqual([]);
+  for(const text of ['2.5.','モデル19,990.','送料 19,990.'])expect(extractPriceHints(text,{priceOnly:true})).toEqual([]);
+  expect(extractPriceHints('19,990.',{priceOnly:true})).toEqual([{amount:19990,uncertain:true,token:'19,990.'}]);
+});
+
+test('1行再試行では通貨表記のない単独1桁と画像ノイズを候補にしない',()=>{
+  for(const text of ['..','0','1','36','110\n300','2.5'])expect(plausiblePriceRetry(text)).toBe(false);
+  for(const text of ['8.990','9500','19,990.','50円','¥50'])expect(plausiblePriceRetry(text)).toBe(true);
 });
