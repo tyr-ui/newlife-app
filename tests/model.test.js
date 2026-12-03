@@ -748,3 +748,21 @@ test('OCRの画像形式はファイル名ではなく対応画像の先頭バ�
   assert.equal(screenshotImageType(bytes(0,0,0,24,102,116,121,112,104,101,105,99)),'');
   assert.equal(screenshotImageType(bytes(137,80,78)),'');
 });
+
+test('改行が失われた通販コピーでもコードと明示価格を認識し他の費用と混同しない',()=>{
+ const raw='ニトリ 【ハイタイプ】ダイニングテーブル3点セット (OM004-2H 80/80 GY/BK/DC2脚 SH103-2H GY/BK) 商品コード 2110100030659-2110100030543 19,990円 会員なら 90pt 数量を選択 1 送料 2,750円';
+ const data=parseBulkScreenshot(raw).candidates[0].data;
+ assert.equal(data.name,'ダイニングテーブル3点セット');
+ assert.match(data.product,/OM004-2H/);
+ assert.equal(data.price,19990);
+ assert.equal(data.points,90);
+ assert.equal(data.shipping,null);
+ const prefix='架空冷蔵庫 ABC-123 商品コード 1234567890123 ';
+ assert.equal(parseBulkScreenshot(prefix+'49,800円 受取方法 配送 送料 2,000円').candidates[0].data.price,49800);
+ for(const tail of ['49,800円 59,800円','送料 2,000円','月々 2,000円','通常価格 59,800円','49,800円 値引き 500円']){
+  assert.equal(parseBulkScreenshot(prefix+tail).candidates[0].data.price,null,tail);
+ }
+ assert.equal(parseScreenshot('items',raw).price,19990);
+ assert.equal(parseBulkScreenshot('冷蔵庫ランキング 商品コード 1234567890123 49,800円').candidates.filter(c=>c.kind==='items').length,0);
+ assert.equal(parseBulkScreenshot(raw,'contacts').candidates.filter(c=>c.kind==='items').length,0);
+});
