@@ -86,7 +86,7 @@ export function parseRetailProduct(raw){
     parts.unshift(part);
     if(retailFurniture.test(part)){
      const joined=parts.reduce((a,b)=>a.endsWith('-')||b.startsWith('-')||/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]$/u.test(a)&&/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\d]/u.test(b)?a+b:a+' '+b,'').trim();
-     if(parts.length===2||/\([^)]+\)/.test(joined)&&/[A-Z]+\d/i.test(joined))title=joined;
+     if(parts.length===2||/\([^)]+\)/.test(joined)&&/[A-Z][A-Z0-9._/-]*\d/i.test(joined))title=joined;
      break;
     }
    }
