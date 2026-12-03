@@ -25,8 +25,8 @@ const server=await preview({root,configFile:false,plugins:[{name:'candidate-ocr-
  const pathname=new URL(req.url,'http://127.0.0.1').pathname;
  // Only the dedicated worker entry receives the extra JS execution permission.
  // Keep the application document and every other path on the original CSP.
- const isolatedWorker=/^\/paddle-ocr\/v5\/assets\/ocr-runtime-[A-Za-z0-9_-]+\.js$/.test(pathname);
- const workerCsp=ocrCsp.replace("'wasm-unsafe-eval'","'wasm-unsafe-eval' 'unsafe-eval'");
+ const isolatedWorker=/^\/paddle-ocr\/v5\/assets\/(?:ocr-runtime|worker-entry)-[A-Za-z0-9_-]+\.js$/.test(pathname);
+ const workerCsp=ocrCsp.replace("'wasm-unsafe-eval'","'wasm-unsafe-eval' 'unsafe-eval'").replace("connect-src 'self'","connect-src 'self' data:");
  res.setHeader('Content-Security-Policy',isolatedWorker?workerCsp:pathname.startsWith(base)?ocrCsp:csp);
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('Referrer-Policy','no-referrer');
