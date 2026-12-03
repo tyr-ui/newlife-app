@@ -58,8 +58,12 @@ function restoreRetailClipboard(raw){
 }
 export function parseRetailProduct(raw){
  if(typeof raw!=='string'||raw.length>20000)return null;
- const lines=restoreRetailClipboard(raw.normalize('NFKC')).split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>s.replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[ \t]+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu,'')).reduce((acc,line)=>{
+ const lines=restoreRetailClipboard(raw.normalize('NFKC')).split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>s.replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー])[ \t]+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー])/gu,'')).reduce((acc,line)=>{
   if(acc.at(-1)==='セット'&&line==='価格'){acc[acc.length-1]='セット価格';return acc;}
+  // Repair only a complete, explicitly labelled code broken after a separator.
+  if(/^(?:商品コード|商品番号|JANコード)\s*:?\s*\d{8,14}(?:-\d{8,14})*-\s*$/.test(acc.at(-1)??'')&&/^\d{8,14}(?:-\d{8,14})*$/.test(line)){
+   acc[acc.length-1]+=line;return acc;
+  }
   if(/^\d[\d, ]*$/.test(acc.at(-1)??'')&&/^(?:円|\(税込\)円|円\(税込\))$/.test(line)){acc[acc.length-1]+=line;return acc;}
   acc.push(line);return acc;
  },[]);
@@ -72,7 +76,21 @@ export function parseRetailProduct(raw){
   const codeLabel=/^(商品コード|商品番号|JANコード)/.exec(lines[i])?.[1]??'商品コード';
   if(!/^\d{8,14}(?:-\d{8,14})*$/.test(code))return null;
   let title=lines[i-1]||'';
-  if(i>=2&&retailFurniture.test(lines[i-2])&&!retailFurniture.test(title)&&!/:|円|商品コード/.test(title))title=lines[i-2]+title;
+  // A narrow screenshot can wrap a heading over several lines. Look backwards
+  // only through a short contiguous heading with model/parenthesis evidence.
+  if(!retailFurniture.test(title)){
+   const parts=[title];
+   for(let j=i-2;j>=Math.max(0,i-5);j--){
+    const part=lines[j];
+    if(!part||/円|商品コード|商品番号|JANコード|送料|受取方法|https?:|ランキング|一覧|選び方|修理|[:：]/.test(part))break;
+    parts.unshift(part);
+    if(retailFurniture.test(part)){
+     const joined=parts.reduce((a,b)=>a.endsWith('-')||b.startsWith('-')||/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]$/u.test(a)&&/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\d]/u.test(b)?a+b:a+' '+b,'').trim();
+     if(parts.length===2||/\([^)]+\)/.test(joined)&&/[A-Z][A-Z0-9._/-]*\d/i.test(joined))title=joined;
+     break;
+    }
+   }
+  }
   if(!title||title.length>250||!retailFurniture.test(title)||/ランキング|一覧|送料|選び方|修理/.test(title))return null;
   const tail=lines.slice(i+1+(lines[i]===code?0:(/^(?:商品コード|商品番号|JANコード)\s*[:：]?$/.test(lines[i])?1:0)));
   const cut=tail.findIndex(s=>/^(?:数量を選択|受取方法|お届け先|送料(?:について)?|商品説明|仕様・サイズ)(?:$|\s|[:：])/.test(s));
@@ -99,7 +117,7 @@ export function parseRetailProduct(raw){
   const uncertainPrices=[...new Set(uncertain.map(o=>o.price))];
   const allPrices=[...new Set([...prices,...uncertainPrices])];
   const allPoints=[...new Set([...points,...uncertain.map(o=>o.points)])];
-  const set=/ダイニングテーブル\s*3点セット/.test(title);
+  const set=/ダイニングテーブル\s*3\s*点セット/.test(title);
   const name=set?'ダイニングテーブル3点セット':title;
   // Only product specifications, not destination, account or page boilerplate.
   const specs=lines.flatMap((raw,j)=>{
