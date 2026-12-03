@@ -218,17 +218,34 @@ export function previewBulk(candidates, rows) {
     if(!patch.offers?.length||row&&patch.offers.length===(row.data.offers?.length??0))return {...result,row,blocked:'登録済みの購入候補、または候補数上限'};
     return {...result,row,data,patch,kept:[],action:row?'offer':'create'};
   });
-  // Two candidates targeting the same record must not cause a lost update.
-  const counts=new Map();
-  for(const p of results){if(p.blocked)continue;const k=p.row?.key??p.kind+':'+keyName(p.data.name);counts.set(k,(counts.get(k)||0)+1);}
+  // Distinct offers for the same purchase item may be saved together. Other
+  // duplicate record updates remain blocked, as do duplicate offers.
+  const groups=new Map();
+  for(const p of results){if(p.blocked)continue;const key=bulkTargetKey(p);groups.set(key,[...(groups.get(key)??[]),p]);}
+  const blocked=new Set();
+  for(const group of groups.values()){
+    if(group.length<2)continue;
+    let valid=group.every(p=>p.kind==='items');
+    if(valid){
+      const categories=new Set(group.map(p=>keyName(p.data.category)).filter(Boolean));
+      if(!group[0].row&&categories.size>1)valid=false;
+      let offers=group[0].row?.data.offers??[];
+      for(const p of group){
+        const patch=intakePatch('items',{offers},p.data,'bulk-offer-'+p.index);
+        if(!patch.offers){valid=false;break;}
+        offers=patch.offers;
+      }
+    }
+    if(!valid)for(const p of group)blocked.add(p.index);
+  }
   return results.map(p=>{
     if(p.blocked)return p;
-    const k=p.row?.key??p.kind+':'+keyName(p.data.name);
-    if(counts.get(k)>1||p.kind==='contacts'&&p.data.phone&&results.some(q=>q.index!==p.index&&!q.blocked&&q.kind==='contacts'&&matchesPhone(q.data.phone,p.data.phone)))return {...p,blocked:'画像内で同じ登録先・電話番号が重複しています。候補を整理してください。'};
+    if(blocked.has(p.index)||p.kind==='contacts'&&p.data.phone&&results.some(q=>q.index!==p.index&&!q.blocked&&q.kind==='contacts'&&matchesPhone(q.data.phone,p.data.phone)))return {...p,blocked:'同じ登録先・電話番号・購入候補の重複、または候補数上限です。候補を整理してください。'};
     return p;
   });
 }
 
+const bulkTargetKey=p=>p.row?.key??p.kind+':'+keyName(p.data.name);
 export function bulkSignature(plan) {
   return JSON.stringify(plan.map(p=>[p.index,p.blocked??'',p.row?.key??'',p.row?.revision??0,p.action??'',p.data??{},p.patch??{},p.kept??[],p.differences??[]]));
 }
@@ -241,12 +258,30 @@ export async function bulkChanges(plan, selected) {
   const chosen=plan.filter(p=>selected.includes(p.index));
   if(chosen.length!==selected.length||chosen.some(p=>p.blocked||!p.action))throw Error('登録対象を確認してください。');
   const changes=[];
-  for(const p of chosen){
+  const grouped=new Map();
+  for(const p of chosen){const key=bulkTargetKey(p);grouped.set(key,[...(grouped.get(key)??[]),p]);}
+  for(const group of grouped.values()){
+    const p=group[0];
+    if(group.length>1&&group.some(q=>q.kind!=='items'))throw Error('重複する登録先があります。');
     let next;
     if(p.row)next={...p.row.data,...p.patch};
     else {
       const id=await hashedId(p.kind,p.data.name);
       next=extraKinds.includes(p.kind)?newExtra(p.kind,id,p.data,p.patch):p.kind==='contacts'?{id,name:p.data.name,...p.patch,checked:false}:{id,name:p.data.name,...(p.data.category?{category:p.data.category}:{}),offers:p.patch.offers,qty:1,status:'検討中',purchasePlanned:false,owned:false,completed:false,actualPrice:null};
+    }
+    if(p.kind==='items'&&group.length>1){
+      if(!p.row){
+        const categories=[...new Set(group.map(q=>q.data.category).filter(Boolean))];
+        if(new Set(categories.map(keyName)).size>1)throw Error('分類が一致しません。');
+        if(categories.length)next.category=categories[0];
+      }
+      let offers=p.row?.data.offers??[];
+      for(const q of group){
+        const patch=intakePatch('items',{offers},q.data,'bulk-offer-'+q.index);
+        if(!patch.offers)throw Error('購入候補の重複または上限を確認してください。');
+        offers=patch.offers;
+      }
+      next.offers=offers;
     }
     // Stable offer IDs avoid collisions with offers added by earlier imports.
     if(p.kind==='items'&&Array.isArray(next.offers)){

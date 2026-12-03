@@ -634,3 +634,29 @@ test('OCRで新規作成した予算対象外の比較候補にも別価格を�
  assert.ok(previewBulk([first],[row])[0].blocked);
  assert.ok(previewBulk([next],[{...row,data:{...row.data,status:'見送り'}}])[0].blocked);
 });
+
+
+test('複数の画像から得た別価格を同じ品目へ一括反映し重複を防ぐ',async()=>{
+ const first=parseBulkScreenshot('商品名: ダイニングテーブル3点セット\n型番: OM004-2H\n税込価格: 18490円').candidates[0];
+ const second={...first,data:{...first.data,price:19990}};
+ const plan=previewBulk([first,second],[]);
+ assert.ok(plan.every(p=>!p.blocked));
+ const [created]=await bulkChanges(plan,[0,1]);
+ assert.equal((await bulkChanges(plan,[0,1])).length,1);
+ assert.deepEqual(created.record.data.offers.map(o=>o.price),[18490,19990]);
+ assert.equal(new Set(created.record.data.offers.map(o=>o.id)).size,2);
+ assert.equal(created.record.data.actualPrice,null);
+ assert.equal(created.record.data.purchasePlanned,false);
+ assert.deepEqual((await bulkChanges(plan,[1]))[0].record.data.offers.map(o=>o.price),[19990]);
+ const existing=bulkRow('items','table',{name:'ダイニングテーブル',estimatedPrice:25000,actualPrice:null,status:'検討中',purchasePlanned:true,offers:[{id:'old',product:'既存商品',price:30000}]});
+ const selected=[first,second].map(c=>({...c,targetKey:existing.key}));
+ const [updated]=await bulkChanges(previewBulk(selected,[existing]),[0,1]);
+ assert.equal(updated.record.data.id,'table');
+ assert.equal(updated.record.data.estimatedPrice,25000);
+ assert.equal(updated.record.data.offers[0].id,'old');
+ assert.deepEqual(updated.record.data.offers.map(o=>o.price),[30000,18490,19990]);
+ assert.ok(previewBulk([first,first],[]).every(p=>p.blocked));
+ const full={...existing,data:{...existing.data,offers:Array.from({length:19},(_,i)=>({id:'old'+i,product:'既存'+i,price:30000}))}};
+ assert.ok(previewBulk(selected,[full]).every(p=>p.blocked));
+ assert.ok(previewBulk([{...first,data:{...first.data,category:'家具'}},{...second,data:{...second.data,category:'家電'}}],[]).every(p=>p.blocked));
+});
