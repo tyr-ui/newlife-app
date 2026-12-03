@@ -311,6 +311,29 @@ export function purchaseIssues(item) {
   }
   return issues;
 }
+// Presentation only: never rewrite historical status, ownership or budget fields.
+export function itemDisplayStatus(item) {
+  if (skipped.includes(item.status)) return 'skipped';
+  if (['注文済み','注文済','注文','ordered'].includes(item.status)) return 'consider';
+  if (ordered.includes(item.status)||ownsItem(item)) return 'owned';
+  return 'consider';
+}
+export function listComplete(kind,data) {
+  if(kind==='tasks')return data.completed===true;
+  if(kind==='delivery')return ['受取済み','受取済','受取','受領済み'].includes(data.status);
+  return ['measurements','questions','network','contacts'].includes(kind)&&data.checked===true;
+}
+export function listDefaultStatus(kind) {
+  return ['tasks','measurements','questions','network','delivery'].includes(kind)?'open':'';
+}
+export function listMatchesStatus(kind,data,status) {
+  if(!status)return true;
+  if(kind==='items'){
+    if(['consider','owned','skipped'].includes(status))return itemDisplayStatus(data)===status;
+    return ['buy','receive','amount'].includes(status)&&purchaseIssues(data).includes(status);
+  }
+  return status==='open'?!listComplete(kind,data):status==='done'&&listComplete(kind,data);
+}
 export function purchaseOverview(rows) {
   const active=rows.filter(row=>row.kind==='items'&&!row.deleted);
   const groups={buy:[],receive:[],amount:[]};

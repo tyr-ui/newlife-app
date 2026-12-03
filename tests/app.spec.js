@@ -93,12 +93,18 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
     await page.getByText(/生活必需品の登録確認/).click();
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('buy');
-    await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(74);
+    await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(20);
     await page.getByLabel('状態',{exact:true}).selectOption('');
+    await expect(page.getByLabel('分類一覧',{exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'家具 74件 ›'}).click();
+    await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(20);
+    await page.getByRole('button',{name:'次の20件'}).click();
+    await expect(page.getByText('21〜40 / 74 件',{exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'分類一覧に戻る'}).click();
     await page.getByRole('searchbox').fill('ありません');
     await expect(page.getByText('条件に一致する項目がありません。')).toBeVisible();
     await page.getByRole('searchbox').fill('架空');
-    await expect(page.getByRole('button', { name: '架空の商品', exact: true })).toHaveCount(74);
+    await expect(page.getByRole('button', { name: '架空の商品', exact: true })).toHaveCount(20);
     await page.getByLabel('分類', { exact: true }).selectOption('家具');
     await page.getByLabel('並び順').selectOption('amount');
     await choose(page,'手続き');
@@ -162,6 +168,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('link',{name:'価格.comで比較',exact:true})).toHaveAttribute('href','https://search.kakaku.com/'+encodeURIComponent('追加の照明')+'/');
 
     await choose(partner, '買い物');
+    await partner.getByRole('searchbox').fill('追加');
     for (const member of [page, partner]) await member.getByRole('button', { name: '追加の照明', exact: true }).click();
     const partnerDialog = partner.getByRole('dialog');
     await partnerDialog.getByRole('textbox', { name: 'メモ', exact: true }).fill('共有相手が先に保存');
@@ -215,6 +222,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button',{name:'アプリ改善要望',exact:true}).click();
     await expect(page.getByText('架空の改善要望',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'対応済みにする'}).click();
+    await expect(partner.getByText('対応済み（1件）',{exact:true})).toBeVisible();
+    await expect(partner.getByText('架空の改善要望',{exact:true})).toBeHidden();
+    await partner.getByText('対応済み（1件）',{exact:true}).click();
     await expect(partner.getByText('対応済み・最終編集：共有相手',{exact:true})).toBeVisible();
     await choose(page,'家事');
     await page.getByRole('button',{name:'＋ 家事を追加',exact:true}).click();
@@ -422,11 +432,14 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button', { name: '間取り', exact: true }).click();
     await expect(page.getByAltText('共有の間取り図')).toBeVisible();
     await choose(page, '手続き');
+    await page.getByRole('searchbox').fill('架空の手続き');
     await expect(page.getByText('2028/02/29', { exact: false }).first()).toBeVisible();
     await page.getByRole('button', { name: /を編集$/ }).first().click();
     await expect(dialog.getByRole('heading', { name: '項目を編集' })).toBeVisible();
     await dialog.getByRole('button', { name: '閉じる' }).click();
     await choose(page, '採寸');
+    await page.getByLabel('状態',{exact:true}).selectOption('done');
+    await page.getByRole('searchbox').fill('架空の採寸');
     await page.getByRole('button', { name: /を編集$/ }).first().click();
     await expect(dialog.getByRole('heading', { name: '項目を編集' })).toBeVisible();
     await dialog.getByRole('button', { name: '閉じる' }).click();

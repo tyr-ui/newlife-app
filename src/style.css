@@ -273,3 +273,15 @@ details.purchase-edit-section { display: block; }
 
 .dimension-axis { border: 1px solid var(--border); border-radius: 10px; padding: .75rem; margin-block: .75rem; }
 .dimension-axis p[role='status'] { overflow-wrap: anywhere; font-weight: 600; }
+
+/* Short list navigation; existing records and status values remain unchanged. */
+.list-counts {display:flex;flex-wrap:wrap;gap:.45rem;margin:.5rem 0 .8rem;}
+.list-counts button[aria-pressed="true"],.list-counts button[aria-current="page"] {border-color:var(--green);font-weight:700;background:var(--green-soft);color:var(--green);}
+.category-overview {display:grid;gap:.45rem;margin-block:.4rem;}
+.category-link {display:flex;align-items:center;justify-content:space-between;gap:.8rem;text-align:left;width:100%;min-height:48px;padding:.75rem;border:1px solid var(--line,#d8dedb);border-radius:10px;background:var(--surface,#fff);color:inherit;}
+.category-link strong {overflow-wrap:anywhere;}
+.category-link span {flex-shrink:0;font-size:.9rem;}
+.list-pagination {display:flex;align-items:center;justify-content:space-between;gap:.4rem;margin:1rem 0;}
+.menu-description {display:block;font-weight:400;font-size:.78rem;margin-top:.2rem;}
+.feedback-heading {margin:1rem 0 .5rem;}
+.completed-feedback {margin-top:.8rem;}
