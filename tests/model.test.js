@@ -5,6 +5,7 @@ import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
 import { checkScreenshotImage } from '../src/screenshot-ocr.js';
 import { itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
+import { suggestedPurchaseCategory, formatPurchaseHandoff } from '../src/purchase-transfer.js';
 
 test('旧v1の全件・ID・候補・未知の項目を往復できる', () => {
   const source = legacyFixture();
@@ -515,4 +516,16 @@ test('商品OCRは別項目の直後の明示価格と無料設置費を区別�
  assert.equal(parseScreenshot('items','設置費\n800円').price,null);
  assert.equal(parseScreenshot('items','設置費: 条件付き無料').fees,null);
  assert.equal(parseScreenshot('items','送料\n税込価格\n50000円').price,50000);
+});
+
+
+test('家計簿連携の費目候補は明確な分類だけを使う',()=>{
+ for(const label of ['家具','家電',' 家具・家電 '])assert.equal(suggestedPurchaseCategory(label),'furniture');
+ for(const label of ['引っ越し','初期費用','引っ越し・初期費用'])assert.equal(suggestedPurchaseCategory(label),'moving');
+ for(const label of ['日用品','消耗品'])assert.equal(suggestedPurchaseCategory(label),'daily');
+ for(const label of ['','その他','家具と日用品','不明',undefined])assert.equal(suggestedPurchaseCategory(label),'');
+ const item={status:'注文済み',purchasePlanned:true,actualPrice:5000,actualPriceRecorded:true};
+ assert.throws(()=>formatPurchaseHandoff(item,'','架空店舗','furniture'),/支払日/);
+ const result=formatPurchaseHandoff(item,'2026-12-03','架空店舗','daily');
+ assert.equal(JSON.parse(result.split('NewLife purchase v1 ')[1]).category,'daily');
 });
