@@ -40,6 +40,16 @@ function splitLines(raw) {
   }
   return joined;
 }
+// Recognize an unlabelled household-product heading only with adjacent explicit
+// model evidence. Do not guess from prices, advertising text or bare numbers.
+const householdProduct=/(冷蔵庫|冷凍庫|洗濯機|電子レンジ|オーブンレンジ|炊飯器|掃除機|エアコン|空気清浄機|除湿機|加湿器|マットレス|照明器具|シーリングライト|食器洗い乾燥機|電気圧力鍋|自動調理鍋)/;
+const explicitModel=/^(?:型番|品番|型式|モデル)(?:\s*[:：]\s*|\s+)([A-Z0-9][A-Z0-9._/-]{2,40})$/i;
+const explicitBrand=/^(?:メーカー|製造元|ブランド)(?:\s*[:：]\s*|\s+)\S/;
+function likelyProductHeading(line,next,after){
+  if(!nameLike(line)||!householdProduct.test(line)||line.length>100||phoneLine(line)||/一覧|比較|ランキング|特集|おすすめ|選び方|送料|設置|在庫|店舗|売り場|買い替え|修理|説明書|問い合わせ/.test(line))return false;
+  const model=explicitModel.exec(next)||(explicitBrand.test(next)?explicitModel.exec(after):null);
+  return !!model&&/[A-Z]/i.test(model[1])&&/\d/.test(model[1]);
+}
 function contactData(name, lines) {
   const phone=unique(lines.filter(phoneLine).flatMap(numbers)).join(' / ');
   const explicitHours=valuesOf(lines,'受付時間|営業時間|対応時間');
@@ -85,6 +95,7 @@ export function parseBulkScreenshot(raw, mode='auto') {
     }
     // Within an explicitly labelled task or measurement, only explicit entity boundaries split records.
     if(current&&extraKinds.includes(current.kind)){current.lines.push(line);continue;}
+    if(mode!=='contacts'&&(!current||current.kind==='items'||current.kind==='contacts')&&likelyProductHeading(line,next,lines[i+2]??'')){start('items',line,line);continue;}
     if(mode!=='items'&&/^(管理会社|管理窓口|電気|ガス|水道|インターネット|緊急窓口)$/.test(line)&&phoneLine(next)){start('contacts',line,line);continue;}
     const inline=phoneLine(line)?numbers(line)[0]:'';
     if(inline&&!labelLine.test(line)){
