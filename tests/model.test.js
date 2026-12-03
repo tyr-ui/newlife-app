@@ -919,3 +919,14 @@ test('OCR仮予算の明示採用でホームの集計が更新され、比較�
  await assert.rejects(()=>bulkChanges(previewBulk([{...first,adoptBudget:true},{...second,adoptBudget:true}],[row]),[0,1]),/1件/);
  assert.ok(previewBulk([{...first,adoptBudget:true}],[{...row,data:{...row.data,actualPrice:10000}}])[0].blocked);
 });
+
+test('AI画像認識の明示備考と型番・店舗を保持し、不明価格は確定しない',()=>{
+ const text='商品名: 架空テーブル\n型番: AB-123\nメーカー: 架空家具\n販売店: 架空店舗\n商品コード: 1234567890123\n備考: 単品価格は画像から判別できない\nメモ: セットと単品は別売り';
+ const result=parseBulkScreenshot(text,'auto').candidates[0].data;
+ assert.equal(result.price,null);
+ assert.equal(result.product,'AB-123');
+ assert.equal(result.store,'架空店舗');
+ assert.equal(result.manufacturer,'架空家具');
+ assert.equal(result.notes,'商品コード: 1234567890123\n単品価格は画像から判別できない\nセットと単品は別売り');
+ assert.equal(intakePatch('items',{},result,'note-test').offers[0].notes,result.notes);
+});
