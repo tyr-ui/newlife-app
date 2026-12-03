@@ -175,6 +175,13 @@ export function parseScreenshot(kind,raw) {
     const code=find(label);
     return /^\d{8,14}(?:-\d{8,14})*$/.test(code)?[label+': '+code]:[];
   });
+  // Preserve explicit product notes, including why a price is unknown.
+  // Do not turn text in these fields into a price or a product identifier.
+  const noteLines=[...new Set(lines.flatMap(line=>{
+    const m=/^(?:備考|メモ)\s*[:：]\s*(.+)$/.exec(line);
+    return m?[m[1].trim()]:[];
+  }).filter(Boolean))];
+  const notes=[...identifiers,...noteLines].join('\n').slice(0,3000);
   // A bare number is only a price when its field explicitly says so.
   // Keep distinct price candidates ambiguous; never coerce malformed separators.
   const priceLabel='(?:税込価格|販売価格|商品価格|価格|税込金額)';
@@ -192,7 +199,7 @@ export function parseScreenshot(kind,raw) {
     const n=Number(m[3].replaceAll(',',''));
     return Number.isSafeInteger(n)&&n>=0&&n<=1_000_000_000?[n]:[];
   }))];
-  return {name,manufacturer,product:model||name||bounded(lines.find(line=>/^[A-Z][A-Z0-9-]{3,40}$/i.test(line)&&/\d/.test(line))),store:find('販売店|店舗名|ショップ|販売元'),...(identifiers.length?{notes:identifiers.join('\n')}:{}),price:priceCandidates.length===1?priceCandidates[0]:null,...Object.fromEntries(offerCostKeys.map(key=>[key,explicitCost(lines,key)]))};
+  return {name,manufacturer,product:model||name||bounded(lines.find(line=>/^[A-Z][A-Z0-9-]{3,40}$/i.test(line)&&/\d/.test(line))),store:find('販売店|店舗名|ショップ|販売元'),...(notes?{notes}:{}),price:priceCandidates.length===1?priceCandidates[0]:null,...Object.fromEntries(offerCostKeys.map(key=>[key,explicitCost(lines,key)]))};
 }
 export function intakePatch(kind,values,parsed,id) {
   const patch={};
