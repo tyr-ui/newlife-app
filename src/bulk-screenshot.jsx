@@ -52,6 +52,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           if(joined.length>20000||nextCandidates.length+result.candidates.length>BULK_LIMIT)throw Error('候補または認識テキストの上限です。先に登録・整理してください。');
           nextRaw=joined;nextCandidates.push(...result.candidates);nextUnassigned.push(...result.unassigned);successes++;
           // Commit the local review state after each successful image, even if a later image fails.
+          if(successes===1&&!candidates.length)setBaseRows(latest.current);
           setRaw(nextRaw);setRawPending(true);setCandidates([...nextCandidates]);setUnassigned([...nextUnassigned]);setSelected([]);
         }catch(e){if(!controller.signal.aborted)failures.push((i+1)+'枚目：'+e.message);}
       }
