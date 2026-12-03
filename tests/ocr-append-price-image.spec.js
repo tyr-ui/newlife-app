@@ -6,7 +6,7 @@ import { groupPath } from './fixtures.js';
 import { syntheticJapanesePng } from './ocr-fixture.js';
 
 test('一括OCRの確認中に金額用の画像だけを追加で読める', async ({page})=>{
-  await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:'window.Tesseract={createWorker:async()=>{let numeric=false;return {setParameters:async p=>{numeric=Boolean(p.tessedit_char_whitelist)},recognize:async()=>({data:{text:numeric?"22350":""}}),terminate:async()=>{}}}};'}));
+  await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:'window.Tesseract={createWorker:async()=>{let numeric=false;return {setParameters:async p=>{numeric=Boolean(p.tessedit_char_whitelist)},recognize:async()=>({data:{text:numeric?"22350\\n19800":""}}),terminate:async()=>{}}}};'}));
   await page.goto('/');
   const opened=page.waitForEvent('popup');
   await page.getByRole('button',{name:'Googleでログイン'}).click();
@@ -44,4 +44,11 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   await amount.click();
   await expect(card.getByLabel('価格を直接入力（円）',{exact:true})).toHaveValue('22350');
   await expect(card).toHaveCount(1);
+  const unused=dialog.getByRole('button',{name:'19,800円を使う（数字から推定）',exact:true});
+  await expect(unused).toBeVisible();
+  await card.getByRole('button',{name:'この候補を登録する',exact:true}).click();
+  await expect(dialog.getByText('1件を共有ノートに反映しました。',{exact:false})).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await expect(amount).toHaveCount(0);
+  await expect(unused).toBeVisible();
 });
