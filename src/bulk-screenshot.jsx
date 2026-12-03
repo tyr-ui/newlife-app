@@ -11,8 +11,9 @@ const displayKind=kind=>({contacts:'連絡先',items:'購入候補',tasks:'手�
 export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto'}){
   const [raw,setRaw]=useState(''),[mode,setMode]=useState(initialMode),[candidates,setCandidates]=useState([]),[unassigned,setUnassigned]=useState([]),[baseRows,setBaseRows]=useState(rows),[selected,setSelected]=useState([]),[reading,setReading]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
   const [rawPending,setRawPending]=useState(false);
+  const [extraText,setExtraText]=useState('');
   const [progress,setProgress]=useState('');
-  const dirty=reading||rawPending||candidates.length>0;
+  const dirty=reading||rawPending||candidates.length>0||Boolean(extraText.trim());
   const requestClose=useUnsavedClose(dirty,close);
   const running=useRef(null),latest=useRef(rows),available=useRef(enabled),locked=useRef(false);
   latest.current=rows;available.current=enabled;
@@ -29,6 +30,24 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       if(!confirmed&&!confirmReplacement())return;
       reset();setRaw(text);setRawPending(Boolean(text.trim()));setCandidates(result.candidates);setUnassigned(result.unassigned);setBaseRows(latest.current);
       if(!result.candidates.length)setNotice('自動で分類できる候補がありません。認識テキストを整えるか、候補を手動追加してください。');
+    }catch(e){setError(e.message)}
+  }
+  function appendText(){
+    const text=extraText.trim();
+    if(!text||busy||saving||reading||locked.current)return;
+    try{
+      const result=parseBulkScreenshot(text,mode);
+      const joined=[rawPending?raw:'',text].filter(Boolean).join('\n\n');
+      if(joined.length>20000||candidates.length+result.candidates.length>BULK_LIMIT)
+        throw Error('候補または認識テキストの上限です。先に登録・整理してください。');
+      if(!candidates.length)setBaseRows(latest.current);
+      setRaw(joined);setRawPending(true);setExtraText('');
+      setCandidates([...candidates,...result.candidates]);setUnassigned([...unassigned,...result.unassigned]);
+      // New candidates can change the duplicate checks; require a new selection.
+      setSelected([]);setError('');
+      setNotice(result.candidates.length
+        ? result.candidates.length+'件の候補を追加しました。修正した既存の候補は保持しています。'
+        : '候補を追加できませんでした。自動分類できなかったテキストをご確認ください。');
     }catch(e){setError(e.message)}
   }
   async function read(files){
@@ -96,6 +115,12 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       <p className="muted">通販の商品ページからコピーした文字はそのまま貼り付け、「候補を抽出する」を押してください。名前と電話番号、商品名と型番・価格などが別々の行にある場合も確認します。手続きは「手続き名」、採寸は「採寸箇所」、配送は「配送品」、生活情報は「生活情報名」の見出しが必要です。表の列順などが崩れたときはテキストを修正してください。</p>
     </details>
     <button type="button" className="button primary" disabled={disabled||!raw.trim()} onClick={()=>analyze()}>候補を抽出する</button>
+    {(candidates.length>0||unassigned.length>0||Boolean(extraText))&&<details>
+      <summary>別のページの文字を追加</summary>
+      <label>追加するページの文字<textarea rows={4} maxLength={20000} value={extraText} disabled={disabled} onChange={e=>setExtraText(e.target.value)}/></label>
+      <p className="muted">追加した文字だけを分類します。これまでの候補と修正内容は残ります。</p>
+      <button type="button" className="button secondary" disabled={disabled||!extraText.trim()} onClick={appendText}>候補に追加する</button>
+    </details>}
     {unassigned.length>0&&<details><summary>自動分類できなかったテキスト（{unassigned.length}行）</summary><pre className="bulk-evidence">{unassigned.join('\n')}</pre><p className="muted">必要な情報は手動追加または既存の編集画面で登録してください。</p></details>}
     <div className="row bulk-controls">
       <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('contacts')}>連絡先候補を手動追加</button>
