@@ -4,6 +4,7 @@ import {recognizeScreenshotImage,screenshotImageAccept} from './screenshot-ocr.j
 import {parseBulkScreenshot,previewBulk,bulkSignature,bulkChanges,BULK_LIMIT,purchaseTargets,purchaseMatchReason} from './bulk-screenshot.js';
 import {extraFields} from './bulk-extra.js';
 import {extractPriceHints} from './screenshot-intake.js';
+import {spatialPriceHints} from './ocr-spatial-price.js';
 const labels={method:'受取方法',date:'配送日（YYYY-MM-DD）',location:'場所',condition:'受取条件',cost:'配送料（円）',topic:'生活情報の分類',amount:'金額（円）',stage:'手続きの分類',phase:'時期',assignee:'担当',due:'固定の期限（YYYY-MM-DD）',contact:'窓口',detail:'手続きメモ',area:'場所',answer:'採寸結果',unit:'単位（mm/cm/m）',when:'測る時期',impact:'搬入・設置の確認事項',name:'名前',category:'分類',phone:'電話番号',hours:'受付時間',reference:'参照',url:'URL',notes:'メモ（住所・メール・FAXなど）',manufacturer:'メーカー',product:'商品名・型番',store:'購入先',price:'候補価格（円）',shipping:'送料（円）',fees:'設置費（円）',discount:'値引き（円）',points:'獲得予定ポイント'};
 const keys={...extraFields,contacts:['name','category','phone','hours','reference','url','notes'],items:['name','category','manufacturer','product','store','price','shipping','fees','discount','points','notes']};
 const fieldLabel=(kind,key)=>kind==='guides'&&key==='detail'?'生活情報の詳細':kind==='items'&&key==='notes'?'購入候補の仕様・メモ':labels[key];
@@ -80,8 +81,10 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         const prefix=(i+1)+'/'+files.length+'枚目：';
         let stage='画像の準備・文字認識';
         try{
+          let layout=[];
           const text=await recognizeScreenshotImage(files[i],controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted){stage=message.replace(/…$/,'');setProgress(prefix+message)}},{
             priceOnly:mode==='price',
+            onLayout:['auto','items'].includes(mode)?lines=>{layout=lines}:undefined,
             countCandidates:mode==='price'?undefined:value=>{try{return parseBulkScreenshot(value,mode).candidates.length}catch{return -1}},
             needsPriceRetry:['auto','items'].includes(mode)?value=>{
               try{
@@ -96,7 +99,9 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           const result=parseForMode(text,mode);
           const joined=[nextRaw,text].filter(Boolean).join('\n\n');
           if(joined.length>20000||nextCandidates.length+result.candidates.length>BULK_LIMIT)throw Error('候補または認識テキストの上限です。先に登録・整理してください。');
-          nextRaw=joined;nextCandidates.push(...result.candidates);nextUnassigned.push(...result.unassigned);successes++;
+          const spatial=spatialPriceHints(result.candidates,layout);
+          const reviewed=result.candidates.map((c,index)=>({...c,layoutPriceHints:spatial.filter(h=>h.index===index)}));
+          nextRaw=joined;nextCandidates.push(...reviewed);nextUnassigned.push(...result.unassigned);successes++;
           if(!result.candidates.length)unclassified.push((i+1)+'枚目');
           // Commit the local review state after each successful image, even if a later image fails.
           if(successes===1&&!candidates.length)setBaseRows(latest.current);
@@ -110,7 +115,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       }
     }finally{if(running.current===controller){running.current=null;setReading(false)}}
   }
-  function edit(index,key,value){setCandidates(old=>old.map((c,i)=>i===index?{...c,data:{...c.data,[key]:value,...(c.priceOnly&&key==='name'&&(!c.data.product||c.data.product===c.data.name)?{product:value}:{})}}:c));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
+  function edit(index,key,value){setCandidates(old=>old.map((c,i)=>i===index?{...c,...(['name','product'].includes(key)?{layoutPriceHints:[]}:{}),data:{...c.data,[key]:value,...(c.priceOnly&&key==='name'&&(!c.data.product||c.data.product===c.data.name)?{product:value}:{})}}:c));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
   function chooseTarget(index,targetKey){const row=baseRows.find(r=>r.key===targetKey);setCandidates(old=>old.map((c,i)=>i!==index?c:{...c,targetKey,...(c.priceOnly&&row?{data:{...c.data,name:row.data.name,product:!c.data.product||c.data.product===c.data.name?row.data.name:c.data.product}}:{})}));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
   function toggleDifference(index,key,apply){setCandidates(old=>old.map((c,i)=>i!==index?c:{...c,keepFields:apply?(c.keepFields??[]).filter(k=>k!==key):[...new Set([...(c.keepFields??[]),key])]}));setSelected([]);setError('');setNotice('')}
   function add(kind){if(candidates.length>=BULK_LIMIT)return;setCandidates(old=>[...old,{kind,data:{},evidence:''}]);setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
@@ -184,6 +189,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         {p.kind==='items'&&(p.candidate.data.price==null||p.candidate.data.price==='')&&<p className="muted">価格未認識：商品内の金額候補または上の金額候補を選択するか、価格を直接入力してください。価格が不明でも候補として保存できます。</p>}
         {p.kind==='items'&&!p.candidate.priceOnly&&<fieldset className="editor-fields" disabled={disabled||!enabled||changed}>
           <legend>この商品の価格を確認</legend>
+          {(p.candidate.data.price==null||p.candidate.data.price==='')&&p.candidate.layoutPriceHints?.length>0&&<><p className="muted">画像内の位置から推定した価格（原本と照合）</p><div className="row bulk-controls">{p.candidate.layoutPriceHints.map(h=><button key={h.amount} type="button" className="button secondary" onClick={()=>{edit(p.index,'price',h.amount);setNotice('位置から推定した価格を反映しました。原本と照合してください。')}}>{h.amount.toLocaleString('ja-JP')}円を使う（位置から推定）</button>)}</div></>}
           {candidatePriceHints(p.candidate).length>0&&<><p className="muted">この候補の認識文字にある金額です。セット・単品など原本と照合してください。</p><div className="row bulk-controls">{candidatePriceHints(p.candidate).map(h=><button key={h.amount} type="button" className="button secondary" onClick={()=>{edit(p.index,'price',h.amount);setNotice('選択した商品に金額を反映しました。')}}>{h.amount.toLocaleString('ja-JP')}円をこの商品に使う{h.uncertain?'（推定）':''}</button>)}</div></>}
           <label>価格を直接入力（円）<input inputMode="numeric" value={p.candidate.data.price??''} onChange={e=>edit(p.index,'price',e.target.value)}/></label>
         </fieldset>}
