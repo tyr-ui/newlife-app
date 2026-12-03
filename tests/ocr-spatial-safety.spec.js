@@ -1,0 +1,27 @@
+import {expect,test} from '@playwright/test';
+import {spatialPriceHints} from '../src/ocr-spatial-price.js';
+
+const line=(text,x0,x1,y0,y1)=>({text,bbox:{x0,x1,y0,y1}});
+const item=name=>({kind:'items',data:{name}});
+const candidates=[item('架空冷蔵庫'),item('架空洗濯機')];
+const headings=[line('商品名：架空冷蔵庫',0,100,0,20),line('商品名：架空洗濯機',150,250,0,20)];
+const priceA=line('12,000円',20,82,80,100);
+const priceB=line('24,000円',165,230,80,100);
+const both=[{index:0,amount:12000,uncertain:true},{index:1,amount:24000,uncertain:true}];
+
+test('OCR座標で送料等の分割ラベルを除外し、別列の商品価格を保持する',()=>{
+  expect(spatialPriceHints(candidates,[...headings,priceA,priceB])).toEqual(both);
+  for(const label of ['送 料','設　置　費','ポ イ ン ト','小 計']){
+    expect(spatialPriceHints(candidates,[...headings,line(label,20,95,55,75),priceA,priceB])).toEqual(both.slice(1));
+  }
+});
+
+test('未分類の明示見出しを飛び越えて価格を先の商品に結び付けない',()=>{
+  // An intermediate unrelated line cannot hide this unclassified heading.
+  const missed=line('商 品 名 ： 架空電子レンジ',0,100,32,48);
+  const unrelated=line('白色・標準モデル',12,98,54,70);
+  expect(spatialPriceHints(candidates,[...headings,unrelated,priceA,priceB])).toEqual(both);
+  expect(spatialPriceHints(candidates,[...headings,missed,unrelated,priceA,priceB])).toEqual(both.slice(1));
+  const outside=line('製品名：架空エアコン',260,370,32,48);
+  expect(spatialPriceHints(candidates,[...headings,outside,unrelated,priceA,priceB])).toEqual(both);
+});

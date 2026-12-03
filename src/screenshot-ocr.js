@@ -152,11 +152,13 @@ export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, 
     const result = await bounded(recognize(), signal, 90000)
     const text = result.data.text.trim()
     if (text.length > 20000) throw Error('認識結果が長すぎます。画像を分けてください。')
-    // At most one optional second pass. When only a price is missing, preserve
-    // the original product text and expose alternate money hints for review.
-    const noCandidates=!priceOnly&&countCandidates&&countCandidates(text)===0;
-    const missingPrice=!priceOnly&&!noCandidates&&needsPriceRetry?.(text)===true;
-    if ((noCandidates||missingPrice) && typeof worker.setParameters === 'function') {
+    // At most one optional second pass. Try sparse layout even in the single-item
+    // editor if the standard pass found no text. For a missing price, keep the
+    // original product text and expose alternate money hints for review.
+    const noText=!priceOnly&&!text;
+    const noCandidates=!priceOnly&&!noText&&countCandidates&&countCandidates(text)===0;
+    const missingPrice=!priceOnly&&!noText&&!noCandidates&&needsPriceRetry?.(text)===true;
+    if ((noText||noCandidates||missingPrice) && typeof worker.setParameters === 'function') {
       let alternative = '',alternativeData
       onProgress(missingPrice?'価格が未認識のため別の文字配置で再読み取りしています…':'別の文字配置で再読み取りしています…')
       try {
@@ -169,10 +171,15 @@ export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, 
         // An unsuccessful optional pass must not discard the ordinary result.
       }
       if (signal.aborted) throw Error('読み取りを中止しました。')
-      if (noCandidates && alternative && alternative.length <= 20000 && countCandidates(alternative)>0) {
-        onRetry('used')
-        if(typeof onLayout==='function')onLayout(screenshotLayout(alternativeData))
-        return alternative
+      if ((noText||noCandidates) && alternative && alternative.length <= 20000) {
+        const classified=Boolean(countCandidates && countCandidates(alternative)>0)
+        if(noText||classified){
+          // Non-empty text is useful for manual review when nothing else was
+          // recognized, but do not claim any candidate was classified.
+          onRetry(classified?'used':'text-only')
+          if(typeof onLayout==='function')onLayout(screenshotLayout(alternativeData))
+          return alternative
+        }
       }
       onRetry(missingPrice?'price-hints':'kept',alternative.length<=20000?alternative:'')
     }
