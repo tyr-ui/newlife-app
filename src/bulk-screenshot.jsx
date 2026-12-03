@@ -66,7 +66,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         let stage='画像の準備・文字認識';
         try{
           const text=await recognizeScreenshotImage(files[i],controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted){stage=message.replace(/…$/,'');setProgress(prefix+message)}},{
-            needsRetry:value=>{try{return parseBulkScreenshot(value,mode).candidates.length===0}catch{return false}},
+            countCandidates:value=>{try{return parseBulkScreenshot(value,mode).candidates.length}catch{return -1}},
             onRetry:outcome=>{if(outcome==='used')retried.push((i+1)+'枚目')}
           });
           if(running.current!==controller||controller.signal.aborted)break;
