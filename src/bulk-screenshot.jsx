@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Modal,useUnsavedClose} from './editor.jsx';
 import {recognizeScreenshotImage} from './screenshot-ocr.js';
-import {parseBulkScreenshot,previewBulk,bulkSignature,bulkChanges,BULK_LIMIT} from './bulk-screenshot.js';
+import {parseBulkScreenshot,previewBulk,bulkSignature,bulkChanges,BULK_LIMIT,purchaseTargets} from './bulk-screenshot.js';
 import {extraFields} from './bulk-extra.js';
 const labels={method:'受取方法',date:'配送日（YYYY-MM-DD）',location:'場所',condition:'受取条件',cost:'配送料（円）',topic:'生活情報の分類',amount:'金額（円）',stage:'手続きの分類',phase:'時期',assignee:'担当',due:'固定の期限（YYYY-MM-DD）',contact:'窓口',detail:'手続きメモ',area:'場所',answer:'採寸結果',unit:'単位（mm/cm/m）',when:'測る時期',impact:'搬入・設置の確認事項',name:'名前',category:'分類',phone:'電話番号',hours:'受付時間',reference:'参照',url:'URL',notes:'メモ（住所・メール・FAXなど）',manufacturer:'メーカー',product:'商品名・型番',store:'購入先',price:'候補価格（円）',shipping:'送料（円）',fees:'設置費（円）',discount:'値引き（円）',points:'獲得予定ポイント'};
 const keys={...extraFields,contacts:['name','category','phone','hours','reference','url','notes'],items:['name','category','manufacturer','product','store','price','shipping','fees','discount','points','notes']};
@@ -40,6 +40,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     finally{if(running.current===controller){running.current=null;setReading(false)}}
   }
   function edit(index,key,value){setCandidates(old=>old.map((c,i)=>i===index?{...c,data:{...c.data,[key]:value}}:c));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
+  function chooseTarget(index,targetKey){setCandidates(old=>old.map((c,i)=>i===index?{...c,targetKey}:c));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
   function toggleDifference(index,key,apply){setCandidates(old=>old.map((c,i)=>i!==index?c:{...c,keepFields:apply?(c.keepFields??[]).filter(k=>k!==key):[...new Set([...(c.keepFields??[]),key])]}));setSelected([]);setError('');setNotice('')}
   function add(kind){if(candidates.length>=BULK_LIMIT)return;setCandidates(old=>[...old,{kind,data:{},evidence:''}]);setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
   function refresh(){setBaseRows(latest.current);setSelected([]);setError('');setNotice('最新データと照合しました。候補を選び直してください。')}
@@ -89,6 +90,11 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       {plan.map(p=><article className="record bulk-candidate" key={p.index}>
         <label className="check-field"><input type="checkbox" checked={selected.includes(p.index)&&!p.blocked} disabled={disabled||changed||Boolean(p.blocked)} onChange={e=>setSelected(old=>e.target.checked?[...old,p.index]:old.filter(i=>i!==p.index))}/><strong>{displayKind(p.kind)}：{p.candidate.data.name||'名前未入力'}</strong></label>
         <p className="muted">{p.blocked||({create:'新規登録',fill:'既存の空欄へ補完',update:'既存情報を更新',offer:'既存商品の購入候補へ追加'}[p.action])}</p>
+        {p.kind==='items'&&<label>購入候補の登録先<select value={p.candidate.targetKey||''} disabled={disabled||changed} onChange={e=>chooseTarget(p.index,e.target.value)}>
+          <option value="">自動照合（同名なら既存、それ以外は新規）</option>
+          {p.candidate.targetKey&&!purchaseTargets(baseRows,p.candidate.data.name).some(row=>row.key===p.candidate.targetKey)&&<option value={p.candidate.targetKey}>選択済みの登録先（要確認）</option>}
+          {purchaseTargets(baseRows,p.candidate.data.name).map(row=><option key={row.key} value={row.key}>{row.data.name}{row.data.category?'（'+row.data.category+'）':''}</option>)}
+        </select>{p.row&&!p.blocked&&<span className="muted">反映先：{p.row.data.name}（購入候補を追加）</span>}</label>}
         {p.differences?.length>0&&<div className="bulk-differences"><strong>既存情報との差分</strong>{p.differences.map(d=><div className="bulk-difference" key={d.key}><label className="check-field"><input type="checkbox" checked={d.apply} disabled={disabled||changed} onChange={e=>toggleDifference(p.index,d.key,e.target.checked)}/>{labels[d.key]}を{d.key==='notes'?'追記':'更新'}</label><p className="muted">現在：{d.before}</p><p>反映後：{d.after}</p></div>)}</div>}
         {['tasks','measurements','delivery','guides'].includes(p.kind)&&!p.blocked&&p.patch&&<div className="bulk-values"><strong>実際に反映する項目</strong>{Object.entries(p.patch).map(([key,value])=><p key={key}>{fieldLabel(p.kind,key)}：{value}</p>)}</div>}
         {p.kept?.length>0&&<p className="muted">保持する入力済み項目：{p.kept.map(k=>labels[k]).join('・')}</p>}

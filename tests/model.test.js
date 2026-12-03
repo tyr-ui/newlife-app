@@ -251,7 +251,7 @@ test('購入見直しは同一の未確定品目のみ選択可能、購入/編�
  assert.throws(()=>parsePurchaseReview(JSON.stringify({...plan,items:[{...plan.items[0],next:{...next,actualPrice:0}}]})));
 });
 
-import { parseBulkScreenshot, previewBulk, bulkChanges, bulkSignature } from '../src/bulk-screenshot.js';
+import { parseBulkScreenshot, previewBulk, bulkChanges, bulkSignature, purchaseTargets } from '../src/bulk-screenshot.js';
 const bulkContact=(name,phone,other={})=>({kind:'contacts',data:{name,phone,...other},evidence:'架空のOCR全文'});
 const bulkRow=(kind,id,data,revision=4)=>({key:recordKey(kind,id),kind,data:{id,...data},revision});
 test('1枚の認識文字から複数連絡先と商品を分離し、電話・受付・URL・メール・FAXを保持する',()=>{
@@ -595,4 +595,42 @@ test('OCRは通常画像を原寸保持し大きな画像だけ制限内に縮�
  assert.ok(Math.abs(photo.width/photo.height-1.5)<0.002);
  assert.throws(()=>ocrImageSize(9000,9000));
  assert.throws(()=>ocrImageSize(0,100));
+});
+
+
+test('購入候補を既存品目へ明示的に追加して品目名・分類・予算を維持する',async()=>{
+ const existing=bulkRow('items','table',{name:'ダイニングテーブル',category:'家具',estimatedPrice:25000,actualPrice:null,status:'検討中',purchasePlanned:true,offers:[]});
+ const other=bulkRow('items','bed',{name:'ベッド',status:'検討中',purchasePlanned:true});
+ const purchased=bulkRow('items','owned',{name:'購入済テーブル',status:'受取済み',actualPrice:20000});
+ const candidate=parseBulkScreenshot('商品名: ダイニングテーブル3点セット\n型番: OM004-2H\n税込価格: 19990円').candidates[0];
+ assert.equal(previewBulk([candidate],[existing])[0].action,'create');
+ assert.deepEqual(purchaseTargets([other,purchased,existing],candidate.data.name).map(r=>r.key),[existing.key,other.key]);
+ const chosen={...candidate,targetKey:existing.key};
+ const plan=previewBulk([chosen],[existing,other,purchased]);
+ assert.equal(plan[0].action,'offer');
+ const [change]=await bulkChanges(plan,[0]);
+ assert.equal(change.record.data.id,existing.data.id);
+ assert.equal(change.record.data.name,'ダイニングテーブル');
+ assert.equal(change.record.data.category,'家具');
+ assert.equal(change.record.data.estimatedPrice,25000);
+ assert.equal(change.record.data.actualPrice,null);
+ assert.equal(change.record.data.offers[0].price,19990);
+ assert.ok(previewBulk([{...chosen,targetKey:purchased.key}],[purchased])[0].blocked);
+ assert.ok(previewBulk([chosen],[])[0].blocked);
+ assert.ok(previewBulk([chosen],[{...existing,deleted:true}])[0].blocked);
+ assert.notEqual(bulkSignature(plan),bulkSignature(previewBulk([chosen],[{...existing,revision:5}])));
+ assert.ok(previewBulk([chosen,chosen],[existing]).every(p=>p.blocked));
+});
+test('OCRで新規作成した予算対象外の比較候補にも別価格を追加できる',async()=>{
+ const first=parseBulkScreenshot('商品名: ダイニングテーブル3点セット\n型番: OM004-2H\n税込価格: 18490円').candidates[0];
+ const [created]=await bulkChanges(previewBulk([first],[]),[0]);
+ const row=bulkRow('items',created.record.data.id,created.record.data);
+ const next={...first,data:{...first.data,price:19990}};
+ const plan=previewBulk([next],[row]);
+ assert.equal(plan[0].action,'offer');
+ const [updated]=await bulkChanges(plan,[0]);
+ assert.equal(updated.record.data.purchasePlanned,false);
+ assert.deepEqual(updated.record.data.offers.map(o=>o.price),[18490,19990]);
+ assert.ok(previewBulk([first],[row])[0].blocked);
+ assert.ok(previewBulk([next],[{...row,data:{...row.data,status:'見送り'}}])[0].blocked);
 });
