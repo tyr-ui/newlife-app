@@ -8,6 +8,19 @@ export function offerTotal(offer) {
   const total = offer.price + offer.shipping + offer.fees - offer.discount;
   return total >= 0 ? total : null;
 }
+// Only fully known cash totals participate in the comparison. Points are not cash.
+export function summarizeOffers(offers) {
+  const entries = offers.map(offer => ({
+    offer,
+    total: offerTotal(offer),
+    missing: costFields.filter(([key]) => !money(offer[key])).map(([,label]) => label),
+  }));
+  const totals = entries.flatMap(entry => entry.total === null ? [] : [entry.total]);
+  const minimum = totals.length ? Math.min(...totals) : null;
+  const ordered = entries.sort((a,b) => (a.total ?? Infinity) - (b.total ?? Infinity))
+    .map(entry => ({ ...entry, difference: entry.total === null ? null : entry.total - minimum }));
+  return { ordered, minimum, completeCount: totals.length, incompleteCount: entries.length - totals.length };
+}
 export function validateOffers(offers) {
   if (!Array.isArray(offers) || offers.length > MAX_OFFERS) throw new Error('購入候補は20件までです。');
   const ids = new Set();
