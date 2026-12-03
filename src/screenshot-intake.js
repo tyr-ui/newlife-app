@@ -2,7 +2,16 @@
 const bounded=(value,max=200)=>value?.trim().slice(0,max)||'';
 export const offerCostKeys=['shipping','fees','discount','points'];
 const costLabels={shipping:'送料|配送料',fees:'設置費|設置料|設置手数料',discount:'値引き|値引額',points:'獲得ポイント|獲得予定ポイント'};
-const nonProductLabel=/^(?:送料|配送料|設置費|設置料|設置手数料|値引き|値引額|ポイント|獲得ポイント|獲得予定ポイント|税抜価格|月々|分割|通常価格|参考価格|クーポン|割引|合計|支払総額|税込合計)(?:\s*[:：]?\s*)$/;
+const nonProductLabel=/^(?:送料|配送料|設置費|設置料|設置手数料|値引き|値引額|ポイント|獲得ポイント|獲得予定ポイント|税抜価格|月々|分割|通常価格|参考価格|クーポン|割引|合計|小計|支払総額|税込合計|商品コード|商品番号|JANコード|型番|品番|型式|モデル|電話番号|電話|TEL|FAX|郵便番号|サイズ|寸法|備考|メモ)(?:\s*[:：]?\s*)$/i;
+// Normalize only known labels at the start of an amount line. Product names,
+// notes, numbers, and the original recognized text are not rewritten.
+const amountLabels=[
+  '税込価格','販売価格','商品価格','税込金額','価格','送料','配送料','設置費','設置料','設置手数料','値引き','値引額','ポイント','獲得ポイント','獲得予定ポイント',
+  '税抜価格','月々','分割','通常価格','参考価格','クーポン','割引','合計','小計','支払総額','税込合計','商品コード','商品番号','JANコード',
+  '型番','品番','型式','モデル','電話番号','電話','TEL','FAX','郵便番号','サイズ','寸法','備考','メモ',
+];
+const spacedAmountLabel=new RegExp('^(?:'+amountLabels.sort((a,b)=>b.length-a.length).map(label=>Array.from(label).join('[ \\t]*')).join('|')+')(?=[ \\t:¥\\d]|無料|$)','i');
+const normalizeAmountLine=line=>line.replace(spacedAmountLabel,label=>label.replace(/[ \t]/g,''));
 function explicitCost(lines,key){
   const label='(?:'+costLabels[key]+')';
   const field=new RegExp('^'+label+'(?:\\s*[:：]\\s*|\\s+|(?=[¥\\d]))(.+)$');
@@ -188,18 +197,19 @@ export function parseScreenshot(kind,raw) {
   const priceField=new RegExp('^'+priceLabel+'(?:\\s*[:：]\\s*|\\s+|(?=[¥\\d]))(.+)$');
   const priceOnly=new RegExp('^'+priceLabel+'\\s*[:：]?$');
   const amountPattern=/^(?:(税込)\s*)?(¥\s*)?(\d+|\d{1,3}(?:,\d{3})+)\s*(円)?(?:\s*\(?税込\)?)?$/;
-  const priceCandidates=[...new Set(lines.flatMap((line,i)=>{
+  const amountLines=lines.map(normalizeAmountLine);
+  const priceCandidates=[...new Set(amountLines.flatMap((line,i)=>{
     if(/送料|ポイント|割引|値引|クーポン|税抜|月々|分割|通常価格|参考価格/.test(line))return [];
-    if(i>0&&nonProductLabel.test(lines[i-1])&&!priceField.test(line)&&!priceOnly.test(line))return [];
+    if(i>0&&nonProductLabel.test(amountLines[i-1])&&!priceField.test(line)&&!priceOnly.test(line))return [];
     const field=priceField.exec(line);
-    const separate=priceOnly.test(line)&&i+1<lines.length;
-    const amount=(field?field[1]:separate?lines[i+1]:line).trim();
+    const separate=priceOnly.test(line)&&i+1<amountLines.length;
+    const amount=(field?field[1]:separate?amountLines[i+1]:line).trim();
     const m=amountPattern.exec(amount);
     if(!m||(!field&&!separate&&!m[1]&&!m[2]&&!m[4]&&!/税込$|税込\)$/.test(amount)))return [];
     const n=Number(m[3].replaceAll(',',''));
     return Number.isSafeInteger(n)&&n>=0&&n<=1_000_000_000?[n]:[];
   }))];
-  return {name,manufacturer,product:model||name||bounded(lines.find(line=>/^[A-Z][A-Z0-9-]{3,40}$/i.test(line)&&/\d/.test(line))),store:find('販売店|店舗名|ショップ|販売元'),...(notes?{notes}:{}),price:priceCandidates.length===1?priceCandidates[0]:null,...Object.fromEntries(offerCostKeys.map(key=>[key,explicitCost(lines,key)]))};
+  return {name,manufacturer,product:model||name||bounded(lines.find(line=>/^[A-Z][A-Z0-9-]{3,40}$/i.test(line)&&/\d/.test(line))),store:find('販売店|店舗名|ショップ|販売元'),...(notes?{notes}:{}),price:priceCandidates.length===1?priceCandidates[0]:null,...Object.fromEntries(offerCostKeys.map(key=>[key,explicitCost(amountLines,key)]))};
 }
 export function intakePatch(kind,values,parsed,id) {
   const patch={};

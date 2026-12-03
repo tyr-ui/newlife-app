@@ -106,7 +106,11 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
   const [files, setFiles] = useState([]);
   const [trashOpen,setTrashOpen]=useState(false);
   const [trashLimit,setTrashLimit]=useState(20);
+  const [trashSearch,setTrashSearch]=useState('');
   const trash = rows.filter((row) => row.deleted);
+  const trashKey=value=>String(value??'').normalize('NFKC').trim().toLowerCase();
+  const trashQuery=trashOpen?trashKey(trashSearch):'';
+  const visibleTrash=trashQuery?trash.filter(row=>trashKey(tables[row.kind].label+' '+(row.data[tables[row.kind].title]||'無題')).includes(trashQuery)):trash;
 
   async function prepare(event) {
     const file = event.target.files[0];
@@ -191,16 +195,17 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
       {!preview && error && <p className="alert" role="alert">{error}</p>}
     </div>
     <div className="data-card">
-      <h3><button type="button" className="button secondary" aria-expanded={trashOpen} onClick={()=>{setTrashOpen(v=>!v);setTrashLimit(20)}}>ゴミ箱（{trash.length}件）{trashOpen?'を閉じる':'を開く'}</button></h3>
+      <h3><button type="button" className="button secondary" aria-expanded={trashOpen} onClick={()=>{setTrashOpen(v=>!v);setTrashLimit(20);setTrashSearch('')}}>ゴミ箱（{trash.length}件）{trashOpen?'を閉じる':'を開く'}</button></h3>
       {trashOpen&&(trash.length === 0 ? <p className="muted">削除した項目はありません。</p> : <>
-        <p className="muted">{Math.min(trashLimit,trash.length)} / {trash.length}件を表示</p>
-        <ul className="trash">
-          {trash.slice(0,trashLimit).map((row) => <li key={row.key}>
+        <label>ゴミ箱内を検索<input type="search" value={trashSearch} onChange={e=>{setTrashSearch(e.target.value);setTrashLimit(20)}} placeholder="項目名・種類"/></label>
+        <p className="muted" role="status">{visibleTrash.length?Math.min(trashLimit,visibleTrash.length)+' / '+visibleTrash.length+'件を表示':'検索条件に一致する項目はありません。'}</p>
+        {!!visibleTrash.length&&<ul className="trash">
+          {visibleTrash.slice(0,trashLimit).map((row) => <li key={row.key}>
             <span>{tables[row.kind].label} ・ {row.data[tables[row.kind].title] || '無題'}</span>
             <button className="button secondary" disabled={!online} onClick={() => restore(row)}>復元</button>
           </li>)}
-        </ul>
-        {trashLimit<trash.length&&<button type="button" className="button secondary" onClick={()=>setTrashLimit(v=>v+20)}>さらに{Math.min(20,trash.length-trashLimit)}件表示</button>}
+        </ul>}
+        {trashLimit<visibleTrash.length&&<button type="button" className="button secondary" onClick={()=>setTrashLimit(v=>v+20)}>さらに{Math.min(20,visibleTrash.length-trashLimit)}件表示</button>}
       </>)}
     </div>
     <div className="data-card">
