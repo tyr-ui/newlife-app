@@ -17,6 +17,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
   useEffect(()=>()=>{running.current?.abort();running.current=null},[]);
   async function read(file){
     if(!file||disabled||running.current)return;
+    if(raw.trim()&&raw!==appliedRaw&&!window.confirm('未反映の認識テキストを新しい画像の読み取り結果に置き換えますか？'))return;
     const controller=new AbortController();
     running.current=controller;
     setProgress('');setBusy(true);setMessage('');
