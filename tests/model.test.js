@@ -877,3 +877,15 @@ test('OCRの文字間空白を含む価格ラベルを正規化し送料と合�
  assert.deepEqual(extractPriceHints('小 計 19,990円\n支 払 総 額 20,500円'),[]);
  assert.deepEqual(extractPriceHints('123 456'),[]);
 });
+
+test('AIから貼り付ける商品・連絡先ブロックを分離して価格候補を保持する',()=>{
+ const raw='商品名: 架空テーブル3点セット\n型番: AB-123\nメーカー: 架空家具\n販売店: 架空店舗\n税込価格: 19990円\n送料: 2750円\n備考: セット価格\n\n商品名: 架空チェア\n備考: 単品価格は画像から判別できない\n\n連絡先名: 架空配送窓口\n電話番号: 03-1111-2222\n受付時間: 9:00-17:00';
+ const result=parseBulkScreenshot(raw,'auto');
+ assert.equal(result.candidates.length,3);
+ assert.equal(result.candidates[0].kind,'items');
+ assert.equal(result.candidates[0].data.price,19990);
+ assert.equal(result.candidates[0].data.shipping,2750);
+ assert.equal(result.candidates[1].data.price,null);
+ assert.equal(result.candidates[2].kind,'contacts');
+ assert.equal(result.candidates[2].data.phone,'03-1111-2222');
+});
