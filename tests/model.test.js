@@ -709,3 +709,28 @@ test('同じ購入候補へ認識した仕様だけを追記し既存メモ・ID
  assert.deepEqual(intakePatch('items',{offers:[{...old,notes:'a'.repeat(2999)}]},candidate.data,'new'),{name:'食卓'});
  assert.ok(previewBulk([candidate],[{...row,data:{...row.data,status:'注文済み'}}])[0].blocked);
 });
+
+
+test('実画像で観察した通貨の誤認識と仕様表の見出しを候補化する',()=>{
+ // Sanitized OCR excerpts: no delivery location, membership or personal information.
+ const header='ニトリ\n【ハイタイプ】ダイニングテーブル3点セット (OM004\n-2H 80/80 GY/BK/DC2脚 SH103-2H GY/BK)\n商品コード 2110100030659-2110100030543\n';
+ const tail='\n数量を選択 1 |十\n受取方法 お届け\n2,750円\n仕様・サイズ へ\nサイズ 【テーブル】幅80x奥行80x高さ75cm\n【チェア】幅44x奥行56x高さき82cm\n座面高 約46cm\n保証年数 【テーブル】 5年【チェア】1年\nカラー グレー/ブラック';
+ const raw=header+'19,990。 ames 90pt 〇'+tail;
+ const result=parseBulkScreenshot(raw);
+ assert.equal(result.candidates.length,1);
+ const data=result.candidates[0].data;
+ assert.equal(data.price,19990);
+ assert.equal(data.points,90);
+ assert.equal(data.shipping,null);
+ assert.match(data.notes,/通貨表記が不鮮明なため要確認/);
+ assert.match(data.notes,/\[テーブル\]幅80x奥行80x高さ75cm/);
+ assert.match(data.notes,/\[チェア\]幅44x奥行56x高さき82cm/);
+ assert.match(data.notes,/座面高: 約46cm/);
+ assert.match(data.notes,/カラー: グレー\/ブラック/);
+ assert.equal(parseScreenshot('items',raw).price,19990);
+ assert.equal(parseBulkScreenshot(header+'19,990。'+tail).candidates[0].data.price,null);
+ assert.equal(parseBulkScreenshot(header+'19,990。 ames 90pt 〇\n21,990円'+tail).candidates[0].data.price,null);
+ assert.equal(parseBulkScreenshot(header.replace('ニトリ','架空店舗')+'19,990。 ames 90pt 〇'+tail).candidates[0].data.price,null);
+ assert.equal(parseBulkScreenshot(header+'19,990。 ames 99999pt 〇'+tail).candidates[0].data.price,null);
+ assert.equal(parseBulkScreenshot(header+'数量を選択 1\n19,990。 ames 90pt 〇'+tail).candidates[0].data.price,null);
+});
