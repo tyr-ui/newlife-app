@@ -253,8 +253,8 @@ export function previewBulk(candidates, rows) {
     const patch=intakePatch('items',row?.data??{},data,'bulk-offer-'+index);
     // Attaching a different title must not rename or reclassify an existing item.
     if(row){delete patch.name;delete patch.category;}
-    if(!patch.offers?.length||row&&patch.offers.length===(row.data.offers?.length??0))return {...result,row,blocked:'登録済みの購入候補、または候補数上限'};
-    return {...result,row,data,patch,kept:[],action:row?'offer':'create'};
+    if(!patch.offers?.length)return {...result,row,blocked:'登録済みの購入候補、または候補数上限'};
+    return {...result,row,data,patch,kept:[],action:row?(patch.offers.length===(row.data.offers?.length??0)?'supplement':'offer'):'create'};
   });
   // Distinct offers for the same purchase item may be saved together. Other
   // duplicate record updates remain blocked, as do duplicate offers.
