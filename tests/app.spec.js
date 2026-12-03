@@ -643,3 +643,25 @@ test('端末内OCRが架空のPNGを同一オリジンの資材から認識す�
   expect(normalized.replace(/\D/g,'')).toContain('50000');
   expect(normalized.replace(/\D/g,'')).toContain('0311112222');
 });
+
+test('縦長画像のOCR準備とImageBitmap非対応時の画像読込を確認する',async({page})=>{
+ await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:
+ 'window.Tesseract={createWorker:async()=>({recognize:async(blob)=>{const url=URL.createObjectURL(blob);try{const img=new Image();img.src=url;await img.decode();return {data:{text:img.naturalWidth+"x"+img.naturalHeight}}}finally{URL.revokeObjectURL(url)}},terminate:async()=>{}})};'
+ }));
+ await page.goto('/');
+ const result=await page.evaluate(async()=>{
+  const {recognizeScreenshotImage}=await import('/src/screenshot-ocr.js');
+  // Test the real browser decode/resize path, with only recognition mocked.
+  Object.defineProperty(window,'createImageBitmap',{configurable:true,value:undefined});
+  const canvas=document.createElement('canvas');canvas.width=100;canvas.height=9000;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,100,9000);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  canvas.width=1;canvas.height=1;
+  const progress=[];
+  const text=await recognizeScreenshotImage(new File([blob],'synthetic-tall.png',{type:'image/png'}),new AbortController().signal,s=>progress.push(s));
+  return {text,progress};
+ });
+ expect(result.text).toBe('91x8192');
+ expect(result.progress).toContain('大きな画像を縮小しました。OCR資材を読み込んでいます…');
+ expect(result.progress).toContain('画像の文字を読み取っています…');
+});

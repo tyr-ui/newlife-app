@@ -11,6 +11,7 @@ const displayKind=kind=>({contacts:'連絡先',items:'購入候補',tasks:'手�
 export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto'}){
   const [raw,setRaw]=useState(''),[mode,setMode]=useState(initialMode),[candidates,setCandidates]=useState([]),[unassigned,setUnassigned]=useState([]),[baseRows,setBaseRows]=useState(rows),[selected,setSelected]=useState([]),[reading,setReading]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
   const [rawPending,setRawPending]=useState(false);
+  const [progress,setProgress]=useState('');
   const dirty=reading||rawPending||candidates.length>0;
   const requestClose=useUnsavedClose(dirty,close);
   const running=useRef(null),latest=useRef(rows),available=useRef(enabled),locked=useRef(false);
@@ -33,8 +34,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   async function read(file){
     if(!file||!enabled||running.current||locked.current)return;
     if((candidates.length||rawPending)&&!window.confirm('現在の認識テキスト・未登録候補を新しい画像で置き換えますか？'))return;
-    const controller=new AbortController();running.current=controller;setReading(true);setError('');setNotice('');
-    try{const text=await recognizeScreenshotImage(file,controller.signal);if(running.current===controller&&!controller.signal.aborted){analyze(text,mode,true)}}
+    const controller=new AbortController();running.current=controller;setProgress('');setReading(true);setError('');setNotice('');
+    try{const text=await recognizeScreenshotImage(file,controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted)setProgress(message)});if(running.current===controller&&!controller.signal.aborted){analyze(text,mode,true)}}
     catch(e){if(running.current===controller)setError(e.message)}
     finally{if(running.current===controller){running.current=null;setReading(false)}}
   }
@@ -64,7 +65,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       <option value="auto">自動判別（連絡先・商品・手続き・採寸・配送・生活情報）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option><option value="tasks">手続きのみ</option><option value="measurements">採寸のみ</option><option value="delivery">配送のみ</option><option value="guides">生活情報のみ</option>
     </select></label>
     <label>まとめて読み取る画像<input type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled||!enabled} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';void read(f)}}/></label>
-    {reading&&<><p role="status">端末内で読み取り中…</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
+    {reading&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
     {error&&<p role="alert" className="alert">{error} 読み取りが難しい場合は、下の欄に写真アプリの認識文字またはWebページの文字を貼り付けてください。</p>}
     <details open={candidates.length===0}><summary>Webページの文字を貼り付け・認識結果を修正</summary>
       <label>一括認識テキスト（貼り付け可）<textarea rows={6} maxLength={20000} value={raw} disabled={disabled} onChange={e=>{if(!confirmReplacement())return;setRaw(e.target.value);setRawPending(Boolean(e.target.value.trim()));reset()}}/></label>

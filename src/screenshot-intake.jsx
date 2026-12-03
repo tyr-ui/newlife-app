@@ -5,6 +5,7 @@ import {parseScreenshot} from './screenshot-intake.js';
 export function ScreenshotIntake({kind,apply,disabled,onPending}){
   const [raw,setRaw]=useState('');
   const [busy,setBusy]=useState(false);
+  const [progress,setProgress]=useState('');
   const [appliedRaw,setAppliedRaw]=useState('');
   useEffect(()=>{onPending?.(busy||Boolean(raw.trim()&&raw!==appliedRaw))},[raw,busy,appliedRaw,onPending]);
   const [message,setMessage]=useState('');
@@ -14,9 +15,9 @@ export function ScreenshotIntake({kind,apply,disabled,onPending}){
     if(!file||disabled||running.current)return;
     const controller=new AbortController();
     running.current=controller;
-    setBusy(true);setMessage('');
+    setProgress('');setBusy(true);setMessage('');
     try{
-      const text=await recognizeScreenshotImage(file,controller.signal);
+      const text=await recognizeScreenshotImage(file,controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted)setProgress(message)});
       if(running.current===controller&&!controller.signal.aborted)setRaw(text);
     }catch(error){if(running.current===controller)setMessage(error.message)}
     finally{if(running.current===controller){running.current=null;setBusy(false)}}
@@ -27,7 +28,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending}){
     <summary>スクリーンショットから読み取る</summary>
     <p className="muted">JPEG・PNG・WebP、12MB以下。画像と認識全文は端末内だけで処理し、保存しません。誤認識や複数価格は手動で確認してください。</p>
     <label>画像を選ぶ<input type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled||busy} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';void read(file)}}/></label>
-    {busy&&<><p role="status">端末内で読み取り中…</p><button type="button" className="button secondary" onClick={()=>{running.current?.abort()}}>読み取りを中止</button></>}
+    {busy&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>{running.current?.abort()}}>読み取りを中止</button></>}
     <label>認識テキスト（手入力・貼り付けも可）<textarea rows="5" maxLength={20000} value={raw} disabled={busy||disabled} onChange={e=>setRaw(e.target.value)}/></label>
     {raw.trim()&&<><p>読み取り候補：</p><ul>{fields.map(([key,label])=><li key={key}>{label}：{parsed[key]??'未確認'}</li>)}</ul>
       <button type="button" className="button secondary" disabled={disabled||busy} onClick={()=>{const applied=apply(parsed);if(applied)setAppliedRaw(raw);setMessage(applied?'編集欄に反映しました。内容を確認して保存してください。':'追加できる候補がありません。認識テキストを整えるか、編集欄へ手入力してください。')}}>{kind==='contacts'?'空欄へ取り込む':'購入候補へ取り込む'}</button>

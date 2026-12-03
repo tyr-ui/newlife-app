@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseScreenshot,intakePatch } from '../src/screenshot-intake.js';
 import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
-import { checkScreenshotImage } from '../src/screenshot-ocr.js';
+import { checkScreenshotImage, ocrImageSize } from '../src/screenshot-ocr.js';
 import { itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
 import {normalizeLayout,moveItem,defaultTabs,homeSections} from '../src/layout-preferences.js';
@@ -584,4 +584,15 @@ test('通販候補の曖昧な価格は未確定、広告と商品コードの�
  for(const text of ['冷蔵庫ランキング\n商品コード 1234567890123\n49,800円','商品コード 1234567890123\n49,800円','セット価格 18490円']){
   assert.equal(parseBulkScreenshot(text).candidates.filter(c=>c.kind==='items').length,0);
  }
+});
+
+
+test('OCRは通常画像を原寸保持し大きな画像だけ制限内に縮小する',()=>{
+ assert.deepEqual(ocrImageSize(1170,2532),{width:1170,height:2532});
+ assert.deepEqual(ocrImageSize(1000,10000),{width:819,height:8192});
+ const photo=ocrImageSize(6000,4000);
+ assert.ok(photo.width*photo.height<=12000000);
+ assert.ok(Math.abs(photo.width/photo.height-1.5)<0.002);
+ assert.throws(()=>ocrImageSize(9000,9000));
+ assert.throws(()=>ocrImageSize(0,100));
 });
