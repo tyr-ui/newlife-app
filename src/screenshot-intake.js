@@ -30,9 +30,35 @@ const retailMoney = s => {
  return m&&Number(m[1].replaceAll(',',''))<=1_000_000_000?Number(m[1].replaceAll(',','')):null;
 };
 const retailFurniture=/(ダイニングテーブル|ダイニングチェア|ダイニングセット|ベッド|ソファ|マットレス|収納棚|食器棚|テレビ台|冷蔵庫|冷凍庫|洗濯機|電子レンジ|オーブンレンジ|炊飯器|掃除機|エアコン|空気清浄機|除湿機|加湿器|シーリングライト|食器洗い乾燥機|電気圧力鍋|自動調理鍋)/;
+// A browser may collapse a product page's line breaks when copying. Restore only
+// a single clearly labelled product-code boundary and a strongly delimited price.
+// Do not split arbitrary advertisements or guess which of several amounts is a price.
+function restoreRetailClipboard(raw){
+ const codeLabel=/(?:商品コード|商品番号|JANコード)\s*[:：]?\s*\d{8,14}(?:-\d{8,14})*(?![\d-])/g;
+ const codes=[...raw.matchAll(codeLabel)];
+ if(codes.length!==1)return raw;
+ const match=codes[0],start=match.index;
+ const rowStart=raw.lastIndexOf('\n',start-1)+1;
+ const rowEnd=raw.indexOf('\n',start+match[0].length);
+ const prefix=raw.slice(rowStart,start).trim();
+ if(!prefix||!retailFurniture.test(prefix)||prefix.length>300||/ランキング|一覧|送料|選び方|修理|連絡先名|会社名|手続き名|商品名\s*[:：]/.test(prefix))return raw;
+ const end=rowEnd<0?raw.length:rowEnd;
+ const tail=raw.slice(start+match[0].length,end).trim();
+ const cut=tail.search(/(?:^|\s)(?:数量を選択|受取方法|お届け先|送料(?:について)?|商品説明|仕様・サイズ)(?=\s|[:：]|$)/);
+ const pricePart=(cut<0?tail:tail.slice(0,cut)).trim();
+ const after=cut<0?'':tail.slice(cut).trim();
+ // Explicit yen amount, optionally followed by a recognizable points display.
+ // Anything else in the price fragment remains unclassified rather than guessed.
+ const price=/^(?:価格\s*[:：]?\s*)?((?:¥\s*)?(?:\d+|\d{1,3}(?:,\d{3})+)\s*円(?:\s*\(?税込\)?)?)(?:\s+(会員なら\s*[\d,]+\s*(?:pt|ポイント)))?$/i.exec(pricePart);
+ const lines=[prefix.replace(/^(ニトリ(?:ネット)?)\s+(?=\S)/,'$1\n'),match[0]];
+ if(price)lines.push(price[1]+(price[2]?' '+price[2]:''));
+ else if(pricePart)lines.push(pricePart);
+ if(after)lines.push(after);
+ return raw.slice(0,rowStart)+lines.join('\n')+raw.slice(end);
+}
 export function parseRetailProduct(raw){
  if(typeof raw!=='string'||raw.length>20000)return null;
- const lines=raw.normalize('NFKC').split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>s.replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[ \t]+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu,'')).reduce((acc,line)=>{
+ const lines=restoreRetailClipboard(raw.normalize('NFKC')).split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>s.replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[ \t]+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu,'')).reduce((acc,line)=>{
   if(acc.at(-1)==='セット'&&line==='価格'){acc[acc.length-1]='セット価格';return acc;}
   if(/^\d[\d, ]*$/.test(acc.at(-1)??'')&&/^(?:円|\(税込\)円|円\(税込\))$/.test(line)){acc[acc.length-1]+=line;return acc;}
   acc.push(line);return acc;
@@ -54,6 +80,7 @@ export function parseRetailProduct(raw){
   const prices=[...new Set(priceArea.flatMap((s,j)=>{
    if(j>0&&nonProductLabel.test(priceArea[j-1]))return [];
    const candidate=s.replace(/\s*会員なら\s*[\d,]+\s*(?:pt|ポイント).*$/i,'');
+   if(/(?:数量を選択|受取方法|お届け先|送料|設置費|月々|分割|値引|通常価格|参考価格|クーポン|割引)/.test(s))return [];
    if(!/円|¥/.test(candidate)||/送料|値引|通常価格|月々|ポイント|クーポン|割引/.test(candidate))return [];
    const n=retailMoney(candidate);
    return n===null?[]:[n];
