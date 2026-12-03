@@ -1,0 +1,31 @@
+name: Experimental OCR comparison
+on:
+  pull_request:
+    paths:
+      - 'scripts/benchmark-paddle-ocr.mjs'
+      - 'tests/paddle-ocr-benchmark-browser.js'
+      - '.github/workflows/ocr-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm run prepare:ocr
+      - run: npm exec -- playwright install --with-deps chromium
+      - run: sudo apt-get install -y fonts-noto-cjk
+      - name: Install experimental SDK outside production project
+        run: |
+          mkdir -p "$RUNNER_TEMP/paddle-ocr-benchmark"
+          npm install --prefix "$RUNNER_TEMP/paddle-ocr-benchmark" --ignore-scripts --no-fund --no-audit --save-exact @paddleocr/paddleocr-js@0.4.2
+          npm ls --prefix "$RUNNER_TEMP/paddle-ocr-benchmark" --all
+      - run: node scripts/benchmark-paddle-ocr.mjs "$RUNNER_TEMP/paddle-ocr-benchmark"
