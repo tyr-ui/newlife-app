@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
-import { includesPurchase, safeUrl, validDay, hasActual, ownsItem } from './model.js';
+import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget } from './model.js';
 import { OfferEditor } from './offers.jsx';
 import { DimensionCheck } from './dimensions.jsx';
 import { PurchaseHandoff } from './purchase-handoff.jsx';
@@ -120,7 +120,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
     initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates} categories={categories} categoryField={!feedback&&kind!=='meta'&&key===tables[kind].group} categoryDropdown={kind==='items'&&key==='category'}
-    adoptBudget={kind==='items'&&key==='offers'&&!hasActual({...values,actualPrice:values.actualPrice===''?null:Number(values.actualPrice),actualPriceRecorded:changed.actualPrice?values.actualPrice!=='':initial.actualPriceRecorded})&&!ownsItem(values)&&values.status==='検討中'&&!values.completed?({amount,complete})=>{
+    adoptBudget={kind==='items'&&key==='offers'&&canAdoptOfferBudget({...values,actualPrice:values.actualPrice===''?null:Number(values.actualPrice),actualPriceRecorded:changed.actualPrice?values.actualPrice!=='':initial.actualPriceRecorded})?({amount,complete})=>{
       const before=values.estimatedPrice;
       if(!window.confirm('仮予算を '+(before===''?'未入力':Number(before).toLocaleString('ja-JP')+'円')+' → '+amount.toLocaleString('ja-JP')+'円に変更します。'+(!complete?' 未確認費用は含みません。':'')+(!values.purchasePlanned?' 今回の購入対象にも追加します。':'')+' 保存するまで共有されません。'))return;
       setValues(previous=>({...previous,estimatedPrice:amount,purchasePlanned:true}));
@@ -202,6 +202,8 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
                 <h4>予算・支払額</h4>
                 <div className="purchase-field-pair">{['estimatedPrice','actualPrice'].map(key=>renderField(key,fields[key]))}</div>
                 <p className="muted">数量分の合計。実額は空欄なら未入力、0円なら支払額0円として扱います。</p>
+                {values.offers.length>0&&<button type="button" className="button secondary" onClick={()=>setExpanded(previous=>({...previous,product:true}))}>購入候補の金額を確認する</button>}
+                {!values.purchasePlanned&&<p className="muted">現在は購入対象外のため、ホームの予算合計に含まれません。</p>}
               </div>
               <div className="purchase-flags" role="group" aria-label="購入対象・確認状況">
                 {['purchasePlanned','owned','completed'].map(key=>renderField(key,fields[key]))}
