@@ -31,13 +31,35 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       if(!result.candidates.length)setNotice('自動で分類できる候補がありません。認識テキストを整えるか、候補を手動追加してください。');
     }catch(e){setError(e.message)}
   }
-  async function read(file){
-    if(!file||!enabled||running.current||locked.current)return;
-    if((candidates.length||rawPending)&&!window.confirm('現在の認識テキスト・未登録候補を新しい画像で置き換えますか？'))return;
+  async function read(files){
+    if(!files.length||!enabled||running.current||locked.current)return;
+    if(files.length>5){setError('一度に選ぶ画像は5枚までです。');return;}
     const controller=new AbortController();running.current=controller;setProgress('');setReading(true);setError('');setNotice('');
-    try{const text=await recognizeScreenshotImage(file,controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted)setProgress(message)});if(running.current===controller&&!controller.signal.aborted){analyze(text,mode,true)}}
-    catch(e){if(running.current===controller)setError(e.message)}
-    finally{if(running.current===controller){running.current=null;setReading(false)}}
+    let nextRaw=rawPending?raw:'',nextCandidates=[...candidates],nextUnassigned=[...unassigned];
+    // Keep typed but not yet analyzed text as well, rather than discarding it.
+    if(rawPending&&!candidates.length&&!unassigned.length&&raw.trim())nextUnassigned.push(raw);
+    const failures=[];
+    let successes=0;
+    try{
+      for(let i=0;i<files.length;i++){
+        if(controller.signal.aborted)break;
+        const prefix=(i+1)+'/'+files.length+'枚目：';
+        try{
+          const text=await recognizeScreenshotImage(files[i],controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted)setProgress(prefix+message)});
+          if(running.current!==controller||controller.signal.aborted)break;
+          const result=parseBulkScreenshot(text,mode);
+          const joined=[nextRaw,text].filter(Boolean).join('\n\n');
+          if(joined.length>20000||nextCandidates.length+result.candidates.length>BULK_LIMIT)throw Error('候補または認識テキストの上限です。先に登録・整理してください。');
+          nextRaw=joined;nextCandidates.push(...result.candidates);nextUnassigned.push(...result.unassigned);successes++;
+          // Commit the local review state after each successful image, even if a later image fails.
+          setRaw(nextRaw);setRawPending(true);setCandidates([...nextCandidates]);setUnassigned([...nextUnassigned]);setSelected([]);
+        }catch(e){if(!controller.signal.aborted)failures.push((i+1)+'枚目：'+e.message);}
+      }
+      if(running.current===controller){
+        if(successes)setNotice(successes+'枚の読み取り結果を追加しました。'+nextCandidates.length+'件の候補を確認してください。');
+        if(failures.length||controller.signal.aborted)setError([...failures,...(controller.signal.aborted?['読み取りを中止しました。処理済みの候補は保持しています。']:[])].join(' / '));
+      }
+    }finally{if(running.current===controller){running.current=null;setReading(false)}}
   }
   function edit(index,key,value){setCandidates(old=>old.map((c,i)=>i===index?{...c,data:{...c.data,[key]:value}}:c));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
   function chooseTarget(index,targetKey){setCandidates(old=>old.map((c,i)=>i===index?{...c,targetKey}:c));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
@@ -55,17 +77,17 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         // Keep all unselected candidates, including manual corrections and blocked rows.
         const remaining=candidates.filter((_,i)=>!selected.includes(i));
         setCandidates(remaining);setSelected([]);setBaseRows(latest.current);setRawPending(remaining.length>0||unassigned.length>0);
-        setNotice(changes.length+'件を共有ノートに反映しました。'+(remaining.length?'残り'+remaining.length+'件は候補に保持しました。続けて確認・登録できます。':unassigned.length?'未分類の内容が残っています。確認してから閉じてください。':'すべての候補を反映しました。'));
+        setNotice(changes.length+'件を共有ノートに反映しました。'+(changes.length<selected.length?'（'+selected.length+'候補をまとめて反映）':'')+(remaining.length?'残り'+remaining.length+'件は候補に保持しました。続けて確認・登録できます。':unassigned.length?'未分類の内容が残っています。確認してから閉じてください。':'すべての候補を反映しました。'));
       }
     }catch(e){setError(e.message)}finally{locked.current=false;setSaving(false)}
   }
   const disabled=busy||saving||reading;
   return <Modal title="画像からまとめて登録" close={requestClose} busy={busy||saving}>
-    <p className="muted">1枚のスクリーンショットから複数の連絡先・商品・明示された手続き・採寸・配送・生活情報を候補にします。画像と認識全文は端末内で処理し、選んだ項目だけ保存します。</p>
+    <p className="muted">画像を1〜5枚選び、連絡先・商品・明示された手続き・採寸・配送・生活情報を候補にします。次の画像を選んでも未登録の候補を保持します。画像と認識全文は端末内で処理し、選んだ項目だけ保存します。</p>
     <label>読み取り対象<select disabled={disabled} value={mode} onChange={e=>{if(!confirmReplacement())return;setMode(e.target.value);reset();setRawPending(Boolean(raw.trim()))}}>
       <option value="auto">自動判別（連絡先・商品・手続き・採寸・配送・生活情報）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option><option value="tasks">手続きのみ</option><option value="measurements">採寸のみ</option><option value="delivery">配送のみ</option><option value="guides">生活情報のみ</option>
     </select></label>
-    <label>まとめて読み取る画像<input type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled||!enabled} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';void read(f)}}/></label>
+    <label>まとめて読み取る画像<input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={disabled||!enabled} onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void read(files)}}/></label>
     {reading&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
     {error&&<p role="alert" className="alert">{error} 読み取りが難しい場合は、下の欄に写真アプリの認識文字またはWebページの文字を貼り付けてください。</p>}
     <details open={candidates.length===0}><summary>Webページの文字を貼り付け・認識結果を修正</summary>
