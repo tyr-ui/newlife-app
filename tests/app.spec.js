@@ -842,3 +842,56 @@ test('商品名を認識済みで価格がない場合だけ再認識し価格�
  expect(result.runs[1].hints).toEqual([]);
  expect(result.calls).toEqual([['missing.png',false],['missing.png',true],['complete.png',false]]);
 });
+
+
+// Measurement only: one public synthetic fixture, not a claim about real-world accuracy.
+// All transforms start from the same degraded image, with no access to user images.
+test('OCR画像前処理の比較：元画像・小さい文字・拡大・コントラスト',async({page})=>{
+ test.setTimeout(240_000);
+ await page.goto('/');
+ const results=await page.evaluate(async(base64)=>{
+  const {recognizeScreenshotImage}=await import('/src/screenshot-ocr.js');
+  const {parseScreenshot,extractPriceHints}=await import('/src/screenshot-intake.js');
+  const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+  const source=new Blob([bytes],{type:'image/png'});
+  const bitmap=await createImageBitmap(source);
+  async function render(image,width,height,lowContrast=false,contrast=false){
+   const canvas=document.createElement('canvas');
+   canvas.width=width;canvas.height=height;
+   try{
+    const ctx=canvas.getContext('2d',{alpha:false});
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);
+    if(contrast)ctx.filter='contrast(1.8)';
+    ctx.drawImage(image,0,0,width,height);
+    ctx.filter='none';
+    if(lowContrast){ctx.fillStyle='rgba(255,255,255,0.55)';ctx.fillRect(0,0,width,height)}
+    return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('synthetic render failed')),'image/png'));
+   }finally{canvas.width=1;canvas.height=1}
+  }
+  let small;
+  try{small=await render(bitmap,Math.round(bitmap.width*0.5),Math.round(bitmap.height*0.5),true)}finally{bitmap.close()}
+  const reduced=await createImageBitmap(small);
+  const variants=[['original',source],['small_low_contrast',small]];
+  try{
+   variants.push(['upscale_2x',await render(reduced,reduced.width*2,reduced.height*2)]);
+   variants.push(['upscale_2x_contrast',await render(reduced,reduced.width*2,reduced.height*2,false,true)]);
+  }finally{reduced.close()}
+  const rows=[];
+  for(const [variant,blob] of variants){
+   const started=performance.now();
+   try{
+    const text=await recognizeScreenshotImage(new File([blob],variant+'.png',{type:'image/png'}),new AbortController().signal);
+    const normalized=text.normalize('NFKC').replace(/\s/g,'');
+    const parsed=parseScreenshot('items',text);
+    const hints=extractPriceHints(text);
+    rows.push({variant,ms:Math.round(performance.now()-started),product:normalized.includes('冷蔵庫'),model:normalized.includes('AB-123'),priceDigits:normalized.replace(/\D/g,'').includes('50000'),priceParsed:parsed.price===50000,priceHint:hints.some(h=>h.amount===50000),wrongPrice:parsed.price!=null&&parsed.price!==50000});
+   }catch(error){rows.push({variant,ms:Math.round(performance.now()-started),error:String(error.message).slice(0,200)})}
+  }
+  return rows;
+ },syntheticJapanesePng);
+ console.log('OCR_PREPROCESS_BENCHMARK '+JSON.stringify(results));
+ expect(results.map(r=>r.variant)).toEqual(['original','small_low_contrast','upscale_2x','upscale_2x_contrast']);
+ expect(results[0].product).toBe(true);
+ expect(results[0].priceDigits).toBe(true);
+ // Experimental variants are measured, not required to improve. Keep defaults unchanged.
+});
