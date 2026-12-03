@@ -82,6 +82,10 @@ export function parseRetailProduct(raw){
     const next=lines[j+1]??'';
     if(s==='座面高'&&/^約?[\d.]+\s*(?:cm|mm)$/.test(next)||s==='保証年数'&&/^(?:\[テーブル\]|\[チェア\]|\d)/.test(next)&&/\d+\s*年/.test(next)||s==='カラー'&&/^[\p{Script=Katakana}ー/・\s]{2,40}$/u.test(next))return [s+': '+next];
    }
+   const seat=/^座面高\s*:?\s*(約?[\d.]+\s*(?:cm|mm))$/i.exec(s);
+   if(seat)return ['座面高: '+seat[1]];
+   const color=/^カラー\s*:?\s*([\p{Script=Katakana}ー/・\s]{2,40})$/u.exec(s);
+   if(color)return ['カラー: '+color[1]];
    if(/^(?:座面高|保証年数|カラー)(?:\s|:)/.test(s)&&s.length<=150)return [s];
    return [];
   });
