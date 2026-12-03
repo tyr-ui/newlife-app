@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
-import { includesPurchase, safeUrl, validDay } from './model.js';
+import { includesPurchase, safeUrl, validDay, hasActual, ownsItem } from './model.js';
 import { OfferEditor } from './offers.jsx';
 import { DimensionCheck } from './dimensions.jsx';
 import { PurchaseHandoff } from './purchase-handoff.jsx';
@@ -51,10 +51,10 @@ function CategorySelect({label,value,set,categories}){
   }}><option value="">未分類</option>{choices.map(n=><option key={n} value={n}>{n}</option>)}<option value="__new_category__">＋ 新しい分類を入力</option></select></label>
   {custom&&<label>新しい分類名<input maxLength={80} value={value} onChange={e=>set(e.target.value)} required/></label>}</>;
 }
-function Field({ name, field, initial, value, set, required, stores, plainCandidates, categories, categoryField, categoryDropdown }) {
+function Field({ name, field, initial, value, set, required, stores, plainCandidates, categories, categoryField, categoryDropdown, adoptBudget }) {
   const { label, type, options, min, max } = fieldSpec(field);
   if (categoryDropdown) return <CategorySelect label={label} value={value} set={set} categories={categories}/>;
-  if (type === 'offers') return <OfferEditor value={value} set={set}/>;
+  if (type === 'offers') return <OfferEditor value={value} set={set} adoptBudget={adoptBudget}/>;
   if (type === 'checkbox') {
     return <label className="check-field"><input type="checkbox" checked={value === true} onChange={(event) => set(event.target.checked)} />{label}</label>;
   }
@@ -120,6 +120,12 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
     initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates} categories={categories} categoryField={!feedback&&kind!=='meta'&&key===tables[kind].group} categoryDropdown={kind==='items'&&key==='category'}
+    adoptBudget={kind==='items'&&key==='offers'&&!hasActual({...values,actualPrice:values.actualPrice===''?null:Number(values.actualPrice),actualPriceRecorded:changed.actualPrice?values.actualPrice!=='':initial.actualPriceRecorded})&&!ownsItem(values)&&values.status==='検討中'&&!values.completed?({amount,complete})=>{
+      const before=values.estimatedPrice;
+      if(!window.confirm('仮予算を '+(before===''?'未入力':Number(before).toLocaleString('ja-JP')+'円')+' → '+amount.toLocaleString('ja-JP')+'円に変更します。'+(!complete?' 未確認費用は含みません。':'')+(!values.purchasePlanned?' 今回の購入対象にも追加します。':'')+' 保存するまで共有されません。'))return;
+      setValues(previous=>({...previous,estimatedPrice:amount,purchasePlanned:true}));
+      setChanged(previous=>({...previous,estimatedPrice:true,purchasePlanned:true}));
+    }:undefined}
     set={value => {
       setValues(previous => ({ ...previous, [key]:value }));
       setChanged(previous => ({ ...previous, [key]:true }));
