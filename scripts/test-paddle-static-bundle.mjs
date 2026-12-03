@@ -19,10 +19,15 @@ if(!csp||!csp.includes("worker-src 'self'"))throw Error('Unexpected production p
 const ocrCsp=config.hosting.headers.find(h=>h.source==='/ocr/**')?.headers.find(h=>h.key==='Content-Security-Policy')?.value;
 if(!ocrCsp||!ocrCsp.includes("'wasm-unsafe-eval'"))throw Error('Unexpected existing OCR CSP');
 // Mirror the production document policy; apply the already approved Tesseract
-// worker policy to the candidate Paddle path only. No live Hosting changes.
+// worker policy to the candidate Paddle path. Test one extra permission on the
+// exact generated worker entry only; this is not a live Hosting policy change.
 const server=await preview({root,configFile:false,plugins:[{name:'candidate-ocr-csp',configurePreviewServer(s){s.middlewares.use((req,res,next)=>{
  const pathname=new URL(req.url,'http://127.0.0.1').pathname;
- res.setHeader('Content-Security-Policy',pathname.startsWith(base)?ocrCsp:csp);
+ // Only the dedicated worker entry receives the extra JS execution permission.
+ // Keep the application document and every other path on the original CSP.
+ const isolatedWorker=/^\/paddle-ocr\/v5\/assets\/ocr-runtime-[A-Za-z0-9_-]+\.js$/.test(pathname);
+ const workerCsp=ocrCsp.replace("'wasm-unsafe-eval'","'wasm-unsafe-eval' 'unsafe-eval'");
+ res.setHeader('Content-Security-Policy',isolatedWorker?workerCsp:pathname.startsWith(base)?ocrCsp:csp);
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('Referrer-Policy','no-referrer');
  next();
