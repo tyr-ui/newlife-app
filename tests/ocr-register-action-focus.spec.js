@@ -26,7 +26,7 @@ test('一括OCRの選択後は登録ボタンへ移動でき、移動だけで�
   await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
-  await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空OCR UI照明\n型番: REV-177\n税込価格: 5000円');
+  await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空OCR 登録ショートカット用ライト\n型番: JUMP-294\n税込価格: 6210円');
   await dialog.getByRole('button',{name:'候補を抽出する'}).click();
   const item=dialog.locator('article.bulk-candidate');
   const go=dialog.getByRole('button',{name:'選択した1件の登録ボタンへ',exact:true});
