@@ -35,7 +35,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending}){
     {busy&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>{running.current?.abort()}}>読み取りを中止</button></>}
     <label>認識テキスト（手入力・貼り付けも可）<textarea rows="5" maxLength={20000} value={raw} disabled={busy||disabled} onChange={e=>setRaw(e.target.value)}/></label>
     {raw.trim()&&<><p>読み取り候補：</p><ul>{fields.map(([key,label])=><li key={key}>{label}：{reviewed[key]??'未確認'}</li>)}</ul>
-      {hints.length>0&&<label>商品に反映する価格（原本を確認）<select value={chosenPrice} disabled={disabled||busy} onChange={e=>setChosenPrice(e.target.value)}><option value="">価格は未確認のまま</option>{hints.map(h=><option key={h.amount} value={h.amount}>{h.amount.toLocaleString('ja-JP')}円{h.uncertain?'（推定）':''}</option>)}</select></label>}
+      {hints.length>0&&<label>商品に反映する価格（原本を確認）<select aria-label="商品に反映する価格（原本を確認）" value={chosenPrice} disabled={disabled||busy} onChange={e=>setChosenPrice(e.target.value)}><option value="">価格は未確認のまま</option>{hints.map(h=><option key={h.amount} value={h.amount}>{h.amount.toLocaleString('ja-JP')}円{h.uncertain?'（推定）':''}</option>)}</select></label>}
       <button type="button" className="button secondary" disabled={disabled||busy} onClick={()=>{const applied=apply(reviewed);if(applied)setAppliedRaw(raw);setMessage(applied?'編集欄に反映しました。内容を確認して保存してください。':'追加できる候補がありません。認識テキストを整えるか、編集欄へ手入力してください。')}}>{kind==='contacts'?'空欄へ取り込む':'購入候補へ取り込む'}</button>
     </>}
     {message&&<p role="status">{message}</p>}
