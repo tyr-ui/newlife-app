@@ -758,3 +758,22 @@ test('OCRの別方式は通常候補がない場合だけ再試行し改善し�
  expect(result.runs[2].retryHints).toEqual(['18.490']);
  expect(result.runs[1].progress).toContain('別の文字配置で再読み取りしています…');
 });
+
+
+test('金額専用のOCRは数字を優先し通常再認識を追加しない',async({page})=>{
+ await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:
+ 'window.ocrCalls=[];window.Tesseract={createWorker:async()=>({setParameters:async(params)=>window.ocrCalls.push(params),recognize:async()=>{window.ocrCalls.push("recognize");return {data:{text:"19990"}}},terminate:async()=>{}})};'
+ }));
+ await page.goto('/');
+ const result=await page.evaluate(async(base64)=>{
+  const {recognizeScreenshotImage}=await import('/src/screenshot-ocr.js');
+  const {extractPriceHints}=await import('/src/screenshot-intake.js');
+  const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+  const text=await recognizeScreenshotImage(new File([bytes],'price.png',{type:'image/png'}),new AbortController().signal,()=>{},{
+   priceOnly:true,countCandidates:()=>0
+  });
+  return {hints:extractPriceHints(text,{priceOnly:true}),calls:window.ocrCalls};
+ },syntheticJapanesePng);
+ expect(result.hints).toEqual([{amount:19990,uncertain:true,token:'19990'}]);
+ expect(result.calls).toEqual([{tessedit_pageseg_mode:'11',tessedit_char_whitelist:'0123456789０１２３４５６７８９,.，．¥￥円'},'recognize']);
+});
