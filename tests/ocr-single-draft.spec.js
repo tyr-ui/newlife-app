@@ -23,7 +23,7 @@ test('別画像を選んでも未反映の個別OCR文字は無断で置き換�
   await page.getByRole('button',{name:'アクセスを再確認'}).click();
   await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
   await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true}).click();
-  await page.getByRole('button',{name:'買い物に追加',exact:true}).click();
+  await page.getByRole('button',{name:/買い物に追加$/}).click();
   const dialog=page.getByRole('dialog');
   await dialog.getByText('スクリーンショットから読み取る',{exact:true}).click();
   const source=dialog.getByLabel('認識テキスト（手入力・貼り付けも可）');
