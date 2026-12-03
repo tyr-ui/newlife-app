@@ -177,7 +177,9 @@ function productCodes(data){
  return unique(lines.flatMap(line=>{
   const m=/^(商品コード|商品番号|JANコード)\s*:\s*(\d{8,14}(?:-\d{8,14})*)$/i.exec(line.trim());
   if(!m)return [];
-  const scope=m[1].toUpperCase()==='JANコード'?'jan':keyName(data.store);
+  const jan=m[1].toUpperCase()==='JANコード';
+  if(jan&&!/^(?:\d{8}|\d{13})$/.test(m[2]))return [];
+  const scope=jan?'jan':keyName(data.store);
   return scope?[scope+':'+m[2]]:[];
  }));
 }
