@@ -251,6 +251,10 @@ export function includesPurchase(item) {
   return ordered.includes(item.status) || !ownsItem(item);
 }
 
+// A blank estimate is not a confirmed zero-yen purchase.
+export const hasEstimate = item => item.estimatedPrice != null && String(item.estimatedPrice).trim() !== '' && Number.isFinite(Number(item.estimatedPrice));
+export const missingEstimateCount = items => items.filter(item => includesPurchase(item) && !hasActual(item) && !hasEstimate(item)).length;
+
 export function budget(records) {
   return records.reduce((totals, item) => {
     if (!includesPurchase(item)) return totals;

@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {normalizeOrder,homeSections} from './layout-preferences.js';
-import { budget, budgetBreakdown, effectiveDay, hasActual, includesPurchase, ownsItem, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus } from './model.js';
+import { budget, budgetBreakdown, effectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, ownsItem, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus } from './model.js';
 import { itemStatuses, tables } from './schema.js';
 import { OfferComparison } from './offers.jsx';
 import { choreOverview, restockNeededRows } from './chores.js';
@@ -38,7 +38,7 @@ function BudgetCategory({category,items,sums,open}){
       <p>仮予算 {yen(sums.initial)} ／ 実額 {yen(sums.actual)} ／ 残り {yen(sums.pending)}</p>
       <ul className="upcoming">{items.map(row=><li key={row.key}>
         <button onClick={()=>open('items',row)} aria-label={(row.data.name||'無題')+'の予算を編集'}>
-          <span>{row.data.name||'無題'}<br/>仮予算 {yen(Number(row.data.estimatedPrice)||0)}</span>
+          <span>{row.data.name||'無題'}<br/>仮予算 {hasEstimate(row.data)?yen(Number(row.data.estimatedPrice)):'未入力'}</span>
           <span>{hasActual(row.data)?'実額 '+yen(row.data.actualPrice):'実額未入力'}</span>
         </button>
       </li>)}</ul>
@@ -101,6 +101,7 @@ export function Home({ visible, meta, open, settings, order }) {
           <div><span>実額</span><strong>{yen(sums.actual)}</strong></div>
           <div><span>残りの仮予算</span><strong>{yen(sums.pending)}</strong></div>
         </div>
+        {missingEstimateCount(items)>0&&<p className="muted" role="status">実額・仮予算が未入力の購入対象が {missingEstimateCount(items)} 件あります。表示中の支出見込みには金額が含まれていません。予算の内訳から確認できます。</p>}
         {sums.missingActual > 0 && <p className="muted">注文・購入済みで実額未入力の品目が {sums.missingActual} 件あります。</p>}
         <BudgetDetails visible={visible} open={open} meta={meta}/>
       </section>,
@@ -158,9 +159,10 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed }) {
       </div>
       {kind === 'items' && includesPurchase(data) && <div className="record-amount">
         <small>{hasActual(data) ? '実額' : '仮予算'}</small>
-        <strong>{yen(hasActual(data) ? (data.actualPrice || 0) : (data.estimatedPrice || 0))}</strong>
+        <strong>{hasActual(data)?yen(data.actualPrice):hasEstimate(data)?yen(Number(data.estimatedPrice)):'未入力'}</strong>
       </div>}
     </div>
+    {kind==='items'&&!includesPurchase(data)&&Array.isArray(data.offers)&&data.offers.length>0&&<p className="muted">購入対象外・予算集計に含まれません</p>}
     {kind === 'items' && purchaseIssues(data).length>0 && <p className="muted">確認：{purchaseIssues(data).map(key=>({buy:'未購入',receive:'受取待ち',amount:'実額未入力'})[key]).join(' ・ ')}</p>}
     {kind === 'items' && data.notes && detailed && <p className="record-note">{data.notes}</p>}
     {kind === 'items' && <OfferComparison offers={data.offers}/>}
