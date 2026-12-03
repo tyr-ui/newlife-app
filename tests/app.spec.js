@@ -264,6 +264,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(dialog.getByLabel('店舗名を入力')).toHaveValue('架空店舗');
     await expect(dialog.getByLabel('店舗名を入力')).toBeHidden();
     await dialog.getByText('スクリーンショットから読み取る',{exact:true}).click();
+    await dialog.getByLabel('認識テキスト（手入力・貼り付けも可）').fill('19,.990。');
+    await expect(dialog.getByLabel('商品に反映する価格（原本を確認）').locator('option')).toHaveText(['価格は未確認のまま','19,990円（推定）']);
+    await dialog.getByLabel('商品に反映する価格（原本を確認）').selectOption('19990');
+    await expect(dialog.getByLabel('金額の反映先')).toBeVisible();
+    await expect(dialog.getByRole('button',{name:'購入候補へ取り込む'})).toBeDisabled();
     await dialog.getByLabel('認識テキスト（手入力・貼り付けも可）').fill('型番: 架空型番A\nメーカー: 架空メーカー\n税込価格: 10000円');
     await dialog.getByRole('button',{name:'購入候補へ取り込む'}).click();
     await expect(dialog.getByLabel('商品名・型番',{exact:true})).toBeVisible();
