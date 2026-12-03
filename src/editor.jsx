@@ -177,7 +177,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     <Modal title={feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : `${tables[kind].label}に追加`} close={requestClose} busy={busy}>
       <form onSubmit={submit} onInvalidCapture={revealInvalid}>
         {dirty&&<p className="muted" role="status">未保存の入力があります。</p>}
-        {['items','contacts'].includes(kind)&&<ScreenshotIntake kind={kind} disabled={busy} onPending={setOcrPending} apply={parsed=>{
+        {['items','contacts'].includes(kind)&&<ScreenshotIntake kind={kind} itemValues={kind==='items'?values:undefined} disabled={busy} onPending={setOcrPending} apply={parsed=>{
           const patch=intakePatch(kind,values,parsed,crypto.randomUUID());
           if(!Object.keys(patch).length)return false;
           if(kind==='items' && Object.hasOwn(patch,'offers'))setExpanded(previous=>({...previous,product:true}));
