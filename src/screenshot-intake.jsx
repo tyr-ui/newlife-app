@@ -32,6 +32,12 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
       if(!justPrice&&paddleEnabled&&engine==='paddle'){session=openPaddleSession();text=(await session.recognize(file,controller.signal,report)).text;}
       else text=await recognizeScreenshotImage(file,controller.signal,report,{
         priceOnly:justPrice,
+        countCandidates:justPrice?undefined:value=>{
+          const fields=parseScreenshot(kind,value);
+          return Number(kind==='contacts'
+            ? Boolean(fields.name||fields.phone||fields.hours)
+            : Boolean(fields.product||fields.price!=null||extractPriceHints(value).length));
+        },
         needsPriceRetry:kind==='items'?value=>{const p=parseScreenshot(kind,value);return Boolean(p.product)&&p.price==null&&!extractPriceHints(value).length}:undefined,
         onRetry:(_,value)=>{if(value)alternate=extractPriceHints(value)}
       });
