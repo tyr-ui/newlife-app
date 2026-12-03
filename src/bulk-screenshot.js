@@ -138,13 +138,26 @@ export function parseBulkScreenshot(raw, mode='auto') {
 
 const contactFields=['name','category','phone','hours','reference','url','notes'];
 const itemFields=['name','category','manufacturer','product','store','price',...offerCostKeys,'notes'];
+function manualAmount(raw,points){
+  if(raw==null)return null;
+  if(typeof raw==='number')return raw;
+  if(typeof raw!=='string')return NaN;
+  let text=raw.normalize('NFKC').trim();
+  if(!text)return null;
+  if(points)text=text.replace(/\s*(?:pt|ポイント)$/i,'');
+  else if(text.startsWith('¥'))text=text.slice(1).trimStart();
+  else text=text.replace(/\s*円$/,'');
+  // Do not interpret scientific notation or an ambiguous punctuation sequence.
+  if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(text))return NaN;
+  return Number(text.replaceAll(',',''));
+}
 export function cleanBulkCandidate(candidate) {
   if(!candidate||!['contacts','items',...extraKinds].includes(candidate.kind))throw Error('候補の分類が不正です。');
   const data={};
   for(const key of candidate.kind==='contacts'?contactFields:candidate.kind==='items'?itemFields:extraFields[candidate.kind]){
     if(key==='price'||candidate.kind==='items'&&offerCostKeys.includes(key)){
       const raw=candidate.data?.[key];
-      const n=raw==null||raw===''?null:Number(raw);
+      const n=manualAmount(raw,key==='points');
       if(n!==null&&(!Number.isSafeInteger(n)||n<0||n>1_000_000_000))throw Error('金額・ポイントは0以上の整数で入力してください。');
       data[key]=n;
     }else{
