@@ -433,12 +433,12 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(bulk.getByRole('button',{name:'候補を抽出する'})).toBeHidden();
     await expect(bulk.getByRole('button',{name:'商品候補を手動追加'})).toBeHidden();
     expect(await bulk.evaluate(dialog=>Boolean(dialog.querySelector('.bulk-candidate').compareDocumentPosition(dialog.querySelector('textarea[maxlength="20000"]'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
-    await expect(bulk.getByRole('button',{name:'選択した 0 件を反映'})).toBeDisabled();
+    await expect(bulk.getByRole('button',{name:'選択した 0 件を登録'})).toBeDisabled();
     // Register one contact first: the corrected and unselected candidates must survive.
     await bulk.locator('.bulk-candidate').filter({hasText:'架空一括ガス窓口'}).getByText('候補を修正・元の文字を確認').click();
     await bulk.locator('.bulk-candidate').filter({hasText:'架空一括ガス窓口'}).getByLabel('受付時間',{exact:true}).fill('9:00-19:00');
     await bulk.getByRole('checkbox',{name:'連絡先：架空一括管理会社',exact:true}).check();
-    await bulk.getByRole('button',{name:'選択した 1 件を反映'}).click();
+    await bulk.getByRole('button',{name:'選択した 1 件を登録'}).click();
     await expect(bulk.getByText('1件を共有ノートに反映しました。残り2件は候補に保持しました。',{exact:false})).toBeVisible();
     await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
     await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
@@ -472,7 +472,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(bulk.getByRole('checkbox',{name:'連絡先：架空追加ページ窓口',exact:true})).toBeVisible();
     await expect(extraBulkText).toHaveValue('');
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
-    await bulk.getByRole('button',{name:'選択した 3 件を反映'}).click();
+    await bulk.getByRole('button',{name:'選択した 3 件を登録'}).click();
     await expect(bulk.getByText('3件を共有ノートに反映しました。',{exact:false})).toBeVisible();
     await expect(bulk.getByText('自動分類できなかったテキスト（1行）',{exact:true})).toBeVisible();
     await bulk.getByText('自動分類できなかったテキスト（1行）',{exact:true}).click();
@@ -506,7 +506,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await bulk.getByLabel('メモ（住所・メール・FAXなど）を追記',{exact:true}).uncheck();
     await expect(bulk.getByText('保持する入力済み項目：メモ（住所・メール・FAXなど）',{exact:true})).toBeVisible();
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
-    await bulk.getByRole('button',{name:'選択した 2 件を反映'}).click();
+    await bulk.getByRole('button',{name:'選択した 2 件を登録'}).click();
     await expect(bulk.getByText('2件を共有ノートに反映しました。',{exact:false})).toBeVisible();
     await bulk.getByRole('button',{name:'閉じる'}).click();
     await page.getByRole('button',{name:'架空一括管理会社',exact:true}).click();
@@ -548,7 +548,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(bulk.getByText('候補価格（円）：19990',{exact:true})).toBeVisible();
     await expect(bulk.getByText('候補価格（円）：18490',{exact:true})).toBeVisible();
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
-    await bulk.getByRole('button',{name:'選択した 2 件を反映'}).click();
+    await bulk.getByRole('button',{name:'選択した 2 件を登録'}).click();
     await expect(bulk.getByText('1件を共有ノートに反映しました。（2候補をまとめて反映）',{exact:false})).toBeVisible();
     await page.unroute('**/ocr/tesseract.min.js');
     page.once('dialog',prompt=>prompt.accept());
@@ -611,7 +611,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     const priceTarget=bulk.getByLabel('購入候補の登録先');
     await priceTarget.selectOption(await priceTarget.locator('option').filter({hasText:'架空一括冷蔵庫'}).getAttribute('value'));
     await expect(bulk.getByRole('heading',{name:'1件の候補（登録可能 1件）'})).toBeVisible();
-    await expect(bulk.getByRole('button',{name:'選択した 0 件を反映'})).toBeDisabled();
+    await expect(bulk.getByRole('button',{name:'選択した 0 件を登録'})).toBeDisabled();
     page.once('dialog',prompt=>prompt.accept());
     await bulk.getByRole('combobox',{name:/^読み取り対象/}).selectOption('price');
     await expect(bulk.getByText('写真アプリで金額部分だけに切り取った画像が適しています。',{exact:false})).toBeVisible();
@@ -650,7 +650,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await bulk.getByRole('button',{name:'候補を抽出する'}).click();
     await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
-    await bulk.getByRole('button',{name:'選択した 2 件を反映'}).click();
+    await bulk.getByRole('button',{name:'選択した 2 件を登録'}).click();
     await expect(bulk.getByText('2件を共有ノートに反映しました。',{exact:false})).toBeVisible();
     await bulk.getByRole('button',{name:'閉じる'}).click();
     await choose(partner,'手続き');
@@ -674,7 +674,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await bulk.getByRole('button',{name:'候補を抽出する'}).click();
     await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
-    await bulk.getByRole('button',{name:'選択した 2 件を反映'}).click();
+    await bulk.getByRole('button',{name:'選択した 2 件を登録'}).click();
     await expect(bulk.getByText('2件を共有ノートに反映しました。',{exact:false})).toBeVisible();
     await bulk.getByRole('button',{name:'閉じる'}).click();
     await choose(partner,'配送');
@@ -736,9 +736,10 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
     await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空予算採用品\n税込価格: 19990円\n送料: 2750円');
     await bulk.getByRole('button',{name:'候補を抽出する'}).click();
-    await bulk.getByLabel('この候補の金額を仮予算に採用する').check();
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
-    await bulk.getByRole('button',{name:'選択した 1 件を反映'}).click();
+    await bulk.getByLabel('この候補の金額を仮予算に採用する').check();
+    await expect(bulk.getByRole('button',{name:'選択した 1 件を登録'})).toBeEnabled();
+    await bulk.getByRole('button',{name:'この候補を登録する',exact:true}).click();
     await expect(bulk.getByText('1件を共有ノートに反映しました。',{exact:false})).toBeVisible();
     await bulk.getByRole('button',{name:'閉じる'}).click();
     await expect.poll(()=>readYen(page)).toBe(beforeBudget+22740);

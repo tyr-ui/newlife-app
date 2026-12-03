@@ -337,3 +337,7 @@ h3 {font-weight:650;}
 .layout-order{list-style:none;padding:0;margin:.5rem 0 1rem;display:grid;gap:.4rem;}
 .layout-order li{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;align-items:center;gap:.4rem;}
 .layout-order li .button{min-height:44px;padding:.35rem;}
+
+.bulk-register{width:100%;min-height:48px;margin:.45rem 0 .7rem}
+.bulk-quick-price{margin:.5rem 0;font-size:1.1rem;overflow-wrap:anywhere}
+.bulk-quick-price strong{font-size:1.3rem}
