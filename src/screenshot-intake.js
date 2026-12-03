@@ -139,10 +139,24 @@ export function intakePatch(kind,values,parsed,id) {
     if(!String(values.name??'').trim()&&parsed.name)patch.name=parsed.name;
     if(!String(values.category??'').trim()&&parsed.category)patch.category=parsed.category;
     const offers=Array.isArray(values.offers)?values.offers:[];
-    if(parsed.product&&offers.length<20){
+    if(parsed.product){
       const normalized=s=>String(s??'').normalize('NFKC').trim().toLowerCase();
-      const existing=offers.some(o=>normalized(o.product)===normalized(parsed.product)&&normalized(o.manufacturer)===normalized(parsed.manufacturer)&&normalized(o.store)===normalized(parsed.store)&& (o.price??null)===(parsed.price??null)&&offerCostKeys.every(key=>(o[key]??null)===(parsed[key]??null)));
-      if(!existing)patch.offers=[...offers,{id,product:parsed.product,manufacturer:parsed.manufacturer||'',store:parsed.store||'',price:parsed.price??null,...(parsed.notes?{notes:parsed.notes}:{}),...Object.fromEntries(offerCostKeys.filter(key=>parsed[key]!=null).map(key=>[key,parsed[key]]))}];
+      const matches=offers.map((o,i)=>normalized(o.product)===normalized(parsed.product)&&normalized(o.manufacturer)===normalized(parsed.manufacturer)&&normalized(o.store)===normalized(parsed.store)&& (o.price??null)===(parsed.price??null)&&offerCostKeys.every(key=>(o[key]??null)===(parsed[key]??null))?i:-1).filter(i=>i>=0);
+      if(matches.length===1){
+        const index=matches[0],before=offers[index],oldNotes=String(before.notes??'');
+        const seen=new Set(oldNotes.split(/\r?\n/).map(normalized).filter(Boolean));
+        const added=[];
+        for(const line of String(parsed.notes??'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean)){
+          if(seen.has(normalized(line)))continue;
+          seen.add(normalized(line));added.push(line);
+        }
+        // Preserve prior notes verbatim; newly recognized information is explicitly
+        // marked as unverified so conflicting specifications never silently replace it.
+        const notes=[oldNotes,...(added.length?['【追加の認識情報・要確認】',...added]:[])].filter(Boolean).join('\n');
+        if(added.length&&notes.length<=3000)patch.offers=offers.map((o,i)=>i===index?{...o,notes}:o);
+      }else if(!matches.length&&offers.length<20){
+        patch.offers=[...offers,{id,product:parsed.product,manufacturer:parsed.manufacturer||'',store:parsed.store||'',price:parsed.price??null,...(parsed.notes?{notes:parsed.notes}:{}),...Object.fromEntries(offerCostKeys.filter(key=>parsed[key]!=null).map(key=>[key,parsed[key]]))}];
+      }
     }
   }
   return patch;
