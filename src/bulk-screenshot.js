@@ -208,6 +208,12 @@ export function purchaseTargets(rows,input){
  };
  return rows.filter(canAttachOffer).sort((a,b)=>score(a)-score(b)||String(a.data.name).localeCompare(String(b.data.name),'ja'));
 }
+// Offer explicit live targets for conflicts without bypassing the save guard.
+export function purchaseConflictTargets(rows,data){
+ if(!data||!keyName(data.name))return [];
+ const name=keyName(data.name);
+ return purchaseTargets(rows,data).filter(row=>keyName(row.data.name)===name||purchaseMatchReason(row,data)==='商品コード一致');
+}
 export function previewBulk(candidates, rows) {
   const results=candidates.map((candidate,index)=>{
     const result={index,kind:candidate.kind,candidate};
@@ -223,7 +229,14 @@ export function previewBulk(candidates, rows) {
       if(codeMatches.some(r=>!sameName.some(n=>n.key===r.key)))return {...result,data,blocked:'商品コードが一致する別名の品目があります。登録先を選択してください。'};
     }
     const matches=explicit?[target]:[...new Map([...sameName,...samePhone].map(r=>[r.key,r])).values()];
-    if(matches.length>1||matches.some(r=>r.deleted))return {...result,blocked:'複数の登録先またはゴミ箱に一致。個別に確認してください。'};
+    if(matches.length>1||matches.some(r=>r.deleted)){
+      if(candidate.kind==='items'&&!explicit){
+        const live=matches.filter(r=>!r.deleted),trash=matches.length-live.length;
+        const targets=purchaseConflictTargets(rows,data);
+        return {...result,data,conflict:{live:live.length,trash,targetKeys:targets.map(r=>r.key)},blocked:targets.length?'同名の品目やゴミ箱に一致しました。下の登録先を選んでください。':trash&&!live.length?'ゴミ箱に同名の品目があります。復元するか、別の登録先を明示してください。':'一致する品目は購入済み・対象外などで登録できません。別の登録先を確認してください。'};
+      }
+      return {...result,blocked:'複数の登録先またはゴミ箱に一致。個別に確認してください。'};
+    }
     const row=matches[0];
     if(row&&candidate.kind==='contacts'&&sameName.length===0)return {...result,blocked:'同じ電話番号の別名の連絡先があります。名前を確認してください。'};
     if(extraKinds.includes(candidate.kind)){
@@ -288,7 +301,7 @@ export function previewBulk(candidates, rows) {
 
 const bulkTargetKey=p=>p.row?.key??p.kind+':'+keyName(p.data.name);
 export function bulkSignature(plan) {
-  return JSON.stringify(plan.map(p=>[p.index,p.blocked??'',p.row?.key??'',p.row?.revision??0,p.action??'',p.data??{},p.patch??{},p.kept??[],p.differences??[]]));
+  return JSON.stringify(plan.map(p=>[p.index,p.blocked??'',p.row?.key??'',p.row?.revision??0,p.action??'',p.conflict??null,p.data??{},p.patch??{},p.kept??[],p.differences??[]]));
 }
 async function hashedId(kind,name){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(kind+':'+keyName(name)));
