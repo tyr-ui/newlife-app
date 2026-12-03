@@ -37,7 +37,7 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   const amount=dialog.getByRole('button',{name:'22,350円を使う（数字から推定）',exact:true});
   await expect(amount).toBeVisible();
   await expect(amount).toBeDisabled();
-  await expect(dialog.getByLabel('読み取り対象',{exact:true})).toHaveValue('auto');
+  await expect(dialog.getByRole('combobox',{name:/読み取り対象/})).toHaveValue('auto');
   await expect(card).toHaveCount(1);
   await expect(card).toContainText('架空の棚 LOAD-212');
   await dialog.getByLabel('金額を反映する商品',{exact:true}).selectOption('0');
