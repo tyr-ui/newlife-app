@@ -132,6 +132,15 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByLabel('状態',{exact:true}).selectOption('');
     await page.getByRole('button', { name: '買い物に追加' }).click();
     await dialog.getByLabel('商品名').fill('追加の照明');
+    await dialog.getByText('採寸と商品寸法を照合',{exact:true}).click();
+    const dimension=dialog.getByLabel('幅に対応する採寸');
+    await dimension.selectOption({index:1});
+    await dialog.getByLabel('幅の商品寸法').fill('95');
+    await dialog.getByLabel('幅に必要な追加余裕（cm）').fill('2');
+    await expect(dialog.getByText('寸法上の余裕 30 mm',{exact:false})).toBeVisible();
+    await dialog.getByLabel('幅に必要な追加余裕（cm）').fill('6');
+    await expect(dialog.getByText('寸法不足 10 mm',{exact:false})).toBeVisible();
+    await dialog.getByText('採寸と商品寸法を照合',{exact:true}).click();
     await expect(dialog.getByLabel('仮予算（品目合計・円）')).toBeVisible();
     await expect(dialog.getByLabel('実額（品目合計・円）')).toBeVisible();
     await expect(dialog.getByLabel('候補・型番',{exact:true})).toBeHidden();
