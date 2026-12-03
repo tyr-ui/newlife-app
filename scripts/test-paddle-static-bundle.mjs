@@ -18,14 +18,14 @@ export async function createEngine(){
  return PaddleOCR.create({textDetectionModelName:'PP-OCRv5_mobile_det',textRecognitionModelName:'PP-OCRv5_mobile_rec',textDetectionModelAsset:{url:new URL('models/det.tar',base).href},textRecognitionModelAsset:{url:new URL('models/rec.tar',base).href},worker:true,ortOptions:{backend:'wasm',numThreads:1,wasmPaths:new URL('ort/',base).href}});
 }
 `);
-await build({root,base,configFile:false,publicDir:false,worker:{format:'es'},build:{outDir:out,emptyOutDir:true,lib:{entry,formats:['es'],fileName:()=> 'engine.js'},sourcemap:false}});
+await build({root,base,configFile:false,publicDir:false,worker:{format:'es'},build:{outDir:out,emptyOutDir:true,assetsInlineLimit:0,rollupOptions:{input:entry,preserveEntrySignatures:'strict',output:{entryFileNames:'engine.js',chunkFileNames:'assets/[name]-[hash].js',assetFileNames:'assets/[name]-[hash][extname]'}},sourcemap:false}});
 mkdirSync(join(out,'models'),{recursive:true});
 mkdirSync(join(out,'ort'),{recursive:true});
 const upstream='https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/';
-for(const [name,asset,size] of [['det','PP-OCRv5_mobile_det_onnx_infer.tar',4843520],['rec','PP-OCRv5_mobile_rec_onnx_infer.tar',16701440]]){
+for(const [name,asset,size,sha256] of [['det','PP-OCRv5_mobile_det_onnx_infer.tar',4843520,'781056046c9ed77a15c94681605db6a0f62317c2e9cce6931c71da2478d4bc30'],['rec','PP-OCRv5_mobile_rec_onnx_infer.tar',16701440,'f7e792bc836f36e7ef895ad47c426d75b0b75b1650caa6d63fe9418441ffba8c']]){
  const dest=join(out,'models',name+'.tar');
  execFileSync('curl',['--fail','--silent','--show-error','--proto','=https','--max-time','120','--max-filesize',String(size),upstream+asset,'-o',dest],{stdio:'inherit'});
- if(statSync(dest).size!==size)throw Error('Unexpected model size: '+name);
+ if(statSync(dest).size!==size||createHash('sha256').update(readFileSync(dest)).digest('hex')!==sha256)throw Error('Unexpected model integrity: '+name);
 }
 for(const name of ['ort-wasm-simd-threaded.jsep.mjs','ort-wasm-simd-threaded.jsep.wasm']){
  cpSync(join(root,'node_modules/onnxruntime-web/dist',name),join(out,'ort',name));
@@ -56,9 +56,14 @@ try{
   requests.push(u.pathname);return route.continue();
  });
  const page=await context.newPage();
+ page.on('pageerror',error=>console.log('STATIC_PAGE_ERROR',error.message.slice(0,500)));
+ page.on('console',msg=>{if(msg.type()==='error'||msg.type()==='warning')console.log('STATIC_BROWSER',msg.text().slice(0,500));});
+ context.on('requestfailed',request=>{const u=new URL(request.url());console.log('STATIC_REQUEST_FAILED',u.origin+u.pathname.slice(0,200),request.failure()?.errorText);});
+ page.on('worker',worker=>console.log('STATIC_WORKER',worker.url().slice(0,200)));
  await page.goto('http://127.0.0.1:4189/');
  if(requests.some(p=>p.startsWith(base)))throw Error('OCR unexpectedly loaded at page startup');
- const result=await page.evaluate(async({base64,base})=>{
+ let result;
+ try{result=await page.evaluate(async({base64,base})=>{
   const started=performance.now();
   const {createEngine}=await import(base+'engine.js');
   const engine=await createEngine();
@@ -71,7 +76,7 @@ try{
    const text=r.items.map(i=>i.text).join('\n').normalize('NFKC').replace(/\s/g,'');
    return {initMs,ms:Math.round(performance.now()-start),name:text.includes('冷蔵庫'),price:text.includes('50000'),lines:r.items.length};
   }finally{await engine.dispose();}
- },{base64:syntheticJapanesePng,base});
+ },{base64:syntheticJapanesePng,base});}catch(error){console.log('PADDLE_STATIC_FAILURE '+JSON.stringify({blocked,requests:[...new Set(requests)]}));throw error;}
  console.log('PADDLE_STATIC_RESULT '+JSON.stringify({result,blocked,requests:[...new Set(requests)]}));
  if(blocked.length||!result.name||!result.price||result.lines<2)throw Error('Static isolated inference failed');
 }finally{
