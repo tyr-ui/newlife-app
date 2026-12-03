@@ -34,7 +34,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const eligible=plan.filter(p=>!p.blocked);
   const priceHints=useMemo(()=>{
     if(!['auto','items','price'].includes(mode))return [];
-    const text=rawPending?(!candidates.length?raw:unassigned.join('\n')):'';
+    // Once the parser has separated unassigned text, never surface prices from already registered candidates again.
+    const text=rawPending?(unassigned.length?unassigned.join('\n'):candidates.length?'':raw):'';
     const merged=new Map();
     for(const hint of [...extractPriceHints(text,{priceOnly:mode==='price'}),...retryPrices]){
       if(!merged.has(hint.amount)||merged.get(hint.amount).uncertain&&!hint.uncertain)merged.set(hint.amount,hint);
