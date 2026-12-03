@@ -28,8 +28,8 @@ function deadline(kind, data, meta) {
   return explicit || offsetLabel(data.dueOffsetDays);
 }
 
-function BudgetDetails({ visible, open }) {
-  const groups = budgetBreakdown(visible);
+function BudgetDetails({ visible, open, meta }) {
+  const groups = budgetBreakdown(visible,meta);
   return <details className="section">
     <summary>予算の内訳（分類・品目別）</summary>
     <p className="muted">仮予算は現在登録されている品目合計です。実額を入力・保存すると、残りの仮予算から実額へ切り替わります。購入状況や完了チェックだけでは切り替わりません。今回の購入対象外・見送り・ゴミ箱は除外します。</p>
@@ -84,9 +84,9 @@ export function Home({ visible, meta, open, settings }) {
           <div><span>残りの仮予算</span><strong>{yen(sums.pending)}</strong></div>
         </div>
         {sums.missingActual > 0 && <p className="muted">注文・購入済みで実額未入力の品目が {sums.missingActual} 件あります。</p>}
-        <BudgetDetails visible={visible} open={open}/>
+        <BudgetDetails visible={visible} open={open} meta={meta}/>
       </section>
-      <LivingCostSummary rows={visible} open={open}/>
+      <LivingCostSummary rows={visible} open={open} edit={row=>open('guides',row)}/>
       <section className="section">
         <h2>買い物の確認</h2>
         <div className="progress-grid">{[['buy','未購入'],['receive','受取待ち'],['amount','実額未入力']].map(([key,label])=><button className="progress-card" key={key} aria-label={`${label} ${purchase[key].length} 件`} onClick={()=>open('items',undefined,key)}><span>{label}</span><strong>{purchase[key].length}<small> 件</small></strong></button>)}</div>
@@ -199,7 +199,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     if (sort === 'updated') return (b.updatedAt?.toMillis() ?? 0) - (a.updatedAt?.toMillis() ?? 0);
     if (sort === 'due') return (effectiveDay(kind, a.data, meta) || '~').localeCompare(effectiveDay(kind, b.data, meta) || '~');
     if (sort === 'amount') return ((hasActual(b.data) ? b.data.actualPrice : b.data.estimatedPrice) || 0) - ((hasActual(a.data) ? a.data.actualPrice : a.data.estimatedPrice) || 0);
-    if (sort === 'group') return ja.compare(a.data[table.group] ?? '', b.data[table.group] ?? '');
+    if (sort === 'group') return ja.compare(categoryName(kind,a.data,meta),categoryName(kind,b.data,meta));
     return ja.compare(a.data[table.title] ?? '', b.data[table.title] ?? '');
   });
   const byGroup=new Map();
@@ -217,7 +217,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     {kind==='items'&&<EssentialCheck rows={rows} enabled={enabled} add={add} edit={edit}/>}
     {purchaseReview}
     {categoryKinds.includes(kind)&&<CategoryManager kind={kind} rows={rows} meta={meta} enabled={enabled} save={saveCategoryLayout} afterSave={()=>patchView({group:'',page:0})}/>}
-    {kind==='guides'&&<LivingCostSummary rows={rows}/>}
+    {kind==='guides'&&<LivingCostSummary rows={rows} edit={edit}/>}
     <div className="filters">
       <input type="search" aria-label="項目を検索" placeholder="項目を検索" value={search} onChange={(event) => setSearch(event.target.value)} />
       <select aria-label="分類" value={group} onChange={(event) => setGroup(event.target.value)}>
