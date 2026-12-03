@@ -771,6 +771,12 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await choose(partner,'ホーム');
     await expect(partner.getByText(/実額・仮予算が未入力の購入対象が/)).toBeVisible();
     await expect.poll(()=>readYen(partner)).toBe(beforeBudget);
+    await page.getByRole('button',{name:'架空予算採用品',exact:true}).click();
+    await expect(dialog.getByLabel('仮予算（品目合計・円）')).toHaveValue('');
+    await dialog.getByLabel('仮予算（品目合計・円）').fill('0');
+    await dialog.getByRole('button',{name:'保存',exact:true}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('.record').filter({has:page.getByRole('button',{name:'架空予算採用品',exact:true})}).locator('.record-amount')).toContainText('￥0');
     await page.getByRole('searchbox').fill('');
     await choose(page,'手続き');
     await context.setOffline(true);
