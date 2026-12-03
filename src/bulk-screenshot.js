@@ -169,9 +169,41 @@ const provisional = new Set(['','未検討','検討中','比較中','寸法待�
 export function canAttachOffer(row){
  return row?.kind==='items'&&!row.deleted&&!hasActual(row.data)&&!ownsItem(row.data)&&row.data.completed!==true&&provisional.has(row.data.status??'')&&(includesPurchase(row.data)||Array.isArray(row.data.offers)&&row.data.offers.length>0);
 }
-export function purchaseTargets(rows,name){
- const key=keyName(name);
- const score=row=>{const n=keyName(row.data.name);return n&&key===n?0:n&&key&&(n.includes(key)||key.includes(n))?1:2};
+// Match complete, explicitly labelled product codes (including all set components).
+// Numeric codes are store-specific unless explicitly labelled JAN. Never match
+// individual component codes, dimensions, or prices as a product identity.
+function productCodes(data){
+ const lines=norm(data?.notes).split(/\r?\n/);
+ return unique(lines.flatMap(line=>{
+  const m=/^(商品コード|商品番号|JANコード)\s*:\s*(\d{8,14}(?:-\d{8,14})*)$/i.exec(line.trim());
+  if(!m)return [];
+  const scope=m[1].toUpperCase()==='JANコード'?'jan':keyName(data.store);
+  return scope?[scope+':'+m[2]]:[];
+ }));
+}
+function exactModel(data){
+ const model=norm(data?.product).toUpperCase();
+ return /^[A-Z0-9][A-Z0-9._/-]{3,39}$/.test(model)&&/[A-Z]/.test(model)&&/\d/.test(model)?model:'';
+}
+export function purchaseMatchReason(row,data){
+ if(!data||typeof data!=='object')return '';
+ const sources=[row.data,...(Array.isArray(row.data.offers)?row.data.offers:[])];
+ const codes=productCodes(data);
+ if(codes.length&&sources.some(source=>productCodes(source).some(code=>codes.includes(code))))return '商品コード一致';
+ const model=exactModel(data);
+ if(model&&sources.some(source=>exactModel(source)===model&&(!keyName(data.manufacturer)||!keyName(source.manufacturer)||keyName(data.manufacturer)===keyName(source.manufacturer))))return '型番一致';
+ return '';
+}
+export function purchaseTargets(rows,input){
+ const data=typeof input==='string'?{name:input}:input??{};
+ const key=keyName(data.name);
+ const score=row=>{
+  const reason=purchaseMatchReason(row,data);
+  if(reason==='商品コード一致')return 0;
+  if(reason==='型番一致')return 1;
+  const n=keyName(row.data.name);
+  return n&&key===n?2:n&&key&&(n.includes(key)||key.includes(n))?3:4;
+ };
  return rows.filter(canAttachOffer).sort((a,b)=>score(a)-score(b)||String(a.data.name).localeCompare(String(b.data.name),'ja'));
 }
 export function previewBulk(candidates, rows) {
