@@ -766,3 +766,18 @@ test('改行が失われた通販コピーでもコードと明示価格を認�
  assert.equal(parseBulkScreenshot('冷蔵庫ランキング 商品コード 1234567890123 49,800円').candidates.filter(c=>c.kind==='items').length,0);
  assert.equal(parseBulkScreenshot(raw,'contacts').candidates.filter(c=>c.kind==='items').length,0);
 });
+
+test('OCRの文字間空白・複数行の見出し・区切りで折り返した商品コードを復元する',()=>{
+ const raw='ニトリ\n【 ハ イ タ イ プ 】 ダ イ ニ ン グ テ ー ブ ル 3\n点 セ ッ ト (OM004\n-2H 80/80 GY/BK/DC2 脚 SH103-2H\nGY/BK)\n商品 コ ー ド 2110100030659-\n2110100030543\n19,990円\n数量を選択';
+ const data=parseBulkScreenshot(raw).candidates[0].data;
+ assert.equal(data.name,'ダイニングテーブル3点セット');
+ assert.match(data.product,/OM004-2H/);
+ assert.match(data.product,/SH103-2H/);
+ assert.match(data.notes,/2110100030659-2110100030543/);
+ assert.equal(data.price,19990);
+ const other='架空冷蔵庫 (ABC-123\n-W\nWHITE)\n商品 コ ー ド 1234567890123-\n1234567890124\n49,800円\n受取方法';
+ const d=parseBulkScreenshot(other).candidates[0].data;
+ assert.match(d.product,/ABC-123-W/);
+ assert.equal(d.price,49800);
+ assert.equal(parseBulkScreenshot(raw.replace('2110100030543','123'),'items').candidates.length,0);
+});
