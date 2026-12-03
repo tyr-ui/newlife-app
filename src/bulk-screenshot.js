@@ -324,7 +324,7 @@ export async function bulkChanges(plan, selected) {
     // Stable offer IDs avoid collisions with offers added by earlier imports.
     if(p.kind==='items'&&Array.isArray(next.offers)){
       const old=p.row?.data.offers??[];
-      next.offers=[...old,...next.offers.slice(old.length).map(o=>({...o,id:crypto.randomUUID()}))];
+      next.offers=next.offers.map((o,index)=>index<old.length?o:{...o,id:crypto.randomUUID()});
     }
     const record={kind:p.kind,data:next};
     pack(record);
