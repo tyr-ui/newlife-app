@@ -65,6 +65,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     </select></label>
     <label>まとめて読み取る画像<input type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled||!enabled} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';void read(f)}}/></label>
     {reading&&<><p role="status">端末内で読み取り中…</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
+    {error&&<p role="alert" className="alert">{error} 読み取りが難しい場合は、下の欄に写真アプリの認識文字またはWebページの文字を貼り付けてください。</p>}
     <details open={candidates.length===0}><summary>Webページの文字を貼り付け・認識結果を修正</summary>
       <label>一括認識テキスト（貼り付け可）<textarea rows={6} maxLength={20000} value={raw} disabled={disabled} onChange={e=>{if(!confirmReplacement())return;setRaw(e.target.value);setRawPending(Boolean(e.target.value.trim()));reset()}}/></label>
       <p className="muted">通販の商品ページからコピーした文字はそのまま貼り付け、「候補を抽出する」を押してください。名前と電話番号、商品名と型番・価格などが別々の行にある場合も確認します。手続きは「手続き名」、採寸は「採寸箇所」、配送は「配送品」、生活情報は「生活情報名」の見出しが必要です。表の列順などが崩れたときはテキストを修正してください。</p>
@@ -99,7 +100,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       </article>)}
       <div className="dialog-foot"><button type="button" className="button primary" disabled={disabled||!enabled||changed||!selected.length} onClick={()=>void apply()}>{saving?'登録中…':`選択した ${selected.length} 件を反映`}</button></div>
     </>}
-    {error&&<p role="alert" className="alert">{error}</p>}
+    
     {notice&&<p role="status">{notice}</p>}
   </Modal>
 }
