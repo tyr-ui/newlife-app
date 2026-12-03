@@ -343,3 +343,21 @@ test('一括OCRで明示された手続き・採寸だけを候補化し安全�
   assert.equal(parseBulkScreenshot('手続き名: 架空\n期限: 1月15日').candidates[0].data.due,'');
   assert.equal(parseBulkScreenshot('採寸結果: 100cm').candidates.length,0);
 });
+
+test('配送・生活情報の一括OCRは明示情報と金額を扱い、既存予定を保護する',async()=>{
+ const {candidates}=parseBulkScreenshot('配送品: 架空冷蔵庫\n配送日: 2028年3月5日\n受取方法: 配送\n配送料: 1,500円\n生活情報名: 架空ごみ案内\n分類: 家事\n詳細: 架空の分別情報\nURL: https://example.invalid/guide\n金額: 0円');
+ assert.deepEqual(candidates.map(c=>c.kind),['delivery','guides']);
+ const [delivery,guide]=candidates;
+ const plan=previewBulk(candidates,[]);
+ const created=await bulkChanges(plan,[0,1]);
+ assert.equal(created[0].record.data.target,'架空冷蔵庫');assert.equal(created[0].record.data.date,'2028-03-05');assert.equal(created[0].record.data.cost,1500);assert.equal(created[0].record.data.status,'未定');
+ assert.equal(created[1].record.data.title,'架空ごみ案内');assert.equal(created[1].record.data.amount,0);assert.equal(created[1].record.data.url,'https://example.invalid/guide');
+ const old=bulkRow('delivery','old',{target:'架空冷蔵庫',status:'未定',cost:0,dueOffsetDays:0});
+ assert.deepEqual(previewBulk([delivery],[old])[0].patch,{method:'配送'});
+ assert.ok(previewBulk([delivery],[{...old,data:{...old.data,status:'手配済み'}}])[0].blocked);
+ assert.ok(previewBulk([delivery,delivery],[]).every(p=>p.blocked));
+ assert.ok(previewBulk([{...guide,data:{...guide.data,url:'javascript:alert(1)'}}],[])[0].blocked);
+ assert.equal(parseBulkScreenshot('配送品: 架空\n配送日: 3月5日\n配送料: 約1000円').candidates[0].data.date,'');
+ assert.equal(parseBulkScreenshot('配送品: 架空\n配送料: 1000〜2000円').candidates[0].data.cost,'');
+ assert.equal(parseBulkScreenshot('配送日: 2028-03-05').candidates.length,0);
+});

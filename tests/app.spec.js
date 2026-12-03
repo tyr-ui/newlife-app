@@ -21,7 +21,7 @@ async function signIn(page, name, existing = false) {
   }
 }
 
-const choose = async (page, name) => { const nav=page.getByRole('navigation', { name: '主な画面' }); if(['手続き','採寸'].includes(name)){await nav.getByRole('button',{name:'その他',exact:true}).click();await page.getByRole('navigation',{name:'その他の項目'}).getByRole('button',{name,exact:true}).click();}else await nav.getByRole('button',{name,exact:true}).click(); };
+const choose = async (page, name) => { const nav=page.getByRole('navigation', { name: '主な画面' }); if(['手続き','採寸','配送'].includes(name)){await nav.getByRole('button',{name:'その他',exact:true}).click();await page.getByRole('navigation',{name:'その他の項目'}).getByRole('button',{name,exact:true}).click();}else await nav.getByRole('button',{name,exact:true}).click(); };
 const settings = (page) => page.getByRole('button', { name: '設定・バックアップ', exact: true }).first().click();
 const synced = (page) => expect(page.getByText('同期済み', { exact: true })).toBeVisible();
 
@@ -373,6 +373,30 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(partner.getByRole('dialog').getByLabel('採寸結果')).toHaveValue('65');
     await expect(partner.getByRole('dialog').getByLabel('単位',{exact:true})).toHaveValue('cm');
     await expect(partner.getByRole('dialog').getByLabel('確認済み')).not.toBeChecked();
+    await partner.getByRole('dialog').getByRole('button',{name:'閉じる'}).click();
+    await partner.getByRole('searchbox').fill('');
+    await choose(page,'ホーム');
+    await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('配送品: 架空OCR配送\n配送日: 2028-03-06\n配送料: 1500円\n生活情報名: 架空OCR生活情報\n詳細: 架空の案内\n金額: 0円');
+    await bulk.getByRole('button',{name:'候補を抽出する'}).click();
+    await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
+    await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
+    await bulk.getByRole('button',{name:'選択した 2 件を反映'}).click();
+    await expect(bulk.getByText('2件を共有ノートに反映しました。',{exact:false})).toBeVisible();
+    await bulk.getByRole('button',{name:'閉じる'}).click();
+    await choose(partner,'配送');
+    await partner.getByRole('searchbox').fill('架空OCR配送');
+    await partner.getByRole('button',{name:'架空OCR配送',exact:true}).click();
+    await expect(partner.getByRole('dialog').getByLabel('日付',{exact:true})).toHaveValue('2028-03-06');
+    await expect(partner.getByRole('dialog').getByLabel('配送料（円）')).toHaveValue('1500');
+    await expect(partner.getByRole('dialog').getByRole('combobox',{name:/^状況/})).toHaveValue('未定');
+    await partner.getByRole('dialog').getByRole('button',{name:'閉じる'}).click();
+    await partner.getByRole('searchbox').fill('');
+    await choose(partner,'生活情報');
+    await partner.getByRole('searchbox').fill('架空OCR生活情報');
+    await partner.getByRole('button',{name:'架空OCR生活情報',exact:true}).click();
+    await expect(partner.getByRole('dialog').getByRole('textbox',{name:/^詳細/})).toHaveValue('架空の案内');
+    await expect(partner.getByRole('dialog').getByRole('spinbutton',{name:'金額（円）'})).toHaveValue('0');
     await partner.getByRole('dialog').getByRole('button',{name:'閉じる'}).click();
     await partner.getByRole('searchbox').fill('');
     await choose(page,'その他');

@@ -14,7 +14,9 @@ const contactStart = /^(連絡先名|会社名|窓口名|名称|管理会社|事
 const itemStart = /^(商品名|製品名|品名)(?:\s*[:：]\s*|\s+)(.+)$/i;
 const taskStart = /^(手続き名)(?:\s*[:：]\s*|\s+)(.+)$/i;
 const measurementStart = /^(採寸箇所)(?:\s*[:：]\s*|\s+)(.+)$/i;
-const labels = '手続き名|採寸箇所|固定の期限|期限|分類|時期|担当|窓口|場所|採寸結果|単位|測る時期|搬入・設置の確認事項|メモ|連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名|電話番号|電話|TEL|フリーダイヤル|FAX|受付時間|営業時間|対応時間|メールアドレス|メール|E-mail|Email|住所|所在地|定休日|担当者|備考|分類|参照|URL|ホームページ|メーカー|製造元|ブランド|型番|品番|モデル|販売店|店舗名|ショップ|販売元|税込価格|販売価格|商品価格|価格|送料|値引き|ポイント';
+const deliveryStart = /^(配送品)(?:\s*[:：]\s*|\s+)(.+)$/i;
+const guideStart = /^(生活情報名)(?:\s*[:：]\s*|\s+)(.+)$/i;
+const labels = '配送品|生活情報名|配送日|日付|受取方法|受取条件|配送料|詳細|金額|手続き名|採寸箇所|固定の期限|期限|分類|時期|担当|窓口|場所|採寸結果|単位|測る時期|搬入・設置の確認事項|メモ|連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名|電話番号|電話|TEL|フリーダイヤル|FAX|受付時間|営業時間|対応時間|メールアドレス|メール|E-mail|Email|住所|所在地|定休日|担当者|備考|分類|参照|URL|ホームページ|メーカー|製造元|ブランド|型番|品番|モデル|販売店|店舗名|ショップ|販売元|税込価格|販売価格|商品価格|価格|送料|値引き|ポイント';
 const labelLine = new RegExp('^(?:'+labels+')(?:\\s*[:：]|\\s+|$)','i');
 const labelOnly = new RegExp('^(?:'+labels+')\\s*[:：]?$','i');
 const inlineLabel = new RegExp('\\s+(?=(?:'+labels+')\\s*[:：])','gi');
@@ -33,7 +35,7 @@ function splitLines(raw) {
     .split(inlineLabel)).map(s=>s.trim()).filter(Boolean);
   const joined=[];
   for(let i=0;i<lines.length;i++){
-    if(labelOnly.test(lines[i])&&lines[i+1]&&!labelLine.test(lines[i+1])&&(!/^(連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名|手続き名|採寸箇所)\s*[:：]?$/i.test(lines[i])||!phoneLine(lines[i+1])))joined.push(lines[i].replace(/[:：]$/,'')+': '+lines[++i]);
+    if(labelOnly.test(lines[i])&&lines[i+1]&&!labelLine.test(lines[i+1])&&(!/^(連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名|手続き名|採寸箇所|配送品|生活情報名)\s*[:：]?$/i.test(lines[i])||!phoneLine(lines[i+1])))joined.push(lines[i].replace(/[:：]$/,'')+': '+lines[++i]);
     else joined.push(lines[i]);
   }
   return joined;
@@ -69,7 +71,9 @@ export function parseBulkScreenshot(raw, mode='auto') {
   function start(kind,name,line){finish();current={kind,name:norm(name),lines:[line]};}
   for(let i=0;i<lines.length;i++){
     const line=lines[i],next=lines[i+1]??'';
-    const item=itemStart.exec(line),contact=contactStart.exec(line),task=taskStart.exec(line),measurement=measurementStart.exec(line);
+    const item=itemStart.exec(line),contact=contactStart.exec(line),task=taskStart.exec(line),measurement=measurementStart.exec(line),delivery=deliveryStart.exec(line),guide=guideStart.exec(line);
+    if(delivery){start('delivery',delivery[2],line);continue;}
+    if(guide){start('guides',guide[2],line);continue;}
     if(task){start('tasks',task[2],line);continue;}
     if(measurement){start('measurements',measurement[2],line);continue;}
     if(item){start('items',item[2],line);continue;}
@@ -148,7 +152,7 @@ export function previewBulk(candidates, rows) {
     const result={index,kind:candidate.kind,candidate};
     let data;
     try{data=cleanBulkCandidate(candidate);}catch(e){return {...result,blocked:e.message};}
-    const sameName=rows.filter(r=>r.kind===candidate.kind&&keyName(extraKinds.includes(candidate.kind)?r.data.title:r.data.name)===keyName(data.name));
+    const sameName=rows.filter(r=>r.kind===candidate.kind&&keyName(candidate.kind==='delivery'?r.data.target:extraKinds.includes(candidate.kind)?r.data.title:r.data.name)===keyName(data.name));
     const samePhone=candidate.kind==='contacts'?rows.filter(r=>r.kind==='contacts'&&data.phone&&matchesPhone(data.phone,r.data.phone)):[];
     const matches=[...new Map([...sameName,...samePhone].map(r=>[r.key,r])).values()];
     if(matches.length>1||matches.some(r=>r.deleted))return {...result,blocked:'複数の登録先またはゴミ箱に一致。個別に確認してください。'};
