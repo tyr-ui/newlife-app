@@ -406,6 +406,10 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('未分類の架空案内\n会社名: 架空一括管理会社\nTEL: 03-1111-2222\n備考: 既存メモとして保持\n架空一括ガス窓口 0120-123-456\n営業時間: 9:00-18:00\n商品名: 架空一括冷蔵庫\n型番: BULK-123\n税込価格: 45,000円');
     await bulk.getByRole('button',{name:'候補を抽出する'}).click();
     await expect(bulk.getByRole('heading',{name:'3件の候補（登録可能 3件）'})).toBeVisible();
+    await expect(bulk.getByLabel('一括認識テキスト（貼り付け可）')).toBeHidden();
+    await expect(bulk.getByRole('button',{name:'候補を抽出する'})).toBeHidden();
+    await expect(bulk.getByRole('button',{name:'商品候補を手動追加'})).toBeHidden();
+    expect(await bulk.evaluate(dialog=>Boolean(dialog.querySelector('.bulk-candidate').compareDocumentPosition(dialog.querySelector('textarea[maxlength="20000"]'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     await expect(bulk.getByRole('button',{name:'選択した 0 件を反映'})).toBeDisabled();
     // Register one contact first: the corrected and unselected candidates must survive.
     await bulk.locator('.bulk-candidate').filter({hasText:'架空一括ガス窓口'}).getByText('候補を修正・元の文字を確認').click();
@@ -422,11 +426,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await target.selectOption(priorMode==='items'?'contacts':'items');
     await expect(target).toHaveValue(priorMode);
     await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
+    await bulk.getByText('Webページの文字を貼り付け・認識結果を修正',{exact:true}).click();
     page.once('dialog',prompt=>prompt.dismiss());
     await bulk.getByRole('button',{name:'候補を抽出する'}).click();
     await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
     await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
-    await bulk.getByText('Webページの文字を貼り付け・認識結果を修正',{exact:true}).click();
     const rawBulk=bulk.getByLabel('一括認識テキスト（貼り付け可）');
     const priorRaw=await rawBulk.inputValue();
     page.once('dialog',prompt=>prompt.dismiss());
