@@ -869,3 +869,11 @@ test('Paddle初期化中の中止後に生成されたエンジンも解放す�
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(disposed,1);
 });
+
+test('OCRの文字間空白を含む価格ラベルを正規化し送料と合計を除外する',()=>{
+ const hints=extractPriceHints('税 込 価 格: 19,990円\n送 料: 2,750円\n通 常 価 格 29,990円\n獲得 ポ イ ン ト 199円\n合 計 22,740円\n商 品 コ ー ド 123,456円');
+ assert.deepEqual(hints.map(h=>[h.amount,h.uncertain]),[[19990,false]]);
+ assert.deepEqual(extractPriceHints('配 送 料\n2,750円\n税 込 価 格\n19,990円').map(h=>h.amount),[19990]);
+ assert.deepEqual(extractPriceHints('小 計 19,990円\n支 払 総 額 20,500円'),[]);
+ assert.deepEqual(extractPriceHints('123 456'),[]);
+});
