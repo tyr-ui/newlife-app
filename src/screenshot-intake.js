@@ -58,11 +58,15 @@ function restoreRetailClipboard(raw){
  const cut=tail.search(/(?:^|\s)(?:数量を選択|受取方法|お届け先|送料(?:について)?|商品説明|仕様・サイズ)(?=\s|[:：]|$)/);
  const pricePart=(cut<0?tail:tail.slice(0,cut)).trim();
  const after=cut<0?'':tail.slice(cut).trim();
+ // A flattened clipboard can put a short option label between the product
+ // code and price. Split only a single, text-only color before an explicit yen
+ // amount; never strip free-form notes, fees, or other numeric values.
+ const color=/^((?:カラー|色)\s*[:：]?\s*[\p{Script=Katakana}ー・/()黒白赤青黄緑灰茶紫橙紺]{1,32})\s+(.+)$/u.exec(pricePart);
  // Explicit yen amount, optionally followed by a recognizable points display.
  // Anything else in the price fragment remains unclassified rather than guessed.
- const price=/^(?:価格\s*[:：]?\s*)?((?:¥\s*)?(?:\d+|\d{1,3}(?:,\d{3})+)\s*円(?:\s*\(?税込\)?)?)(?:\s+(会員なら\s*[\d,]+\s*(?:pt|ポイント)))?$/i.exec(pricePart);
+ const price=/^(?:(?:税込価格|販売価格|商品価格|価格)\s*[:：]?\s*)?((?:¥\s*)?(?:\d+|\d{1,3}(?:,\d{3})+)\s*円(?:\s*\(?税込\)?)?)(?:\s+(会員なら\s*[\d,]+\s*(?:pt|ポイント)))?$/i.exec(color?.[2]??pricePart);
  const lines=[prefix.replace(/^(ニトリ(?:ネット)?)\s+(?=\S)/,'$1\n'),match[0]];
- if(price)lines.push(price[1]+(price[2]?' '+price[2]:''));
+ if(price){if(color)lines.push(color[1]);lines.push(price[1]+(price[2]?' '+price[2]:''));}
  else if(pricePart)lines.push(pricePart);
  if(after)lines.push(after);
  return raw.slice(0,rowStart)+lines.join('\n')+raw.slice(end);
