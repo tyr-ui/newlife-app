@@ -58,7 +58,7 @@ function restoreRetailClipboard(raw){
 }
 export function parseRetailProduct(raw){
  if(typeof raw!=='string'||raw.length>20000)return null;
- const lines=restoreRetailClipboard(raw.normalize('NFKC')).split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>s.replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[ \t]+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu,'')).reduce((acc,line)=>{
+ const lines=restoreRetailClipboard(raw.normalize('NFKC')).split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>s.replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー])[ \t]+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー])/gu,'')).reduce((acc,line)=>{
   if(acc.at(-1)==='セット'&&line==='価格'){acc[acc.length-1]='セット価格';return acc;}
   // Repair only a complete, explicitly labelled code broken after a separator.
   if(/^(?:商品コード|商品番号|JANコード)\s*:?\s*\d{8,14}(?:-\d{8,14})*-\s*$/.test(acc.at(-1)??'')&&/^\d{8,14}(?:-\d{8,14})*$/.test(line)){
@@ -117,7 +117,7 @@ export function parseRetailProduct(raw){
   const uncertainPrices=[...new Set(uncertain.map(o=>o.price))];
   const allPrices=[...new Set([...prices,...uncertainPrices])];
   const allPoints=[...new Set([...points,...uncertain.map(o=>o.points)])];
-  const set=/ダイニングテーブル\s*3点セット/.test(title);
+  const set=/ダイニングテーブル\s*3\s*点セット/.test(title);
   const name=set?'ダイニングテーブル3点セット':title;
   // Only product specifications, not destination, account or page boilerplate.
   const specs=lines.flatMap((raw,j)=>{
