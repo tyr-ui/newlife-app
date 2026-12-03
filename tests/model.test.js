@@ -813,3 +813,10 @@ test('OCRの重複区切りは推定金額として提示し明示選択した�
  assert.deepEqual(intakePatch('items',values,{price:19990,priceOnlyTarget:'missing'},'new'),{});
  assert.equal(intakePatch('items',{name:'架空食卓',offers:[]},{price:19990,priceOnlyTarget:'new'},'new').offers[0].price,19990);
 });
+
+
+test('明示価格ラベル付きの重複区切りも推定候補としてのみ抽出する',()=>{
+ assert.equal(parseScreenshot('items','商品名: 架空チェア\n税込価格: 8,.990。').price,null);
+ assert.deepEqual(extractPriceHints('税込価格: 8,.990。').map(h=>[h.amount,h.uncertain]),[[8990,true]]);
+ assert.deepEqual(extractPriceHints('送料: 8,.990。\nポイント: 1,.000。'),[]);
+});
