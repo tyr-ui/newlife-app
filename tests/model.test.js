@@ -399,4 +399,5 @@ test('商品OCRの明示価格・型式・別行表記に対応し曖昧な価�
   assert.equal(parseScreenshot('items','税込価格: 0').price,0);
   assert.equal(parseScreenshot('items','税込価格\n¥49,800').price,49800);
   assert.equal(parseScreenshot('items','税込 49,800円').price,49800);
+  assert.equal(parseScreenshot('items','税込価格49,800円').price,49800);
 });
