@@ -48,3 +48,12 @@ export function validateOffers(offers) {
   }
 }
 export const feedbackMarker = 'アプリ改善要望';
+
+// A provisional estimate uses known cash costs, not future points.
+// Unknown shipping/fees/discount remain unknown; disclose incomplete estimates.
+export function offerBudget(offer){
+ if(!offer||!money(offer.price))return null;
+ for(const key of ['shipping','fees','discount'])if(offer[key]!=null&&offer[key]!==''&&!money(offer[key]))return null;
+ const amount=offer.price+(offer.shipping||0)+(offer.fees||0)-(offer.discount||0);
+ return money(amount)?{amount,complete:offerTotal(offer)!==null}:null;
+}

@@ -112,7 +112,7 @@ test('間取りを画像の形式・バイト数・画素数で検証し、リ�
   assert.equal(safeUrl('https://example.invalid/'), 'https://example.invalid/');
 });
 
-import { offerTotal, offerAfterPoints, summarizeOffers, validateOffers, feedbackMarker } from '../src/offers.js';
+import { offerTotal, offerBudget, offerAfterPoints, summarizeOffers, validateOffers, feedbackMarker } from '../src/offers.js';
 test('比較候補の不明額を0にせず、送料・手数料・値引きを含める',()=>{
   const o={id:'o1',product:'架空モデル',price:10000,shipping:1000,fees:500,discount:300,points:200};
   assert.equal(offerTotal(o),11200);
@@ -888,4 +888,34 @@ test('AIから貼り付ける商品・連絡先ブロックを分離して価格
  assert.equal(result.candidates[1].data.price,null);
  assert.equal(result.candidates[2].kind,'contacts');
  assert.equal(result.candidates[2].data.phone,'03-1111-2222');
+});
+
+test('購入候補から仮予算を採用する場合は既知の現金費用のみ計上する',()=>{
+ assert.deepEqual(offerBudget({price:19990,shipping:2750,fees:0,discount:500,points:90}),{amount:22240,complete:true});
+ assert.deepEqual(offerBudget({price:19990}),{amount:19990,complete:false});
+ assert.equal(offerBudget({price:null}),null);
+ assert.equal(offerBudget({price:100,discount:200}),null);
+ assert.equal(offerBudget({price:1000000000,shipping:1}),null);
+});
+test('OCR仮予算の明示採用でホームの集計が更新され、比較だけなら更新しない',async()=>{
+ const first=parseBulkScreenshot('商品名: 架空テーブル\n税込価格: 19990円\n送料: 2750円').candidates[0];
+ const second={...first,data:{...first.data,price:29990}};
+ const [comparison]=await bulkChanges(previewBulk([first],[]),[0]);
+ assert.equal(budget([comparison.record.data]).initial,0);
+ const [created]=await bulkChanges(previewBulk([{...first,adoptBudget:true},second],[]),[0,1]);
+ assert.equal(created.record.data.purchasePlanned,true);
+ assert.equal(created.record.data.estimatedPrice,22740);
+ assert.equal(created.record.data.actualPrice,null);
+ assert.equal(budget([created.record.data]).initial,22740);
+ assert.equal(budget([created.record.data]).pending,22740);
+ assert.equal(budget([created.record.data]).actual,0);
+ assert.equal(created.record.data.offers.length,2);
+ const row=bulkRow('items','table',{name:'架空テーブル',status:'検討中',purchasePlanned:true,estimatedPrice:10000,qty:2,actualPrice:null});
+ const [updated]=await bulkChanges(previewBulk([first,{...second,adoptBudget:true}],[row]),[0,1]);
+ assert.equal(updated.record.data.estimatedPrice,32740);
+ assert.equal(updated.record.data.qty,2);
+ assert.equal(budget([updated.record.data]).initial,32740);
+ assert.equal(updated.record.data.actualPrice,null);
+ await assert.rejects(()=>bulkChanges(previewBulk([{...first,adoptBudget:true},{...second,adoptBudget:true}],[row]),[0,1]),/1件/);
+ assert.ok(previewBulk([{...first,adoptBudget:true}],[{...row,data:{...row.data,actualPrice:10000}}])[0].blocked);
 });
