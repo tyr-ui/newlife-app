@@ -412,6 +412,8 @@ test('商品OCRの送料・設置費・値引き・ポイントを明示情報�
  const changes=await bulkChanges(plan,[0]);
  assert.equal(offerTotal(changes[0].record.data.offers[0]),51000);
  assert.equal(changes[0].record.data.offers[0].points,500);
+ assert.deepEqual(Object.fromEntries(['price','shipping','fees','discount','points'].map(k=>[k,changes[0].record.data.offers[0][k]])),{price:50000,shipping:0,fees:2000,discount:1000,points:500});
+ assert.ok(previewBulk([{...candidates[0],data:{...candidates[0].data,shipping:-1}}],[])[0].blocked);
  assert.equal(changes[0].record.data.actualPrice,null);
  assert.equal(parseScreenshot('items','価格: 10000円\n送料\n800円').price,10000);
  assert.equal(parseScreenshot('items','価格: 10000円\n送料\n800円').shipping,800);
