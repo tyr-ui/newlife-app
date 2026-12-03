@@ -1,5 +1,6 @@
 import { pack, recordKey, safeUrl, hasActual, ownsItem, includesPurchase } from './model.js';
 import { parseScreenshot, intakePatch } from './screenshot-intake.js';
+import {extraKinds,extraFields,extraData,validateExtra,extraPatch,newExtra} from './bulk-extra.js';
 
 export const BULK_LIMIT = 20;
 const norm = value => String(value ?? '').normalize('NFKC').trim();
@@ -11,7 +12,9 @@ const phoneKeys = value => numbers(value).map(phoneKey);
 const unique = values => [...new Set(values.filter(Boolean))];
 const contactStart = /^(連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口)(?:\s*[:：]\s*|\s+)(.+)$/i;
 const itemStart = /^(商品名|製品名|品名)(?:\s*[:：]\s*|\s+)(.+)$/i;
-const labels = '連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名|電話番号|電話|TEL|フリーダイヤル|FAX|受付時間|営業時間|対応時間|メールアドレス|メール|E-mail|Email|住所|所在地|定休日|担当者|備考|分類|参照|URL|ホームページ|メーカー|製造元|ブランド|型番|品番|モデル|販売店|店舗名|ショップ|販売元|税込価格|販売価格|商品価格|価格|送料|値引き|ポイント';
+const taskStart = /^(手続き名)(?:\s*[:：]\s*|\s+)(.+)$/i;
+const measurementStart = /^(採寸箇所)(?:\s*[:：]\s*|\s+)(.+)$/i;
+const labels = '手続き名|採寸箇所|固定の期限|期限|分類|時期|担当|窓口|場所|採寸結果|単位|測る時期|搬入・設置の確認事項|メモ|連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名|電話番号|電話|TEL|フリーダイヤル|FAX|受付時間|営業時間|対応時間|メールアドレス|メール|E-mail|Email|住所|所在地|定休日|担当者|備考|分類|参照|URL|ホームページ|メーカー|製造元|ブランド|型番|品番|モデル|販売店|店舗名|ショップ|販売元|税込価格|販売価格|商品価格|価格|送料|値引き|ポイント';
 const labelLine = new RegExp('^(?:'+labels+')(?:\\s*[:：]|\\s+|$)','i');
 const labelOnly = new RegExp('^(?:'+labels+')\\s*[:：]?$','i');
 const inlineLabel = new RegExp('\\s+(?=(?:'+labels+')\\s*[:：])','gi');
@@ -30,7 +33,7 @@ function splitLines(raw) {
     .split(inlineLabel)).map(s=>s.trim()).filter(Boolean);
   const joined=[];
   for(let i=0;i<lines.length;i++){
-    if(labelOnly.test(lines[i])&&lines[i+1]&&!labelLine.test(lines[i+1])&&(!/^(連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名)\s*[:：]?$/i.test(lines[i])||!phoneLine(lines[i+1])))joined.push(lines[i].replace(/[:：]$/,'')+': '+lines[++i]);
+    if(labelOnly.test(lines[i])&&lines[i+1]&&!labelLine.test(lines[i+1])&&(!/^(連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名|手続き名|採寸箇所)\s*[:：]?$/i.test(lines[i])||!phoneLine(lines[i+1])))joined.push(lines[i].replace(/[:：]$/,'')+': '+lines[++i]);
     else joined.push(lines[i]);
   }
   return joined;
@@ -58,7 +61,7 @@ function contactData(name, lines) {
 // in the raw text and the evidence, never guessed into a different record.
 export function parseBulkScreenshot(raw, mode='auto') {
   if(typeof raw!=='string'||raw.length>20000)throw Error('認識テキストは20,000文字までです。');
-  if(!['auto','contacts','items'].includes(mode))throw Error('読み取り対象が不正です。');
+  if(!['auto','contacts','items',...extraKinds].includes(mode))throw Error('読み取り対象が不正です。');
   const lines=splitLines(raw);
   const blocks=[],unassigned=[];
   let current=null;
@@ -66,7 +69,9 @@ export function parseBulkScreenshot(raw, mode='auto') {
   function start(kind,name,line){finish();current={kind,name:norm(name),lines:[line]};}
   for(let i=0;i<lines.length;i++){
     const line=lines[i],next=lines[i+1]??'';
-    const item=itemStart.exec(line),contact=contactStart.exec(line);
+    const item=itemStart.exec(line),contact=contactStart.exec(line),task=taskStart.exec(line),measurement=measurementStart.exec(line);
+    if(task){start('tasks',task[2],line);continue;}
+    if(measurement){start('measurements',measurement[2],line);continue;}
     if(item){start('items',item[2],line);continue;}
     if(contact){
       const value=contact[2],phoneAt=phoneLine(value)?value.search(phonePattern):-1;
@@ -74,6 +79,8 @@ export function parseBulkScreenshot(raw, mode='auto') {
       if(heading){start('contacts',heading,line);continue;}
       if(contact[1]==='管理会社'){start('contacts',contact[1],line);continue;}
     }
+    // Within an explicitly labelled task or measurement, only explicit entity boundaries split records.
+    if(current&&extraKinds.includes(current.kind)){current.lines.push(line);continue;}
     if(mode!=='items'&&/^(管理会社|管理窓口|電気|ガス|水道|インターネット|緊急窓口)$/.test(line)&&phoneLine(next)){start('contacts',line,line);continue;}
     const inline=phoneLine(line)?numbers(line)[0]:'';
     if(inline&&!labelLine.test(line)){
@@ -93,6 +100,7 @@ export function parseBulkScreenshot(raw, mode='auto') {
     if(mode!=='auto'&&block.kind!==mode){unassigned.push(...block.lines);continue;}
     let data;
     if(block.kind==='contacts')data=contactData(block.name,block.lines);
+    else if(extraKinds.includes(block.kind))data=extraData(block.kind,block.name,label=>valuesOf(block.lines,label));
     else {
       const parsed=parseScreenshot('items',block.lines.join('\n'));
       data={name:block.name,manufacturer:parsed.manufacturer||'',product:parsed.product||block.name,store:parsed.store||'',price:parsed.price??null};
@@ -109,9 +117,9 @@ export function parseBulkScreenshot(raw, mode='auto') {
 const contactFields=['name','category','phone','hours','reference','url','notes'];
 const itemFields=['name','manufacturer','product','store','price'];
 export function cleanBulkCandidate(candidate) {
-  if(!candidate||!['contacts','items'].includes(candidate.kind))throw Error('候補の分類が不正です。');
+  if(!candidate||!['contacts','items',...extraKinds].includes(candidate.kind))throw Error('候補の分類が不正です。');
   const data={};
-  for(const key of candidate.kind==='contacts'?contactFields:itemFields){
+  for(const key of candidate.kind==='contacts'?contactFields:candidate.kind==='items'?itemFields:extraFields[candidate.kind]){
     if(key==='price'){
       const raw=candidate.data?.price;
       const n=raw==null||raw===''?null:Number(raw);
@@ -119,7 +127,7 @@ export function cleanBulkCandidate(candidate) {
       data.price=n;
     }else{
       const s=norm(candidate.data?.[key]);
-      if(s.length>(key==='notes'?3000:300))throw Error('候補の入力文字数が長すぎます。');
+      if(s.length>(['notes','detail','impact'].includes(key)?3000:300))throw Error('候補の入力文字数が長すぎます。');
       data[key]=s;
     }
   }
@@ -128,6 +136,7 @@ export function cleanBulkCandidate(candidate) {
   if(candidate.kind==='contacts'&&!['phone','hours','url','notes','reference'].some(k=>data[k]))throw Error('連絡先の情報を1つ以上入力してください。');
   if(candidate.kind==='contacts'&&data.phone&&numbers(data.phone).length===0)throw Error('電話番号を確認してください。');
   if(candidate.kind==='items'&&!data.product)throw Error('商品名・型番を入力してください。');
+  if(extraKinds.includes(candidate.kind))validateExtra(candidate.kind,data);
   return data;
 }
 
@@ -139,12 +148,16 @@ export function previewBulk(candidates, rows) {
     const result={index,kind:candidate.kind,candidate};
     let data;
     try{data=cleanBulkCandidate(candidate);}catch(e){return {...result,blocked:e.message};}
-    const sameName=rows.filter(r=>r.kind===candidate.kind&&keyName(r.data.name)===keyName(data.name));
+    const sameName=rows.filter(r=>r.kind===candidate.kind&&keyName(extraKinds.includes(candidate.kind)?r.data.title:r.data.name)===keyName(data.name));
     const samePhone=candidate.kind==='contacts'?rows.filter(r=>r.kind==='contacts'&&data.phone&&matchesPhone(data.phone,r.data.phone)):[];
     const matches=[...new Map([...sameName,...samePhone].map(r=>[r.key,r])).values()];
     if(matches.length>1||matches.some(r=>r.deleted))return {...result,blocked:'複数の登録先またはゴミ箱に一致。個別に確認してください。'};
     const row=matches[0];
     if(row&&sameName.length===0)return {...result,blocked:'同じ電話番号の別名の連絡先があります。名前を確認してください。'};
+    if(extraKinds.includes(candidate.kind)){
+      if(candidate.kind==='measurements'&&row&&norm(row.data.area)&&data.area&&keyName(row.data.area)!==keyName(data.area))return {...result,row,blocked:'同名の採寸で場所が異なります。個別に確認してください。'};
+      return {...result,row,data,...extraPatch(candidate.kind,data,row)};
+    }
     if(candidate.kind==='contacts'){
       const patch={},kept=[],differences=[];
       for(const key of contactFields){
@@ -197,7 +210,7 @@ export async function bulkChanges(plan, selected) {
     if(p.row)next={...p.row.data,...p.patch};
     else {
       const id=await hashedId(p.kind,p.data.name);
-      next=p.kind==='contacts'?{id,name:p.data.name,...p.patch,checked:false}:{id,name:p.data.name,offers:p.patch.offers,qty:1,status:'検討中',purchasePlanned:false,owned:false,completed:false,actualPrice:null};
+      next=extraKinds.includes(p.kind)?newExtra(p.kind,id,p.data,p.patch):p.kind==='contacts'?{id,name:p.data.name,...p.patch,checked:false}:{id,name:p.data.name,offers:p.patch.offers,qty:1,status:'検討中',purchasePlanned:false,owned:false,completed:false,actualPrice:null};
     }
     // Stable offer IDs avoid collisions with offers added by earlier imports.
     if(p.kind==='items'&&Array.isArray(next.offers)){

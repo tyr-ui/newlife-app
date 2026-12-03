@@ -173,7 +173,7 @@ function Notebook({ user, logout, online }) {
       {!canWrite && <p className="offline-note" role="status">最後に同期した内容を表示しています。編集・保存は通信の再開後にできます。</p>}
       {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
       {tab === 'other' && <OtherNav section={other} select={select} />}
-      {['home','contacts','items','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>setBulkOpen(true)}>画像からまとめて登録</button></div>}
+      {['home','contacts','items','tasks','measurements','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>setBulkOpen(true)}>画像からまとめて登録</button></div>}
       {tab === 'home' ? <Home visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
         select(next,filter);
         if (row) edit(next, row);
