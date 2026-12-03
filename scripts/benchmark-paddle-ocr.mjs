@@ -37,24 +37,38 @@ try{
  await server.listen();
  browser=await chromium.launch({headless:true});
  const result={caseCount:20,engines:[]};
- for(const version of ['Tesseract','PP-OCRv5','PP-OCRv6']){
+ const versions=process.argv.includes('--full')?['Tesseract','PP-OCRv5','PP-OCRv6']:['PP-OCRv5','PP-OCRv5-worker'];
+ for(const version of versions){
   // Separate browser contexts isolate storage and page/module state.
   const context=await browser.newContext();
   try{
    const page=await context.newPage();
-   await page.route('**/*',route=>['GET','HEAD'].includes(route.request().method())?route.continue():route.abort());
+   const assets=[],pending=[];
+   context.on('requestfinished',request=>{pending.push((async()=>{try{const u=new URL(request.url());if(!['http:','https:'].includes(u.protocol))return;const sizes=await request.sizes();assets.push({url:u.origin+u.pathname,bodyBytes:sizes.responseBodySize});}catch{}})())});
+   await context.route('**/*',route=>['GET','HEAD'].includes(route.request().method())?route.continue():route.abort());
    page.on('requestfailed',r=>console.log('BENCHMARK_REQUEST_FAILED',new URL(r.url()).hostname,r.failure()?.errorText));
    await page.goto('http://127.0.0.1:4188/');
    const measured=await page.evaluate(async version=>{const m=await import('/bench.js');return m.runBenchmark(version)},version);
    if(measured.caseCount!==result.caseCount)throw Error('Unexpected fixture count');
+   await Promise.all(pending);
+   const total=assets.reduce((s,a)=>s+a.bodyBytes,0);
+   const external=assets.filter(a=>!a.url.startsWith('http://127.0.0.1:4188/'));
+   measured.engines[0].network={totalResponseBodyBytes:total,externalResponseBodyBytes:external.reduce((s,a)=>s+a.bodyBytes,0),assets:assets.filter(a=>a.bodyBytes>=100000||!a.url.startsWith('http://127.0.0.1:4188/')).sort((a,b)=>b.bodyBytes-a.bodyBytes)};
    result.engines.push(...measured.engines);
    console.log('OCR_ENGINE_RESULT '+JSON.stringify(measured));
   }finally{await context.close();}
  }
  console.log('PADDLE_OCR_BENCHMARK '+JSON.stringify(result));
  if(result.engines.some(e=>e.error))throw Error('One or more benchmark engines failed; no production change approved.');
- if(result.engines.length!==3||result.engines.some(e=>e.cases?.length!==result.caseCount))throw Error('Incomplete comparison');
- if(!result.engines[0].cases[0].namesCorrect||!result.engines[0].cases[0].amountsCorrect)throw Error('Baseline fixture regression');
+ if(result.engines.length!==versions.length||result.engines.some(e=>e.cases?.length!==result.caseCount))throw Error('Incomplete comparison');
+ if(result.engines.some(e=>!e.cases[0].namesCorrect||!e.cases[0].amountsCorrect))throw Error('Baseline fixture regression');
+ if(!process.argv.includes('--full')){
+  const [direct,worker]=result.engines;
+  for(let i=0;i<result.caseCount;i++){
+   const a=direct.cases[i],b=worker.cases[i];
+   if(a.id!==b.id||a.namesCorrect!==b.namesCorrect||a.amountsCorrect!==b.amountsCorrect||a.unexpectedAmounts!==b.unexpectedAmounts||JSON.stringify(a.pairs)!==JSON.stringify(b.pairs))throw Error('Worker/direct result mismatch: '+a.id);
+  }
+ }
 }finally{
  await browser?.close();
  await server.close();
