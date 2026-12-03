@@ -556,6 +556,12 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(bulk.getByRole('heading',{name:'1件の候補（登録可能 1件）'})).toBeVisible();
     await expect(bulk.getByRole('button',{name:'選択した 0 件を反映'})).toBeDisabled();
     page.once('dialog',prompt=>prompt.accept());
+    await bulk.getByRole('combobox',{name:/^読み取り対象/}).selectOption('price');
+    await expect(bulk.getByText('写真アプリで金額部分だけに切り取った画像が適しています。',{exact:false})).toBeVisible();
+    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('19990');
+    await bulk.getByRole('button',{name:'候補を抽出する'}).click();
+    await expect(bulk.getByRole('button',{name:'19,990円を使う（数字から推定）'})).toBeVisible();
+    page.once('dialog',prompt=>prompt.accept());
     await bulk.getByRole('button',{name:'閉じる'}).click();
     await choose(page,'手続き');
     await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
