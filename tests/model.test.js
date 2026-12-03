@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseScreenshot,intakePatch } from '../src/screenshot-intake.js';
+import { parseScreenshot,intakePatch,extractPriceHints } from '../src/screenshot-intake.js';
 import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
 import { checkScreenshotImage, ocrImageSize, screenshotImageType } from '../src/screenshot-ocr.js';
 import { itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
@@ -780,4 +780,15 @@ test('OCRの文字間空白・複数行の見出し・区切りで折り返し�
  assert.match(d.product,/ABC-123-W/);
  assert.equal(d.price,49800);
  assert.equal(parseBulkScreenshot(raw.replace('2110100030543','123'),'items').candidates.length,0);
+});
+
+
+test('商品名を認識できなくても金額を抽出し、不明な数字は確認候補に限定する',()=>{
+ const hints=extractPriceHints('18.490\n8,990円\n9,500円\n送料 2,750円\n商品コード 2110100030659\n19,990。 ames 90pt 〇');
+ assert.deepEqual(hints.map(h=>[h.amount,h.uncertain]),[[8990,false],[9500,false],[18490,true],[19990,true]]);
+ assert.deepEqual(extractPriceHints('セット価格\n18,490\n円').map(h=>h.amount),[18490]);
+ assert.deepEqual(extractPriceHints('￥５０，０００　会員なら90pt').map(h=>h.amount),[50000]);
+ assert.deepEqual(extractPriceHints('商品コード 2110100030659\n1234567890123\n電話 03-1111-2222\n幅80cm\n90pt\n送料\n2,750円\n通常価格 20,000円\n型番 ABC-123\n12.5cm\n2026/12/03'),[]);
+ assert.deepEqual(extractPriceHints('18.490\n18,490円').map(h=>[h.amount,h.uncertain]),[[18490,false]]);
+ assert.equal(parseBulkScreenshot('18.490').candidates.length,0);
 });

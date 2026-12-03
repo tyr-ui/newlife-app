@@ -224,3 +224,38 @@ export function intakePatch(kind,values,parsed,id) {
   }
   return patch;
 }
+
+
+// Money hints deliberately do not depend on successful product classification.
+// They are never a product price until explicitly chosen by the user.
+export function extractPriceHints(raw){
+ if(typeof raw!=='string'||raw.length>20000)return [];
+ const lines=raw.normalize('NFKC').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ const excluded=/(?:送料|配送料|設置費|設置料|ポイント|値引|割引|クーポン|月々|分割|税抜|通常価格|参考価格|商品コード|商品番号|JAN|電話|TEL|FAX|郵便番号|寸法|サイズ|型番)/i;
+ const label=/(?:セット価格|販売価格|税込価格|商品価格|価格|税込金額)\s*[:：]?\s*$/;
+ const found=new Map();
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i],prev=lines[i-1]??'';
+  if(excluded.test(line)||excluded.test(prev)&&/^[^\d:：]+[:：]?\s*$/.test(prev)&&!label.test(line))continue;
+  const pattern=/(?<![\dA-Za-z.,+\/-])(?:¥\s*)?(\d{1,3}(?:[,\.]\d{3})+|\d{1,9})(?:\s*円)?(?![\dA-Za-z.,\/-])/g;
+  for(const m of line.matchAll(pattern)){
+   const token=m[0],number=m[1],start=m.index,end=start+token.length;
+   const before=line.slice(0,start),after=line.slice(end);
+   if(/^\s*(?:pt|ポイント|%|mm|cm|kg|g|m\b|年|月|日|時|分|個|脚|台|点|倍|回)/i.test(after))continue;
+   const marked=/¥|円/.test(token)||/^(?:円|\(税込\)円)$/.test(lines[i+1]??'')&&after.trim()==='';
+   const labelled=label.test(before)||!before.trim()&&label.test(prev);
+   const grouped=/^\d{1,3}(?:,\d{3})+$|^\d{1,3}(?:\.\d{3})+$/.test(number);
+   // Grouped numbers without a currency sign are possible OCR mistakes.
+   // Only accept a standalone line or a token separated by whitespace.
+   const loose=grouped&&(!before.trim()||/\s$/.test(before))&&(!after.trim()||/^[\s。]/.test(after));
+   if(!marked&&!labelled&&!loose)continue;
+   if(!/^\d+$|^\d{1,3}(?:,\d{3})+$|^\d{1,3}(?:\.\d{3})+$/.test(number))continue;
+   const amount=Number(number.replace(/[,.]/g,''));
+   if(!Number.isSafeInteger(amount)||amount<=0||amount>1e9)continue;
+   const uncertain=number.includes('.')||!marked&&!labelled;
+   const hint={amount,uncertain,token:token.trim().slice(0,40)};
+   if(!found.has(amount)||found.get(amount).uncertain&&!uncertain)found.set(amount,hint);
+  }
+ }
+ return [...found.values()].sort((a,b)=>Number(a.uncertain)-Number(b.uncertain)).slice(0,12);
+}

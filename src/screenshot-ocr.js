@@ -145,7 +145,7 @@ export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, 
         onRetry('used')
         return alternative
       }
-      onRetry('kept')
+      onRetry('kept',alternative.length<=20000?alternative:'')
     }
     if (!text) throw Error('文字が認識できませんでした。')
     return text

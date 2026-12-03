@@ -543,6 +543,20 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
 
 
     await bulk.getByRole('button',{name:'閉じる'}).click();
+    await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('18.490\n8,990円\n送料 2,750円');
+    await bulk.getByRole('button',{name:'候補を抽出する'}).click();
+    await expect(bulk.getByRole('button',{name:'18,490円を使う（数字から推定）'})).toBeVisible();
+    await expect(bulk.getByRole('button',{name:'2,750円を使う'})).toHaveCount(0);
+    await bulk.getByRole('button',{name:'18,490円を使う（数字から推定）'}).click();
+    await expect(bulk.getByRole('heading',{name:'1件の候補（登録可能 0件）'})).toBeVisible();
+    await expect(bulk.getByLabel('確認した金額（円）',{exact:true})).toHaveValue('18490');
+    const priceTarget=bulk.getByLabel('購入候補の登録先');
+    await priceTarget.selectOption(await priceTarget.locator('option').filter({hasText:'架空一括冷蔵庫'}).getAttribute('value'));
+    await expect(bulk.getByRole('heading',{name:'1件の候補（登録可能 1件）'})).toBeVisible();
+    await expect(bulk.getByRole('button',{name:'選択した 0 件を反映'})).toBeDisabled();
+    page.once('dialog',prompt=>prompt.accept());
+    await bulk.getByRole('button',{name:'閉じる'}).click();
     await choose(page,'手続き');
     await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
     await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('手続き名: 架空OCR手続き\n期限: 2028年3月5日\n担当: 架空担当\n採寸箇所: 架空OCR設置幅\n場所: 架空台所\n採寸結果: 65cm');
@@ -720,7 +734,7 @@ test('縦長画像のOCR準備とImageBitmap非対応時の画像読込を確認
 
 test('OCRの別方式は通常候補がない場合だけ再試行し改善しない場合は元の文字を保持する',async({page})=>{
  await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:
- 'window.ocrCalls=[];window.Tesseract={createWorker:async()=>{let sparse=false;return {setParameters:async(params)=>{if(params.tessedit_pageseg_mode!=="11")throw Error("unexpected mode");sparse=true},recognize:async(file)=>{window.ocrCalls.push([file.name,sparse]);if(file.name==="normal.png")return {data:{text:"商品名: 架空冷蔵庫"}};if(file.name==="retry-fails.png"&&sparse)throw Error("架空の再試行失敗");if(file.name==="recover.png"&&sparse)return {data:{text:"商品名: 架空洗濯機"}};if(file.name==="invalid.png"&&sparse)return {data:{text:"不正な候補"}};return {data:{text:sparse?"別の説明文":"元の説明文"}}},terminate:async()=>{}}}};'
+ 'window.ocrCalls=[];window.Tesseract={createWorker:async()=>{let sparse=false;return {setParameters:async(params)=>{if(params.tessedit_pageseg_mode!=="11")throw Error("unexpected mode");sparse=true},recognize:async(file)=>{window.ocrCalls.push([file.name,sparse]);if(file.name==="normal.png")return {data:{text:"商品名: 架空冷蔵庫"}};if(file.name==="retry-fails.png"&&sparse)throw Error("架空の再試行失敗");if(file.name==="recover.png"&&sparse)return {data:{text:"商品名: 架空洗濯機"}};if(file.name==="invalid.png"&&sparse)return {data:{text:"不正な候補"}};return {data:{text:sparse?"18.490":"元の説明文"}}},terminate:async()=>{}}}};'
  }));
  await page.goto('/');
  const result=await page.evaluate(async(base64)=>{
@@ -729,17 +743,18 @@ test('OCRの別方式は通常候補がない場合だけ再試行し改善し�
   const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
   const runs=[];
   for(const name of ['normal.png','recover.png','no-improvement.png','retry-fails.png','invalid.png']){
-   const progress=[],outcomes=[];
+   const progress=[],outcomes=[],retryHints=[];
    const text=await recognizeScreenshotImage(new File([bytes],name,{type:'image/png'}),new AbortController().signal,value=>progress.push(value),{
     countCandidates:value=>value==='不正な候補'?-1:parseBulkScreenshot(value,'items').candidates.length,
-    onRetry:value=>outcomes.push(value)
+    onRetry:(value,alternative)=>{outcomes.push(value);if(alternative)retryHints.push(alternative)}
    });
-   runs.push({text,progress,outcomes});
+   runs.push({text,progress,outcomes,retryHints});
   }
   return {runs,calls:window.ocrCalls};
  },syntheticJapanesePng);
  expect(result.runs.map(run=>run.text)).toEqual(['商品名: 架空冷蔵庫','商品名: 架空洗濯機','元の説明文','元の説明文','元の説明文']);
  expect(result.runs.map(run=>run.outcomes)).toEqual([[],['used'],['kept'],['kept'],['kept']]);
  expect(result.calls).toEqual([['normal.png',false],['recover.png',false],['recover.png',true],['no-improvement.png',false],['no-improvement.png',true],['retry-fails.png',false],['retry-fails.png',true],['invalid.png',false],['invalid.png',true]]);
+ expect(result.runs[2].retryHints).toEqual(['18.490']);
  expect(result.runs[1].progress).toContain('別の文字配置で再読み取りしています…');
 });
