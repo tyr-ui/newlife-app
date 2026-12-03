@@ -19,8 +19,9 @@ export function extraData(kind,name,values){
   const take=label=>one(values,label);
   if(kind==='tasks')return {name,stage:take('分類'),phase:take('時期'),assignee:take('担当'),due:dateValue(take('固定の期限|期限')),contact:take('窓口'),detail:take('メモ|備考')};
   let answer=take('採寸結果'),unit=take('単位');
+  if(values('採寸結果').length!==1||values('単位').length>1)return {name,area:take('場所'),answer:'',unit:'',when:take('測る時期'),impact:take('搬入・設置の確認事項'),notes:take('メモ|備考')};
   const pair=/^(\d{1,7}(?:\.\d{1,3})?)\s*(mm|cm|m)$/i.exec(norm(answer));
-  if(pair&&!unit){answer=pair[1];unit=pair[2].toLowerCase()}
+  if(pair&&(!unit||norm(unit).toLowerCase()===pair[2].toLowerCase())){answer=pair[1];unit=pair[2].toLowerCase()}
   if(unit)unit=norm(unit).toLowerCase();
   return {name,area:take('場所'),answer,unit,when:take('測る時期'),impact:take('搬入・設置の確認事項'),notes:take('メモ|備考')};
 }
