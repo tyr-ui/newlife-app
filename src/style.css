@@ -326,3 +326,10 @@ h3 {font-weight:650;}
 .purchase-flags {display:flex;flex-wrap:wrap;gap:0 .7rem;border-top:1px solid var(--border);padding-top:.25rem;}
 .purchase-flags .check-field {min-height:44px;flex:1 1 130px;}
 @media(max-width:360px){.purchase-field-pair{grid-template-columns:minmax(0,1fr);}.purchase-flags .check-field{flex-basis:100%;}}
+
+/* Daily chores: show counts and direct filters before setup tools. */
+.chore-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;}
+.chore-shortcuts .button{display:grid;gap:.2rem;min-width:0;padding:.45rem .25rem;overflow-wrap:anywhere;}
+.chore-shortcuts strong{font-size:1.2rem;font-variant-numeric:tabular-nums;}
+.chore-shortcuts .button[aria-pressed=true]{background:var(--green-soft);border-color:var(--green);}
+.chore-management{display:grid;gap:.5rem;border-top:1px solid var(--border);padding-top:.8rem;margin-top:.75rem;}
