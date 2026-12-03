@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
 import { includesPurchase, safeUrl, validDay } from './model.js';
 import { OfferEditor } from './offers.jsx';
+import { DimensionCheck } from './dimensions.jsx';
 import { PurchaseHandoff } from './purchase-handoff.jsx';
 import { ScreenshotIntake } from './screenshot-intake.jsx';
 import { intakePatch } from './screenshot-intake.js';
@@ -80,7 +81,7 @@ const purchaseGroups = [
   { key: 'delivery', label: '購入時期・配送・担当', keys: ['phase','delivery','buyer','owner','check'] },
 ];
 
-export function Editor({ kind, row, stores, actor, save, close, online, busy, error, feedback = false, draft }) {
+export function Editor({ kind, row, stores, actor, save, close, online, busy, error, feedback = false, draft, measurements = [] }) {
   const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (kind==='items'?draft:undefined) ?? {};
@@ -191,6 +192,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
           ) : Object.entries(fields).map(([key,field])=>renderField(key,field))}
         </fieldset>
         {kind==='items'&&<p className="muted">仮予算・実額は数量分の合計を入力してください。今回の購入対象で実額を保存すると予算集計に反映されます。空欄は未入力、明示した0円は実額0円です。購入状況や完了チェックだけでは実額になりません。</p>}
+        {kind==='items'&&<DimensionCheck rows={measurements}/>}
         {kind==='items'&&row&&<PurchaseHandoff item={initial} dirty={Object.keys(changed).length>0}/>}
         {row?.updatedAt && <p className="muted">更新 {row.updatedAt.toDate().toLocaleString('ja-JP')}・{row.updatedBy === actor ? '自分' : '共有相手'}</p>}
         {(validation || error) && <p className="alert" role="alert">{validation || error}</p>}

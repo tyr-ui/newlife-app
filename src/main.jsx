@@ -195,7 +195,7 @@ function Notebook({ user, logout, online }) {
       </button>)}
     </div></nav>
     {bulkOpen&&<BulkScreenshot rows={view.rows} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} close={()=>setBulkOpen(false)}/>}
-    {editor && <Editor {...editor} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor}
+    {editor && <Editor {...editor} measurements={visible.filter(row=>row.kind==='measurements')} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor}
       save={async (record, revision) => { if (await save(record, revision)) closeEditor(); }} />}
     {deleteRow && <Modal title="項目をゴミ箱へ移動" close={closeDelete} busy={busy}>
       <p>設定画面のゴミ箱から復元できます。</p>

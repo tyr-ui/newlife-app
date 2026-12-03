@@ -270,3 +270,6 @@ dialog::backdrop { background: #0b241db0; }
 details.purchase-edit-section { display: block; }
 .purchase-edit-section > summary { min-height: 44px; font-weight: 600; color: var(--green); }
 .purchase-edit-section > .editor-fields { margin-top: .5rem; margin-bottom: 0; }
+
+.dimension-axis { border: 1px solid var(--border); border-radius: 10px; padding: .75rem; margin-block: .75rem; }
+.dimension-axis p[role='status'] { overflow-wrap: anywhere; font-weight: 600; }

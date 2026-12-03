@@ -297,3 +297,18 @@ test('一括OCRの商品は候補のみ追加し、実額や予算・確定品�
   assert.ok(previewBulk(candidates,[{...existing,data:{...existing.data,actualPrice:50000}}])[0].blocked);
   assert.ok(previewBulk(candidates,[bulkRow('items','old',changes[0].record.data)])[0].blocked);
 });
+
+import {lengthMm,measurementLength,clearance} from '../src/dimensions.js';
+test('確認済み単一寸法と必要余裕だけを比較する',()=>{
+  const row={kind:'measurements',data:{answer:'１００.５',unit:'ｃｍ',checked:true}};
+  assert.equal(measurementLength(row),1005);
+  assert.deepEqual(clearance(row,'900','mm','50'),{available:1005,required:950,difference:55});
+  assert.deepEqual(clearance(row,'100','cm','0.5'),{available:1005,required:1005,difference:0});
+  assert.deepEqual(clearance(row,'1','m','0.02'),{available:1005,required:1020,difference:-15});
+  for(const answer of ['','約100','100×200','90-100','100cm','-1','0','Infinity'])assert.equal(measurementLength({...row,data:{...row.data,answer}}),null);
+  assert.equal(measurementLength({...row,deleted:true}),null);
+  assert.equal(measurementLength({...row,data:{...row.data,checked:false}}),null);
+  assert.equal(lengthMm('100',''),null);
+  assert.equal(clearance(row,'90','cm',''),null);
+  assert.equal(clearance(row,'90','cm','-1'),null);
+});
