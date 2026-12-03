@@ -7,6 +7,7 @@ on:
       - 'scripts/paddle-runtime/**'
       - 'scripts/build-paddle-preview.mjs'
       - 'scripts/review-paddle-licenses.mjs'
+      - 'scripts/review-ort-wheel-notices.py'
       - 'src/paddle-ocr-adapter.js'
       - 'src/screenshot-ocr.js'
       - '.github/workflows/paddle-static-test.yml'

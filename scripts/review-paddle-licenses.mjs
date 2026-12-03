@@ -21,6 +21,12 @@ const fetchText=(name,url,pattern)=>{
 const ort='https://raw.githubusercontent.com/microsoft/onnxruntime/v1.31.1/';
 fetchText('ort-LICENSE.txt',ort+'LICENSE',/MIT License[\s\S]*Microsoft Corporation/i);
 fetchText('ort-ThirdPartyNotices.txt',ort+'ThirdPartyNotices.txt',/THIRD.PARTY|THIRD PARTY SOFTWARE NOTICES/i);
+// The upstream GitHub repository is currently inaccessible. Inspect the
+// Microsoft-published, version-matched PyPI wheel without installing it.
+try{
+ const wheelResult=execFileSync('python3',['scripts/review-ort-wheel-notices.py',out],{encoding:'utf8',timeout:180000});
+ console.log(wheelResult.trim());
+}catch(error){console.log('PADDLE_ORT_WHEEL_FAILURE '+String(error.message).slice(0,300));}
 const guid=JSON.parse(readFileSync(join(root,'node_modules/guid-typescript/package.json'),'utf8'));
 if(guid.version!=='1.0.9'||guid.license!=='ISC')throw Error('Unexpected guid-typescript metadata');
 const author=typeof guid.author==='string'?guid.author:guid.author?.name;
