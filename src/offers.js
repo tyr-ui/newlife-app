@@ -8,6 +8,11 @@ export function offerTotal(offer) {
   const total = offer.price + offer.shipping + offer.fees - offer.discount;
   return total >= 0 ? total : null;
 }
+// Reference only: future points are not cash or a confirmed discount.
+export function offerAfterPoints(offer) {
+  const total = offerTotal(offer);
+  return total !== null && money(offer.points) && offer.points <= total ? total - offer.points : null;
+}
 // Only fully known cash totals participate in the comparison. Points are not cash.
 export function summarizeOffers(offers) {
   const entries = offers.map(offer => ({
