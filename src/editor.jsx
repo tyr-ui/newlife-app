@@ -42,8 +42,18 @@ export function Modal({ title, close, busy, children }) {
   );
 }
 
-function Field({ name, field, initial, value, set, required, stores, plainCandidates, categories, categoryField }) {
+function CategorySelect({label,value,set,categories}){
+  const [custom,setCustom]=useState(false);
+  const choices=[...new Set([...categories.filter(n=>n!=='未分類'),...(value&&!custom?[value]:[])])];
+  return <><label>{label}<select value={custom?'__new_category__':value} onChange={e=>{
+    if(e.target.value==='__new_category__'){setCustom(true);set('');}
+    else{setCustom(false);set(e.target.value);}
+  }}><option value="">未分類</option>{choices.map(n=><option key={n} value={n}>{n}</option>)}<option value="__new_category__">＋ 新しい分類を入力</option></select></label>
+  {custom&&<label>新しい分類名<input maxLength={80} value={value} onChange={e=>set(e.target.value)} required/></label>}</>;
+}
+function Field({ name, field, initial, value, set, required, stores, plainCandidates, categories, categoryField, categoryDropdown }) {
   const { label, type, options, min, max } = fieldSpec(field);
+  if (categoryDropdown) return <CategorySelect label={label} value={value} set={set} categories={categories}/>;
   if (type === 'offers') return <OfferEditor value={value} set={set}/>;
   if (type === 'checkbox') {
     return <label className="check-field"><input type="checkbox" checked={value === true} onChange={(event) => set(event.target.checked)} />{label}</label>;
@@ -109,7 +119,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const requestClose = useUnsavedClose(dirty, close);
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
-    initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates} categories={categories} categoryField={!feedback&&kind!=='meta'&&key===tables[kind].group}
+    initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates} categories={categories} categoryField={!feedback&&kind!=='meta'&&key===tables[kind].group} categoryDropdown={kind==='items'&&key==='category'}
     set={value => {
       setValues(previous => ({ ...previous, [key]:value }));
       setChanged(previous => ({ ...previous, [key]:true }));
