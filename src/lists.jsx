@@ -30,23 +30,31 @@ function deadline(kind, data, meta) {
   return explicit || offsetLabel(data.dueOffsetDays);
 }
 
+function BudgetCategory({category,items,sums,open}){
+  const [expanded,setExpanded]=useState(false);
+  return <details className="record" onToggle={event=>setExpanded(event.currentTarget.open)}>
+    <summary>{category} ・ {items.length} 件 ・ 見込み {yen(sums.actual+sums.pending)}</summary>
+    {expanded&&<>
+      <p>仮予算 {yen(sums.initial)} ／ 実額 {yen(sums.actual)} ／ 残り {yen(sums.pending)}</p>
+      <ul className="upcoming">{items.map(row=><li key={row.key}>
+        <button onClick={()=>open('items',row)} aria-label={(row.data.name||'無題')+'の予算を編集'}>
+          <span>{row.data.name||'無題'}<br/>仮予算 {yen(Number(row.data.estimatedPrice)||0)}</span>
+          <span>{hasActual(row.data)?'実額 '+yen(row.data.actualPrice):'実額未入力'}</span>
+        </button>
+      </li>)}</ul>
+    </>}
+  </details>;
+}
+
 function BudgetDetails({ visible, open, meta }) {
-  const groups = budgetBreakdown(visible,meta);
-  return <details className="section">
+  const [expanded,setExpanded]=useState(false);
+  const groups=expanded?budgetBreakdown(visible,meta):[];
+  return <details className="section" onToggle={event=>setExpanded(event.currentTarget.open)}>
     <summary>予算の内訳（分類・品目別）</summary>
-    <p className="muted">仮予算は現在登録されている品目合計です。実額を入力・保存すると、残りの仮予算から実額へ切り替わります。購入状況や完了チェックだけでは切り替わりません。今回の購入対象外・見送り・ゴミ箱は除外します。</p>
-    {groups.length===0 ? <p className="empty">購入対象の品目がありません。</p> : groups.map(({category,items,sums})=>
-      <details key={category} className="record">
-        <summary>{category} ・ {items.length} 件 ・ 見込み {yen(sums.actual+sums.pending)}</summary>
-        <p>仮予算 {yen(sums.initial)} ／ 実額 {yen(sums.actual)} ／ 残り {yen(sums.pending)}</p>
-        <ul className="upcoming">{items.map(row=><li key={row.key}>
-          <button onClick={()=>open('items',row)} aria-label={(row.data.name||'無題')+'の予算を編集'}>
-            <span>{row.data.name||'無題'}<br/>仮予算 {yen(Number(row.data.estimatedPrice)||0)}</span>
-            <span>{hasActual(row.data)?'実額 '+yen(row.data.actualPrice):'実額未入力'}</span>
-          </button>
-        </li>)}</ul>
-      </details>
-    )}
+    {expanded&&<>
+      <p className="muted">仮予算は現在登録されている品目合計です。実額を入力・保存すると、残りの仮予算から実額へ切り替わります。購入状況や完了チェックだけでは切り替わりません。今回の購入対象外・見送り・ゴミ箱は除外します。</p>
+      {groups.length===0 ? <p className="empty">購入対象の品目がありません。</p> : groups.map(group=><BudgetCategory key={group.category} {...group} open={open}/>)}
+    </>}
   </details>;
 }
 
