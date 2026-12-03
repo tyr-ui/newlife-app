@@ -1,9 +1,9 @@
 // Standalone experiment: never write into production public/dist directories.
-import {writeFileSync,cpSync} from 'node:fs';
+import {writeFileSync,cpSync,readFileSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {preview} from 'vite';
 import {preparePaddleAssets} from './prepare-paddle-assets.mjs';
-import {chromium} from '@playwright/test';
+import {chromium,webkit} from '@playwright/test';
 import {syntheticJapanesePng} from '../tests/ocr-fixture.js';
 const root=resolve(process.argv[2]||'');
 if(!process.argv[2]||!root.startsWith(resolve(process.env.RUNNER_TEMP||'/tmp')+'/'))throw Error('Use isolated temporary root');
@@ -13,11 +13,32 @@ await preparePaddleAssets(root,site);
 cpSync('src/screenshot-ocr.js',join(site,'screenshot-ocr.js'));
 cpSync('src/paddle-ocr-adapter.js',join(site,'paddle-ocr-adapter.js'));
 writeFileSync(join(site,'index.html'),'<!doctype html><meta charset="utf-8"><title>OCR isolated static test</title>');
-const server=await preview({root,configFile:false,build:{outDir:site},preview:{host:'127.0.0.1',port:4189,strictPort:true}});
+const config=JSON.parse(readFileSync('firebase.production.example.json','utf8'));
+const csp=config.hosting.headers.find(h=>h.regex)?.headers.find(h=>h.key==='Content-Security-Policy')?.value;
+if(!csp||!csp.includes("worker-src 'self'"))throw Error('Unexpected production page CSP');
+const ocrCsp=config.hosting.headers.find(h=>h.source==='/ocr/**')?.headers.find(h=>h.key==='Content-Security-Policy')?.value;
+if(!ocrCsp||!ocrCsp.includes("'wasm-unsafe-eval'"))throw Error('Unexpected existing OCR CSP');
+// Mirror the production document policy; apply the already approved Tesseract
+// worker policy to the candidate Paddle path. Test one extra permission on the
+// exact generated worker entry only; this is not a live Hosting policy change.
+const server=await preview({root,configFile:false,plugins:[{name:'candidate-ocr-csp',configurePreviewServer(s){s.middlewares.use((req,res,next)=>{
+ const pathname=new URL(req.url,'http://127.0.0.1').pathname;
+ // Only the dedicated worker entry receives the extra JS execution permission.
+ // Keep the application document and every other path on the original CSP.
+ const isolatedWorker=/^\/paddle-ocr\/v5\/assets\/(?:ocr-runtime|worker-entry)-[A-Za-z0-9_-]+\.js$/.test(pathname);
+ const workerCsp=ocrCsp.replace("'wasm-unsafe-eval'","'wasm-unsafe-eval' 'unsafe-eval'").replace("connect-src 'self'","connect-src 'self' data:");
+ res.setHeader('Content-Security-Policy',isolatedWorker?workerCsp:pathname.startsWith(base)?ocrCsp:csp);
+ res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('Referrer-Policy','no-referrer');
+ next();
+});}}],build:{outDir:site},preview:{host:'127.0.0.1',port:4189,strictPort:true}});
 let browser;
+const failures=[];
 try{
- browser=await chromium.launch({headless:true});
- const context=await browser.newContext();
+ for(const [browserName,type] of [['chromium',chromium],['webkit',webkit]]){
+ try{
+ browser=await type.launch({headless:true});
+ const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
  const blocked=[],requests=[];
  await context.route('**/*',route=>{
   const req=route.request(),u=new URL(req.url());
@@ -51,8 +72,11 @@ try{
   }finally{session.close();}
 
  },{base64:syntheticJapanesePng,base});}catch(error){console.log('PADDLE_STATIC_FAILURE '+JSON.stringify({blocked,requests:[...new Set(requests)]}));throw error;}
- console.log('PADDLE_STATIC_RESULT '+JSON.stringify({result,blocked,requests:[...new Set(requests)]}));
+ console.log('PADDLE_STATIC_RESULT '+JSON.stringify({browserName,result,blocked,requests:[...new Set(requests)],candidateCsp:true}));
  if(blocked.length||!result.name||!result.price||result.lines<2)throw Error('Static isolated inference failed');
+ }catch(error){failures.push({browserName,error:String(error).slice(0,500)});console.log('PADDLE_BROWSER_FAILURE '+JSON.stringify(failures.at(-1)));}finally{await browser?.close();browser=undefined;}
+ }
+ if(failures.length)throw Error('Browser/CSP regression: '+JSON.stringify(failures));
 }finally{
  await browser?.close();
  await new Promise((ok,fail)=>server.httpServer.close(err=>err?fail(err):ok()));

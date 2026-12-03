@@ -11,11 +11,48 @@ export async function preparePaddleAssets(root,site){
  const base='/paddle-ocr/v5/',out=join(site,'paddle-ocr/v5');
  mkdirSync(out,{recursive:true});
 const entry=join(root,'engine.js');
-writeFileSync(entry,`import {PaddleOCR} from '@paddleocr/paddleocr-js';
-export async function createEngine(){
- const base=new URL('/paddle-ocr/v5/',location.origin);
- return PaddleOCR.create({textDetectionModelName:'PP-OCRv5_mobile_det',textRecognitionModelName:'PP-OCRv5_mobile_rec',textDetectionModelAsset:{url:new URL('models/det.tar',base).href},textRecognitionModelAsset:{url:new URL('models/rec.tar',base).href},worker:true,ortOptions:{backend:'wasm',numThreads:1,wasmPaths:new URL('ort/',base).href}});
+// The host module contains no SDK code. All OpenCV/ORT execution occurs in
+// a dedicated worker with no DOM or access to the application's JS objects.
+writeFileSync(entry,`export async function createEngine(){
+ const worker=new Worker(new URL('./ocr-runtime.js',import.meta.url),{type:'module'});
+ const pending=new Map();let seq=0,closed=false;
+ function close(reason){
+  if(closed)return;closed=true;worker.terminate();
+  for(const p of pending.values())p.reject(Error(reason));
+  pending.clear();
+ }
+ worker.onmessage=e=>{
+  const p=pending.get(e.data?.id);if(!p)return;
+  pending.delete(e.data.id);
+  if(e.data.error)p.reject(Error(e.data.error));else p.resolve(e.data.result);
+ };
+ worker.onerror=e=>close(e.message||'OCR worker failed');
+ worker.onmessageerror=()=>close('OCR worker response could not be read');
+ function request(type,input){
+  if(closed)return Promise.reject(Error('OCR worker closed'));
+  return new Promise((resolve,reject)=>{
+   const id=++seq;pending.set(id,{resolve,reject});
+   try{worker.postMessage({id,type,input})}catch(error){pending.delete(id);reject(error);}
+  });
+ }
+ return {initialize:()=>request('initialize'),predict:input=>request('predict',input),dispose:()=>close('OCR worker closed')};
 }
+`);
+writeFileSync(join(root,'ocr-runtime.js'),`import {PaddleOCR} from '@paddleocr/paddleocr-js';
+let engine;
+self.onmessage=async e=>{
+ const {id,type,input}=e.data;
+ try{
+  if(type==='initialize'){
+   const base=new URL('/paddle-ocr/v5/',self.location.origin);
+   engine=await PaddleOCR.create({textDetectionModelName:'PP-OCRv5_mobile_det',textRecognitionModelName:'PP-OCRv5_mobile_rec',textDetectionModelAsset:{url:new URL('models/det.tar',base).href},textRecognitionModelAsset:{url:new URL('models/rec.tar',base).href},worker:true,initialize:false,ortOptions:{backend:'wasm',numThreads:1,wasmPaths:new URL('ort/',base).href}});
+   await engine.initialize();self.postMessage({id,result:null});
+  }else if(type==='predict'&&engine){
+   const results=await engine.predict(input);
+   self.postMessage({id,result:results.map(r=>({items:r.items.map(i=>({text:i.text,poly:i.poly,score:i.score}))}))});
+  }else throw Error('Invalid OCR request');
+ }catch(error){self.postMessage({id,error:String(error?.message??error).slice(0,400)});}
+};
 `);
 await build({root,base,configFile:false,publicDir:false,worker:{format:'es'},build:{outDir:out,emptyOutDir:true,assetsInlineLimit:0,rollupOptions:{input:entry,preserveEntrySignatures:'strict',output:{entryFileNames:'engine.js',chunkFileNames:'assets/[name]-[hash].js',assetFileNames:'assets/[name]-[hash][extname]'}},sourcemap:false}});
 mkdirSync(join(out,'models'),{recursive:true});
