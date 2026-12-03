@@ -664,7 +664,7 @@ test('本番ビルドのService Workerは公開アプリシェルだけをキャ
   expect(bypass).toBe(true);
 });
 
-test('端末内OCRが架空のPNGを同一オリジンの資材から認識する',async({page})=>{
+test('端末内OCRが形式情報のない架空PNGを同一オリジンの資材から認識する',async({page})=>{
   test.setTimeout(180_000);
   // Build and OCR asset preparation finish before either web server starts.
   // Both the dev server and the actual built site must serve the pinned worker assets.
@@ -681,7 +681,7 @@ test('端末内OCRが架空のPNGを同一オリジンの資材から認識す�
   const text=await page.evaluate(async(base64)=>{
     const {recognizeScreenshotImage}=await import('/src/screenshot-ocr.js');
     const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
-    return recognizeScreenshotImage(new File([bytes],'synthetic-japanese.png',{type:'image/png'}),new AbortController().signal);
+    return recognizeScreenshotImage(new File([bytes],'synthetic-japanese.png',{type:'application/octet-stream'}),new AbortController().signal);
   },syntheticJapanesePng);
   const normalized=text.normalize('NFKC').replace(/\s/g,'');
   expect(normalized).toContain('冷蔵庫');

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseScreenshot,intakePatch } from '../src/screenshot-intake.js';
 import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
-import { checkScreenshotImage, ocrImageSize } from '../src/screenshot-ocr.js';
+import { checkScreenshotImage, ocrImageSize, screenshotImageType } from '../src/screenshot-ocr.js';
 import { itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
 import {normalizeLayout,moveItem,defaultTabs,homeSections} from '../src/layout-preferences.js';
@@ -733,4 +733,18 @@ test('実画像で観察した通貨の誤認識と仕様表の見出しを候�
  assert.equal(parseBulkScreenshot(header.replace('ニトリ','架空店舗')+'19,990。 ames 90pt 〇'+tail).candidates[0].data.price,null);
  assert.equal(parseBulkScreenshot(header+'19,990。 ames 99999pt 〇'+tail).candidates[0].data.price,null);
  assert.equal(parseBulkScreenshot(header+'数量を選択 1\n19,990。 ames 90pt 〇'+tail).candidates[0].data.price,null);
+});
+
+
+test('OCRの画像形式はファイル名ではなく対応画像の先頭バイトで判別',()=>{
+  const bytes=(...values)=>Uint8Array.from(values);
+  assert.doesNotThrow(()=>checkScreenshotImage({type:'',size:100}));
+  assert.doesNotThrow(()=>checkScreenshotImage({type:'application/octet-stream',size:100}));
+  assert.throws(()=>checkScreenshotImage({type:'image/heic',size:100}));
+  assert.equal(screenshotImageType(bytes(137,80,78,71,13,10,26,10)),'image/png');
+  assert.equal(screenshotImageType(bytes(255,216,255)),'image/jpeg');
+  assert.equal(screenshotImageType(bytes(82,73,70,70,0,0,0,0,87,69,66,80)),'image/webp');
+  assert.equal(screenshotImageType(bytes(82,73,70,70,0,0,0,0,65,86,73,32)),'');
+  assert.equal(screenshotImageType(bytes(0,0,0,24,102,116,121,112,104,101,105,99)),'');
+  assert.equal(screenshotImageType(bytes(137,80,78)),'');
 });

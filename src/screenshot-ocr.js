@@ -1,8 +1,27 @@
 // Same-origin OCR, reused from futari-kakeibo. No image upload.
 export const maxOcrBytes = 12 * 1024 * 1024
+export const screenshotImageAccept = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp'
+const supportedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const imageFormatError = () => Error('JPEG・PNG・WebP画像を選んでください。HEICはテキスト認識表示をご利用ください。')
 export function checkScreenshotImage(file) {
-  if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw Error('JPEG・PNG・WebP画像を選んでください。HEICはテキスト認識表示をご利用ください。')
+  if (!file || (!supportedImageTypes.has(file.type) && file.type !== '' && file.type !== 'application/octet-stream')) throw imageFormatError()
   if (file.size <= 0 || file.size > maxOcrBytes) throw Error('画像は12MB以下にしてください。')
+}
+export function screenshotImageType(header) {
+  const matches = (bytes, start=0) => bytes.every((byte, i) => header[start+i] === byte)
+  if (matches([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])) return 'image/png'
+  if (matches([0xff,0xd8,0xff])) return 'image/jpeg'
+  if (matches([0x52,0x49,0x46,0x46]) && matches([0x57,0x45,0x42,0x50],8)) return 'image/webp'
+  return ''
+}
+async function imageWithKnownType(file,signal) {
+  checkScreenshotImage(file)
+  const header = new Uint8Array(await bounded(file.slice(0,12).arrayBuffer(),signal,5000))
+  const type = screenshotImageType(header)
+  if (!type) throw imageFormatError()
+  // The iPhone Files picker may leave the type unset. Only infer it from the
+  // supported file signatures, never from an arbitrary filename or suffix.
+  return file.type === type ? file : file.slice(0,file.size,type)
 }
 
 function bounded(promise, signal, ms) {
@@ -82,10 +101,10 @@ async function prepareImage(file,signal){
 }
 
 export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}) {
-  checkScreenshotImage(file)
   if (signal.aborted) throw Error('読み取りを中止しました。')
   onProgress('画像を準備しています…')
-  const {input,resized}=await prepareImage(file,signal)
+  const image=await imageWithKnownType(file,signal)
+  const {input,resized}=await prepareImage(image,signal)
   if(signal.aborted)throw Error('読み取りを中止しました。')
   onProgress(resized?'大きな画像を縮小しました。OCR資材を読み込んでいます…':'OCR資材を読み込んでいます…')
   const base = new URL('/ocr/', window.location.origin)
