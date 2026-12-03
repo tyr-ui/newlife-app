@@ -22,6 +22,13 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const [rawPending,setRawPending]=useState(false);
   const [extraText,setExtraText]=useState('');
   const [progress,setProgress]=useState('');
+  const registerButton=useRef(null);
+  function showRegisterAction(){
+    const button=registerButton.current;
+    if(!button||button.disabled)return;
+    button.scrollIntoView({block:'nearest'});
+    button.focus({preventScroll:true});
+  }
   const [retryPrices,setRetryPrices]=useState([]);
   const [priceDestination,setPriceDestination]=useState('');
   useEffect(()=>setPriceDestination(''),[candidates]);
@@ -200,9 +207,9 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     {plan.length>0&&<>
       <h3>2. 読み取り結果を確認</h3>
       <h4>{plan.length}件の候補（登録可能 {eligible.length}件）</h4>
-      <p className="muted">1件ずつ登録できます。まとめて登録する場合は候補にチェックを入れて、画面下の登録ボタンを押してください。</p>
+      <p className="muted">1件ずつ登録できます。まとめて登録する場合は候補にチェックを入れて、登録ボタンに進んでください。</p>
       {changed&&<p role="alert" className="alert">同期中に関連情報が更新されました。最新データと照合してください。</p>}
-      <div className="row bulk-controls"><button type="button" className="button secondary" disabled={disabled||changed||!eligible.length} onClick={()=>setSelected(eligible.map(p=>p.index))}>登録可能な候補をすべて選択</button><button type="button" className="button secondary" disabled={disabled} onClick={()=>setSelected([])}>選択解除</button><button type="button" className="button secondary" disabled={disabled} onClick={refresh}>最新データと照合</button></div>
+      <div className="row bulk-controls"><button type="button" className="button secondary" disabled={disabled||changed||!eligible.length} onClick={()=>setSelected(eligible.map(p=>p.index))}>登録可能な候補をすべて選択</button><button type="button" className="button secondary" disabled={disabled} onClick={()=>setSelected([])}>選択解除</button><button type="button" className="button secondary" disabled={disabled} onClick={refresh}>最新データと照合</button>{selected.length>0&&<button type="button" className="button secondary" disabled={disabled||changed||!enabled} onClick={showRegisterAction}>選択した{selected.length}件の登録ボタンへ</button>}</div>
       {plan.map(p=><article className="record bulk-candidate" key={p.index}>
         <label className="check-field"><input type="checkbox" checked={selected.includes(p.index)&&!p.blocked} disabled={disabled||changed||Boolean(p.blocked)} onChange={e=>setSelected(old=>e.target.checked?[...old,p.index]:old.filter(i=>i!==p.index))}/><strong>{displayKind(p.kind)}：{p.candidate.data.name||'名前未入力'}</strong></label>
         <p className="muted">{p.blocked||({create:'新規登録',fill:'既存の空欄へ補完',update:'既存情報を更新',offer:'既存商品の購入候補へ追加',supplement:'既存の購入候補へ追加情報を追記'}[p.action])}</p>
@@ -283,7 +290,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     </details>
     {plan.length>0&&<div className="dialog-foot" aria-label="登録操作">
       <p role="status" className="muted">{changed?'最新データと照合してください。':selected.length?selected.length+'件を共有ノートに登録します。':eligible.length?'登録する候補にチェックを入れてください。':'登録先や入力内容を確認してください。'}</p>
-      <button type="button" className="button primary" disabled={disabled||!enabled||changed||!selected.length} onClick={()=>void apply()}>{saving?'登録中…':`選択した ${selected.length} 件を登録`}</button>
+      <button ref={registerButton} type="button" className="button primary" disabled={disabled||!enabled||changed||!selected.length} onClick={()=>void apply()}>{saving?'登録中…':`選択した ${selected.length} 件を登録`}</button>
     </div>}
   </Modal>
 }
