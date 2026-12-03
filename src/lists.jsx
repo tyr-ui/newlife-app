@@ -266,7 +266,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     {kind==='items'&&selecting&&<section className="record" aria-label="分類の一括変更">
       <p className="muted">現在のページから選択します。分類以外の情報は変更しません。</p>
       <label className="check-field"><input type="checkbox" checked={pageRows.length>0&&selection.length===pageRows.length} disabled={!enabled||moving||!pageRows.length} onChange={e=>setSelected(e.target.checked?pageRows.map(r=>({key:r.key,revision:r.revision})):[])}/>表示中の項目をすべて選択</label>
-      <p>{selection.length}件選択中</p><label>移動先の分類<select value={destination} disabled={!enabled||moving} onChange={e=>setDestination(e.target.value)}><option value="">選択してください</option>{[...new Set([...groups,'未分類'])].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
+      <p>{selection.length}件選択中</p><label>移動先の分類<select aria-label="移動先の分類" value={destination} disabled={!enabled||moving} onChange={e=>setDestination(e.target.value)}><option value="">選択してください</option>{[...new Set([...groups,'未分類'])].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
       <button type="button" className="button primary" disabled={!enabled||moving||!selection.length||!destination} onClick={()=>void moveSelected()}>選択した{selection.length}件の分類を変更</button>
       {moveError&&<p role="alert" className="alert">{moveError}</p>}
     </section>}
