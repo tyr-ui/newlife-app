@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {spatialPriceHints} from '../src/ocr-spatial-price.js';
 import { test } from 'node:test';
 import { parseScreenshot,intakePatch,extractPriceHints } from '../src/screenshot-intake.js';
 import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
@@ -819,4 +820,19 @@ test('明示価格ラベル付きの重複区切りも推定候補としての�
  assert.equal(parseScreenshot('items','商品名: 架空チェア\n税込価格: 8,.990。').price,null);
  assert.deepEqual(extractPriceHints('税込価格: 8,.990。').map(h=>[h.amount,h.uncertain]),[[8990,true]]);
  assert.deepEqual(extractPriceHints('送料: 8,.990。\nポイント: 1,.000。'),[]);
+});
+
+
+test('OCR座標による価格候補は読み取り順に依存せず曖昧な対応を除外する',()=>{
+ const items=['架空テーブル','架空チェア'].map(name=>({kind:'items',data:{name,price:null}}));
+ const line=(text,x,y,w=120)=>({text,bbox:{x0:x,y0:y,x1:x+w,y1:y+20}});
+ const a=line('商品名: 架空テーブル',10,10),b=line('商品名: 架空チェア',210,10);
+ const pa=line('19,990円',15,80,95),pb=line('8,990円',215,80,95);
+ assert.deepEqual(spatialPriceHints(items,[pb,a,pa,b]),[{index:1,amount:8990,uncertain:true},{index:0,amount:19990,uncertain:true}]);
+ assert.deepEqual(spatialPriceHints(items,[a,b,pa,pb,line('送料',210,52)]),[{index:0,amount:19990,uncertain:true}]);
+ assert.deepEqual(spatialPriceHints(items,[a,pa,pb]),[]);
+ assert.deepEqual(spatialPriceHints(items,[a,b,pa,pb,a]),[]);
+ assert.deepEqual(spatialPriceHints(items,[a,b,line('12,345円',110,80,140)]),[]);
+ assert.deepEqual(spatialPriceHints([{...items[0],data:{...items[0].data,price:19990}},items[1]],[a,b,pa,pb]),[{index:1,amount:8990,uncertain:true}]);
+ assert.equal(items[0].data.price,null);
 });
