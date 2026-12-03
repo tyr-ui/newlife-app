@@ -49,7 +49,7 @@ export function parseRetailProduct(raw){
   if(i>=2&&retailFurniture.test(lines[i-2])&&!retailFurniture.test(title)&&!/:|円|商品コード/.test(title))title=lines[i-2]+title;
   if(!title||title.length>250||!retailFurniture.test(title)||/ランキング|一覧|送料|選び方|修理/.test(title))return null;
   const tail=lines.slice(i+1+(lines[i]===code?0:(/^(?:商品コード|商品番号|JANコード)\s*[:：]?$/.test(lines[i])?1:0)));
-  const cut=tail.findIndex(s=>/^(?:数量を選択|受取方法|お届け先|送料(?:について)?|商品説明|仕様・サイズ)$/.test(s));
+  const cut=tail.findIndex(s=>/^(?:数量を選択|受取方法|お届け先|送料(?:について)?|商品説明|仕様・サイズ)(?:$|\s|[:：])/.test(s));
   const priceArea=cut<0?tail:tail.slice(0,cut);
   const prices=[...new Set(priceArea.flatMap((s,j)=>{
    if(j>0&&nonProductLabel.test(priceArea[j-1]))return [];
@@ -59,10 +59,24 @@ export function parseRetailProduct(raw){
    return n===null?[]:[n];
   }))];
   const points=[...new Set(priceArea.flatMap(s=>{const m=/会員なら\s*([\d,]+)\s*(?:pt|ポイント)/i.exec(s);return m?[Number(m[1].replaceAll(',',''))]:[]}))];
+  // Observed on an actual retail screenshot: the 円 glyph may become 。,
+  // and 会員なら may become Latin noise. Only propose a comma-grouped amount
+  // next to an explicit pt token in the identified store's product price area.
+  // Conflicting amounts are never resolved by guessing.
+  const uncertain=store==='ニトリ'?priceArea.flatMap(s=>{
+   const m=/^(\d{1,3}(?:,\d{3})+)\s*[。.] +(?:[a-zA-Z]{1,12}\s+)?(\d{1,6})\s*pt(?:\s*[〇○◯ⓘ①])?\s*$/i.exec(s);
+   if(!m)return [];
+   const price=Number(m[1].replaceAll(',','')),points=Number(m[2]);
+   return price<=1e9&&points<=price?[{price,points}]:[];
+  }):[];
+  const uncertainPrices=[...new Set(uncertain.map(o=>o.price))];
+  const allPrices=[...new Set([...prices,...uncertainPrices])];
+  const allPoints=[...new Set([...points,...uncertain.map(o=>o.points)])];
   const set=/ダイニングテーブル\s*3点セット/.test(title);
   const name=set?'ダイニングテーブル3点セット':title;
   // Only product specifications, not destination, account or page boilerplate.
-  const specs=lines.flatMap((s,j)=>{
+  const specs=lines.flatMap((raw,j)=>{
+   const s=raw.replaceAll('【','[').replaceAll('】',']').replace(/^サイズ\s+(?=\[(?:テーブル|チェア)\])/,'');
    if(/^(?:\[テーブル\]|\[チェア\])\s*幅[\d.]+(?:cm|mm)?[×xX]/i.test(s)&&s.length<=250)return [s];
    if(/^(座面高|保証年数|カラー)(?:\s*:?\s*)$/.test(s)){
     const next=lines[j+1]??'';
@@ -71,7 +85,7 @@ export function parseRetailProduct(raw){
    if(/^(?:座面高|保証年数|カラー)(?:\s|:)/.test(s)&&s.length<=150)return [s];
    return [];
   });
-  return {name,category:'家具・家電',manufacturer:'',store,product:title,price:prices.length===1?prices[0]:null,points:points.length===1&&Number.isSafeInteger(points[0])&&points[0]<=1e9?points[0]:null,notes:[codeLabel+': '+code,...specs].join('\n'),shipping:null,fees:null,discount:null};
+  return {name,category:'家具・家電',manufacturer:'',store,product:title,price:allPrices.length===1?allPrices[0]:null,points:allPoints.length===1&&Number.isSafeInteger(allPoints[0])&&allPoints[0]<=1e9?allPoints[0]:null,notes:[codeLabel+': '+code,...specs,...(uncertain.length?['価格・ポイント：OCRの通貨表記が不鮮明なため要確認']:[])].join('\n'),shipping:null,fees:null,discount:null};
  }
  if(setIndices.length===1&&lines.some(s=>/ダイニングテーブル/.test(s))&&lines.some(s=>/ダイニングチェア/.test(s))){
   const i=setIndices[0],inline=lines[i].replace(/^セット価格\s*[:：]?\s*/,'');
