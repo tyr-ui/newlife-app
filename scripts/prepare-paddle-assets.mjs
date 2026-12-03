@@ -45,7 +45,7 @@ self.onmessage=async e=>{
  try{
   if(type==='initialize'){
    const base=new URL('/paddle-ocr/v5/',self.location.origin);
-   engine=await PaddleOCR.create({textDetectionModelName:'PP-OCRv5_mobile_det',textRecognitionModelName:'PP-OCRv5_mobile_rec',textDetectionModelAsset:{url:new URL('models/det.tar',base).href},textRecognitionModelAsset:{url:new URL('models/rec.tar',base).href},worker:false,ortOptions:{backend:'wasm',numThreads:1,wasmPaths:new URL('ort/',base).href}});
+   engine=await PaddleOCR.create({textDetectionModelName:'PP-OCRv5_mobile_det',textRecognitionModelName:'PP-OCRv5_mobile_rec',textDetectionModelAsset:{url:new URL('models/det.tar',base).href},textRecognitionModelAsset:{url:new URL('models/rec.tar',base).href},worker:true,initialize:false,ortOptions:{backend:'wasm',numThreads:1,wasmPaths:new URL('ort/',base).href}});
    await engine.initialize();self.postMessage({id,result:null});
   }else if(type==='predict'&&engine){
    const results=await engine.predict(input);
@@ -97,7 +97,15 @@ for(const name of ['@paddleocr/paddleocr-js','onnxruntime-web']){
   }
  }
  collect(join(root,'node_modules'));
- const missing=notices.filter(n=>!n.license||!n.docs.some(d=>/^(licen[sc]e|copying)/i.test(d.name))).map(n=>({name:n.name,version:n.version,license:n.license}));
+ // Version-specific supplemental material; retain unresolved packages until
+ // their full notices (including embedded third-party code) are reviewed.
+ const supplementalDir=resolve('scripts/paddle-runtime/licenses');
+ for(const n of notices){
+  const files=n.name==='@paddleocr/paddleocr-js'&&n.version==='0.4.2'?['paddleocr-LICENSE.txt']:
+   n.name==='clipper-lib'&&n.version==='6.4.2'?['clipper-attributions.txt','boost-LICENSE.txt','jsbn-LICENSE.txt']:[];
+  for(const name of files)n.docs.push({name,text:readFileSync(join(supplementalDir,name),'utf8')});
+ }
+ const missing=notices.filter(n=>!n.license||!n.docs.some(d=>/^(licen[sc]e|copying|paddleocr-LICENSE|boost-LICENSE)/i.test(d.name))).map(n=>({name:n.name,version:n.version,license:n.license}));
  console.log('PADDLE_LICENSE_INVENTORY '+JSON.stringify(notices.map(({name,version,license,docs})=>({name,version,license,files:docs.map(d=>d.name)}))));
  console.log('PADDLE_LICENSE_REVIEW '+JSON.stringify(missing));
  const attribution=['PaddleOCR PP-OCRv5 mobile detection / recognition models','Copyright PaddlePaddle and contributors. Apache-2.0.','https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det','https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec','Original model tar files distributed without modification.','',...notices.flatMap(n=>[n.name+' '+n.version+' — '+(n.license??'unverified'),...n.docs.flatMap(d=>[d.name,d.text]),''])].join('\n');
