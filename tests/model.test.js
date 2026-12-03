@@ -725,7 +725,8 @@ test('実画像で観察した通貨の誤認識と仕様表の見出しを候�
  assert.match(data.notes,/通貨表記が不鮮明なため要確認/);
  assert.match(data.notes,/\[テーブル\]幅80x奥行80x高さ75cm/);
  assert.match(data.notes,/\[チェア\]幅44x奥行56x高さき82cm/);
- assert.match(data.notes,/座面高 約46cm/);
+ assert.match(data.notes,/座面高: 約46cm/);
+ assert.match(data.notes,/カラー: グレー\/ブラック/);
  assert.equal(parseScreenshot('items',raw).price,19990);
  assert.equal(parseBulkScreenshot(header+'19,990。'+tail).candidates[0].data.price,null);
  assert.equal(parseBulkScreenshot(header+'19,990。 ames 90pt 〇\n21,990円'+tail).candidates[0].data.price,null);
