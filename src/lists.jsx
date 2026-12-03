@@ -220,7 +220,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     {canComplete&&<div className="list-counts"><button type="button" className="button secondary" aria-pressed={status==='open'} onClick={()=>setStatus('open')}>未完了・未確認 {rows.length-doneCount}件</button><button type="button" className="button secondary" aria-pressed={status==='done'} onClick={()=>setStatus('done')}>完了・確認済み {doneCount}件</button></div>}
     <div className="list-controls" aria-label="一覧の表示条件">
     <div className="filters">
-      <input type="search" aria-label="項目を検索" placeholder="項目名・分類・メモなど" value={search} onChange={(event) => setSearch(event.target.value)} />
+      <input type="search" aria-label="項目を検索" placeholder={group?`${group}内を検索`:"項目名・分類・メモなど"} value={search} onChange={(event) => setSearch(event.target.value)} />
       <select aria-label="分類" value={group} onChange={(event) => setGroup(event.target.value)}>
         <option value="">全分類</option>
         {group&&!groups.includes(group)&&<option value={group}>{group}（該当なし）</option>}
@@ -242,7 +242,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     <button className="button secondary display-toggle" aria-pressed={detailed} onClick={()=>patchView({detailed:!detailed})}>{detailed?'コンパクト表示にする':'詳細表示にする'}</button>
     {(search||group||status!==listDefaultStatus(kind))&&<button className="button secondary" onClick={()=>patchView({search:'',group:'',status:listDefaultStatus(kind),page:0})}>絞り込みを解除</button>}
     {canChooseLayout&&<button type="button" className="button secondary" aria-pressed={layout==='flat'} onClick={()=>patchView({layout:layout==='flat'?'auto':'flat',page:0})}>{layout==='flat'?'分類一覧を表示':'全分類の項目を表示'}</button>}
-    {group&&<button className="button secondary" onClick={()=>patchView({group:'',layout:'auto',page:0})}>‹ 分類一覧に戻る</button>}
+    {group&&<button className="button secondary" onClick={()=>patchView({group:'',layout:'auto',page:0})}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button>}
     </div>
     {categoryView?<div className="category-overview" aria-label="分類一覧"><p className="muted">分類を選んで品目を表示します。検索は全分類から探せます（分類指定時はその分類内）。</p>{[...byGroup].sort(([a],[b])=>ja.compare(a,b)).map(([name,count])=><button type="button" className="category-link" key={name} onClick={()=>setGroup(name)}><strong>{name}</strong><span>{count}件 ›</span></button>)}</div>:filtered.length > 0 ? <>
       <p className="muted" role="status">{currentPage*pageSize+1}〜{currentPage*pageSize+pageRows.length} / {filtered.length} 件</p>
