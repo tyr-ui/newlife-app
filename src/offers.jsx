@@ -1,3 +1,4 @@
+import {useState} from 'react';
 import { costFields, offerTextFields, offerTotal, offerBudget, offerAfterPoints, summarizeOffers, MAX_OFFERS } from './offers.js';
 import { safeUrl } from './model.js';
 import { comparisonUrl } from './comparison-links.js';
@@ -22,9 +23,15 @@ export function OfferEditor({ value, set, adoptBudget }) {
   </fieldset>;
 }
 export function OfferComparison({offers}) {
+  const [expanded,setExpanded]=useState(false);
   if (!Array.isArray(offers) || !offers.length) return null;
+  return <details className="offer-summary" onToggle={event=>setExpanded(event.currentTarget.open)}><summary>購入候補を比較（{offers.length}件）</summary>
+    {expanded&&<OfferComparisonBody offers={offers}/>}
+  </details>;
+}
+function OfferComparisonBody({offers}){
   const {ordered, minimum, completeCount, incompleteCount} = summarizeOffers(offers);
-  return <details className="offer-summary"><summary>購入候補を比較（{offers.length}件）</summary>
+  return <>
     <p className="muted">登録された支払見込の安い順。ポイントは別表示。ポイントを全額利用できると仮定した参考額も表示します。最安順位・予算・実額は現金支払額のまま。価格は自動取得していません。</p>
     <p>総額確定 {completeCount}件 ／ 未確定 {incompleteCount}件</p>
     {minimum !== null && <p>総額確定候補の最安：<strong>{yen(minimum)}</strong></p>}
@@ -41,5 +48,5 @@ export function OfferComparison({offers}) {
       {comparisonUrl(o)&&<a className="button secondary" href={comparisonUrl(o)} target="_blank" rel="noopener noreferrer">価格.comで比較</a>}
       {safeUrl(o.url) && <a className="button secondary" href={safeUrl(o.url)} target="_blank" rel="noopener noreferrer">商品ページ</a>}
     </div>)}
-  </details>;
+  </>;
 }
