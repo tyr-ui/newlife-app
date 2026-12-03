@@ -1,4 +1,4 @@
-import { costFields, offerTextFields, offerTotal, MAX_OFFERS } from './offers.js';
+import { costFields, offerTextFields, offerTotal, summarizeOffers, MAX_OFFERS } from './offers.js';
 import { safeUrl } from './model.js';
 import { comparisonUrl } from './comparison-links.js';
 const yen = n => new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
@@ -22,13 +22,18 @@ export function OfferEditor({ value, set }) {
 }
 export function OfferComparison({offers}) {
   if (!Array.isArray(offers) || !offers.length) return null;
-  const ordered = [...offers].sort((a,b)=>(offerTotal(a)??Infinity)-(offerTotal(b)??Infinity));
+  const {ordered, minimum, completeCount, incompleteCount} = summarizeOffers(offers);
   return <details className="offer-summary"><summary>購入候補を比較（{offers.length}件）</summary>
     <p className="muted">登録された支払見込の安い順。ポイントは別表示。価格は自動取得していません。</p>
-    {ordered.map(o=><div className="offer-card" key={o.id}>
+    <p>総額確定 {completeCount}件 ／ 未確定 {incompleteCount}件</p>
+    {minimum !== null && <p>総額確定候補の最安：<strong>{yen(minimum)}</strong></p>}
+    {incompleteCount > 0 && <p className="muted">総額未確定の候補は最安判定の対象外です。送料・手数料・値引きがない場合は0を入力してください。</p>}
+    {ordered.map(({offer:o,total,difference,missing})=><div className="offer-card" key={o.id}>
       <strong>{[o.manufacturer,o.product].filter(Boolean).join(' / ')} {o.recommended && <span className="tag">推奨候補</span>}</strong>
       <p>{[o.store,o.method].filter(Boolean).join(' ・ ') || '購入先未設定'}</p>
-      <p>支払見込：{offerTotal(o) === null ? '未確定' : yen(offerTotal(o))}／ポイント：{o.points == null ? '未確認' : yen(o.points)}</p>
+      <p>支払見込：{total === null ? '未確定' : yen(total)}／ポイント：{o.points == null ? '未確認' : yen(o.points)}</p>
+      {difference !== null && <p>{difference === 0 ? '総額確定候補内で最安' : '総額確定候補の最安との差：+'+yen(difference)}</p>}
+      {total === null && <p className="muted">{missing.length ? '未確定項目：'+missing.join('・') : '総額の入力内容を確認してください。'}</p>}
       {o.date && <p className="muted">価格確認日：{o.date}</p>}
       {o.notes && <p className="record-note">{o.notes}</p>}
       {comparisonUrl(o)&&<a className="button secondary" href={comparisonUrl(o)} target="_blank" rel="noopener noreferrer">価格.comで比較</a>}
