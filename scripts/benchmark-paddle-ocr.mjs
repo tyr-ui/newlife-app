@@ -10,6 +10,7 @@ mkdirSync(join(root,'public'),{recursive:true});
 cpSync('public/ocr',join(root,'public/ocr'),{recursive:true});
 cpSync('src/screenshot-ocr.js',join(root,'screenshot-ocr.js'));
 cpSync('src/screenshot-intake.js',join(root,'screenshot-intake.js'));
+cpSync('src/ocr-spatial-price.js',join(root,'ocr-spatial-price.js'));
 cpSync('tests/ocr-fixture.js',join(root,'ocr-fixture.js'));
 cpSync(join(root,'node_modules/onnxruntime-web/dist'),join(root,'public/ort'),{recursive:true});
 writeFileSync(join(root,'index.html'),'<!doctype html><html lang="ja"><meta charset="utf-8"><title>Synthetic OCR benchmark</title><body>Isolated benchmark</body></html>');
@@ -35,12 +36,21 @@ let browser;
 try{
  await server.listen();
  browser=await chromium.launch({headless:true});
- const page=await browser.newPage();
- // Prevent upload requests and external navigation; inference assets may be fetched.
- await page.route('**/*',route=>['GET','HEAD'].includes(route.request().method())?route.continue():route.abort());
- page.on('requestfailed',r=>console.log('BENCHMARK_REQUEST_FAILED',new URL(r.url()).hostname,r.failure()?.errorText));
- await page.goto('http://127.0.0.1:4188/');
- const result=await page.evaluate(async()=>{const m=await import('/bench.js');return m.runBenchmark()});
+ const result={caseCount:20,engines:[]};
+ for(const version of ['Tesseract','PP-OCRv5','PP-OCRv6']){
+  // Separate browser contexts isolate storage and page/module state.
+  const context=await browser.newContext();
+  try{
+   const page=await context.newPage();
+   await page.route('**/*',route=>['GET','HEAD'].includes(route.request().method())?route.continue():route.abort());
+   page.on('requestfailed',r=>console.log('BENCHMARK_REQUEST_FAILED',new URL(r.url()).hostname,r.failure()?.errorText));
+   await page.goto('http://127.0.0.1:4188/');
+   const measured=await page.evaluate(async version=>{const m=await import('/bench.js');return m.runBenchmark(version)},version);
+   if(measured.caseCount!==result.caseCount)throw Error('Unexpected fixture count');
+   result.engines.push(...measured.engines);
+   console.log('OCR_ENGINE_RESULT '+JSON.stringify(measured));
+  }finally{await context.close();}
+ }
  console.log('PADDLE_OCR_BENCHMARK '+JSON.stringify(result));
  if(result.engines.some(e=>e.error))throw Error('One or more benchmark engines failed; no production change approved.');
  if(result.engines.length!==3||result.engines.some(e=>e.cases?.length!==result.caseCount))throw Error('Incomplete comparison');
