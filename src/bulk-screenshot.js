@@ -1,5 +1,5 @@
 import { pack, recordKey, safeUrl, hasActual, ownsItem, includesPurchase } from './model.js';
-import { parseScreenshot, intakePatch } from './screenshot-intake.js';
+import { parseScreenshot, intakePatch, offerCostKeys } from './screenshot-intake.js';
 import {extraKinds,extraFields,extraData,validateExtra,extraPatch,newExtra} from './bulk-extra.js';
 
 export const BULK_LIMIT = 20;
@@ -16,7 +16,7 @@ const taskStart = /^(手続き名)(?:\s*[:：]\s*|\s+)(.+)$/i;
 const measurementStart = /^(採寸箇所)(?:\s*[:：]\s*|\s+)(.+)$/i;
 const deliveryStart = /^(配送品)(?:\s*[:：]\s*|\s+)(.+)$/i;
 const guideStart = /^(生活情報名)(?:\s*[:：]\s*|\s+)(.+)$/i;
-const labels = '配送品|生活情報名|配送日|日付|受取方法|受取条件|配送料|詳細|金額|手続き名|採寸箇所|固定の期限|期限|分類|時期|担当|窓口|場所|採寸結果|単位|測る時期|搬入・設置の確認事項|メモ|連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名|商品タイトル|電話番号|電話|TEL|フリーダイヤル|FAX|受付時間|営業時間|対応時間|メールアドレス|メール|E-mail|Email|住所|所在地|定休日|担当者|備考|分類|参照|URL|ホームページ|メーカー|製造元|ブランド|型番|品番|型式|モデル|販売店|店舗名|ショップ|販売元|税込価格|販売価格|商品価格|税込金額|価格|送料|値引き|ポイント';
+const labels = '配送品|生活情報名|配送日|日付|受取方法|受取条件|配送料|詳細|金額|手続き名|採寸箇所|固定の期限|期限|分類|時期|担当|窓口|場所|採寸結果|単位|測る時期|搬入・設置の確認事項|メモ|連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名|商品タイトル|電話番号|電話|TEL|フリーダイヤル|FAX|受付時間|営業時間|対応時間|メールアドレス|メール|E-mail|Email|住所|所在地|定休日|担当者|備考|分類|参照|URL|ホームページ|メーカー|製造元|ブランド|型番|品番|型式|モデル|販売店|店舗名|ショップ|販売元|税込価格|販売価格|商品価格|税込金額|価格|送料|設置費|設置料|設置手数料|値引き|値引額|獲得ポイント|獲得予定ポイント|ポイント';
 const labelLine = new RegExp('^(?:'+labels+')(?:\\s*[:：]|\\s+|$)','i');
 const labelOnly = new RegExp('^(?:'+labels+')\\s*[:：]?$','i');
 const inlineLabel = new RegExp('\\s+(?=(?:'+labels+')\\s*[:：])','gi');
@@ -107,7 +107,7 @@ export function parseBulkScreenshot(raw, mode='auto') {
     else if(extraKinds.includes(block.kind))data=extraData(block.kind,block.name,label=>valuesOf(block.lines,label));
     else {
       const parsed=parseScreenshot('items',block.lines.join('\n'));
-      data={name:block.name,manufacturer:parsed.manufacturer||'',product:parsed.product||block.name,store:parsed.store||'',price:parsed.price??null};
+      data={name:block.name,manufacturer:parsed.manufacturer||'',product:parsed.product||block.name,store:parsed.store||'',price:parsed.price??null,...Object.fromEntries(offerCostKeys.map(key=>[key,parsed[key]??null]))};
     }
     if(!data.name||data.name.length>300){unassigned.push(...block.lines);continue;}
     // A contact title alone is not enough to infer a contact record.
@@ -119,12 +119,12 @@ export function parseBulkScreenshot(raw, mode='auto') {
 }
 
 const contactFields=['name','category','phone','hours','reference','url','notes'];
-const itemFields=['name','manufacturer','product','store','price'];
+const itemFields=['name','manufacturer','product','store','price',...offerCostKeys];
 export function cleanBulkCandidate(candidate) {
   if(!candidate||!['contacts','items',...extraKinds].includes(candidate.kind))throw Error('候補の分類が不正です。');
   const data={};
   for(const key of candidate.kind==='contacts'?contactFields:candidate.kind==='items'?itemFields:extraFields[candidate.kind]){
-    if(key==='price'){
+    if(key==='price'||candidate.kind==='items'&&offerCostKeys.includes(key)){
       const raw=candidate.data?.price;
       const n=raw==null||raw===''?null:Number(raw);
       if(n!==null&&(!Number.isSafeInteger(n)||n<0||n>1_000_000_000))throw Error('価格は0以上の整数で入力してください。');

@@ -22,7 +22,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending}){
     finally{if(running.current===controller){running.current=null;setBusy(false)}}
   }
   const parsed=parseScreenshot(kind,raw);
-  const fields=kind==='contacts'?[['name','連絡先名'],['phone','電話番号'],['hours','受付時間']]:[['name','商品名'],['manufacturer','メーカー'],['product','商品名・型番'],['store','店舗'],['price','候補価格（円）']];
+  const fields=kind==='contacts'?[['name','連絡先名'],['phone','電話番号'],['hours','受付時間']]:[['name','商品名'],['manufacturer','メーカー'],['product','商品名・型番'],['store','店舗'],['price','候補価格（円）'],['shipping','送料（円）'],['fees','設置費（円）'],['discount','値引き（円）'],['points','獲得予定ポイント']];
   return <details className="record">
     <summary>スクリーンショットから読み取る</summary>
     <p className="muted">JPEG・PNG・WebP、12MB以下。画像と認識全文は端末内だけで処理し、保存しません。誤認識や複数価格は手動で確認してください。</p>
