@@ -57,7 +57,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     let nextRaw=rawPending?raw:'',nextCandidates=[...candidates],nextUnassigned=[...unassigned];
     // Keep typed but not yet analyzed text as well, rather than discarding it.
     if(rawPending&&!candidates.length&&!unassigned.length&&raw.trim())nextUnassigned.push(raw);
-    const failures=[],unclassified=[];
+    const failures=[],unclassified=[],retried=[];
     let successes=0;
     try{
       for(let i=0;i<files.length;i++){
@@ -65,7 +65,10 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         const prefix=(i+1)+'/'+files.length+'枚目：';
         let stage='画像の準備・文字認識';
         try{
-          const text=await recognizeScreenshotImage(files[i],controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted){stage=message.replace(/…$/,'');setProgress(prefix+message)}});
+          const text=await recognizeScreenshotImage(files[i],controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted){stage=message.replace(/…$/,'');setProgress(prefix+message)}},{
+            needsRetry:value=>{try{return parseBulkScreenshot(value,mode).candidates.length===0}catch{return false}},
+            onRetry:outcome=>{if(outcome==='used')retried.push((i+1)+'枚目')}
+          });
           if(running.current!==controller||controller.signal.aborted)break;
           stage='文字認識後の候補抽出';
           const result=parseBulkScreenshot(text,mode);
@@ -79,7 +82,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         }catch(e){if(!controller.signal.aborted)failures.push((i+1)+'枚目（'+stage+'）：'+e.message);}
       }
       if(running.current===controller){
-        if(successes)setNotice(successes+'枚の読み取り結果を追加しました。'+nextCandidates.length+'件の候補を確認してください。'+(unclassified.length?' '+unclassified.join('・')+'は文字を認識しましたが、自動分類できませんでした。認識テキストをご確認ください。':''));
+        if(successes)setNotice(successes+'枚の読み取り結果を追加しました。'+nextCandidates.length+'件の候補を確認してください。'+(retried.length?' '+retried.join('・')+'は別の読み取り方式で候補を抽出しました。':'')+(unclassified.length?' '+unclassified.join('・')+'は文字を認識しましたが、自動分類できませんでした。認識テキストをご確認ください。':''));
         if(failures.length||controller.signal.aborted)setError([...failures,...(controller.signal.aborted?['読み取りを中止しました。処理済みの候補は保持しています。']:[])].join(' / '));
       }
     }finally{if(running.current===controller){running.current=null;setReading(false)}}
