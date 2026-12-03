@@ -1,5 +1,13 @@
 import {hasActual,includesPurchase,validDay} from './model.js';
 export const purchaseCategories=[['furniture','家具・家電'],['moving','引っ越し・初期費用'],['daily','日用品'],['other','その他']];
+// Only suggest unambiguous existing category labels; never infer a payment date.
+export function suggestedPurchaseCategory(category){
+ const label=typeof category==='string'?category.normalize('NFKC').trim():'';
+ if(['家具・家電','家具','家電'].includes(label))return 'furniture';
+ if(['引っ越し・初期費用','引っ越し','初期費用'].includes(label))return 'moving';
+ if(['日用品','消耗品'].includes(label))return 'daily';
+ return '';
+}
 const purchased=['注文済み','注文済','注文','受取済み','受取済','受取','受領済み','購入済み','購入済','購入','購入完了','ordered','received','purchased'];
 export function canHandoff(item){
  return Boolean(item&&includesPurchase(item)&&purchased.includes(item.status)&&hasActual(item)&&Number.isSafeInteger(item.actualPrice)&&item.actualPrice>0&&item.actualPrice<=100000000);

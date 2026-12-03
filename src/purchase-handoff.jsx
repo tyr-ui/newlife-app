@@ -1,8 +1,8 @@
 import {useState} from 'react';
-import {canHandoff,formatPurchaseHandoff,purchaseCategories} from './purchase-transfer.js';
+import {canHandoff,formatPurchaseHandoff,purchaseCategories,suggestedPurchaseCategory} from './purchase-transfer.js';
 export function PurchaseHandoff({item,dirty}){
- const [date,setDate]=useState(''),[store,setStore]=useState(item.store??''),[category,setCategory]=useState(''),[confirmed,setConfirmed]=useState(false),[status,setStatus]=useState('');
- const reset=()=>{setConfirmed(false);setStatus('')};
+ const [date,setDate]=useState(''),[store,setStore]=useState(item.store??''),[category,setCategory]=useState(()=>suggestedPurchaseCategory(item.category)),[confirmed,setConfirmed]=useState(false),[status,setStatus]=useState(''),[fallback,setFallback]=useState(false);
+ const reset=()=>{setConfirmed(false);setStatus('');setFallback(false)};
  if(!canHandoff(item))return null;
  let transfer='',issue='';
  try{transfer=formatPurchaseHandoff(item,date,store,category)}catch(err){issue=err.message}
@@ -14,7 +14,7 @@ export function PurchaseHandoff({item,dirty}){
    <label>家計簿用の店舗名<input value={store} maxLength={50} onChange={e=>{setStore(e.target.value);reset()}}/></label>
    <label>家計簿用の費目<select value={category} onChange={e=>{setCategory(e.target.value);reset()}}><option value="">選択してください</option>{purchaseCategories.map(([k,n])=><option value={k} key={k}>{n}</option>)}</select></label>
    {issue?<p className="muted">{issue}</p>:<label className="check-field"><input type="checkbox" checked={confirmed} onChange={e=>{setConfirmed(e.target.checked);setStatus('')}}/>共通生活費の1回の支払総額・日付・店舗・費目を確認し、家計簿へ渡す</label>}
-   {confirmed&&transfer&&<><label>連携用データ（3行）<textarea readOnly rows={4} value={transfer}/></label><button type="button" className="button secondary" onClick={async()=>{try{await navigator.clipboard.writeText(transfer);setStatus('コピーしました。家計簿のレシート欄へ貼り付けてください。')}catch{setStatus('自動コピーできません。上の3行を選択してコピーしてください。')}}}>家計簿連携データをコピー</button><p className="muted">最新版の家計簿で「アプリ連携データを確認」を選んでください。未更新の場合は先頭2行の日付・合計のみ認識できます。既存のカード明細を優先してください。</p></>}
+   {confirmed&&transfer&&<><button type="button" className="button primary" onClick={async()=>{try{await navigator.clipboard.writeText(transfer);setStatus('コピーしました。家計簿のレシート欄へ貼り付けてください。')}catch{setFallback(true);setStatus('自動コピーできません。連携用データを選択してコピーしてください。')}}}>家計簿連携データをコピー</button><p className="muted">共用家計簿のレシート欄に貼り付け、「アプリ連携データを確認」を選びます。既存のカード明細を優先してください。</p><details open={fallback||undefined}><summary>連携用テキストを表示</summary><label>連携用データ（3行）<textarea readOnly rows={4} value={transfer}/></label></details></>}
    <p role="status">{status}</p>
   </>}
  </details>
