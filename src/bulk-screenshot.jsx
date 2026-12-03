@@ -3,6 +3,7 @@ import {Modal,useUnsavedClose} from './editor.jsx';
 import {recognizeScreenshotImage,screenshotImageAccept} from './screenshot-ocr.js';
 import {parseBulkScreenshot,previewBulk,bulkSignature,bulkChanges,BULK_LIMIT,purchaseTargets,purchaseMatchReason} from './bulk-screenshot.js';
 import {extraFields} from './bulk-extra.js';
+import {extractPriceHints} from './screenshot-intake.js';
 const labels={method:'受取方法',date:'配送日（YYYY-MM-DD）',location:'場所',condition:'受取条件',cost:'配送料（円）',topic:'生活情報の分類',amount:'金額（円）',stage:'手続きの分類',phase:'時期',assignee:'担当',due:'固定の期限（YYYY-MM-DD）',contact:'窓口',detail:'手続きメモ',area:'場所',answer:'採寸結果',unit:'単位（mm/cm/m）',when:'測る時期',impact:'搬入・設置の確認事項',name:'名前',category:'分類',phone:'電話番号',hours:'受付時間',reference:'参照',url:'URL',notes:'メモ（住所・メール・FAXなど）',manufacturer:'メーカー',product:'商品名・型番',store:'購入先',price:'候補価格（円）',shipping:'送料（円）',fees:'設置費（円）',discount:'値引き（円）',points:'獲得予定ポイント'};
 const keys={...extraFields,contacts:['name','category','phone','hours','reference','url','notes'],items:['name','category','manufacturer','product','store','price','shipping','fees','discount','points','notes']};
 const fieldLabel=(kind,key)=>kind==='guides'&&key==='detail'?'生活情報の詳細':kind==='items'&&key==='notes'?'購入候補の仕様・メモ':labels[key];
@@ -13,16 +14,26 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const [rawPending,setRawPending]=useState(false);
   const [extraText,setExtraText]=useState('');
   const [progress,setProgress]=useState('');
-  const dirty=reading||rawPending||candidates.length>0||Boolean(extraText.trim());
+  const [retryPrices,setRetryPrices]=useState([]);
+  const dirty=reading||rawPending||candidates.length>0||retryPrices.length>0||Boolean(extraText.trim());
   const requestClose=useUnsavedClose(dirty,close);
   const running=useRef(null),latest=useRef(rows),available=useRef(enabled),locked=useRef(false);
   latest.current=rows;available.current=enabled;
   useEffect(()=>()=>{running.current?.abort();running.current=null},[]);
   const plan=useMemo(()=>previewBulk(candidates,baseRows),[candidates,baseRows]);
   const eligible=plan.filter(p=>!p.blocked);
+  const priceHints=useMemo(()=>{
+    if(!['auto','items'].includes(mode))return [];
+    const text=rawPending?(!candidates.length?raw:unassigned.join('\n')):'';
+    const merged=new Map();
+    for(const hint of [...extractPriceHints(text),...retryPrices]){
+      if(!merged.has(hint.amount)||merged.get(hint.amount).uncertain&&!hint.uncertain)merged.set(hint.amount,hint);
+    }
+    return [...merged.values()].sort((a,b)=>Number(a.uncertain)-Number(b.uncertain)).slice(0,12);
+  },[mode,rawPending,raw,candidates.length,unassigned,retryPrices]);
   const currentPlan=useMemo(()=>previewBulk(candidates,rows),[candidates,rows]);
   const changed=bulkSignature(plan)!==bulkSignature(currentPlan);
-  const reset=()=>{setCandidates([]);setSelected([]);setUnassigned([]);setError('');setNotice('')};
+  const reset=()=>{setRetryPrices([]);setCandidates([]);setSelected([]);setUnassigned([]);setError('');setNotice('')};
   const confirmReplacement=()=>!candidates.length||window.confirm('未登録の候補と修正内容を破棄して置き換えますか？');
   function analyze(text=raw,kind=mode,confirmed=false){
     try{
@@ -67,7 +78,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         try{
           const text=await recognizeScreenshotImage(files[i],controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted){stage=message.replace(/…$/,'');setProgress(prefix+message)}},{
             countCandidates:value=>{try{return parseBulkScreenshot(value,mode).candidates.length}catch{return -1}},
-            onRetry:outcome=>{if(outcome==='used')retried.push((i+1)+'枚目')}
+            onRetry:(outcome,alternative)=>{if(outcome==='used')retried.push((i+1)+'枚目');else if(alternative&&['auto','items'].includes(mode)){const hints=extractPriceHints(alternative);if(hints.length)setRetryPrices(old=>[...new Map([...old,...hints].map(h=>[h.amount,h])).values()].slice(0,12))}}
           });
           if(running.current!==controller||controller.signal.aborted)break;
           stage='文字認識後の候補抽出';
@@ -87,10 +98,15 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       }
     }finally{if(running.current===controller){running.current=null;setReading(false)}}
   }
-  function edit(index,key,value){setCandidates(old=>old.map((c,i)=>i===index?{...c,data:{...c.data,[key]:value}}:c));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
-  function chooseTarget(index,targetKey){setCandidates(old=>old.map((c,i)=>i===index?{...c,targetKey}:c));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
+  function edit(index,key,value){setCandidates(old=>old.map((c,i)=>i===index?{...c,data:{...c.data,[key]:value,...(c.priceOnly&&key==='name'&&(!c.data.product||c.data.product===c.data.name)?{product:value}:{})}}:c));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
+  function chooseTarget(index,targetKey){const row=baseRows.find(r=>r.key===targetKey);setCandidates(old=>old.map((c,i)=>i!==index?c:{...c,targetKey,...(c.priceOnly&&row?{data:{...c.data,name:row.data.name,product:!c.data.product||c.data.product===c.data.name?row.data.name:c.data.product}}:{})}));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
   function toggleDifference(index,key,apply){setCandidates(old=>old.map((c,i)=>i!==index?c:{...c,keepFields:apply?(c.keepFields??[]).filter(k=>k!==key):[...new Set([...(c.keepFields??[]),key])]}));setSelected([]);setError('');setNotice('')}
   function add(kind){if(candidates.length>=BULK_LIMIT)return;setCandidates(old=>[...old,{kind,data:{},evidence:''}]);setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
+  function addPrice(hint){
+    if(disabled||!enabled||candidates.length>=BULK_LIMIT)return;
+    setCandidates(old=>[...old,{kind:'items',priceOnly:true,data:{name:'',product:'',price:hint.amount,notes:'画像・テキストから取得した金額（要確認）'},evidence:hint.token}]);
+    setSelected([]);setBaseRows(latest.current);setNotice('金額を購入候補に入力しました。品目を選択または入力し、実際の金額を確認してください。');setError('');
+  }
   function refresh(){setBaseRows(latest.current);setSelected([]);setError('');setNotice('最新データと照合しました。候補を選び直してください。')}
   async function apply(){
     if(!enabled||busy||reading||saving||locked.current||!selected.length||changed)return;
@@ -117,6 +133,11 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     {reading&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
     {notice&&<p role="status">{notice}</p>}
     {error&&<p role="alert" className="alert">{error} 読み取りが難しい場合は、下の欄に写真アプリの認識文字またはWebページの文字を貼り付けてください。</p>}
+    {priceHints.length>0&&<section className="record" aria-label="読み取れた金額">
+      <h3>読み取れた金額（要確認）</h3>
+      <p className="muted">商品名を判別できなくても、金額だけ利用できます。セット・単品・その他の金額を原本で確認し、使う金額を選んでください。</p>
+      <div className="row bulk-controls">{priceHints.map(hint=><button key={hint.amount} type="button" className="button secondary" disabled={disabled||!enabled||candidates.length>=BULK_LIMIT} onClick={()=>addPrice(hint)}>{hint.amount.toLocaleString('ja-JP')}円を使う{hint.uncertain?'（数字から推定）':''}</button>)}</div>
+    </section>}
     {plan.length>0&&<>
       <h3>{plan.length}件の候補（登録可能 {eligible.length}件）</h3>
       <p className="muted">既存の連絡先も変更前後を確認して更新できます。読み取れなかった空欄は既存値を保持し、メモは追記します。購入価格は候補としてのみ追加します。手続き・採寸・配送・生活情報は新規登録か空欄補完のみで、既存の入力・確認済み・完了済みを保護します。</p>
@@ -130,6 +151,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           {p.candidate.targetKey&&!purchaseTargets(baseRows,p.candidate.data).some(row=>row.key===p.candidate.targetKey)&&<option value={p.candidate.targetKey}>選択済みの登録先（要確認）</option>}
           {purchaseTargets(baseRows,p.candidate.data).map(row=><option key={row.key} value={row.key}>{row.data.name}{row.data.category?'（'+row.data.category+'）':''}{purchaseMatchReason(row,p.candidate.data)?'・'+purchaseMatchReason(row,p.candidate.data):''}</option>)}
         </select>{purchaseTargets(baseRows,p.candidate.data).some(row=>purchaseMatchReason(row,p.candidate.data))&&<span className="muted">商品コード・型番が一致する候補を上位に表示しています。登録先を確認してください。</span>}{p.row&&!p.blocked&&<span className="muted">反映先：{p.row.data.name}（{p.action==='supplement'?'仕様・メモを追記':'購入候補を追加'}）</span>}</label>}
+        {p.candidate.priceOnly&&<fieldset className="editor-fields" disabled={disabled}><legend>金額から購入候補を作成</legend><label>品目名（新規の場合）<input value={p.candidate.data.name??''} onChange={e=>edit(p.index,'name',e.target.value)}/></label><label>商品名・型番（任意で詳細を入力）<input value={p.candidate.data.product??''} onChange={e=>edit(p.index,'product',e.target.value)}/></label><label>確認した金額（円）<input inputMode="numeric" value={p.candidate.data.price??''} onChange={e=>edit(p.index,'price',e.target.value)}/></label></fieldset>}
         {p.action==='supplement'&&!p.blocked&&<div className="bulk-values"><strong>追記後の購入候補メモ</strong>{p.patch.offers.filter((offer,i)=>offer.notes!==p.row.data.offers[i]?.notes).map(offer=><p key={offer.id} style={{whiteSpace:'pre-wrap'}}>{offer.notes}</p>)}<p className="muted">既存のメモは残します。追加情報に矛盾がないか確認してください。</p></div>}
         {p.differences?.length>0&&<div className="bulk-differences"><strong>既存情報との差分</strong>{p.differences.map(d=><div className="bulk-difference" key={d.key}><label className="check-field"><input type="checkbox" checked={d.apply} disabled={disabled||changed} onChange={e=>toggleDifference(p.index,d.key,e.target.checked)}/>{labels[d.key]}を{d.key==='notes'?'追記':'更新'}</label><p className="muted">現在：{d.before}</p><p>反映後：{d.after}</p></div>)}</div>}
         {['tasks','measurements','delivery','guides'].includes(p.kind)&&!p.blocked&&p.patch&&<div className="bulk-values"><strong>実際に反映する項目</strong>{Object.entries(p.patch).map(([key,value])=><p key={key}>{fieldLabel(p.kind,key)}：{value}</p>)}</div>}
