@@ -57,26 +57,29 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     let nextRaw=rawPending?raw:'',nextCandidates=[...candidates],nextUnassigned=[...unassigned];
     // Keep typed but not yet analyzed text as well, rather than discarding it.
     if(rawPending&&!candidates.length&&!unassigned.length&&raw.trim())nextUnassigned.push(raw);
-    const failures=[];
+    const failures=[],unclassified=[];
     let successes=0;
     try{
       for(let i=0;i<files.length;i++){
         if(controller.signal.aborted)break;
         const prefix=(i+1)+'/'+files.length+'枚目：';
+        let stage='画像の準備・文字認識';
         try{
-          const text=await recognizeScreenshotImage(files[i],controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted)setProgress(prefix+message)});
+          const text=await recognizeScreenshotImage(files[i],controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted){stage=message.replace(/…$/,'');setProgress(prefix+message)}});
           if(running.current!==controller||controller.signal.aborted)break;
+          stage='文字認識後の候補抽出';
           const result=parseBulkScreenshot(text,mode);
           const joined=[nextRaw,text].filter(Boolean).join('\n\n');
           if(joined.length>20000||nextCandidates.length+result.candidates.length>BULK_LIMIT)throw Error('候補または認識テキストの上限です。先に登録・整理してください。');
           nextRaw=joined;nextCandidates.push(...result.candidates);nextUnassigned.push(...result.unassigned);successes++;
+          if(!result.candidates.length)unclassified.push((i+1)+'枚目');
           // Commit the local review state after each successful image, even if a later image fails.
           if(successes===1&&!candidates.length)setBaseRows(latest.current);
           setRaw(nextRaw);setRawPending(true);setCandidates([...nextCandidates]);setUnassigned([...nextUnassigned]);setSelected([]);
-        }catch(e){if(!controller.signal.aborted)failures.push((i+1)+'枚目：'+e.message);}
+        }catch(e){if(!controller.signal.aborted)failures.push((i+1)+'枚目（'+stage+'）：'+e.message);}
       }
       if(running.current===controller){
-        if(successes)setNotice(successes+'枚の読み取り結果を追加しました。'+nextCandidates.length+'件の候補を確認してください。');
+        if(successes)setNotice(successes+'枚の読み取り結果を追加しました。'+nextCandidates.length+'件の候補を確認してください。'+(unclassified.length?' '+unclassified.join('・')+'は文字を認識しましたが、自動分類できませんでした。認識テキストをご確認ください。':''));
         if(failures.length||controller.signal.aborted)setError([...failures,...(controller.signal.aborted?['読み取りを中止しました。処理済みの候補は保持しています。']:[])].join(' / '));
       }
     }finally{if(running.current===controller){running.current=null;setReading(false)}}
