@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'scripts/test-paddle-static-bundle.mjs'
+      - 'scripts/prepare-paddle-assets.mjs'
+      - 'src/paddle-ocr-adapter.js'
+      - 'src/screenshot-ocr.js'
       - '.github/workflows/paddle-static-test.yml'
   workflow_dispatch:
 permissions:
@@ -24,4 +27,5 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/paddle-static"
           npm install --prefix "$RUNNER_TEMP/paddle-static" --ignore-scripts --no-fund --no-audit --save-exact @paddleocr/paddleocr-js@0.4.2
+          node -e "const fs=require('fs');const lock=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/paddle-static/package-lock.json','utf8'));console.log('PADDLE_LOCK '+JSON.stringify(lock))"
       - run: node scripts/test-paddle-static-bundle.mjs "$RUNNER_TEMP/paddle-static"
