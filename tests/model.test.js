@@ -108,7 +108,7 @@ test('間取りを画像の形式・バイト数・画素数で検証し、リ�
   assert.equal(safeUrl('https://example.invalid/'), 'https://example.invalid/');
 });
 
-import { offerTotal, summarizeOffers, validateOffers, feedbackMarker } from '../src/offers.js';
+import { offerTotal, offerAfterPoints, summarizeOffers, validateOffers, feedbackMarker } from '../src/offers.js';
 test('比較候補の不明額を0にせず、送料・手数料・値引きを含める',()=>{
   const o={id:'o1',product:'架空モデル',price:10000,shipping:1000,fees:500,discount:300,points:200};
   assert.equal(offerTotal(o),11200);
@@ -495,4 +495,12 @@ test('固定費の内訳は集計対象と未設定・不正項目を区別す�
  const a=row('a',12001,'年額固定費（確定）'),b=row('b',150,'月額固定費（見込み）'),c=row('c',100,undefined),d=row('d',null,'月額固定費（確定）'),e=row('e',500,'集計対象外');
  const rows=[a,b,c,d,e,{...a,deleted:true}],snapshot=JSON.stringify(rows),result=livingCostEntries(rows);
  assert.deepEqual(result,{confirmed:[{row:a,annual:12001}],estimated:[{row:b,annual:1800}],unclassified:[c],missing:[d]});assert.equal(JSON.stringify(rows),snapshot);
+});
+
+test('ポイント参考額は確定した現金総額と有効なポイントがある場合のみ表示する',()=>{
+ const offer={price:10000,shipping:500,fees:0,discount:100,points:400};
+ assert.equal(offerAfterPoints(offer),10000);
+ assert.equal(offerAfterPoints({...offer,points:0}),10400);
+ for(const change of [{points:null},{points:undefined},{points:10401},{points:-1},{points:1.5},{shipping:null}])assert.equal(offerAfterPoints({...offer,...change}),null);
+ assert.equal(offerTotal(offer),10400);
 });
