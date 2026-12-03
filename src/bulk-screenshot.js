@@ -1,5 +1,5 @@
 import { pack, recordKey, safeUrl, hasActual, ownsItem, includesPurchase } from './model.js';
-import { parseScreenshot, intakePatch, offerCostKeys } from './screenshot-intake.js';
+import { parseScreenshot, parseRetailProduct, intakePatch, offerCostKeys } from './screenshot-intake.js';
 import {extraKinds,extraFields,extraData,validateExtra,extraPatch,newExtra} from './bulk-extra.js';
 
 export const BULK_LIMIT = 20;
@@ -74,6 +74,12 @@ function contactData(name, lines) {
 export function parseBulkScreenshot(raw, mode='auto') {
   if(typeof raw!=='string'||raw.length>20000)throw Error('認識テキストは20,000文字までです。');
   if(!['auto','contacts','items',...extraKinds].includes(mode))throw Error('読み取り対象が不正です。');
+  // Retail detail pages and explicit set signs are parsed before generic splitting.
+  // Mixed explicitly labelled records retain the usual independent block handling.
+  if(['auto','items'].includes(mode)&&!raw.normalize('NFKC').split(/\r?\n/).some(line=>/^(?:連絡先名|会社名|窓口名|手続き名|採寸箇所|配送品|生活情報名|商品名|製品名|品名|商品タイトル)\s*[:：]/.test(line.trim()))){
+    const retail=parseRetailProduct(raw);
+    if(retail)return {candidates:[{kind:'items',data:retail,evidence:raw}],unassigned:[]};
+  }
   const lines=splitLines(raw);
   const blocks=[],unassigned=[];
   let current=null;
@@ -130,7 +136,7 @@ export function parseBulkScreenshot(raw, mode='auto') {
 }
 
 const contactFields=['name','category','phone','hours','reference','url','notes'];
-const itemFields=['name','manufacturer','product','store','price',...offerCostKeys];
+const itemFields=['name','category','manufacturer','product','store','price',...offerCostKeys,'notes'];
 export function cleanBulkCandidate(candidate) {
   if(!candidate||!['contacts','items',...extraKinds].includes(candidate.kind))throw Error('候補の分類が不正です。');
   const data={};
@@ -225,7 +231,7 @@ export async function bulkChanges(plan, selected) {
     if(p.row)next={...p.row.data,...p.patch};
     else {
       const id=await hashedId(p.kind,p.data.name);
-      next=extraKinds.includes(p.kind)?newExtra(p.kind,id,p.data,p.patch):p.kind==='contacts'?{id,name:p.data.name,...p.patch,checked:false}:{id,name:p.data.name,offers:p.patch.offers,qty:1,status:'検討中',purchasePlanned:false,owned:false,completed:false,actualPrice:null};
+      next=extraKinds.includes(p.kind)?newExtra(p.kind,id,p.data,p.patch):p.kind==='contacts'?{id,name:p.data.name,...p.patch,checked:false}:{id,name:p.data.name,...(p.data.category?{category:p.data.category}:{}),offers:p.patch.offers,qty:1,status:'検討中',purchasePlanned:false,owned:false,completed:false,actualPrice:null};
     }
     // Stable offer IDs avoid collisions with offers added by earlier imports.
     if(p.kind==='items'&&Array.isArray(next.offers)){
