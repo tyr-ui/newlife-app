@@ -1,0 +1,35 @@
+// Isolated browser benchmark. Only synthetic images. No application, credentials,
+// Firebase, real user data, or production dependencies are loaded.
+import { cpSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { resolve, join } from 'node:path';
+import { createServer } from 'vite';
+import { chromium } from '@playwright/test';
+const root=resolve(process.argv[2]||'');
+if(!process.argv[2]||!root.startsWith(resolve(process.env.RUNNER_TEMP||'/tmp')+'/'))throw Error('Use an isolated temporary directory');
+mkdirSync(join(root,'public'),{recursive:true});
+cpSync('public/ocr',join(root,'public/ocr'),{recursive:true});
+cpSync('src/screenshot-ocr.js',join(root,'screenshot-ocr.js'));
+cpSync('src/screenshot-intake.js',join(root,'screenshot-intake.js'));
+cpSync('tests/ocr-fixture.js',join(root,'ocr-fixture.js'));
+cpSync(join(root,'node_modules/onnxruntime-web/dist'),join(root,'public/ort'),{recursive:true});
+writeFileSync(join(root,'index.html'),'<!doctype html><html lang="ja"><meta charset="utf-8"><title>Synthetic OCR benchmark</title><body>Isolated benchmark</body></html>');
+writeFileSync(join(root,'bench.js'),readFileSync('tests/paddle-ocr-benchmark-browser.js'));
+const server=await createServer({root,configFile:false,server:{host:'127.0.0.1',port:4188,strictPort:true}});
+let browser;
+try{
+ await server.listen();
+ browser=await chromium.launch({headless:true});
+ const page=await browser.newPage();
+ // Prevent upload requests and external navigation; inference assets may be fetched.
+ await page.route('**/*',route=>['GET','HEAD'].includes(route.request().method())?route.continue():route.abort());
+ page.on('requestfailed',r=>console.log('BENCHMARK_REQUEST_FAILED',new URL(r.url()).hostname,r.failure()?.errorText));
+ await page.goto('http://127.0.0.1:4188/');
+ const result=await page.evaluate(async()=>{const m=await import('/bench.js');return m.runBenchmark()});
+ console.log('PADDLE_OCR_BENCHMARK '+JSON.stringify(result));
+ if(result.engines.some(e=>e.error))throw Error('One or more benchmark engines failed; no production change approved.');
+ if(result.engines.length!==3||result.engines.some(e=>e.cases?.length!==result.caseCount))throw Error('Incomplete comparison');
+ if(!result.engines[0].cases[0].namesCorrect||!result.engines[0].cases[0].amountsCorrect)throw Error('Baseline fixture regression');
+}finally{
+ await browser?.close();
+ await server.close();
+}
