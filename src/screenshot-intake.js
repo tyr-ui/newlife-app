@@ -252,7 +252,7 @@ export function extractPriceHints(raw,{priceOnly=false}={}){
   if(excluded.test(line)||excluded.test(prev)&&/^[^\d:：]+[:：]?\s*$/.test(prev)&&!label.test(line))continue;
   // A duplicated separator is a common OCR artifact, not an exact price.
   // Recover only an entire grouped-number line (optional currency/period suffix).
-  const malformed=/^\s*(?:¥\s*)?(\d{1,3}(?:(?:,\.|\.,|,,|\.\.|,|\.)\d{3})+)\s*(?:円|。)?\s*$/.exec(line);
+  const malformed=/^\s*(?:(?:セット価格|販売価格|税込価格|商品価格|価格|税込金額)\s*[:：]?\s*)?(?:¥\s*)?(\d{1,3}(?:(?:,\.|\.,|,,|\.\.|,|\.)\d{3})+)\s*(?:円|。)?\s*$/.exec(line);
   if(malformed&&/[,\.]{2}/.test(malformed[1])){
    const amount=Number(malformed[1].replace(/[,.]/g,''));
    if(Number.isSafeInteger(amount)&&amount>0&&amount<=1e9&&!found.has(amount))found.set(amount,{amount,uncertain:true,token:line.slice(0,40)});

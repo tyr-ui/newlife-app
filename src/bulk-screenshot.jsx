@@ -8,6 +8,7 @@ const labels={method:'受取方法',date:'配送日（YYYY-MM-DD）',location:'�
 const keys={...extraFields,contacts:['name','category','phone','hours','reference','url','notes'],items:['name','category','manufacturer','product','store','price','shipping','fees','discount','points','notes']};
 const fieldLabel=(kind,key)=>kind==='guides'&&key==='detail'?'生活情報の詳細':kind==='items'&&key==='notes'?'購入候補の仕様・メモ':labels[key];
 const parseForMode=(text,mode)=>mode==='price'?{candidates:[],unassigned:text.split(/\r?\n/).filter(line=>line.trim())}:parseBulkScreenshot(text,mode);
+const candidatePriceHints=c=>c.kind==='items'&&(c.data.price==null||c.data.price==='')&&!c.priceOnly?extractPriceHints(c.evidence??''):[];
 const displayKind=kind=>({contacts:'連絡先',items:'購入候補',tasks:'手続き',measurements:'採寸',delivery:'配送',guides:'生活情報'}[kind]);
 
 export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto'}){
@@ -85,7 +86,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
             needsPriceRetry:['auto','items'].includes(mode)?value=>{
               try{
                 const result=parseBulkScreenshot(value,mode);
-                return result.candidates.some(c=>c.kind==='items'&&c.data.name&&(c.data.price==null||c.data.price===''))&&!extractPriceHints(result.unassigned.join('\n')).length;
+                return result.candidates.some(c=>c.kind==='items'&&c.data.name&&(c.data.price==null||c.data.price==='')&&!candidatePriceHints(c).length)&&!extractPriceHints(result.unassigned.join('\n')).length;
               }catch{return false}
             }:undefined,
             onRetry:(outcome,alternative)=>{if(outcome==='used')retried.push((i+1)+'枚目');else if(alternative&&['auto','items'].includes(mode)){const hints=extractPriceHints(alternative);if(hints.length)setRetryPrices(old=>[...new Map([...old,...hints].map(h=>[h.amount,h])).values()].slice(0,12))}}
@@ -180,7 +181,12 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         {['tasks','measurements','delivery','guides'].includes(p.kind)&&!p.blocked&&p.patch&&<div className="bulk-values"><strong>実際に反映する項目</strong>{Object.entries(p.patch).map(([key,value])=><p key={key}>{fieldLabel(p.kind,key)}：{value}</p>)}</div>}
         {p.kept?.length>0&&<p className="muted">保持する入力済み項目：{p.kept.map(k=>labels[k]).join('・')}</p>}
         <div className="bulk-values">{keys[p.kind].filter(k=>k!=='name'&&p.candidate.data[k]!=null&&p.candidate.data[k]!=='').map(k=><p key={k}>{fieldLabel(p.kind,k)}：{p.candidate.data[k]}</p>)}</div>
-        {p.kind==='items'&&(p.candidate.data.price==null||p.candidate.data.price==='')&&<p className="muted">価格未認識：上の金額候補をこの商品に反映するか、下の「候補を修正」から入力できます。価格が不明でも候補として保存できます。</p>}
+        {p.kind==='items'&&(p.candidate.data.price==null||p.candidate.data.price==='')&&<p className="muted">価格未認識：商品内の金額候補または上の金額候補を選択するか、価格を直接入力してください。価格が不明でも候補として保存できます。</p>}
+        {p.kind==='items'&&!p.candidate.priceOnly&&<fieldset className="editor-fields" disabled={disabled||!enabled||changed}>
+          <legend>この商品の価格を確認</legend>
+          {candidatePriceHints(p.candidate).length>0&&<><p className="muted">この候補の認識文字にある金額です。セット・単品など原本と照合してください。</p><div className="row bulk-controls">{candidatePriceHints(p.candidate).map(h=><button key={h.amount} type="button" className="button secondary" onClick={()=>{edit(p.index,'price',h.amount);setNotice('選択した商品に金額を反映しました。')}}>{h.amount.toLocaleString('ja-JP')}円をこの商品に使う{h.uncertain?'（推定）':''}</button>)}</div></>}
+          <label>価格を直接入力（円）<input inputMode="numeric" value={p.candidate.data.price??''} onChange={e=>edit(p.index,'price',e.target.value)}/></label>
+        </fieldset>}
         <details><summary>候補を修正・元の文字を確認</summary><fieldset className="editor-fields" disabled={disabled}>
           <legend>{p.index+1}件目の{displayKind(p.kind)}</legend>
           {keys[p.kind].map(k=><label key={k}>{fieldLabel(p.kind,k)}{['notes','detail','impact'].includes(k)?<textarea rows={3} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>:<input inputMode={k==='phone'?'tel':['price','shipping','fees','discount','points','cost','amount'].includes(k)?'numeric':k==='url'?'url':undefined} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>}</label>)}
