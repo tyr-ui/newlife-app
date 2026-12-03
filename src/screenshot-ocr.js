@@ -100,7 +100,7 @@ async function prepareImage(file,signal){
  }finally{decoded.release()}
 }
 
-export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, {countCandidates,onRetry=()=>{},priceOnly=false}={}) {
+export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, {countCandidates,needsPriceRetry,onRetry=()=>{},priceOnly=false}={}) {
   if (signal.aborted) throw Error('読み取りを中止しました。')
   onProgress('画像を準備しています…')
   const image=await imageWithKnownType(file,signal)
@@ -131,11 +131,13 @@ export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, 
     const result = await bounded(worker.recognize(input), signal, 90000)
     const text = result.data.text.trim()
     if (text.length > 20000) throw Error('認識結果が長すぎます。画像を分けてください。')
-    // Only bulk intake opts in, and only when normal recognition produced no
-    // candidates. Reuse the same worker and image; never merge competing reads.
-    if (!priceOnly && countCandidates && countCandidates(text)===0 && typeof worker.setParameters === 'function') {
+    // At most one optional second pass. When only a price is missing, preserve
+    // the original product text and expose alternate money hints for review.
+    const noCandidates=!priceOnly&&countCandidates&&countCandidates(text)===0;
+    const missingPrice=!priceOnly&&!noCandidates&&needsPriceRetry?.(text)===true;
+    if ((noCandidates||missingPrice) && typeof worker.setParameters === 'function') {
       let alternative = ''
-      onProgress('別の文字配置で再読み取りしています…')
+      onProgress(missingPrice?'価格が未認識のため別の文字配置で再読み取りしています…':'別の文字配置で再読み取りしています…')
       try {
         await bounded(worker.setParameters({tessedit_pageseg_mode:'11'}), signal, 5000)
         const retry = await bounded(worker.recognize(input), signal, 35000)
@@ -145,11 +147,11 @@ export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, 
         // An unsuccessful optional pass must not discard the ordinary result.
       }
       if (signal.aborted) throw Error('読み取りを中止しました。')
-      if (alternative && alternative.length <= 20000 && countCandidates(alternative)>0) {
+      if (noCandidates && alternative && alternative.length <= 20000 && countCandidates(alternative)>0) {
         onRetry('used')
         return alternative
       }
-      onRetry('kept',alternative.length<=20000?alternative:'')
+      onRetry(missingPrice?'price-hints':'kept',alternative.length<=20000?alternative:'')
     }
     if (!text) throw Error('文字が認識できませんでした。')
     return text
