@@ -96,6 +96,16 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(20);
     await page.getByLabel('状態',{exact:true}).selectOption('');
     await expect(page.getByLabel('分類一覧',{exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'全分類の項目を表示',exact:true}).click();
+    await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(20);
+    await expect(page.getByLabel('分類一覧',{exact:true})).toHaveCount(0);
+    await page.getByLabel('並び順').selectOption('amount');
+    await choose(page,'生活情報');
+    await choose(page,'買い物');
+    await expect(page.getByLabel('並び順')).toHaveValue('amount');
+    await expect(page.getByRole('button',{name:'分類一覧を表示',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'分類一覧を表示',exact:true}).click();
+    await expect(page.getByLabel('分類一覧',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'家具 74件 ›'}).click();
     await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(20);
     await page.getByRole('button',{name:'次の20件'}).click();
