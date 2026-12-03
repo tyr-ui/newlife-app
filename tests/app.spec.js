@@ -21,7 +21,7 @@ async function signIn(page, name, existing = false) {
   }
 }
 
-const choose = async (page, name) => { const nav=page.getByRole('navigation', { name: '主な画面' }); if(['手続き','採寸'].includes(name)){await nav.getByRole('button',{name:'その他',exact:true}).click();await page.getByRole('navigation',{name:'その他の項目'}).getByRole('button',{name,exact:true}).click();}else await nav.getByRole('button',{name,exact:true}).click(); };
+const choose = async (page, name) => { const nav=page.getByRole('navigation', { name: '主な画面' }); if(['手続き','採寸','配送'].includes(name)){await nav.getByRole('button',{name:'その他',exact:true}).click();await page.getByRole('navigation',{name:'その他の項目'}).getByRole('button',{name,exact:true}).click();}else await nav.getByRole('button',{name,exact:true}).click(); };
 const settings = (page) => page.getByRole('button', { name: '設定・バックアップ', exact: true }).first().click();
 const synced = (page) => expect(page.getByText('同期済み', { exact: true })).toBeVisible();
 
@@ -377,7 +377,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await partner.getByRole('searchbox').fill('');
     await choose(page,'ホーム');
     await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
-    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('配送品: 架空OCR配送\\n配送日: 2028-03-06\\n配送料: 1500円\\n生活情報名: 架空OCR生活情報\\n詳細: 架空の案内\\n金額: 0円');
+    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('配送品: 架空OCR配送\n配送日: 2028-03-06\n配送料: 1500円\n生活情報名: 架空OCR生活情報\n詳細: 架空の案内\n金額: 0円');
     await bulk.getByRole('button',{name:'候補を抽出する'}).click();
     await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
