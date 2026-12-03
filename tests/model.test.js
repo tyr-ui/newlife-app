@@ -386,3 +386,18 @@ test('購入候補比較は確定した現金支払額だけで順位と差額�
   assert.equal(summarizeOffers([{...base,id:'free',price:0}]).minimum,0);
   assert.equal(summarizeOffers([]).minimum,null);
 });
+
+
+test('商品OCRの明示価格・型式・別行表記に対応し曖昧な価格を除外する',()=>{
+  const parsed=parseBulkScreenshot('商品タイトル: 架空冷蔵庫\n型式: ABC-123\n税込金額: ５５，０００\n商品名: 架空洗濯機\n型番: DEF-456\n販売価格\n42000').candidates;
+  assert.equal(parsed.length,2);
+  assert.equal(parsed[0].data.product,'ABC-123');assert.equal(parsed[0].data.price,55000);
+  assert.equal(parsed[1].data.product,'DEF-456');assert.equal(parsed[1].data.price,42000);
+  for(const raw of ['型番: ABC-123\n12345','価格: 1,2,3円','価格: 50,00','価格: 100円\n販売価格: 200','税抜価格: 12345円','送料: 800円','月々 3000円','価格: 1.5円']){
+    assert.equal(parseScreenshot('items',raw).price,null,raw);
+  }
+  assert.equal(parseScreenshot('items','税込価格: 0').price,0);
+  assert.equal(parseScreenshot('items','税込価格\n¥49,800').price,49800);
+  assert.equal(parseScreenshot('items','税込 49,800円').price,49800);
+  assert.equal(parseScreenshot('items','税込価格49,800円').price,49800);
+});
