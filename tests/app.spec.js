@@ -447,6 +447,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await partner.getByRole('searchbox').fill('');
     await choose(partner,'ホーム');
     await expect(partner.getByLabel('生活固定費の集計')).toContainText('12,345');
+    await partner.getByText('固定費の内訳・年間合計',{exact:true}).click();
+    await expect(partner.getByText('確定分：年 ￥148,140',{exact:true})).toBeVisible();
+    await partner.getByLabel('生活固定費の集計').getByRole('button',{name:/架空OCR生活情報/}).click();
+    await expect(partner.getByRole('dialog').getByLabel('固定費の集計区分')).toHaveValue('月額固定費（確定）');
+    await partner.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
     await choose(page,'その他');
     await page.getByRole('button', { name: '間取り', exact: true }).click();
     await expect(page.getByAltText('共有の間取り図')).toBeVisible();

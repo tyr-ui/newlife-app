@@ -460,7 +460,7 @@ test('表示用の購入状態3区分と完了フィルターは元データや�
  assert.equal(JSON.stringify(rows),before);
 });
 
-import {categoryName,categoryEntries,changeCategoryLayout,administrativeGroups,livingCosts} from '../src/list-organize.js';
+import {categoryName,categoryEntries,changeCategoryLayout,administrativeGroups,livingCosts,livingCostEntries} from '../src/list-organize.js';
 test('分類追加・統合・削除は元の項目を変更せず、連鎖統合も保持する',()=>{
  const rows=[{kind:'tasks',data:{stage:'事務手続き',title:'A'}},{kind:'tasks',data:{stage:'行政手続き',title:'B'}}];
  const snapshot=JSON.stringify(rows);
@@ -481,4 +481,18 @@ test('固定費は明示した月額・年額のみ確定と見込みを別々�
  const row=(amount,costBasis,extra={})=>({kind:'guides',data:{topic:'生活費',amount,costBasis},...extra});
  const sums=livingCosts([row(100000,'月額固定費（確定）'),row(12000,'年額固定費（確定）'),row(20000,'月額固定費（見込み）'),row(0,'月額固定費（確定）'),row(null,'月額固定費（確定）'),row(55555,undefined),row(999,'集計対象外'),row(999,'月額固定費（確定）',{deleted:true})]);
  assert.deepEqual(sums,{confirmedAnnual:1212000,estimatedAnnual:240000,confirmedCount:3,estimatedCount:1,missing:1,unclassified:1,confirmedMonthly:101000,estimatedMonthly:20000});
+});
+
+
+test('分類統合後の買い物予算内訳は表示分類に一致し、総額とレコードを維持する',()=>{
+ const rows=[{kind:'items',key:'a',data:{name:'A',category:'家具',estimatedPrice:12000}},{kind:'items',key:'b',data:{name:'B',category:'寝具',estimatedPrice:8000}},{kind:'items',key:'c',data:{name:'C',category:'寝具',status:'見送り',estimatedPrice:40000}}];
+ const before=JSON.stringify(rows),meta=changeCategoryLayout({},'items',rows,'merge','寝具','家具');
+ const groups=budgetBreakdown(rows,meta);
+ assert.equal(groups.length,1);assert.equal(groups[0].category,'家具');assert.equal(groups[0].sums.initial,20000);assert.equal(groups[0].items.length,2);assert.equal(JSON.stringify(rows),before);
+});
+test('固定費の内訳は集計対象と未設定・不正項目を区別する',()=>{
+ const row=(key,amount,costBasis)=>({kind:'guides',key,data:{topic:'生活費',amount,costBasis}});
+ const a=row('a',12001,'年額固定費（確定）'),b=row('b',150,'月額固定費（見込み）'),c=row('c',100,undefined),d=row('d',null,'月額固定費（確定）'),e=row('e',500,'集計対象外');
+ const rows=[a,b,c,d,e,{...a,deleted:true}],snapshot=JSON.stringify(rows),result=livingCostEntries(rows);
+ assert.deepEqual(result,{confirmed:[{row:a,annual:12001}],estimated:[{row:b,annual:1800}],unclassified:[c],missing:[d]});assert.equal(JSON.stringify(rows),snapshot);
 });
