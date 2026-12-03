@@ -330,7 +330,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await choose(page,'ホーム');
     await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
     const bulk=page.getByRole('dialog',{name:'画像からまとめて登録'});
-    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('会社名: 架空一括管理会社\nTEL: 03-1111-2222\n備考: 既存メモとして保持\n架空一括ガス窓口 0120-123-456\n営業時間: 9:00-18:00\n商品名: 架空一括冷蔵庫\n型番: BULK-123\n税込価格: 45,000円');
+    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('未分類の架空案内\n会社名: 架空一括管理会社\nTEL: 03-1111-2222\n備考: 既存メモとして保持\n架空一括ガス窓口 0120-123-456\n営業時間: 9:00-18:00\n商品名: 架空一括冷蔵庫\n型番: BULK-123\n税込価格: 45,000円');
     await bulk.getByRole('button',{name:'候補を抽出する'}).click();
     await expect(bulk.getByRole('heading',{name:'3件の候補（登録可能 3件）'})).toBeVisible();
     await expect(bulk.getByRole('button',{name:'選択した 0 件を反映'})).toBeDisabled();
@@ -366,6 +366,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
     await bulk.getByRole('button',{name:'選択した 2 件を反映'}).click();
     await expect(bulk.getByText('2件を共有ノートに反映しました。',{exact:false})).toBeVisible();
+    await expect(bulk.getByText('自動分類できなかったテキスト（1行）',{exact:true})).toBeVisible();
+    await bulk.getByText('自動分類できなかったテキスト（1行）',{exact:true}).click();
+    await expect(bulk.locator('pre.bulk-evidence')).toContainText('未分類の架空案内');
+    page.once('dialog',prompt=>prompt.dismiss());
+    await bulk.getByRole('button',{name:'閉じる'}).click();
+    await expect(bulk).toBeVisible();
+    page.once('dialog',prompt=>prompt.accept());
     await bulk.getByRole('button',{name:'閉じる'}).click();
     await choose(partner,'その他');
     await partner.getByRole('button',{name:'連絡先',exact:true}).click();

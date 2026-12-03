@@ -52,8 +52,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       if(await saveBatch(changes)){
         // Keep all unselected candidates, including manual corrections and blocked rows.
         const remaining=candidates.filter((_,i)=>!selected.includes(i));
-        setCandidates(remaining);setSelected([]);setBaseRows(latest.current);setRawPending(remaining.length>0);
-        setNotice(changes.length+'件を共有ノートに反映しました。'+(remaining.length?'残り'+remaining.length+'件は候補に保持しました。続けて確認・登録できます。':'未分類の内容は認識テキストから確認できます。'));
+        setCandidates(remaining);setSelected([]);setBaseRows(latest.current);setRawPending(remaining.length>0||unassigned.length>0);
+        setNotice(changes.length+'件を共有ノートに反映しました。'+(remaining.length?'残り'+remaining.length+'件は候補に保持しました。続けて確認・登録できます。':unassigned.length?'未分類の内容が残っています。確認してから閉じてください。':'すべての候補を反映しました。'));
       }
     }catch(e){setError(e.message)}finally{locked.current=false;setSaving(false)}
   }
@@ -70,7 +70,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       <p className="muted">名前と電話番号、商品名と型番・価格などが別々の行にある場合も確認します。手続きは「手続き名」、採寸は「採寸箇所」、配送は「配送品」、生活情報は「生活情報名」の見出しが必要です。表の列順などが崩れたときはテキストを修正してください。</p>
     </details>
     <button type="button" className="button primary" disabled={disabled||!raw.trim()} onClick={()=>analyze()}>候補を抽出する</button>
-    {unassigned.length>0&&<details><summary>自動分類できなかったテキスト</summary><pre className="bulk-evidence">{unassigned.join('\n')}</pre><p className="muted">必要な情報は手動追加または既存の編集画面で登録してください。</p></details>}
+    {unassigned.length>0&&<details><summary>自動分類できなかったテキスト（{unassigned.length}行）</summary><pre className="bulk-evidence">{unassigned.join('\n')}</pre><p className="muted">必要な情報は手動追加または既存の編集画面で登録してください。</p></details>}
     <div className="row bulk-controls">
       <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('contacts')}>連絡先候補を手動追加</button>
       <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('items')}>商品候補を手動追加</button>
