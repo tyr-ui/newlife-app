@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { classifyChanges, hostingOnly, validatePublicConfig } from './auto-hosting.mjs'
+import { classifyChanges, hostingOnly, validatePublicConfig, reviewedDevDependencyPatch } from './auto-hosting.mjs'
 const css='src/style.css'
 test('only an existing stylesheet modification plus optional known docs can publish',()=>{
   assert.equal(classifyChanges('M\0'+css+'\0'),true)
@@ -71,7 +71,22 @@ test('actual git baseline gate stops inactive, risky, and non-ancestor revisions
     git('update-ref','refs/remotes/origin/hosting-approved-base',unrelated)
     assert.match(gate(),/^eligible=false/)
     git('update-ref','refs/remotes/origin/hosting-approved-base',base)
+    writeFileSync(join(dir,'package-lock.json'),'{"unreviewed":true}');git('add','package-lock.json');git('commit','-qm','unreviewed lock')
+    git('update-ref','refs/remotes/origin/hosting-approved-release',git('rev-parse','HEAD'))
+    assert.match(gate(),/^eligible=false/)
+    git('checkout',base,'--','package-lock.json');git('commit','-qm','restore lock')
+    writeFileSync(join(dir,'package.json'),'{"scripts":{"preinstall":"unreviewed"}}');git('add','package.json');git('commit','-qm','unreviewed package')
+    git('update-ref','refs/remotes/origin/hosting-approved-release',git('rev-parse','HEAD'))
+    assert.match(gate(),/^eligible=false/)
     git('rm','package-lock.json');git('commit','-qm','remove lock')
     assert.match(gate(),/^eligible=false/)
   }finally{rmSync(dir,{recursive:true,force:true})}
 })
+
+test('only exact reviewed development dependency blobs can pass the package check',()=>{
+  const reviewed=["18d0dd1c476e8d15429d4a9bd56e1b4efb1ebbdd","26c2445c432f026672fed1bab45eeeb3ba63d9be","18d0dd1c476e8d15429d4a9bd56e1b4efb1ebbdd","e4b66ed1acaf55675fe91a116e98fd09c1105f6a"];
+  assert.equal(reviewedDevDependencyPatch(...reviewed),true);
+  for(let i=0;i<reviewed.length;i++){const altered=[...reviewed];altered[i]='0'.repeat(40);assert.equal(reviewedDevDependencyPatch(...altered),false)}
+  assert.equal(reviewedDevDependencyPatch(...reviewed.slice(0,3)),false);
+  assert.equal(reviewedDevDependencyPatch(reviewed[2],reviewed[3],reviewed[0],reviewed[1]),false);
+});

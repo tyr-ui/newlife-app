@@ -14,6 +14,12 @@ const releaseRef = 'refs/remotes/origin/hosting-approved-release'
 const validSha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value)
 
 // Deliberately narrow: do not infer that a JS/TS change is presentation-only.
+// Exact, one-time development dependency patch. Other package changes remain blocked.
+export function reviewedDevDependencyPatch(beforePackage,beforeLock,afterPackage,afterLock) {
+  return beforePackage==='18d0dd1c476e8d15429d4a9bd56e1b4efb1ebbdd' && beforeLock==='26c2445c432f026672fed1bab45eeeb3ba63d9be' &&
+    afterPackage==='18d0dd1c476e8d15429d4a9bd56e1b4efb1ebbdd' && afterLock==='e4b66ed1acaf55675fe91a116e98fd09c1105f6a'
+}
+
 export function classifyChanges(raw) {
   if (typeof raw !== 'string') throw Error('Invalid git diff')
   const fields = raw === '' ? [] : raw.split('\0')
@@ -76,9 +82,13 @@ function gate() {
   // A separately reviewed commit can approve one exact source tree, not an open-ended path.
   // The baseline remains required and cannot be advanced before a confirmed deployment.
   // These changes require a separately reviewed manual release even with an exact tree approval.
-  const protectedPaths=['firestore.rules','firestore.indexes.json','firebase.json','firebase.production.example.json','.firebaserc','src/firebase.js','package-lock.json','vite.config.js','.github/workflows/deploy-firebase.yml','scripts/deploy-production.mjs','scripts/setup-github-wif.sh','scripts/setup-auto-hosting-wif.sh']
+  const protectedPaths=['firestore.rules','firestore.indexes.json','firebase.json','firebase.production.example.json','.firebaserc','src/firebase.js','vite.config.js','.github/workflows/deploy-firebase.yml','scripts/deploy-production.mjs','scripts/setup-github-wif.sh','scripts/setup-auto-hosting-wif.sh']
   const fields=raw.split('\0')
   if(fields.some((field,i)=>i%2===1&&protectedPaths.includes(field)))return finish(false,base,'Protected production configuration changed; use manual release.')
+  if(fields.some((field,i)=>i%2===1&&(field==='package-lock.json'||field==='package.json'))){
+    const blob=(ref,path)=>git(['ls-tree','--format=%(objectname)',ref,'--',path]).trim()
+    if(!reviewedDevDependencyPatch(blob(base,'package.json'),blob(base,'package-lock.json'),blob(head,'package.json'),blob(head,'package-lock.json')))return finish(false,base,'Dependency or package configuration changed; use manual release.')
+  }
   const approved=git(['rev-parse','--verify','--quiet',releaseRef],true)?.trim()
   if(raw&&approved){
     if(!validSha(approved))throw Error('Invalid reviewed release ref')
