@@ -202,6 +202,19 @@ export function intakePatch(kind,values,parsed,id) {
     if(!String(values.name??'').trim()&&parsed.name)patch.name=parsed.name;
     if(!String(values.category??'').trim()&&parsed.category)patch.category=parsed.category;
     const offers=Array.isArray(values.offers)?values.offers:[];
+    if(parsed.priceOnlyTarget!==undefined){
+      const price=parsed.price;
+      if(!Number.isSafeInteger(price)||price<=0||price>1e9)return {};
+      if(parsed.priceOnlyTarget==='new'){
+        const product=String(values.product||values.name||'').trim();
+        if(!product||offers.length>=20)return {};
+        if(offers.some(o=>o.product===product&&o.price===price))return {};
+        return {offers:[...offers,{id,product,manufacturer:values.manufacturer||'',store:values.store||'',price}]};
+      }
+      const match=offers.find(o=>o.id===parsed.priceOnlyTarget);
+      if(!match||match.price!=null&&match.price!=='')return {};
+      return {offers:offers.map(o=>o.id===match.id?{...o,price}:o)};
+    }
     if(parsed.product){
       const normalized=s=>String(s??'').normalize('NFKC').trim().toLowerCase();
       const matches=offers.map((o,i)=>normalized(o.product)===normalized(parsed.product)&&normalized(o.manufacturer)===normalized(parsed.manufacturer)&&normalized(o.store)===normalized(parsed.store)&& (o.price??null)===(parsed.price??null)&&offerCostKeys.every(key=>(o[key]??null)===(parsed[key]??null))?i:-1).filter(i=>i>=0);
@@ -237,6 +250,14 @@ export function extractPriceHints(raw,{priceOnly=false}={}){
  for(let i=0;i<lines.length;i++){
   const line=lines[i],prev=lines[i-1]??'';
   if(excluded.test(line)||excluded.test(prev)&&/^[^\d:：]+[:：]?\s*$/.test(prev)&&!label.test(line))continue;
+  // A duplicated separator is a common OCR artifact, not an exact price.
+  // Recover only an entire grouped-number line (optional currency/period suffix).
+  const malformed=/^\s*(?:¥\s*)?(\d{1,3}(?:(?:,\.|\.,|,,|\.\.|,|\.)\d{3})+)\s*(?:円|。)?\s*$/.exec(line);
+  if(malformed&&/[,\.]{2}/.test(malformed[1])){
+   const amount=Number(malformed[1].replace(/[,.]/g,''));
+   if(Number.isSafeInteger(amount)&&amount>0&&amount<=1e9&&!found.has(amount))found.set(amount,{amount,uncertain:true,token:line.slice(0,40)});
+   continue;
+  }
   const pattern=/(?<![\dA-Za-z.,+\/-])(?:¥\s*)?(\d{1,3}(?:[,\.]\d{3})+|\d{1,9})(?:\s*円)?(?![\dA-Za-z.,\/-])/g;
   for(const m of line.matchAll(pattern)){
    const token=m[0],number=m[1],start=m.index,end=start+token.length;
