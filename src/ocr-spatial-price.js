@@ -7,9 +7,11 @@ const title=s=>norm(s).replace(/^(商品名|製品名|品名|商品タイトル)
 const valid=b=>b&&[b.x0,b.x1,b.y0,b.y1].every(Number.isFinite)&&b.x1>b.x0&&b.y1>b.y0;
 const overlap=(a,b)=>Math.max(0,Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0));
 const sameColumn=(a,b)=>overlap(a,b)>=Math.min(a.x1-a.x0,b.x1-b.x0)*0.6;
-const excluded=/(送料|配送料|設置|手数料|ポイント|値引|割引|クーポン|月々|分割|税抜|通常価格|参考価格|商品コード|型番|品番|サイズ|寸法|合計|小計)/i;
+const excluded=/(送料|配送料|設置|手数料|ポイント|値引|割引|クーポン|月々|分割|税抜|税別|本体価格|通常価格|参考価格|商品コード|型番|品番|サイズ|寸法|合計|小計)/i;
 // Japanese OCR may insert spaces into labels such as 送 料 or ポ イ ン ト.
 const isExcluded=s=>excluded.test(norm(s));
+const netContextLabel=s=>/^(?:税抜(?:き)?(?:価格|金額)?|税別(?:価格|金額)?|本体価格):?$/.test(norm(s));
+const explicitGross=s=>/^(?:税込価格|税込金額)(?=[:¥\d])/.test(norm(s));
 const productHeading=s=>/^(?:商品名|製品名|品名|商品タイトル)(?::|$)/.test(norm(s));
 export function spatialPriceHints(candidates,lines){
  if(!Array.isArray(candidates)||candidates.length<2||candidates.length>20||candidates.some(c=>c.kind!=='items')||!Array.isArray(lines)||lines.length>300)return [];
@@ -26,7 +28,7 @@ export function spatialPriceHints(candidates,lines){
  for(const row of rows){
   const text=row.text.normalize('NFKC').trim();
   // Do not interpret arbitrary numbers, model numbers, or multi-price lines.
-  if(isExcluded(text)||!(/^(?:(?:税込価格|販売価格|商品価格|セット価格|価格)\s*[:：]?\s*)?(?:¥\s*)?\d[\d,.]*\s*(?:円|。)?$/.test(text)))continue;
+  if(isExcluded(text)||!(/^(?:(?:税込価格|税込金額|販売価格|商品価格|セット価格|価格)\s*[:：]?\s*)?(?:¥\s*)?\d[\d,.]*\s*(?:円|。)?$/.test(text)))continue;
   if(!/円|¥|価格|[,\.]/.test(text))continue;
   const hints=extractPriceHints(text);
   if(hints.length!==1)continue;
@@ -39,7 +41,11 @@ export function spatialPriceHints(candidates,lines){
   // abstain rather than attaching one price to the wrong product.
   if(possible[1]&&a.row.bbox.y1-possible[1].row.bbox.y1<h)continue;
   const preceding=rows.filter(l=>l!==row&&l.bbox.y1<=b.y0&&sameColumn(l.bbox,b)).sort((a,b)=>b.bbox.y1-a.bbox.y1)[0];
-  if(preceding&&isExcluded(preceding.text)&&b.y0-preceding.bbox.y1<=2*h)continue;
+  if(preceding&&isExcluded(preceding.text)&&b.y0-preceding.bbox.y1<=2*h){
+   // An explicitly marked gross amount may follow a separate net-price label.
+   // Never exempt other nearby excluded context (shipping, points, etc.).
+   if(!netContextLabel(preceding.text)||!explicitGross(text))continue;
+  }
   // An explicit heading missed by classification still begins another product.
   // Never jump over it to associate a later amount with the earlier anchor.
   if(rows.some(l=>l!==a.row&&l.bbox.y1>a.row.bbox.y1&&l.bbox.y1<=b.y0&&sameColumn(l.bbox,b)&&productHeading(l.text)))continue;
