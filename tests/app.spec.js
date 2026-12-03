@@ -81,6 +81,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(partner.getByText('￥666,000', { exact: true }).first()).toBeVisible();
 
     await choose(page, 'ホーム');
+    const headings=await page.locator('main h2').allTextContents();
+    expect(headings.indexOf('期限のある予定')).toBeLessThan(headings.indexOf('買い物予算'));
+    expect(headings.indexOf('定期家事・メンテナンス')).toBeLessThan(headings.indexOf('毎月の生活固定費'));
     await page.getByText('予算の内訳（分類・品目別）',{exact:true}).click();
     await page.getByText('家具 ・ 74 件 ・ 見込み ￥666,000',{exact:true}).click();
     await expect(page.getByRole('button',{name:'架空の商品の予算を編集',exact:true})).toHaveCount(74);

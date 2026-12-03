@@ -77,6 +77,15 @@ export function Home({ visible, meta, open, settings }) {
         <button className="button on-dark" onClick={settings}>日付を編集</button>
       </section>
       <section className="section">
+        <h2>期限のある予定</h2>
+        {upcoming.length ? <ul className="upcoming">
+          {upcoming.map((row) => <li key={row.key}><button onClick={() => open(row.kind, row)}>
+            <span>{row.data[tables[row.kind].title] || '無題'}</span>
+            <time dateTime={row.day} className={row.day < today ? 'overdue' : ''}>{row.day.replaceAll('-', '/')}</time>
+          </button></li>)}
+        </ul> : <p className="empty">期限が設定された未完了の予定がありません。</p>}
+      </section>
+      <section className="section">
         <div className="section-title"><h2>買い物予算</h2><button className="button secondary" onClick={() => open('items')}>買い物を見る</button></div>
         <div className="budget">
           <div className="budget-total"><span>支出見込み</span><strong>{yen(sums.actual + sums.pending)}</strong><small>現在の仮予算 {yen(sums.initial)}</small></div>
@@ -86,7 +95,6 @@ export function Home({ visible, meta, open, settings }) {
         {sums.missingActual > 0 && <p className="muted">注文・購入済みで実額未入力の品目が {sums.missingActual} 件あります。</p>}
         <BudgetDetails visible={visible} open={open} meta={meta}/>
       </section>
-      <LivingCostSummary rows={visible} open={open} edit={row=>open('guides',row)}/>
       <section className="section">
         <h2>買い物の確認</h2>
         <div className="progress-grid">{[['buy','未購入'],['receive','受取待ち'],['amount','実額未入力']].map(([key,label])=><button className="progress-card" key={key} aria-label={`${label} ${purchase[key].length} 件`} onClick={()=>open('items',undefined,key)}><span>{label}</span><strong>{purchase[key].length}<small> 件</small></strong></button>)}</div>
@@ -113,15 +121,8 @@ export function Home({ visible, meta, open, settings }) {
         {restock.length>0&&<div><p>買い足しが必要な消耗品 {restock.length} 件</p><ul className="upcoming">{restock.slice(0,5).map(row=><li key={row.key}><button onClick={()=>open('chores')}>{row.data.title}</button></li>)}</ul>{restock.length>5&&<p className="muted">ほか {restock.length-5} 件</p>}</div>}
         {chores.due.length>0?<><p className="muted">期限超過を含む7日先までの予定：{chores.due.length} 件</p><ul className="upcoming">{chores.due.slice(0,5).map(row=><li key={row.key}><button onClick={()=>open('chores')}><span>{row.data.title}</span><time dateTime={row.data.nextDue} className={row.data.nextDue<today?'overdue':''}>{row.data.nextDue.replaceAll('-','/')}</time></button></li>)}</ul>{chores.due.length>5&&<p className="muted">ほか {chores.due.length-5} 件。定期家事の一覧で確認できます。</p>}</>:<p className="empty">期限超過・7日先までの有効な家事はありません。</p>}
       </section>
-      <section className="section">
-        <h2>期限のある予定</h2>
-        {upcoming.length ? <ul className="upcoming">
-          {upcoming.map((row) => <li key={row.key}><button onClick={() => open(row.kind, row)}>
-            <span>{row.data[tables[row.kind].title] || '無題'}</span>
-            <time dateTime={row.day} className={row.day < today ? 'overdue' : ''}>{row.day.replaceAll('-', '/')}</time>
-          </button></li>)}
-        </ul> : <p className="empty">期限が設定された未完了の予定がありません。</p>}
-      </section>
+
+      <LivingCostSummary rows={visible} open={open} edit={row=>open('guides',row)}/>
     </>
   );
 }
