@@ -115,6 +115,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByText('条件に一致する項目がありません。')).toBeVisible();
     await page.getByRole('searchbox').fill('架空');
     await expect(page.getByRole('button', { name: '架空の商品', exact: true })).toHaveCount(20);
+    await page.getByRole('searchbox').fill('家具　架空');
+    await expect(page.getByRole('button', { name: '架空の商品', exact: true })).toHaveCount(20);
+    await page.getByRole('searchbox').fill('架空 存在しない検索語');
+    await expect(page.getByText('条件に一致する項目がありません。')).toBeVisible();
+    await page.getByRole('searchbox').fill('架空');
     await page.getByLabel('分類', { exact: true }).selectOption('家具');
     await page.getByLabel('並び順').selectOption('amount');
     await choose(page,'手続き');

@@ -125,3 +125,6 @@ cross-spawn修正前後のpackage.json・lockfileの4つのblob SHAを固定し�
 
 ## websocket-driverのセキュリティ修正（2026-12-03）
 GHSA-j7r2-xppq-m353のHigh監査エラーに対応する。0.8.1から0.8.3へロックを更新。修正版のメタデータ・integrityは同一依存範囲の家計簿の既存ロックから取得。他のパッケージ・package.jsonを保持。Hosting限定公開では変更前後のpackage.jsonとlockfileのSHAを固定し、承認tree・main CI・baseline祖先・本番設定保護を維持。任意の依存変更は拒否。npm ci・監査・全CI未確認。認証・課金・Rules・実データ変更なし。
+
+## 複数語での一覧検索（2026-12-03）
+全角・半角空白区切りの検索語をAND検索し、異なる項目欄や表示分類にある語も照合する。既存の部分一致・正規化・分類/状態フィルター・並び順・ページングを維持。保存データ・通信・認証・Rules・依存変更なし。ブラウザ回帰試験追加、CI・実機未確認。
