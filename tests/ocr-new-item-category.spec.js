@@ -31,7 +31,17 @@ test('一括OCRの新規商品は既存の分類をドロップダウンから�
   const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
   await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空の機器 ABC-123\n税込価格: 5000円');
   await dialog.getByRole('button',{name:'候補を抽出する'}).click();
-  const item=dialog.locator('article.bulk-candidate').filter({hasText:'架空の機器 ABC-123'});
+
+  await dialog.getByText('別のページの文字を追加',{exact:true}).click();
+  await dialog.getByLabel('追加するページの文字').fill('商品名: 架空の別機器 XY-456\n税込価格: 8000円');
+  await dialog.getByRole('button',{name:'候補に追加する'}).click();
+  const first=dialog.locator('article.bulk-candidate').filter({hasText:'架空の機器 ABC-123'});
+  await first.getByRole('combobox',{name:'分類',exact:true}).selectOption('__new_category__');
+  await first.getByRole('textbox',{name:'新しい分類名',exact:true}).fill('最初の候補の分類');
+  await first.getByText('候補を修正・元の文字を確認',{exact:true}).click();
+  await first.getByRole('button',{name:'この候補を除外',exact:true}).click();
+  const item=dialog.locator('article.bulk-candidate').filter({hasText:'架空の別機器 XY-456'});
+  await expect(item.getByRole('textbox',{name:'新しい分類名',exact:true})).toHaveCount(0);
   const selection=item.getByRole('combobox',{name:'分類',exact:true});
   await expect(selection.getByRole('option',{name:'架空の生活家電',exact:true})).toHaveCount(1);
   await selection.selectOption('__new_category__');
@@ -43,7 +53,7 @@ test('一括OCRの新規商品は既存の分類をドロップダウンから�
   try {
     await resultDb.withSecurityRulesDisabled(async admin=>{
       const snap=await getDocs(collection(admin.firestore(),groupPath,'records'));
-      const saved=snap.docs.map(row=>JSON.parse(row.data().json)).find(row=>row.name==='架空の機器 ABC-123');
+      const saved=snap.docs.map(row=>JSON.parse(row.data().json)).find(row=>row.name==='架空の別機器 XY-456');
       expect(saved?.category).toBe('架空の生活家電');
     });
   } finally {await resultDb.cleanup();}

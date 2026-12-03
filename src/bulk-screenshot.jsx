@@ -215,7 +215,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
             </button>;
           })}</>:<p className="muted">ゴミ箱の品目には登録できません。必要な場合は閉じてゴミ箱から復元し、再度取り込んでください。</p>}
         </div>}
-        {p.kind==='items'&&(p.row?<p className="muted">登録先の品目の分類は変更しません。</p>:<fieldset className="editor-fields" disabled={disabled||changed}><legend>新しい品目の分類</legend><CategorySelect label="分類" value={p.candidate.data.category??''} set={value=>edit(p.index,'category',value)} categories={itemCategories}/></fieldset>)}
+        {p.kind==='items'&&(p.row?<p className="muted">登録先の品目の分類は変更しません。</p>:<fieldset className="editor-fields" disabled={disabled||changed}><legend>新しい品目の分類</legend><CategorySelect key={JSON.stringify([p.candidate.evidence,p.candidate.data.name])} label="分類" value={p.candidate.data.category??''} set={value=>edit(p.index,'category',value)} categories={itemCategories}/></fieldset>)}
         {p.kind==='items'&&<label>購入候補の登録先<select value={p.candidate.targetKey||''} disabled={disabled||changed} onChange={e=>chooseTarget(p.index,e.target.value)}>
           <option value="">自動照合（同名なら既存、それ以外は新規）</option>
           {p.candidate.targetKey&&!purchaseTargets(baseRows,p.candidate.data).some(row=>row.key===p.candidate.targetKey)&&<option value={p.candidate.targetKey}>選択済みの登録先（要確認）</option>}
