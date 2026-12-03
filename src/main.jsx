@@ -13,13 +13,11 @@ import {PurchaseReview} from './purchase-review.jsx';
 import {BulkScreenshot} from './bulk-screenshot.jsx';
 import {todayIn} from './model.js';
 import {categoryEntries,categoryKinds,categoryLayoutKey} from './list-organize.js';
+import {defaultTabs,homeSections,readLayout,writeLayout,normalizeLayout,moveItem} from './layout-preferences.js';
 import './style.css';
 
 const firebase = setupFirebase();
-const tabs = [
-  ['home', '⌂', 'ホーム'], ['items', '▤', '買い物'], ['chores', '✓', '家事'],
-  ['guides', '▤', '生活情報'], ['other', '⋯', 'その他'],
-];
+const tabs=defaultTabs;
 
 function useNetwork() {
   const [connected, setConnected] = useState(navigator.onLine);
@@ -57,8 +55,26 @@ function Gate({ login, error, working, loading, online }) {
   </main>;
 }
 
+function LayoutSettings({layout,apply,notice}){
+ const groups=[['tabs','下部タブ',defaultTabs],['home','ホームの表示順',homeSections]];
+ return <details className="section"><summary>表示の並べ替え（この端末のみ）</summary>
+  <p className="muted">上下ボタンで移動します。共有相手の画面やデータには影響しません。</p>
+  {groups.map(([key,title,entries])=><section key={key}><h3>{title}</h3>
+   <ol className="layout-order">{layout[key].map((id,index)=>{
+    const label=entries.find(entry=>entry[0]===id).at(-1);
+    return <li key={id}><span>{label}</span><button type="button" className="button secondary" aria-label={label+'を上へ'} disabled={index===0} onClick={()=>apply({...layout,[key]:moveItem(layout[key],id,-1)})}>↑</button><button type="button" className="button secondary" aria-label={label+'を下へ'} disabled={index===layout[key].length-1} onClick={()=>apply({...layout,[key]:moveItem(layout[key],id,1)})}>↓</button></li>
+   })}</ol>
+  </section>)}
+  <button type="button" className="button secondary" onClick={()=>apply(normalizeLayout(null))}>表示順を初期状態に戻す</button>
+  {notice&&<p role="status">{notice}</p>}
+ </details>
+}
+
 function Notebook({ user, logout, online }) {
   const uid = user.uid;
+  const [layout,setLayout]=useState(()=>readLayout(uid));
+  const [layoutNotice,setLayoutNotice]=useState('');
+  const applyLayout=next=>{setLayout(next);setLayoutNotice(writeLayout(uid,next)?'この端末の表示順を保存しました。':'端末に保存できないため、今回の表示だけ変更しました。')};
   const store = useMemo(() => createStore(firebase.db, uid), [uid]);
   const [view, setView] = useState({ rows: [], ready: false, cached: true, error: '' });
   const [reload, retry] = useState(0);
@@ -176,12 +192,12 @@ function Notebook({ user, logout, online }) {
       {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
       {tab === 'other' && <OtherNav section={other} select={select} rows={visible} />}
       {['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>setBulkOpen(true)}>画像からまとめて登録</button></div>}
-      {tab === 'home' ? <Home visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
+      {tab === 'home' ? <Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
         select(next,filter);
         if (row) edit(next, row);
       }} /> : kind === 'menu' ? null : kind === 'settings'
-        ? <Settings online={canWrite && !busy} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
-          restore={(row) => save({ ...row, deleted: false }, row.revision)} />
+        ? <><LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/><Settings online={canWrite && !busy} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
+          restore={(row) => save({ ...row, deleted: false }, row.revision)} /></>
         : kind === 'floorplan' ? <Floorplan store={store} canWrite={canWrite && !busy} save={save} />
           : kind === 'chores' ? <Chores filter={listViews.chores?.filter??'all'} setFilter={filter=>patchList('chores',{filter})} rows={visible.filter(row=>row.kind==='chores')} today={todayIn(settings.timezone)} actor={uid} enabled={canWrite&&!busy} busy={busy} save={save} remove={row=>{setError('');setDeleteRow(row)}}/>
           : kind === 'feedback' ? <Feedback rows={visible.filter(row=>row.kind==='questions' && row.data.to===feedbackMarker)} enabled={canWrite && !busy} actor={uid}
@@ -192,7 +208,7 @@ function Notebook({ user, logout, online }) {
             change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
     </main>
     <nav className="bottom-nav" aria-label="主な画面"><div>
-      {tabs.map(([key, icon, label]) => <button key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => select(key)}>
+      {layout.tabs.map(id=>tabs.find(([key])=>key===id)).map(([key, icon, label]) => <button key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => select(key)}>
         <span aria-hidden="true">{icon}</span>{label}
       </button>)}
     </div></nav>

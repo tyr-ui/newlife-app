@@ -1,3 +1,4 @@
+import {normalizeOrder,homeSections} from './layout-preferences.js';
 import { budget, budgetBreakdown, effectiveDay, hasActual, includesPurchase, ownsItem, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus } from './model.js';
 import { itemStatuses, tables } from './schema.js';
 import { OfferComparison } from './offers.jsx';
@@ -48,7 +49,7 @@ function BudgetDetails({ visible, open, meta }) {
   </details>;
 }
 
-export function Home({ visible, meta, open, settings }) {
+export function Home({ visible, meta, open, settings, order }) {
   const items = visible.filter((row) => row.kind === 'items').map((row) => row.data);
   const tasks = visible.filter((row) => row.kind === 'tasks');
   const measurements = visible.filter((row) => row.kind === 'measurements');
@@ -64,9 +65,8 @@ export function Home({ visible, meta, open, settings }) {
     (kind === 'delivery' && !['受取済み', '受取済', '受取', '受領済み'].includes(data.status)),
   ).map((row) => ({ ...row, day: effectiveDay(row.kind, row.data, meta) }))
     .filter((row) => row.day).sort((a, b) => a.day.localeCompare(b.day)).slice(0, 5);
-  return (
-    <>
-      <section className="move-card">
+  const sections={
+    move: <section key="move" className="move-card">
         <div>
           <p className="eyebrow">新居への入居日</p>
           <h2>{hasMove ? meta.moveInDate.replaceAll('-', ' / ') : '入居日を設定'}</h2>
@@ -75,8 +75,8 @@ export function Home({ visible, meta, open, settings }) {
             : '入居日は未確定です'}</p>
         </div>
         <button className="button on-dark" onClick={settings}>日付を編集</button>
-      </section>
-      <section className="section">
+      </section>,
+    upcoming: <section key="upcoming" className="section">
         <h2>期限のある予定</h2>
         {upcoming.length ? <ul className="upcoming">
           {upcoming.map((row) => <li key={row.key}><button onClick={() => open(row.kind, row)}>
@@ -84,8 +84,8 @@ export function Home({ visible, meta, open, settings }) {
             <time dateTime={row.day} className={row.day < today ? 'overdue' : ''}>{row.day.replaceAll('-', '/')}</time>
           </button></li>)}
         </ul> : <p className="empty">期限が設定された未完了の予定がありません。</p>}
-      </section>
-      <section className="section">
+      </section>,
+    budget: <section key="budget" className="section">
         <div className="section-title"><h2>買い物予算</h2><button className="button secondary" onClick={() => open('items')}>買い物を見る</button></div>
         <div className="budget">
           <div className="budget-total"><span>支出見込み</span><strong>{yen(sums.actual + sums.pending)}</strong><small>現在の仮予算 {yen(sums.initial)}</small></div>
@@ -94,13 +94,13 @@ export function Home({ visible, meta, open, settings }) {
         </div>
         {sums.missingActual > 0 && <p className="muted">注文・購入済みで実額未入力の品目が {sums.missingActual} 件あります。</p>}
         <BudgetDetails visible={visible} open={open} meta={meta}/>
-      </section>
-      <section className="section">
+      </section>,
+    purchase: <section key="purchase" className="section">
         <h2>買い物の確認</h2>
         <div className="progress-grid">{[['buy','未購入'],['receive','受取待ち'],['amount','実額未入力']].map(([key,label])=><button className="progress-card" key={key} aria-label={`${label} ${purchase[key].length} 件`} onClick={()=>open('items',undefined,key)}><span>{label}</span><strong>{purchase[key].length}<small> 件</small></strong></button>)}</div>
         <p className="muted">登録済みの購入対象を確認します。受取待ちと実額未入力は重なる場合があります。</p>
-      </section>
-      <section className="section">
+      </section>,
+    progress: <section key="progress" className="section">
         <h2>準備の進み具合</h2>
         <div className="progress-grid">
           {[
@@ -114,17 +114,16 @@ export function Home({ visible, meta, open, settings }) {
             </button>
           ))}
         </div>
-      </section>
-      <section className="section">
+      </section>,
+    chores: <section key="chores" className="section">
         <div className="section-title"><h2>定期家事・メンテナンス</h2><button className="button secondary" onClick={()=>open('chores')}>定期家事を開く</button></div>
         <p>期限超過 {chores.overdue} 件 ／ 今日が期限 {chores.today} 件</p>
         {restock.length>0&&<div><p>買い足しが必要な消耗品 {restock.length} 件</p><ul className="upcoming">{restock.slice(0,5).map(row=><li key={row.key}><button onClick={()=>open('chores',undefined,'restock')}>{row.data.title}</button></li>)}</ul>{restock.length>5&&<p className="muted">ほか {restock.length-5} 件</p>}</div>}
         {chores.due.length>0?<><p className="muted">期限超過を含む7日先までの予定：{chores.due.length} 件</p><ul className="upcoming">{chores.due.slice(0,5).map(row=><li key={row.key}><button onClick={()=>open('chores',undefined,'soon')}><span>{row.data.title}</span><time dateTime={row.data.nextDue} className={row.data.nextDue<today?'overdue':''}>{row.data.nextDue.replaceAll('-','/')}</time></button></li>)}</ul>{chores.due.length>5&&<p className="muted">ほか {chores.due.length-5} 件。定期家事の一覧で確認できます。</p>}</>:<p className="empty">期限超過・7日先までの有効な家事はありません。</p>}
-      </section>
-
-      <LivingCostSummary rows={visible} open={open} edit={row=>open('guides',row)}/>
-    </>
-  );
+      </section>,
+    living: <LivingCostSummary key="living" rows={visible} open={open} edit={row=>open('guides',row)}/>,
+  };
+  return <>{normalizeOrder(order,homeSections).map(key=>sections[key])}</>;
 }
 
 function Row({ row, meta, edit, change, enabled, onDelete, detailed }) {

@@ -81,6 +81,26 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(partner.getByText('￥666,000', { exact: true }).first()).toBeVisible();
 
     await choose(page, 'ホーム');
+    await settings(page);
+    await page.getByText('表示の並べ替え（この端末のみ）',{exact:true}).click();
+    await page.getByRole('button',{name:'買い物を上へ',exact:true}).click();
+    await page.getByRole('button',{name:'買い物予算を上へ',exact:true}).click();
+    const navigation=page.getByRole('navigation',{name:'主な画面'});
+    await expect(navigation.getByRole('button').first()).toHaveText(/買い物/);
+    await expect(partner.getByRole('navigation',{name:'主な画面'}).getByRole('button').first()).toHaveText(/ホーム/);
+    await choose(page,'ホーム');
+    const reordered=await page.locator('main h2').allTextContents();
+    expect(reordered.indexOf('買い物予算')).toBeLessThan(reordered.indexOf('期限のある予定'));
+    const partnerHeadings=await partner.locator('main h2').allTextContents();
+    expect(partnerHeadings.indexOf('期限のある予定')).toBeLessThan(partnerHeadings.indexOf('買い物予算'));
+    await page.reload();
+    await synced(page);
+    await expect(navigation.getByRole('button').first()).toHaveText(/買い物/);
+    await settings(page);
+    await page.getByText('表示の並べ替え（この端末のみ）',{exact:true}).click();
+    await page.getByRole('button',{name:'表示順を初期状態に戻す'}).click();
+    await expect(navigation.getByRole('button').first()).toHaveText(/ホーム/);
+    await choose(page,'ホーム');
     const headings=await page.locator('main h2').allTextContents();
     expect(headings.indexOf('期限のある予定')).toBeLessThan(headings.indexOf('買い物予算'));
     expect(headings.indexOf('定期家事・メンテナンス')).toBeLessThan(headings.indexOf('毎月の生活固定費'));

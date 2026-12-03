@@ -5,6 +5,7 @@ import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
 import { checkScreenshotImage } from '../src/screenshot-ocr.js';
 import { itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
+import {normalizeLayout,moveItem,defaultTabs,homeSections} from '../src/layout-preferences.js';
 import { suggestedPurchaseCategory, formatPurchaseHandoff } from '../src/purchase-transfer.js';
 
 test('旧v1の全件・ID・候補・未知の項目を往復できる', () => {
@@ -528,4 +529,17 @@ test('家計簿連携の費目候補は明確な分類だけを使う',()=>{
  assert.throws(()=>formatPurchaseHandoff(item,'','架空店舗','furniture'),/支払日/);
  const result=formatPurchaseHandoff(item,'2026-12-03','架空店舗','daily');
  assert.equal(JSON.parse(result.split('NewLife purchase v1 ')[1]).category,'daily');
+});
+
+
+test('表示順は未知・重複・欠落を補正し全機能を維持する',()=>{
+ const defaults=normalizeLayout(null);
+ assert.deepEqual(defaults.tabs,defaultTabs.map(([key])=>key));
+ assert.deepEqual(defaults.home,homeSections.map(([key])=>key));
+ assert.deepEqual(normalizeLayout({tabs:['chores','unknown','chores','home'],home:['living']}).tabs,['chores','home','items','guides','other']);
+ assert.deepEqual(normalizeLayout({home:['living']}).home,['living',...defaults.home.filter(k=>k!=='living')]);
+ assert.deepEqual(moveItem(defaults.tabs,'items',-1),['items','home','chores','guides','other']);
+ assert.deepEqual(moveItem(defaults.tabs,'home',-1),defaults.tabs);
+ assert.deepEqual(moveItem(defaults.tabs,'unknown',1),defaults.tabs);
+ assert.deepEqual(normalizeLayout({tabs:'bad',home:7}),defaults);
 });
