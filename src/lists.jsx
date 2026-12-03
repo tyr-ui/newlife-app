@@ -217,10 +217,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     <div className="section-title list-title"><h2>{table.label}</h2><span className="muted">{filtered.length} / {rows.length} 件</span><button className="button primary" onClick={()=>add()} disabled={!enabled}>＋ {table.label}に追加</button></div>
     {listHelp[kind]&&<p className="muted">{listHelp[kind]}</p>}
     {canComplete&&<div className="list-counts"><button type="button" className="button secondary" aria-pressed={status==='open'} onClick={()=>setStatus('open')}>未完了・未確認 {rows.length-doneCount}件</button><button type="button" className="button secondary" aria-pressed={status==='done'} onClick={()=>setStatus('done')}>完了・確認済み {doneCount}件</button></div>}
-    {kind==='items'&&<EssentialCheck rows={rows} enabled={enabled} add={add} edit={edit}/>}
-    {purchaseReview}
-    {categoryKinds.includes(kind)&&<CategoryManager kind={kind} rows={rows} meta={meta} enabled={enabled} save={saveCategoryLayout} afterSave={()=>patchView({group:'',page:0})}/>}
-    {kind==='guides'&&<LivingCostSummary rows={rows} edit={edit}/>}
+    <div className="list-controls" aria-label="一覧の表示条件">
     <div className="filters">
       <input type="search" aria-label="項目を検索" placeholder="項目名・分類・メモなど" value={search} onChange={(event) => setSearch(event.target.value)} />
       <select aria-label="分類" value={group} onChange={(event) => setGroup(event.target.value)}>
@@ -245,10 +242,18 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     {(search||group||status!==listDefaultStatus(kind))&&<button className="button secondary" onClick={()=>patchView({search:'',group:'',status:listDefaultStatus(kind),page:0})}>絞り込みを解除</button>}
     {canChooseLayout&&<button type="button" className="button secondary" aria-pressed={layout==='flat'} onClick={()=>patchView({layout:layout==='flat'?'auto':'flat',page:0})}>{layout==='flat'?'分類一覧を表示':'全分類の項目を表示'}</button>}
     {group&&<button className="button secondary" onClick={()=>patchView({group:'',layout:'auto',page:0})}>‹ 分類一覧に戻る</button>}
+    </div>
     {categoryView?<div className="category-overview" aria-label="分類一覧"><p className="muted">分類を選んで品目を表示します。検索は全分類から探せます（分類指定時はその分類内）。</p>{[...byGroup].sort(([a],[b])=>ja.compare(a,b)).map(([name,count])=><button type="button" className="category-link" key={name} onClick={()=>setGroup(name)}><strong>{name}</strong><span>{count}件 ›</span></button>)}</div>:filtered.length > 0 ? <>
       <p className="muted" role="status">{currentPage*pageSize+1}〜{currentPage*pageSize+pageRows.length} / {filtered.length} 件</p>
       <div className="record-list">{pageRows.map(row=><Row key={row.key} detailed={detailed} row={row} meta={meta} edit={edit} change={change} enabled={enabled} onDelete={onDelete}/>)}</div>
       {pages>1&&<div className="list-pagination"><button type="button" className="button secondary" disabled={currentPage===0} onClick={()=>{patchView({page:currentPage-1});window.scrollTo(0,0)}}>前の20件</button><span>{currentPage+1} / {pages}</span><button type="button" className="button secondary" disabled={currentPage+1===pages} onClick={()=>{patchView({page:currentPage+1});window.scrollTo(0,0)}}>次の20件</button></div>}
     </> : <p className="empty">{rows.length ? '条件に一致する項目がありません。' : '項目はまだありません。'}</p>}
+    {(kind==='items'||purchaseReview||categoryKinds.includes(kind)||kind==='guides')&&<section className="list-support" aria-label="一覧の管理・確認">
+      <h3>管理・確認</h3>
+    {kind==='items'&&<EssentialCheck rows={rows} enabled={enabled} add={add} edit={edit}/>}
+    {purchaseReview}
+    {categoryKinds.includes(kind)&&<CategoryManager kind={kind} rows={rows} meta={meta} enabled={enabled} save={saveCategoryLayout} afterSave={()=>patchView({group:'',page:0})}/>}
+    {kind==='guides'&&<LivingCostSummary rows={rows} edit={edit}/>}
+    </section>}
   </section>;
 }
