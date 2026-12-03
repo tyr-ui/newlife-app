@@ -100,7 +100,7 @@ async function prepareImage(file,signal){
  }finally{decoded.release()}
 }
 
-export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}) {
+export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, {needsRetry,onRetry=()=>{}}={}) {
   if (signal.aborted) throw Error('読み取りを中止しました。')
   onProgress('画像を準備しています…')
   const image=await imageWithKnownType(file,signal)
@@ -126,8 +126,28 @@ export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}) 
     onProgress('画像の文字を読み取っています…')
     const result = await bounded(worker.recognize(input), signal, 90000)
     const text = result.data.text.trim()
-    if (!text) throw Error('文字が認識できませんでした。')
     if (text.length > 20000) throw Error('認識結果が長すぎます。画像を分けてください。')
+    // Only bulk intake opts in, and only when normal recognition produced no
+    // candidates. Reuse the same worker and image; never merge competing reads.
+    if (needsRetry && needsRetry(text) && typeof worker.setParameters === 'function') {
+      let alternative = ''
+      onProgress('別の文字配置で再読み取りしています…')
+      try {
+        await bounded(worker.setParameters({tessedit_pageseg_mode:'11'}), signal, 5000)
+        const retry = await bounded(worker.recognize(input), signal, 35000)
+        alternative = retry.data.text.trim()
+      } catch (error) {
+        if (signal.aborted) throw error
+        // An unsuccessful optional pass must not discard the ordinary result.
+      }
+      if (signal.aborted) throw Error('読み取りを中止しました。')
+      if (alternative && alternative.length <= 20000 && !needsRetry(alternative)) {
+        onRetry('used')
+        return alternative
+      }
+      onRetry('kept')
+    }
+    if (!text) throw Error('文字が認識できませんでした。')
     return text
   } finally {
     accepting = false
