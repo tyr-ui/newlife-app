@@ -310,6 +310,24 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(bulk.getByText('1件を共有ノートに反映しました。残り2件は候補に保持しました。',{exact:false})).toBeVisible();
     await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
     await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
+    // Mode changes and reanalysis must not silently discard the remaining corrected candidates.
+    const target=bulk.getByRole('combobox',{name:/^読み取り対象/});
+    const priorMode=await target.inputValue();
+    page.once('dialog',prompt=>prompt.dismiss());
+    await target.selectOption(priorMode==='items'?'contacts':'items');
+    await expect(target).toHaveValue(priorMode);
+    await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
+    page.once('dialog',prompt=>prompt.dismiss());
+    await bulk.getByRole('button',{name:'候補を抽出する'}).click();
+    await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
+    await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
+    await bulk.getByText('認識テキストを確認・修正',{exact:true}).click();
+    const rawBulk=bulk.getByLabel('一括認識テキスト（貼り付け可）');
+    const priorRaw=await rawBulk.inputValue();
+    page.once('dialog',prompt=>prompt.dismiss());
+    await rawBulk.fill('置き換え候補');
+    await expect(rawBulk).toHaveValue(priorRaw);
+    await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
     page.once('dialog',prompt=>prompt.dismiss());
     await bulk.getByRole('button',{name:'閉じる'}).click();
     await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();

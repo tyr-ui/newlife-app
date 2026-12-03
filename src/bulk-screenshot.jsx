@@ -5,6 +5,7 @@ import {parseBulkScreenshot,previewBulk,bulkSignature,bulkChanges,BULK_LIMIT} fr
 import {extraFields} from './bulk-extra.js';
 const labels={method:'受取方法',date:'配送日（YYYY-MM-DD）',location:'場所',condition:'受取条件',cost:'配送料（円）',topic:'生活情報の分類',amount:'金額（円）',stage:'手続きの分類',phase:'時期',assignee:'担当',due:'固定の期限（YYYY-MM-DD）',contact:'窓口',detail:'手続きメモ',area:'場所',answer:'採寸結果',unit:'単位（mm/cm/m）',when:'測る時期',impact:'搬入・設置の確認事項',name:'名前',category:'分類',phone:'電話番号',hours:'受付時間',reference:'参照',url:'URL',notes:'メモ（住所・メール・FAXなど）',manufacturer:'メーカー',product:'商品名・型番',store:'購入先',price:'候補価格（円）'};
 const keys={...extraFields,contacts:['name','category','phone','hours','reference','url','notes'],items:['name','manufacturer','product','store','price']};
+const fieldLabel=(kind,key)=>kind==='guides'&&key==='detail'?'生活情報の詳細':labels[key];
 const displayKind=kind=>({contacts:'連絡先',items:'購入候補',tasks:'手続き',measurements:'採寸',delivery:'配送',guides:'生活情報'}[kind]);
 
 export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto'}){
@@ -20,16 +21,20 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const currentPlan=useMemo(()=>previewBulk(candidates,rows),[candidates,rows]);
   const changed=bulkSignature(plan)!==bulkSignature(currentPlan);
   const reset=()=>{setCandidates([]);setSelected([]);setUnassigned([]);setError('');setNotice('')};
-  function analyze(text=raw,kind=mode){
-    reset();setRawPending(Boolean(text.trim()));
-    try{const result=parseBulkScreenshot(text,kind);setCandidates(result.candidates);setUnassigned(result.unassigned);setBaseRows(latest.current);
+  const confirmReplacement=()=>!candidates.length||window.confirm('未登録の候補と修正内容を破棄して置き換えますか？');
+  function analyze(text=raw,kind=mode,confirmed=false){
+    try{
+      const result=parseBulkScreenshot(text,kind);
+      if(!confirmed&&!confirmReplacement())return;
+      reset();setRaw(text);setRawPending(Boolean(text.trim()));setCandidates(result.candidates);setUnassigned(result.unassigned);setBaseRows(latest.current);
       if(!result.candidates.length)setNotice('自動で分類できる候補がありません。認識テキストを整えるか、候補を手動追加してください。');
     }catch(e){setError(e.message)}
   }
   async function read(file){
     if(!file||!enabled||running.current||locked.current)return;
+    if((candidates.length||rawPending)&&!window.confirm('現在の認識テキスト・未登録候補を新しい画像で置き換えますか？'))return;
     const controller=new AbortController();running.current=controller;setReading(true);setError('');setNotice('');
-    try{const text=await recognizeScreenshotImage(file,controller.signal);if(running.current===controller&&!controller.signal.aborted){setRaw(text);setRawPending(Boolean(text.trim()));analyze(text,mode)}}
+    try{const text=await recognizeScreenshotImage(file,controller.signal);if(running.current===controller&&!controller.signal.aborted){analyze(text,mode,true)}}
     catch(e){if(running.current===controller)setError(e.message)}
     finally{if(running.current===controller){running.current=null;setReading(false)}}
   }
@@ -55,13 +60,13 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const disabled=busy||saving||reading;
   return <Modal title="画像からまとめて登録" close={requestClose} busy={busy||saving}>
     <p className="muted">1枚のスクリーンショットから複数の連絡先・商品・明示された手続き・採寸・配送・生活情報を候補にします。画像と認識全文は端末内で処理し、選んだ項目だけ保存します。</p>
-    <label>読み取り対象<select disabled={disabled} value={mode} onChange={e=>{setMode(e.target.value);reset()}}>
+    <label>読み取り対象<select disabled={disabled} value={mode} onChange={e=>{if(!confirmReplacement())return;setMode(e.target.value);reset();setRawPending(Boolean(raw.trim()))}}>
       <option value="auto">自動判別（連絡先・商品・手続き・採寸・配送・生活情報）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option><option value="tasks">手続きのみ</option><option value="measurements">採寸のみ</option><option value="delivery">配送のみ</option><option value="guides">生活情報のみ</option>
     </select></label>
     <label>まとめて読み取る画像<input type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled||!enabled} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';void read(f)}}/></label>
     {reading&&<><p role="status">端末内で読み取り中…</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
     <details open={candidates.length===0}><summary>認識テキストを確認・修正</summary>
-      <label>一括認識テキスト（貼り付け可）<textarea rows={6} maxLength={20000} value={raw} disabled={disabled} onChange={e=>{setRaw(e.target.value);setRawPending(Boolean(e.target.value.trim()));reset()}}/></label>
+      <label>一括認識テキスト（貼り付け可）<textarea rows={6} maxLength={20000} value={raw} disabled={disabled} onChange={e=>{if(!confirmReplacement())return;setRaw(e.target.value);setRawPending(Boolean(e.target.value.trim()));reset()}}/></label>
       <p className="muted">名前と電話番号、商品名と型番・価格などが別々の行にある場合も確認します。手続きは「手続き名」、採寸は「採寸箇所」、配送は「配送品」、生活情報は「生活情報名」の見出しが必要です。表の列順などが崩れたときはテキストを修正してください。</p>
     </details>
     <button type="button" className="button primary" disabled={disabled||!raw.trim()} onClick={()=>analyze()}>候補を抽出する</button>
@@ -83,12 +88,12 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         <label className="check-field"><input type="checkbox" checked={selected.includes(p.index)&&!p.blocked} disabled={disabled||changed||Boolean(p.blocked)} onChange={e=>setSelected(old=>e.target.checked?[...old,p.index]:old.filter(i=>i!==p.index))}/><strong>{displayKind(p.kind)}：{p.candidate.data.name||'名前未入力'}</strong></label>
         <p className="muted">{p.blocked||({create:'新規登録',fill:'既存の空欄へ補完',update:'既存情報を更新',offer:'既存商品の購入候補へ追加'}[p.action])}</p>
         {p.differences?.length>0&&<div className="bulk-differences"><strong>既存情報との差分</strong>{p.differences.map(d=><div className="bulk-difference" key={d.key}><label className="check-field"><input type="checkbox" checked={d.apply} disabled={disabled||changed} onChange={e=>toggleDifference(p.index,d.key,e.target.checked)}/>{labels[d.key]}を{d.key==='notes'?'追記':'更新'}</label><p className="muted">現在：{d.before}</p><p>反映後：{d.after}</p></div>)}</div>}
-        {['tasks','measurements','delivery','guides'].includes(p.kind)&&!p.blocked&&p.patch&&<div className="bulk-values"><strong>実際に反映する項目</strong>{Object.entries(p.patch).map(([key,value])=><p key={key}>{labels[key]}：{value}</p>)}</div>}
+        {['tasks','measurements','delivery','guides'].includes(p.kind)&&!p.blocked&&p.patch&&<div className="bulk-values"><strong>実際に反映する項目</strong>{Object.entries(p.patch).map(([key,value])=><p key={key}>{fieldLabel(p.kind,key)}：{value}</p>)}</div>}
         {p.kept?.length>0&&<p className="muted">保持する入力済み項目：{p.kept.map(k=>labels[k]).join('・')}</p>}
-        <div className="bulk-values">{keys[p.kind].filter(k=>k!=='name'&&p.candidate.data[k]!=null&&p.candidate.data[k]!=='').map(k=><p key={k}>{labels[k]}：{p.candidate.data[k]}</p>)}</div>
+        <div className="bulk-values">{keys[p.kind].filter(k=>k!=='name'&&p.candidate.data[k]!=null&&p.candidate.data[k]!=='').map(k=><p key={k}>{fieldLabel(p.kind,k)}：{p.candidate.data[k]}</p>)}</div>
         <details><summary>候補を修正・元の文字を確認</summary><fieldset className="editor-fields" disabled={disabled}>
           <legend>{p.index+1}件目の{displayKind(p.kind)}</legend>
-          {keys[p.kind].map(k=><label key={k}>{labels[k]}{['notes','detail','impact'].includes(k)?<textarea rows={3} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>:<input inputMode={k==='phone'?'tel':['price','cost','amount'].includes(k)?'numeric':k==='url'?'url':undefined} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>}</label>)}
+          {keys[p.kind].map(k=><label key={k}>{fieldLabel(p.kind,k)}{['notes','detail','impact'].includes(k)?<textarea rows={3} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>:<input inputMode={k==='phone'?'tel':['price','cost','amount'].includes(k)?'numeric':k==='url'?'url':undefined} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>}</label>)}
         </fieldset>{p.candidate.evidence&&<pre className="bulk-evidence">{p.candidate.evidence}</pre>}
         <button type="button" className="button secondary" disabled={disabled} onClick={()=>{setCandidates(old=>old.filter((_,i)=>i!==p.index));setSelected([]);setBaseRows(latest.current)}}>この候補を除外</button></details>
       </article>)}
