@@ -24,7 +24,7 @@ async function imageWithKnownType(file,signal) {
   return file.type === type ? file : file.slice(0,file.size,type)
 }
 
-function bounded(promise, signal, ms) {
+export function bounded(promise, signal, ms) {
   return new Promise((resolve, reject) => {
     const cleanup = () => { clearTimeout(timer); signal.removeEventListener('abort', cancel) }
     const cancel = () => { cleanup(); reject(Error('読み取りを中止しました。')) }
@@ -100,6 +100,11 @@ async function prepareImage(file,signal){
  }finally{decoded.release()}
 }
 
+export async function prepareScreenshotInput(file,signal){
+  const image=await imageWithKnownType(file,signal);
+  return prepareImage(image,signal);
+}
+
 // Optional, bounded layout output in coordinates of the actual OCR input.
 export function screenshotLayout(data){
   const lines=[];
@@ -119,8 +124,7 @@ export function screenshotLayout(data){
 export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, {countCandidates,needsPriceRetry,onRetry=()=>{},priceOnly=false,onLayout}={}) {
   if (signal.aborted) throw Error('読み取りを中止しました。')
   onProgress('画像を準備しています…')
-  const image=await imageWithKnownType(file,signal)
-  const {input,resized}=await prepareImage(image,signal)
+  const {input,resized}=await prepareScreenshotInput(file,signal)
   if(signal.aborted)throw Error('読み取りを中止しました。')
   onProgress(resized?'大きな画像を縮小しました。OCR資材を読み込んでいます…':'OCR資材を読み込んでいます…')
   const base = new URL('/ocr/', window.location.origin)

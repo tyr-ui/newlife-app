@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {paddleResult,createPaddleSession} from '../src/paddle-ocr-adapter.js';
 import {spatialPriceHints} from '../src/ocr-spatial-price.js';
 import { test } from 'node:test';
 import { parseScreenshot,intakePatch,extractPriceHints } from '../src/screenshot-intake.js';
@@ -835,4 +836,36 @@ test('OCR座標による価格候補は読み取り順に依存せず曖昧な�
  assert.deepEqual(spatialPriceHints(items,[a,b,line('12,345円',110,80,140)]),[]);
  assert.deepEqual(spatialPriceHints([{...items[0],data:{...items[0].data,price:19990}},items[1]],[a,b,pa,pb]),[{index:1,amount:8990,uncertain:true}]);
  assert.equal(items[0].data.price,null);
+});
+
+
+test('Paddle結果を既存OCRと同じ形式に変換し不正座標を除外する',()=>{
+ const r=paddleResult({items:[{text:'商品名: 架空テーブル',poly:[[10,20],[100,20],[100,40],[10,40]],score:0.96},{text:'19,990円',poly:[[0,0],[0,0],[0,0]]}]});
+ assert.equal(r.text,'商品名: 架空テーブル\n19,990円');
+ assert.deepEqual(r.layout,[{text:'商品名: 架空テーブル',bbox:{x0:10,x1:100,y0:20,y1:40},confidence:0.96}]);
+ assert.throws(()=>paddleResult({items:[]}));
+ assert.throws(()=>paddleResult({items:[{text:'あ'.repeat(20001)}]}));
+});
+test('Paddleセッションは画像を連続認識してエンジンを再利用し終了時に解放する',async()=>{
+ let created=0,initialized=0,predicted=0,disposed=0;
+ const session=createPaddleSession(async()=>{created++;return {initialize:async()=>{initialized++;},predict:async()=>{predicted++;return [{items:[{text:'価格: 19990円'}]}];},dispose:async()=>{disposed++;}};},{prepareInput:async input=>({input})});
+ const signal=new AbortController().signal;
+ assert.equal((await session.recognize('test',signal)).text,'価格: 19990円');
+ await session.recognize('test',signal);
+ session.close();session.close();await Promise.resolve();
+ assert.deepEqual([created,initialized,predicted,disposed],[1,1,2,1]);
+ await assert.rejects(session.recognize('test',signal),/中止/);
+});
+test('Paddle初期化中の中止後に生成されたエンジンも解放する',async()=>{
+ let release,start,disposed=0;
+ const pending=new Promise(resolve=>{release=resolve;});
+ const ready=new Promise(resolve=>{start=resolve;});
+ const session=createPaddleSession(()=>{start();return pending;},{prepareInput:async input=>({input})});
+ const controller=new AbortController();
+ const run=session.recognize('test',controller.signal);
+ await ready;controller.abort();
+ await assert.rejects(run,/中止/);
+ release({dispose:async()=>{disposed++;}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(disposed,1);
 });
