@@ -10,11 +10,11 @@ function explicitCost(lines,key){
   const values=new Set();
   for(let i=0;i<lines.length;i++){
     const line=lines[i];
-    if(key==='shipping'&&line==='送料無料'){values.add(0);continue}
+    if((key==='shipping'&&line==='送料無料')||(key==='fees'&&/^(設置費|設置料|設置手数料)無料$/.test(line))){values.add(0);continue}
     const match=field.exec(line);
     const value=match?match[1]:only.test(line)?lines[i+1]:'';
     if(value==null||!value)continue;
-    if(key==='shipping'&&value==='無料'){values.add(0);continue}
+    if((key==='shipping'||key==='fees')&&value==='無料'){values.add(0);continue}
     const m=/^(?:¥\s*)?(\d+|\d{1,3}(?:,\d{3})+)\s*(円|ポイント|pt)?$/i.exec(value);
     if(!m||(key==='points'?m[2]==='円':/^(ポイント|pt)$/i.test(m[2]??'')))continue;
     const n=Number(m[1].replaceAll(',',''));
@@ -52,7 +52,7 @@ export function parseScreenshot(kind,raw) {
   const amountPattern=/^(?:(税込)\s*)?(¥\s*)?(\d+|\d{1,3}(?:,\d{3})+)\s*(円)?(?:\s*\(?税込\)?)?$/;
   const priceCandidates=[...new Set(lines.flatMap((line,i)=>{
     if(/送料|ポイント|割引|値引|クーポン|税抜|月々|分割|通常価格|参考価格/.test(line))return [];
-    if(i>0&&nonProductLabel.test(lines[i-1]))return [];
+    if(i>0&&nonProductLabel.test(lines[i-1])&&!priceField.test(line)&&!priceOnly.test(line))return [];
     const field=priceField.exec(line);
     const separate=priceOnly.test(line)&&i+1<lines.length;
     const amount=(field?field[1]:separate?lines[i+1]:line).trim();
