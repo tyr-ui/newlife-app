@@ -6,6 +6,7 @@ on:
       - 'scripts/prepare-paddle-assets.mjs'
       - 'scripts/paddle-runtime/**'
       - 'scripts/build-paddle-preview.mjs'
+      - 'scripts/review-paddle-licenses.mjs'
       - 'src/paddle-ocr-adapter.js'
       - 'src/screenshot-ocr.js'
       - '.github/workflows/paddle-static-test.yml'
@@ -37,6 +38,8 @@ jobs:
             echo "PADDLE_UPSTREAM $pkg"
             npm view "$pkg" repository gitHead license --json
           done
+      - name: Review missing upstream license sources
+        run: node scripts/review-paddle-licenses.mjs "$RUNNER_TEMP/paddle-static"
       - run: node scripts/test-paddle-static-bundle.mjs "$RUNNER_TEMP/paddle-static"
       - name: Verify isolated application preview build
         run: node scripts/build-paddle-preview.mjs "$RUNNER_TEMP/paddle-static"
