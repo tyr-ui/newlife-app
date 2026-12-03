@@ -109,7 +109,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   }
   const disabled=busy||saving||reading;
   return <Modal title="画像からまとめて登録" close={requestClose} busy={busy||saving}>
-    <p className="muted">画像を1〜5枚選び、連絡先・商品・明示された手続き・採寸・配送・生活情報を候補にします。次の画像を選んでも未登録の候補を保持します。画像と認識全文は端末内で処理し、選んだ項目だけ保存します。</p>
+    <p className="muted">画像を1〜5枚選ぶと自動で候補を抽出します。続けて画像を追加できます。選んだ候補だけ保存し、画像・認識全文は端末内で処理します。</p>
     <label>読み取り対象<select disabled={disabled} value={mode} onChange={e=>{if(!confirmReplacement())return;setMode(e.target.value);reset();setRawPending(Boolean(raw.trim()))}}>
       <option value="auto">自動判別（連絡先・商品・手続き・採寸・配送・生活情報）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option><option value="tasks">手続きのみ</option><option value="measurements">採寸のみ</option><option value="delivery">配送のみ</option><option value="guides">生活情報のみ</option>
     </select></label>
@@ -117,26 +117,6 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     {reading&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
     {notice&&<p role="status">{notice}</p>}
     {error&&<p role="alert" className="alert">{error} 読み取りが難しい場合は、下の欄に写真アプリの認識文字またはWebページの文字を貼り付けてください。</p>}
-    <details open={candidates.length===0}><summary>Webページの文字を貼り付け・認識結果を修正</summary>
-      <label>一括認識テキスト（貼り付け可）<textarea rows={6} maxLength={20000} value={raw} disabled={disabled} onChange={e=>{if(!confirmReplacement())return;setRaw(e.target.value);setRawPending(Boolean(e.target.value.trim()));reset()}}/></label>
-      <p className="muted">通販の商品ページからコピーした文字はそのまま貼り付け、「候補を抽出する」を押してください。名前と電話番号、商品名と型番・価格などが別々の行にある場合も確認します。手続きは「手続き名」、採寸は「採寸箇所」、配送は「配送品」、生活情報は「生活情報名」の見出しが必要です。表の列順などが崩れたときはテキストを修正してください。</p>
-    </details>
-    <button type="button" className="button primary" disabled={disabled||!raw.trim()} onClick={()=>analyze()}>候補を抽出する</button>
-    {(candidates.length>0||unassigned.length>0||Boolean(extraText))&&<details>
-      <summary>別のページの文字を追加</summary>
-      <label>追加するページの文字<textarea rows={4} maxLength={20000} value={extraText} disabled={disabled} onChange={e=>setExtraText(e.target.value)}/></label>
-      <p className="muted">追加した文字だけを分類します。これまでの候補と修正内容は残ります。</p>
-      <button type="button" className="button secondary" disabled={disabled||!extraText.trim()} onClick={appendText}>候補に追加する</button>
-    </details>}
-    {unassigned.length>0&&<details><summary>自動分類できなかったテキスト（{unassigned.length}行）</summary><pre className="bulk-evidence">{unassigned.join('\n')}</pre><p className="muted">必要な情報は手動追加または既存の編集画面で登録してください。</p></details>}
-    <div className="row bulk-controls">
-      <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('contacts')}>連絡先候補を手動追加</button>
-      <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('items')}>商品候補を手動追加</button>
-      <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('tasks')}>手続き候補を手動追加</button>
-      <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('measurements')}>採寸候補を手動追加</button>
-      <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('delivery')}>配送候補を手動追加</button>
-      <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('guides')}>生活情報候補を手動追加</button>
-    </div>
     {plan.length>0&&<>
       <h3>{plan.length}件の候補（登録可能 {eligible.length}件）</h3>
       <p className="muted">既存の連絡先も変更前後を確認して更新できます。読み取れなかった空欄は既存値を保持し、メモは追記します。購入価格は候補としてのみ追加します。手続き・採寸・配送・生活情報は新規登録か空欄補完のみで、既存の入力・確認済み・完了済みを保護します。</p>
@@ -155,6 +135,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         {['tasks','measurements','delivery','guides'].includes(p.kind)&&!p.blocked&&p.patch&&<div className="bulk-values"><strong>実際に反映する項目</strong>{Object.entries(p.patch).map(([key,value])=><p key={key}>{fieldLabel(p.kind,key)}：{value}</p>)}</div>}
         {p.kept?.length>0&&<p className="muted">保持する入力済み項目：{p.kept.map(k=>labels[k]).join('・')}</p>}
         <div className="bulk-values">{keys[p.kind].filter(k=>k!=='name'&&p.candidate.data[k]!=null&&p.candidate.data[k]!=='').map(k=><p key={k}>{fieldLabel(p.kind,k)}：{p.candidate.data[k]}</p>)}</div>
+        {p.kind==='items'&&(p.candidate.data.price==null||p.candidate.data.price==='')&&<p className="muted">価格未認識：必要なら下の「候補を修正」から入力できます。価格が不明でも候補として保存できます。</p>}
         <details><summary>候補を修正・元の文字を確認</summary><fieldset className="editor-fields" disabled={disabled}>
           <legend>{p.index+1}件目の{displayKind(p.kind)}</legend>
           {keys[p.kind].map(k=><label key={k}>{fieldLabel(p.kind,k)}{['notes','detail','impact'].includes(k)?<textarea rows={3} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>:<input inputMode={k==='phone'?'tel':['price','shipping','fees','discount','points','cost','amount'].includes(k)?'numeric':k==='url'?'url':undefined} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>}</label>)}
@@ -163,7 +144,28 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       </article>)}
       <div className="dialog-foot"><button type="button" className="button primary" disabled={disabled||!enabled||changed||!selected.length} onClick={()=>void apply()}>{saving?'登録中…':`選択した ${selected.length} 件を反映`}</button></div>
     </>}
-    
+    <details open={candidates.length===0}><summary>Webページの文字を貼り付け・認識結果を修正</summary>
+      <label>一括認識テキスト（貼り付け可）<textarea rows={6} maxLength={20000} value={raw} disabled={disabled} onChange={e=>{if(!confirmReplacement())return;setRaw(e.target.value);setRawPending(Boolean(e.target.value.trim()));reset()}}/></label>
+      <p className="muted">Webページの文字を貼り付けて「候補を抽出する」を押してください。手続き・採寸・配送・生活情報は明示の見出しが必要です。</p>
+      <button type="button" className="button primary" disabled={disabled||!raw.trim()} onClick={()=>analyze()}>候補を抽出する</button>
+    </details>
 
+    {(candidates.length>0||unassigned.length>0||Boolean(extraText))&&<details>
+      <summary>別のページの文字を追加</summary>
+      <label>追加するページの文字<textarea rows={4} maxLength={20000} value={extraText} disabled={disabled} onChange={e=>setExtraText(e.target.value)}/></label>
+      <p className="muted">追加した文字だけを分類します。これまでの候補と修正内容は残ります。</p>
+      <button type="button" className="button secondary" disabled={disabled||!extraText.trim()} onClick={appendText}>候補に追加する</button>
+    </details>}
+    {unassigned.length>0&&<details><summary>自動分類できなかったテキスト（{unassigned.length}行）</summary><pre className="bulk-evidence">{unassigned.join('\n')}</pre><p className="muted">必要な情報は手動追加または既存の編集画面で登録してください。</p></details>}
+    <details><summary>候補を手動で追加</summary>
+    <div className="row bulk-controls">
+      <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('contacts')}>連絡先候補を手動追加</button>
+      <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('items')}>商品候補を手動追加</button>
+      <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('tasks')}>手続き候補を手動追加</button>
+      <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('measurements')}>採寸候補を手動追加</button>
+      <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('delivery')}>配送候補を手動追加</button>
+      <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('guides')}>生活情報候補を手動追加</button>
+    </div>
+    </details>
   </Modal>
 }
