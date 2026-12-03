@@ -1,11 +1,23 @@
 import {useState} from 'react';
-import {Modal} from './editor.jsx';
+import {Modal,useUnsavedClose} from './editor.jsx';
 import {choreModes,choreTemplates,validateChore,completeChore,choreStatus,choreOverview,consumableCategory,consumableTemplates,templateMatches,restockNeededRows,setRestockNeeded} from './chores.js';
 import {safeUrl} from './model.js';
 const blank=today=>({title:'',category:'',interval:7,mode:'done',nextDue:today,active:true,assignee:'',notes:'',url:'',history:[]});
+function ChoreHistory({history,actor}){
+ const [expanded,setExpanded]=useState(false),[limit,setLimit]=useState(20);
+ return <details className="chore-history" onToggle={event=>{setExpanded(event.currentTarget.open);if(!event.currentTarget.open)setLimit(20)}}>
+  <summary>完了履歴（{history.length}件）</summary>
+  {expanded&&<>
+   <p className="muted">1項目365件まで。上限に達したら停止し、新しい項目を作成してください。履歴は自動削除しません。</p>
+   {[...history].reverse().slice(0,limit).map(([date,due,uid])=><p className="chore-history-entry" key={date}>{date} ／ 予定 {due} ／ {uid===actor?'自分':'共有相手'}</p>)}
+   {history.length>limit&&<button type="button" className="button secondary" onClick={()=>setLimit(n=>n+20)}>古い履歴をさらに表示（残り{history.length-limit}件）</button>}
+  </>}
+ </details>;
+}
 export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilter}){
  const [editing,setEditing]=useState(null),[error,setError]=useState('');
- function open(row,template){setError('');setEditing({row,values:row?{...row.data}:{...blank(today),...template,id:crypto.randomUUID()}})}
+ function open(row,template){setError('');const values=row?{...row.data}:{...blank(today),...template,id:crypto.randomUUID()};setEditing({row,values,original:JSON.stringify(values)})}
+ const requestClose=useUnsavedClose(Boolean(editing&&JSON.stringify(editing.values)!==editing.original),()=>{setEditing(null);setError('')});
  const set=(k,v)=>setEditing(e=>({...e,values:{...e.values,[k]:v}}));
  async function submit(e){e.preventDefault();if(!enabled||busy||!editing)return;try{const data={...editing.values,title:editing.values.title.trim()};if(data.category!==consumableCategory)delete data.restockNeeded;validateChore(data);if(await save({kind:'chores',data},editing.row?.revision??0))setEditing(null)}catch(issue){setError(issue.message)}}
  async function done(row){setError('');try{await save({...row,data:completeChore(row.data,today,actor)},row.revision)}catch(issue){setError(issue.message)}}
@@ -23,12 +35,12 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  {!editing&&error&&<p role="alert" className="alert">{error}</p>}{!ordered.length&&<p className="empty">{rows.length?'表示条件に合う家事がありません。':'家事はまだ登録されていません。'}</p>}
  {ordered.map(row=>{const d=row.data,last=d.history.at(-1);return <article className="record" key={row.key}><h3>{d.title}</h3><p className="muted">{d.category||'分類なし'} ・ {choreStatus(d,today)} ・ {d.interval}日ごと（{choreModes[d.mode]}）</p><p>次回：<time dateTime={d.nextDue}>{d.nextDue}</time> ／ 最終実施：{last?.[0]??'未実施'}</p><p className="muted">担当：{d.assignee||'指定なし'}</p>{d.category===consumableCategory&&<p className="muted">買い足し：{d.restockNeeded?'必要（共有中）':'必要の印なし（残量未保証）'}</p>}{d.notes&&<p className="record-note">{d.notes}</p>}{safeUrl(d.url)&&<a className="button secondary" href={safeUrl(d.url)} target="_blank" rel="noopener noreferrer">説明書・参照先</a>}
  <div className="record-actions">{d.category===consumableCategory&&<button type="button" className="button secondary" disabled={!enabled||busy||!d.active} onClick={()=>restock(row)}>{d.restockNeeded?'買い足しの印を解除':'買い足しが必要'}</button>}<button type="button" className="button primary" disabled={!enabled||busy||!d.active||last?.[0]>=today||d.history.length>=365} onClick={()=>done(row)}>{last?.[0]===today?'今日は完了済み':d.category===consumableCategory?'今日の残量確認を記録':'今日の完了を記録'}</button><button type="button" className="button secondary" disabled={!enabled} onClick={()=>open(row)}>編集</button><button className="button text-danger" disabled={!enabled} onClick={()=>remove(row)}>削除</button></div>
- <details><summary>完了履歴（{d.history.length}件）</summary><p className="muted">1項目365件まで。上限に達したら停止し、新しい項目を作成してください。履歴は自動削除しません。</p>{[...d.history].reverse().map(([date,due,uid])=><p key={date}>{date} ／ 予定 {due} ／ {uid===actor?'自分':'共有相手'}</p>)}</details></article>})}
+ <ChoreHistory history={d.history} actor={actor}/></article>})}
  <section className="chore-management" aria-label="家事・消耗品の追加テンプレート"><h3>追加・設定</h3>
  <details className="data-card"><summary>消耗品の残量確認を追加</summary><p className="muted">残量を確認する周期の目安です。必要なものだけ追加し、買い足しの必要性は本人が判断します。購入や家計簿への支出は自動登録しません。</p><button className="button primary" disabled={!enabled} onClick={()=>open(null,{category:consumableCategory,interval:7})}>＋ 自由に消耗品を追加</button>{rows.filter(r=>r.data.category===consumableCategory&&!consumableTemplates.some(t=>templateMatches([r],t).length)).map(r=><div className="row" key={r.key}><span>{r.data.title}</span><button type="button" className="button secondary" disabled={!enabled} onClick={()=>open(r)}>登録済みを確認</button></div>)}{consumableTemplates.map(t=>{const matches=templateMatches(rows,t);return <div className="row" key={t.title}><span>{t.title}（{t.interval}日）</span>{matches.length?matches.map(r=><button key={r.key} type="button" className="button secondary" disabled={!enabled} onClick={()=>open(r)}>{r.data.active?'登録済みを確認':'停止中の項目を確認'}</button>):<button type="button" className="button secondary" disabled={!enabled} onClick={()=>open(null,t)}>{t.title}を追加</button>}</div>})}</details>
  <details className="data-card"><summary>家事テンプレートから追加</summary><p className="muted">目安の周期です。説明書や使用状況に応じて変更してください。</p>{choreTemplates.map(t=><div className="row" key={t.title}><span>{t.title}（{t.interval}日）</span><button className="button secondary" disabled={!enabled} onClick={()=>open(null,t)}>{t.title}を追加</button></div>)}</details>
  </section>
- {v&&<Modal title={editing.row?'家事を編集':'家事を追加'} busy={busy} close={()=>{setEditing(null);setError('')}}><form onSubmit={submit}><fieldset className="editor-fields" disabled={busy}>
+ {v&&<Modal title={editing.row?'家事を編集':'家事を追加'} busy={busy} close={requestClose}><form onSubmit={submit}><fieldset className="editor-fields" disabled={busy}>
  <label>家事名<input required maxLength={120} value={v.title} onChange={e=>set('title',e.target.value)}/></label>
  <label>分類<input maxLength={80} value={v.category} onChange={e=>set('category',e.target.value)}/></label>
  <label>周期（日）<input type="number" min={1} max={3650} step={1} required value={v.interval} onChange={e=>set('interval',Number(e.target.value))}/></label>
