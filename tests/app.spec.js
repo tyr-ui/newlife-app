@@ -132,9 +132,16 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByLabel('状態',{exact:true}).selectOption('');
     await page.getByRole('button', { name: '買い物に追加' }).click();
     await dialog.getByLabel('商品名').fill('追加の照明');
+    await expect(dialog.getByLabel('仮予算（品目合計・円）')).toBeVisible();
+    await expect(dialog.getByLabel('実額（品目合計・円）')).toBeVisible();
+    await expect(dialog.getByLabel('候補・型番',{exact:true})).toBeHidden();
+    await expect(dialog.getByLabel('購入者',{exact:true})).toBeHidden();
+    await dialog.getByText('商品・店舗・購入候補',{exact:true}).click();
     await dialog.getByLabel('候補・型番',{exact:true}).fill('明るさ未定／機能は後で判断');
     await dialog.getByLabel('店舗を選ぶ').selectOption('ニトリ');
     await dialog.getByLabel('店舗名を入力').fill('架空店舗');
+    await dialog.getByText('商品・店舗・購入候補',{exact:true}).click();
+    await expect(dialog.getByLabel('店舗名を入力')).toBeHidden();
     await dialog.getByLabel('仮予算（品目合計・円）').fill('5000');
     await dialog.getByLabel('実額（品目合計・円）').fill('0');
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
@@ -162,9 +169,12 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(dialog).toHaveCount(0);
 
     await page.getByRole('button', { name: '追加の照明を編集', exact: true }).click();
+    await expect(dialog.getByLabel('店舗名を入力')).toHaveValue('架空店舗');
+    await expect(dialog.getByLabel('店舗名を入力')).toBeHidden();
     await dialog.getByText('スクリーンショットから読み取る',{exact:true}).click();
     await dialog.getByLabel('認識テキスト（手入力・貼り付けも可）').fill('型番: 架空型番A\nメーカー: 架空メーカー\n税込価格: 10000円');
     await dialog.getByRole('button',{name:'購入候補へ取り込む'}).click();
+    await expect(dialog.getByLabel('商品名・型番',{exact:true})).toBeVisible();
     await expect(dialog.getByLabel('商品名・型番',{exact:true})).toHaveValue('架空型番A');
     await expect(dialog.getByLabel('メーカー',{exact:true})).toHaveValue('架空メーカー');
     await expect(dialog.getByLabel('商品代（税込・必要数量分）')).toHaveValue('10000');
@@ -172,6 +182,12 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await dialog.getByLabel('送料', {exact:true}).fill('500');
     await dialog.getByLabel('設置・その他手数料').fill('0');
     await dialog.getByLabel('値引き', {exact:true}).fill('100');
+    await dialog.getByRole('button',{name:'＋ 購入候補を追加'}).click();
+    await dialog.getByText('商品・店舗・購入候補（候補2件）',{exact:true}).click();
+    await expect(dialog.getByLabel('商品名・型番',{exact:true}).last()).toBeHidden();
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(dialog.getByLabel('商品名・型番',{exact:true}).last()).toBeVisible();
+    await dialog.getByRole('button',{name:'この候補を削除'}).last().click();
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await partner.getByText('購入候補を比較（1件）').click();
