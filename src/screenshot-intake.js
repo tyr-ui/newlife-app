@@ -22,6 +22,54 @@ function explicitCost(lines,key){
   }
   return values.size===1?[...values][0]:null;
 }
+
+// Recognize a single retail detail page by product-code evidence, or a labelled
+// furniture set sign. Do not treat shipping, financing or component prices as the set price.
+const retailMoney = s => {
+ const m=/^(?:¥\s*)?(\d+|\d{1,3}(?:,\d{3})+)\s*(?:円)?\s*(?:\(?税込\)?)?$/.exec(s.trim());
+ return m&&Number(m[1].replaceAll(',',''))<=1_000_000_000?Number(m[1].replaceAll(',','')):null;
+};
+const retailFurniture=/(ダイニングテーブル|ダイニングチェア|ダイニングセット|ベッド|ソファ|マットレス|収納棚|食器棚|テレビ台)/;
+export function parseRetailProduct(raw){
+ if(typeof raw!=='string'||raw.length>20000)return null;
+ const lines=raw.normalize('NFKC').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ const codeIndices=lines.map((s,i)=>/^(?:商品コード|商品番号|JANコード)(?:\s*[:：]?\s*)(?:[0-9]{8,14}(?:-[0-9]{8,14})*)?$/.test(s)?i:-1).filter(i=>i>=0);
+ const moneyLines=lines.map(s=>s.replace(/\s*円\s*[(]?税込[)]?\s*$/,'円'));
+ const store=lines.some(s=>s==='ニトリ'||s==='ニトリネット')?'ニトリ':'';
+ const setIndices=lines.map((s,i)=>/^セット価格(?:\s*[:：]?\s*(?:¥\s*)?[\d,]+\s*円?(?:\s*\(?税込\)?)?)?$/.test(s)?i:-1).filter(i=>i>=0);
+ if(codeIndices.length===1){
+  const i=codeIndices[0],code=lines[i].replace(/^(?:商品コード|商品番号|JANコード)\s*[:：]?\s*/,'')||lines[i+1]||'';
+  if(!/^\d{8,14}(?:-\d{8,14})*$/.test(code))return null;
+  let title=lines[i-1]||'';
+  if(i>=2&&retailFurniture.test(lines[i-2])&&!retailFurniture.test(title)&&!/:|円|商品コード/.test(title))title=lines[i-2]+title;
+  if(!title||title.length>250||!retailFurniture.test(title)||/ランキング|一覧|送料|選び方|修理/.test(title))return null;
+  const tail=lines.slice(i+1);
+  const cut=tail.findIndex(s=>/^(?:数量を選択|受取方法|お届け先|送料(?:について)?|商品説明|仕様・サイズ)$/.test(s));
+  const priceArea=cut<0?tail:tail.slice(0,cut);
+  const prices=[...new Set(priceArea.flatMap((s,j)=>{
+   const candidate=s.replace(/\s*会員なら\s*[\d,]+\s*(?:pt|ポイント).*$/i,'');
+   if(!/円|¥/.test(candidate)||/送料|値引|通常価格|月々|ポイント|クーポン|割引/.test(candidate))return [];
+   const n=retailMoney(candidate);
+   return n===null?[]:[n];
+  }))];
+  const points=[...new Set(priceArea.flatMap(s=>{const m=/会員なら\s*([\d,]+)\s*(?:pt|ポイント)/i.exec(s);return m?[Number(m[1].replaceAll(',',''))]:[]}))];
+  const set=/ダイニングテーブル\s*3点セット/.test(title);
+  const name=set?'ダイニングテーブル3点セット':title;
+  // Only product specifications, not destination, account or page boilerplate.
+  const specs=lines.filter(s=>/^(?:\[テーブル\]|\[チェア\]|座面高|保証年数|カラー)(?:\s|:|$)/.test(s)&&s.length<=250).filter(s=>s!=='カラー'&&s!=='座面高'&&s!=='保証年数');
+  return {name,category:'家具・家電',manufacturer:'',store,product:title,price:prices.length===1?prices[0]:null,points:points.length===1&&Number.isSafeInteger(points[0])&&points[0]<=1e9?points[0]:null,notes:['商品コード: '+code,...specs].join('\n'),shipping:null,fees:null,discount:null};
+ }
+ if(setIndices.length===1&&lines.some(s=>/ダイニングテーブル/.test(s))&&lines.some(s=>/ダイニングチェア/.test(s))){
+  const i=setIndices[0],inline=lines[i].replace(/^セット価格\s*[:：]?\s*/,'');
+  const price=retailMoney(inline||moneyLines[i+1]||'');
+  if(price===null)return null;
+  const models=lines.filter(s=>/^(?:DT\s|DC2テンセット\s|DC\s)/i.test(s)&&s.length<=150);
+  if(!models.length)return null;
+  return {name:'ダイニングテーブル3点セット',category:'家具・家電',manufacturer:'',store,product:['ダイニングテーブル3点セット',...models].join(' / '),price,notes:'セット価格（内訳の単品価格は加算しない）',shipping:null,fees:null,discount:null,points:null};
+ }
+ return null;
+}
+
 export function parseScreenshot(kind,raw) {
   if(!['contacts','items'].includes(kind)||typeof raw!=='string'||raw.length>20000)return {};
   const lines=raw.normalize('NFKC').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
@@ -41,6 +89,8 @@ export function parseScreenshot(kind,raw) {
     const name=find('連絡先名|会社名|店舗名|窓口|名称')||bounded(lines.find(line=>/(株式会社|有限会社|管理会社|管理センター|サービスセンター)/.test(line)&&!/電話|TEL|受付|https?:/i.test(line)));
     return {name,phone,hours:find('受付時間|営業時間|対応時間')};
   }
+  const retail=parseRetailProduct(raw);
+  if(retail)return retail;
   const name=find('商品名|製品名|品名|商品タイトル');
   const manufacturer=find('メーカー|製造元|ブランド');
   const model=find('型番|品番|型式|モデル');
@@ -69,11 +119,12 @@ export function intakePatch(kind,values,parsed,id) {
     for(const key of ['name','phone','hours'])if(!String(values[key]??'').trim()&&parsed[key])patch[key]=parsed[key];
   }else if(kind==='items'){
     if(!String(values.name??'').trim()&&parsed.name)patch.name=parsed.name;
+    if(!String(values.category??'').trim()&&parsed.category)patch.category=parsed.category;
     const offers=Array.isArray(values.offers)?values.offers:[];
     if(parsed.product&&offers.length<20){
       const normalized=s=>String(s??'').normalize('NFKC').trim().toLowerCase();
       const existing=offers.some(o=>normalized(o.product)===normalized(parsed.product)&&normalized(o.manufacturer)===normalized(parsed.manufacturer)&&normalized(o.store)===normalized(parsed.store)&& (o.price??null)===(parsed.price??null)&&offerCostKeys.every(key=>(o[key]??null)===(parsed[key]??null)));
-      if(!existing)patch.offers=[...offers,{id,product:parsed.product,manufacturer:parsed.manufacturer||'',store:parsed.store||'',price:parsed.price??null,...Object.fromEntries(offerCostKeys.filter(key=>parsed[key]!=null).map(key=>[key,parsed[key]]))}];
+      if(!existing)patch.offers=[...offers,{id,product:parsed.product,manufacturer:parsed.manufacturer||'',store:parsed.store||'',price:parsed.price??null,...(parsed.notes?{notes:parsed.notes}:{}),...Object.fromEntries(offerCostKeys.filter(key=>parsed[key]!=null).map(key=>[key,parsed[key]]))}];
     }
   }
   return patch;
