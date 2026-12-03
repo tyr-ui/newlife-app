@@ -107,10 +107,13 @@ export function parseRetailProduct(raw){
   const cut=tail.findIndex(s=>/^(?:数量を選択|受取方法|お届け先|送料(?:について)?|商品説明|仕様・サイズ)(?:$|\s|[:：])/.test(s));
   const priceArea=cut<0?tail:tail.slice(0,cut);
   const prices=[...new Set(priceArea.flatMap((s,j)=>{
-   if(j>0&&nonProductLabel.test(priceArea[j-1]))return [];
-   const candidate=s.replace(/\s*会員なら\s*[\d,]+\s*(?:pt|ポイント).*$/i,'');
-   if(/(?:数量を選択|受取方法|お届け先|送料|設置費|月々|分割|値引|通常価格|参考価格|クーポン|割引)/.test(s))return [];
-   if(!/円|¥/.test(candidate)||/送料|値引|通常価格|月々|ポイント|クーポン|割引/.test(candidate))return [];
+   const before=priceArea[j-1]??'';
+   const line=normalizeAmountLine(s).replace(/\s*会員なら\s*[\d,]+\s*(?:pt|ポイント).*$/i,'');
+   const labelled=/^(?:税込価格|税込金額|販売価格|商品価格|価格)(?:\s*[:：]\s*|\s+|(?=[¥\d]))(.+)$/.exec(line);
+   if(nonProductLabel.test(before)&&!(netPriceLabel.test(before)&&grossPriceLine.test(line)))return [];
+   if(/(?:数量を選択|受取方法|お届け先|送料|設置費|月々|分割|値引|通常価格|参考価格|クーポン|割引|税抜|税別|本体価格)/.test(line))return [];
+   const candidate=labelled?labelled[1]:line;
+   if(!labelled&&!/円|¥/.test(candidate)||/送料|値引|通常価格|月々|ポイント|クーポン|割引/.test(candidate))return [];
    const n=retailMoney(candidate);
    return n===null?[]:[n];
   }))];
