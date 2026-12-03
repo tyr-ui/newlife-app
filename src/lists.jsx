@@ -4,12 +4,14 @@ import { OfferComparison } from './offers.jsx';
 import { choreOverview, restockNeededRows } from './chores.js';
 import { EssentialCheck } from './essentials.jsx';
 import { itemComparisonUrl } from './comparison-links.js';
+import {categoryName,categoryEntries,categoryKinds} from './list-organize.js';
+import {CategoryManager,LivingCostSummary} from './list-organize.jsx';
 
 const amount = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 });
 export const yen = (value) => amount.format(value);
 const ja = new Intl.Collator('ja', { numeric: true });
 const complete = (row, key) => key && row.data[key] === true;
-const groupName=(data,table)=>String(data[table.group]??'').trim()||'未分類';
+
 const pageSize=20;
 const broadStatusLabels={consider:'検討・手配中',owned:'所有・購入済み',skipped:'見送り・不要'};
 const listHelp={tasks:'期限・担当者のある実行作業（契約・届出・手配など）。',questions:'不明点や回答待ちを記録。ネット・防犯の確認もここから切り替えられます。',network:'通信環境・防犯設備の確認記録。一般の確認事項と同じ目的ですが、事業者・場所の専用欄があります。',measurements:'設置場所・搬入経路の寸法記録。',delivery:'配送予定・受取の記録。',contacts:'後から参照する連絡先。確認済みも通常表示します。'};
@@ -84,6 +86,7 @@ export function Home({ visible, meta, open, settings }) {
         {sums.missingActual > 0 && <p className="muted">注文・購入済みで実額未入力の品目が {sums.missingActual} 件あります。</p>}
         <BudgetDetails visible={visible} open={open}/>
       </section>
+      <LivingCostSummary rows={visible} open={open}/>
       <section className="section">
         <h2>買い物の確認</h2>
         <div className="progress-grid">{[['buy','未購入'],['receive','受取待ち'],['amount','実額未入力']].map(([key,label])=><button className="progress-card" key={key} aria-label={`${label} ${purchase[key].length} 件`} onClick={()=>open('items',undefined,key)}><span>{label}</span><strong>{purchase[key].length}<small> 件</small></strong></button>)}</div>
@@ -136,11 +139,11 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed }) {
     measurements: [data.answer && `${data.answer} ${data.unit ?? ''}`.trim(), data.carryIn, data.impact],
     delivery: [deadline(kind, data, meta), data.location, data.condition],
     questions: [data.current, data.answer], contacts: [data.phone, data.hours],
-    network: [data.provider, data.answer], guides: [data.detail, data.amount > 0 ? yen(data.amount) : ''],
+    network: [data.provider, data.answer], guides: [data.costBasis, data.detail, Number.isSafeInteger(data.amount)&&data.amount>=0 ? yen(data.amount) : ''],
   }[kind].filter(Boolean);
   return <article className={`record ${detailed?'record-detailed':'record-compact'}`}>
     <div className="record-main">
-      <div>{data[table.group] && <p className="record-category">{data[table.group]}</p>}
+      <div>{data[table.group] && <p className="record-category">{categoryName(kind,data,meta)}</p>}
         <h3><button className="text-button" onClick={() => edit(row)}>{label}</button></h3>
         {summary.length > 0 && <p className="record-summary">{summary.join(' ・ ')}</p>}
       </div>
@@ -174,19 +177,20 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed }) {
   </article>;
 }
 
-export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview }) {
+export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout }) {
   const {detailed=false,search='',group='',status=listDefaultStatus(kind),sort=kind==='tasks'||kind==='delivery'?'due':'updated',page=0}=view;
   const setSearch=search=>patchView({search,page:0});
   const setGroup=group=>patchView({group,page:0});
   const setStatus=status=>patchView({status,page:0});
   const setSort=sort=>patchView({sort,page:0});
   const table = tables[kind];
-  const groups = [...new Set(rows.map(({ data }) => groupName(data,table)))].sort(ja.compare);
+  const entries=categoryEntries(kind,rows,meta);
+  const groups=entries.map(e=>e.name);
   const canComplete=kind!=='items'&&(Boolean(table.completion)||kind==='delivery');
   const doneCount=canComplete?rows.filter(({data})=>listComplete(kind,data)).length:0;
   const query = search.trim().normalize('NFKC').toLocaleLowerCase('ja');
   const filtered = rows.filter(({ data }) =>
-    (!group || group === groupName(data,table)) &&
+    (!group || group === categoryName(kind,data,meta)) &&
     listMatchesStatus(kind,data,status) &&
     (!query || Object.values(data).some((value) => (
       (typeof value === 'string' || Array.isArray(value)) && String(typeof value === 'string' ? value : JSON.stringify(value)).normalize('NFKC').toLocaleLowerCase('ja').includes(query)
@@ -199,8 +203,10 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     return ja.compare(a.data[table.title] ?? '', b.data[table.title] ?? '');
   });
   const byGroup=new Map();
-  for(const row of filtered){const name=groupName(row.data,table);byGroup.set(name,(byGroup.get(name)||0)+1)}
-  const categoryView=!query&&!group&&filtered.length>pageSize&&!['buy','receive','amount'].includes(status);
+  for(const row of filtered){const name=categoryName(kind,row.data,meta);byGroup.set(name,(byGroup.get(name)||0)+1)}
+  const showEmpty=categoryKinds.includes(kind)&&entries.some(e=>e.count===0);
+  if(showEmpty&&!query&&!group)for(const e of entries)if(e.count===0)byGroup.set(e.name,0);
+  const categoryView=!query&&!group&&(filtered.length>pageSize||showEmpty)&&!['buy','receive','amount'].includes(status);
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const currentPage=Math.max(0,Math.min(page,pages-1));
   const pageRows=filtered.slice(currentPage*pageSize,(currentPage+1)*pageSize);
@@ -210,6 +216,8 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     {canComplete&&<div className="list-counts"><button type="button" className="button secondary" aria-pressed={status==='open'} onClick={()=>setStatus('open')}>未完了・未確認 {rows.length-doneCount}件</button><button type="button" className="button secondary" aria-pressed={status==='done'} onClick={()=>setStatus('done')}>完了・確認済み {doneCount}件</button></div>}
     {kind==='items'&&<EssentialCheck rows={rows} enabled={enabled} add={add} edit={edit}/>}
     {purchaseReview}
+    {categoryKinds.includes(kind)&&<CategoryManager kind={kind} rows={rows} meta={meta} enabled={enabled} save={saveCategoryLayout} afterSave={()=>patchView({group:'',page:0})}/>}
+    {kind==='guides'&&<LivingCostSummary rows={rows}/>}
     <div className="filters">
       <input type="search" aria-label="項目を検索" placeholder="項目を検索" value={search} onChange={(event) => setSearch(event.target.value)} />
       <select aria-label="分類" value={group} onChange={(event) => setGroup(event.target.value)}>

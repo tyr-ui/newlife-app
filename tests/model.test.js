@@ -459,3 +459,26 @@ test('表示用の購入状態3区分と完了フィルターは元データや�
  assert.equal(listComplete('delivery',{status:'受領済み'}),true);
  assert.equal(JSON.stringify(rows),before);
 });
+
+import {categoryName,categoryEntries,changeCategoryLayout,administrativeGroups,livingCosts} from '../src/list-organize.js';
+test('分類追加・統合・削除は元の項目を変更せず、連鎖統合も保持する',()=>{
+ const rows=[{kind:'tasks',data:{stage:'事務手続き',title:'A'}},{kind:'tasks',data:{stage:'行政手続き',title:'B'}}];
+ const snapshot=JSON.stringify(rows);
+ assert.deepEqual(new Set(administrativeGroups(categoryEntries('tasks',rows,{}))),new Set(['行政手続き','事務手続き']));
+ let meta=changeCategoryLayout({},'tasks',rows,'add','','新分類');
+ assert.equal(categoryEntries('tasks',rows,meta).find(e=>e.name==='新分類').count,0);
+ meta=changeCategoryLayout(meta,'tasks',rows,'merge','事務手続き','行政手続き');
+ assert.equal(categoryName('tasks',rows[0].data,meta),'行政手続き');
+ meta=changeCategoryLayout(meta,'tasks',rows,'merge','行政手続き','契約');
+ assert.equal(categoryName('tasks',rows[0].data,meta),'契約');
+ assert.equal(categoryName('tasks',rows[1].data,meta),'契約');
+ assert.throws(()=>changeCategoryLayout(meta,'tasks',rows,'delete','契約',''));
+ meta=changeCategoryLayout(meta,'tasks',rows,'delete','新分類','');
+ assert.equal(categoryEntries('tasks',rows,meta).length,1);
+ assert.equal(JSON.stringify(rows),snapshot);
+});
+test('固定費は明示した月額・年額のみ確定と見込みを別々に集計する',()=>{
+ const row=(amount,costBasis,extra={})=>({kind:'guides',data:{topic:'生活費',amount,costBasis},...extra});
+ const sums=livingCosts([row(100000,'月額固定費（確定）'),row(12000,'年額固定費（確定）'),row(20000,'月額固定費（見込み）'),row(0,'月額固定費（確定）'),row(null,'月額固定費（確定）'),row(55555,undefined),row(999,'集計対象外'),row(999,'月額固定費（確定）',{deleted:true})]);
+ assert.deepEqual(sums,{confirmedAnnual:1212000,estimatedAnnual:240000,confirmedCount:3,estimatedCount:1,missing:1,unclassified:1,confirmedMonthly:101000,estimatedMonthly:20000});
+});

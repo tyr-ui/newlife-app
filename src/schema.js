@@ -61,7 +61,7 @@ export const tables = {
   },
   guides: {
     label: '生活情報', title: 'title', group: 'topic',
-    fields: { title: '項目名', topic: '分類', detail: details('詳細'), url: 'URL', amount: number('金額（円）') },
+    fields: { title: '項目名', topic: '分類', detail: details('詳細'), url: 'URL', amount: number('金額（円）', {nullable:true}), costBasis: choice('固定費の集計区分', ['月額固定費（確定）','月額固定費（見込み）','年額固定費（確定）','年額固定費（見込み）','集計対象外']) },
   },
 };
 

@@ -42,7 +42,7 @@ export function Modal({ title, close, busy, children }) {
   );
 }
 
-function Field({ name, field, initial, value, set, required, stores, plainCandidates }) {
+function Field({ name, field, initial, value, set, required, stores, plainCandidates, categories, categoryField }) {
   const { label, type, options, min, max } = fieldSpec(field);
   if (type === 'offers') return <OfferEditor value={value} set={set}/>;
   if (type === 'checkbox') {
@@ -72,7 +72,7 @@ function Field({ name, field, initial, value, set, required, stores, plainCandid
   const inputType = type === 'date' && initial && !validDay(initial) ? 'text' : type === 'date' || type === 'number' ? type : 'text';
   return <label>{label}<input type={inputType} min={value === initial && initial < min ? initial : min} max={value === initial && initial > max ? initial : max} step={type === 'number' ? 1 : undefined}
     inputMode={name === 'url' ? 'url' : name === 'phone' ? 'tel' : undefined}
-    value={value} required={required} onChange={(event) => set(event.target.value)} /></label>;
+    value={value} required={required} list={categoryField&&categories.length?'editor-category-options':undefined} onChange={(event) => set(event.target.value)} /></label>;
 }
 
 const purchaseGroups = [
@@ -81,7 +81,7 @@ const purchaseGroups = [
   { key: 'delivery', label: '購入時期・配送・担当', keys: ['phase','delivery','buyer','owner','check'] },
 ];
 
-export function Editor({ kind, row, stores, actor, save, close, online, busy, error, feedback = false, draft, measurements = [] }) {
+export function Editor({ kind, row, stores, actor, save, close, online, busy, error, feedback = false, draft, measurements = [], categories=[] }) {
   const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (kind==='items'?draft:undefined) ?? {};
@@ -109,7 +109,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const requestClose = useUnsavedClose(dirty, close);
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
-    initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates}
+    initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates} categories={categories} categoryField={!feedback&&kind!=='meta'&&key===tables[kind].group}
     set={value => {
       setValues(previous => ({ ...previous, [key]:value }));
       setChanged(previous => ({ ...previous, [key]:true }));
@@ -191,6 +191,8 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
             </details>
           ) : Object.entries(fields).map(([key,field])=>renderField(key,field))}
         </fieldset>
+        {categories.length>0&&<datalist id="editor-category-options">{categories.map(name=><option key={name} value={name}/>)}</datalist>}
+        {kind==='guides'&&<p className="muted">生活費は契約額・実際の固定費、仮試算は見込みとして区分を選んでください。月額・年額を区別します。集計区分を指定しない旧データは自動集計しません。</p>}
         {kind==='items'&&<p className="muted">仮予算・実額は数量分の合計を入力してください。今回の購入対象で実額を保存すると予算集計に反映されます。空欄は未入力、明示した0円は実額0円です。購入状況や完了チェックだけでは実額になりません。</p>}
         {kind==='items'&&<DimensionCheck rows={measurements}/>}
         {kind==='items'&&row&&<PurchaseHandoff item={initial} dirty={Object.keys(changed).length>0}/>}
