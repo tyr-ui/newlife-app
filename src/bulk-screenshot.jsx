@@ -3,6 +3,7 @@ import {Modal,useUnsavedClose} from './editor.jsx';
 import {recognizeScreenshotImage,screenshotImageAccept} from './screenshot-ocr.js';
 import {openPaddleSession,paddleEnabled} from './paddle-ocr-loader.js';
 import {OcrEngineChoice} from './ocr-engine-choice.jsx';
+import {OcrPasteGuide} from './ocr-paste-guide.jsx';
 import {parseBulkScreenshot,previewBulk,bulkSignature,bulkChanges,BULK_LIMIT,purchaseTargets,purchaseMatchReason} from './bulk-screenshot.js';
 import {extraFields} from './bulk-extra.js';
 import {extractPriceHints} from './screenshot-intake.js';
@@ -209,6 +210,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       </article>)}
       <div className="dialog-foot"><button type="button" className="button primary" disabled={disabled||!enabled||changed||!selected.length} onClick={()=>void apply()}>{saving?'登録中…':`選択した ${selected.length} 件を反映`}</button></div>
     </>}
+    <OcrPasteGuide/>
     <details open={candidates.length===0}><summary>Webページの文字を貼り付け・認識結果を修正</summary>
       <label>一括認識テキスト（貼り付け可）<textarea rows={6} maxLength={20000} value={raw} disabled={disabled} onChange={e=>{if(!confirmReplacement())return;setRaw(e.target.value);setRawPending(Boolean(e.target.value.trim()));reset()}}/></label>
       <p className="muted">Webページの文字を貼り付けて「候補を抽出する」を押してください。手続き・採寸・配送・生活情報は明示の見出しが必要です。</p>
