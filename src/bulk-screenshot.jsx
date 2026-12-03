@@ -16,6 +16,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const [extraText,setExtraText]=useState('');
   const [progress,setProgress]=useState('');
   const [retryPrices,setRetryPrices]=useState([]);
+  const [priceDestination,setPriceDestination]=useState('');
+  useEffect(()=>setPriceDestination(''),[candidates]);
   const dirty=reading||rawPending||candidates.length>0||retryPrices.length>0||Boolean(extraText.trim());
   const requestClose=useUnsavedClose(dirty,close);
   const running=useRef(null),latest=useRef(rows),available=useRef(enabled),locked=useRef(false);
@@ -106,7 +108,15 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   function toggleDifference(index,key,apply){setCandidates(old=>old.map((c,i)=>i!==index?c:{...c,keepFields:apply?(c.keepFields??[]).filter(k=>k!==key):[...new Set([...(c.keepFields??[]),key])]}));setSelected([]);setError('');setNotice('')}
   function add(kind){if(candidates.length>=BULK_LIMIT)return;setCandidates(old=>[...old,{kind,data:{},evidence:''}]);setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
   function addPrice(hint){
-    if(disabled||!enabled||candidates.length>=BULK_LIMIT)return;
+    if(disabled||!enabled)return;
+    if(priceDestination!==''){
+      const index=Number(priceDestination),target=candidates[index];
+      if(!target||target.kind!=='items'||target.priceOnly||!target.data.name||!(target.data.price==null||target.data.price===''))return;
+      edit(index,'price',hint.amount);
+      setNotice('商品候補に金額を反映しました。元の画像と照合してから登録してください。');
+      return;
+    }
+    if(candidates.length>=BULK_LIMIT)return;
     setCandidates(old=>[...old,{kind:'items',priceOnly:true,data:{name:'',product:'',price:hint.amount,notes:'画像・テキストから取得した金額（要確認）'},evidence:hint.token}]);
     setSelected([]);setBaseRows(latest.current);setNotice('金額を購入候補に入力しました。品目を選択または入力し、実際の金額を確認してください。');setError('');
   }
@@ -127,6 +137,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     }catch(e){setError(e.message)}finally{locked.current=false;setSaving(false)}
   }
   const disabled=busy||saving||reading;
+  const priceDestinations=candidates.map((c,i)=>({c,i})).filter(({c})=>c.kind==='items'&&!c.priceOnly&&c.data.name&&(c.data.price==null||c.data.price===''));
   return <Modal title="画像からまとめて登録" close={requestClose} busy={busy||saving}>
     <p className="muted">画像を1〜5枚選ぶと自動で候補を抽出します。続けて画像を追加できます。選んだ候補だけ保存し、画像・認識全文は端末内で処理します。</p>
     <label>読み取り対象<select disabled={disabled} value={mode} onChange={e=>{if(!confirmReplacement())return;setMode(e.target.value);reset();setRawPending(Boolean(raw.trim()))}}>
@@ -140,7 +151,9 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     {priceHints.length>0&&<section className="record" aria-label="読み取れた金額">
       <h3>読み取れた金額（要確認）</h3>
       <p className="muted">商品名を判別できなくても、金額だけ利用できます。セット・単品・その他の金額を原本で確認し、使う金額を選んでください。</p>
-      <div className="row bulk-controls">{priceHints.map(hint=><button key={hint.amount} type="button" className="button secondary" disabled={disabled||!enabled||candidates.length>=BULK_LIMIT} onClick={()=>addPrice(hint)}>{hint.amount.toLocaleString('ja-JP')}円を使う{hint.uncertain?'（数字から推定）':''}</button>)}</div>
+      {priceDestinations.length>0&&<label>金額を反映する商品<select aria-label="金額を反映する商品" value={priceDestination} disabled={disabled} onChange={e=>setPriceDestination(e.target.value)}><option value="">別の購入候補として追加</option>{priceDestinations.map(({c,i})=><option key={i} value={i}>{c.data.name}（{i+1}件目）</option>)}</select></label>}
+      {priceDestinations.length>0&&<p className="muted">商品を選んでから金額を押すと、別候補を作らず同じ商品に反映します。</p>}
+      <div className="row bulk-controls">{priceHints.map(hint=><button key={hint.amount} type="button" className="button secondary" disabled={disabled||!enabled||(priceDestination===''&&candidates.length>=BULK_LIMIT)} onClick={()=>addPrice(hint)}>{hint.amount.toLocaleString('ja-JP')}円を使う{hint.uncertain?'（数字から推定）':''}</button>)}</div>
     </section>}
     {plan.length>0&&<>
       <h3>{plan.length}件の候補（登録可能 {eligible.length}件）</h3>
@@ -161,7 +174,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         {['tasks','measurements','delivery','guides'].includes(p.kind)&&!p.blocked&&p.patch&&<div className="bulk-values"><strong>実際に反映する項目</strong>{Object.entries(p.patch).map(([key,value])=><p key={key}>{fieldLabel(p.kind,key)}：{value}</p>)}</div>}
         {p.kept?.length>0&&<p className="muted">保持する入力済み項目：{p.kept.map(k=>labels[k]).join('・')}</p>}
         <div className="bulk-values">{keys[p.kind].filter(k=>k!=='name'&&p.candidate.data[k]!=null&&p.candidate.data[k]!=='').map(k=><p key={k}>{fieldLabel(p.kind,k)}：{p.candidate.data[k]}</p>)}</div>
-        {p.kind==='items'&&(p.candidate.data.price==null||p.candidate.data.price==='')&&<p className="muted">価格未認識：必要なら下の「候補を修正」から入力できます。価格が不明でも候補として保存できます。</p>}
+        {p.kind==='items'&&(p.candidate.data.price==null||p.candidate.data.price==='')&&<p className="muted">価格未認識：上の金額候補をこの商品に反映するか、下の「候補を修正」から入力できます。価格が不明でも候補として保存できます。</p>}
         <details><summary>候補を修正・元の文字を確認</summary><fieldset className="editor-fields" disabled={disabled}>
           <legend>{p.index+1}件目の{displayKind(p.kind)}</legend>
           {keys[p.kind].map(k=><label key={k}>{fieldLabel(p.kind,k)}{['notes','detail','impact'].includes(k)?<textarea rows={3} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>:<input inputMode={k==='phone'?'tel':['price','shipping','fees','discount','points','cost','amount'].includes(k)?'numeric':k==='url'?'url':undefined} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>}</label>)}
