@@ -686,3 +686,26 @@ test('商品コード・型番から別名の既存品目を探し完全一致�
  assert.equal(jan.data.notes,'JANコード: 4901234567890');
  assert.equal(purchaseMatchReason({...model,data:{...model.data,offers:[{notes:'JANコード: 4901234567890',store:'別店舗'}]}},jan.data),'商品コード一致');
 });
+
+
+test('同じ購入候補へ認識した仕様だけを追記し既存メモ・ID・価格を保持する',async()=>{
+ const old={id:'existing',product:'OM004-2H',manufacturer:'',store:'ニトリ',price:19990,shipping:0,notes:'自分のメモ\n座面高: 約46cm',recommended:true,url:'https://example.invalid/item'};
+ const row=bulkRow('items','table',{name:'食卓',category:'家具',estimatedPrice:25000,actualPrice:null,status:'検討中',purchasePlanned:true,offers:[old]});
+ const candidate={kind:'items',data:{name:'食卓',product:old.product,store:old.store,price:old.price,shipping:0,notes:'座面高: 約46cm\n保証年数: 5年\n座面高: 約45cm'}};
+ const plan=previewBulk([candidate],[row]);
+ assert.equal(plan[0].action,'supplement');
+ const [change]=await bulkChanges(plan,[0]);
+ const offers=change.record.data.offers;
+ assert.equal(offers.length,1);
+ assert.deepEqual({...offers[0],notes:old.notes},old);
+ assert.equal(offers[0].notes,old.notes+'\n【追加の認識情報・要確認】\n保証年数: 5年\n座面高: 約45cm');
+ assert.equal(change.record.data.estimatedPrice,25000);
+ assert.equal(change.record.data.actualPrice,null);
+ assert.ok(previewBulk([candidate],[{...row,data:change.record.data}])[0].blocked);
+ const different={...candidate,data:{...candidate.data,price:18490}};
+ assert.equal(previewBulk([different],[row])[0].action,'offer');
+ const full=Array.from({length:20},(_,i)=>i===0?old:{id:'other-'+i,product:'other-'+i,price:500});
+ assert.equal(intakePatch('items',{offers:full},candidate.data,'new').offers.length,20);
+ assert.deepEqual(intakePatch('items',{offers:[{...old,notes:'a'.repeat(2999)}]},candidate.data,'new'),{name:'食卓'});
+ assert.ok(previewBulk([candidate],[{...row,data:{...row.data,status:'注文済み'}}])[0].blocked);
+});
