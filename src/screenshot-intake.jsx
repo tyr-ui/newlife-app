@@ -7,6 +7,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending}){
   const [busy,setBusy]=useState(false);
   const [progress,setProgress]=useState('');
   const [appliedRaw,setAppliedRaw]=useState('');
+  const [retryHints,setRetryHints]=useState([]);
   useEffect(()=>{onPending?.(busy||Boolean(raw.trim()&&raw!==appliedRaw))},[raw,busy,appliedRaw,onPending]);
   const [message,setMessage]=useState('');
   const running=useRef(null);
@@ -17,15 +18,19 @@ export function ScreenshotIntake({kind,apply,disabled,onPending}){
     running.current=controller;
     setProgress('');setBusy(true);setMessage('');
     try{
-      const text=await recognizeScreenshotImage(file,controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted)setProgress(message)});
-      if(running.current===controller&&!controller.signal.aborted)setRaw(text);
+      let alternate=[];
+      const text=await recognizeScreenshotImage(file,controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted)setProgress(message)},{
+        needsPriceRetry:kind==='items'?value=>{const p=parseScreenshot(kind,value);return Boolean(p.product)&&p.price==null&&!extractPriceHints(value).length}:undefined,
+        onRetry:(_,value)=>{if(value)alternate=extractPriceHints(value)}
+      });
+      if(running.current===controller&&!controller.signal.aborted){setRaw(text);setRetryHints(alternate);setChosenPrice('');setAppliedRaw('');}
     }catch(error){if(running.current===controller)setMessage(error.message)}
     finally{if(running.current===controller){running.current=null;setBusy(false)}}
   }
   const [chosenPrice,setChosenPrice]=useState('');
   useEffect(()=>setChosenPrice(''),[raw]);
   const parsed=parseScreenshot(kind,raw);
-  const hints=kind==='items'&&parsed.product&&parsed.price==null?extractPriceHints(raw):[];
+  const hints=kind==='items'&&parsed.product&&parsed.price==null?[...new Map([...retryHints,...extractPriceHints(raw)].map(h=>[h.amount,h])).values()].slice(0,12):[];
   const reviewed=chosenPrice!==''&&hints.some(h=>String(h.amount)===chosenPrice)?{...parsed,price:Number(chosenPrice)}:parsed;
   const fields=kind==='contacts'?[['name','連絡先名'],['phone','電話番号'],['hours','受付時間']]:[['name','商品名'],['category','分類'],['manufacturer','メーカー'],['product','商品名・型番'],['store','店舗'],['price','候補価格（円）'],['shipping','送料（円）'],['fees','設置費（円）'],['discount','値引き（円）'],['points','獲得予定ポイント'],['notes','購入候補の仕様・メモ']];
   return <details className="record">
@@ -33,7 +38,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending}){
     <p className="muted">JPEG・PNG・WebP、12MB以下。画像と認識全文は端末内だけで処理し、保存しません。誤認識や複数価格は手動で確認してください。</p>
     <label>画像を選ぶ<input type="file" accept={screenshotImageAccept} disabled={disabled||busy} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';void read(file)}}/></label>
     {busy&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>{running.current?.abort()}}>読み取りを中止</button></>}
-    <label>認識テキスト（手入力・貼り付けも可）<textarea rows="5" maxLength={20000} value={raw} disabled={busy||disabled} onChange={e=>setRaw(e.target.value)}/></label>
+    <label>認識テキスト（手入力・貼り付けも可）<textarea rows="5" maxLength={20000} value={raw} disabled={busy||disabled} onChange={e=>{setRaw(e.target.value);setRetryHints([]);setChosenPrice('')}}/></label>
     {raw.trim()&&<><p>読み取り候補：</p><ul>{fields.map(([key,label])=><li key={key}>{label}：{reviewed[key]??'未確認'}</li>)}</ul>
       {hints.length>0&&<label>商品に反映する価格（原本を確認）<select aria-label="商品に反映する価格（原本を確認）" value={chosenPrice} disabled={disabled||busy} onChange={e=>setChosenPrice(e.target.value)}><option value="">価格は未確認のまま</option>{hints.map(h=><option key={h.amount} value={h.amount}>{h.amount.toLocaleString('ja-JP')}円{h.uncertain?'（推定）':''}</option>)}</select></label>}
       <button type="button" className="button secondary" disabled={disabled||busy} onClick={()=>{const applied=apply(reviewed);if(applied)setAppliedRaw(raw);setMessage(applied?'編集欄に反映しました。内容を確認して保存してください。':'追加できる候補がありません。認識テキストを整えるか、編集欄へ手入力してください。')}}>{kind==='contacts'?'空欄へ取り込む':'購入候補へ取り込む'}</button>
