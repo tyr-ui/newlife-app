@@ -201,7 +201,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
               <div className="purchase-price-block">
                 <h4>予算・支払額</h4>
                 <div className="purchase-field-pair">{['estimatedPrice','actualPrice'].map(key=>renderField(key,fields[key]))}</div>
-                <p className="muted">数量分の合計。実額は空欄なら未入力、0円なら支払額0円として扱います。</p>
+                <p className="muted">数量分の合計。仮予算・実額ともに空欄は未入力、0円は0円として扱います。</p>
                 {values.offers.length>0&&<button type="button" className="button secondary" onClick={()=>setExpanded(previous=>({...previous,product:true}))}>購入候補の金額を確認する</button>}
                 {!values.purchasePlanned&&<p className="muted">現在は購入対象外のため、ホームの予算合計に含まれません。</p>}
               </div>
