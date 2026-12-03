@@ -33,7 +33,7 @@ async function requestUid(page) {
 }
 
 test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同期と競合・復元・再認証', async ({ browser, context, page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(180_000);
   const second = await browser.newContext({ ...devices['iPhone 13'], baseURL: 'http://localhost:4173' });
   const guest = await browser.newContext({ baseURL: 'http://localhost:4173' });
   const partner = await second.newPage();
@@ -727,6 +727,31 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await dialog.getByRole('button', { name: '閉じる' }).click();
     await choose(page, '手続き');
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // Budget adoption must survive saving and reach both household dashboards.
+    await choose(page,'ホーム');
+    await choose(partner,'ホーム');
+    const budgetValue=member=>member.locator('.budget-total small');
+    const readYen=async member=>Number((await budgetValue(member).innerText()).replace(/[^0-9]/g,''));
+    const beforeBudget=await readYen(page);
+    await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空予算採用品\n税込価格: 19990円\n送料: 2750円');
+    await bulk.getByRole('button',{name:'候補を抽出する'}).click();
+    await bulk.getByLabel('この候補の金額を仮予算に採用する').check();
+    await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
+    await bulk.getByRole('button',{name:'選択した 1 件を反映'}).click();
+    await expect(bulk.getByText('1件を共有ノートに反映しました。',{exact:false})).toBeVisible();
+    await bulk.getByRole('button',{name:'閉じる'}).click();
+    await expect.poll(()=>readYen(page)).toBe(beforeBudget+22740);
+    await expect.poll(()=>readYen(partner)).toBe(beforeBudget+22740);
+    await choose(page,'買い物');
+    await page.getByRole('searchbox').fill('架空予算採用品');
+    await page.getByRole('button',{name:'架空予算採用品',exact:true}).click();
+    await expect(dialog.getByLabel('仮予算（品目合計・円）')).toHaveValue('22740');
+    await expect(dialog.getByLabel('実額（品目合計・円）')).toHaveValue('');
+    await expect(dialog.getByLabel('今回の購入に含める')).toBeChecked();
+    await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+    await page.getByRole('searchbox').fill('');
+    await choose(page,'手続き');
     await context.setOffline(true);
     await expect(page.getByText('オフライン', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '手続きに追加' })).toBeDisabled();
