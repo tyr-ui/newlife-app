@@ -579,6 +579,14 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('19990');
     await bulk.getByRole('button',{name:'候補を抽出する'}).click();
     await expect(bulk.getByRole('button',{name:'19,990円を使う（数字から推定）'})).toBeVisible();
+    await bulk.getByText('候補を手動で追加',{exact:true}).click();
+    await bulk.getByRole('button',{name:'商品候補を手動追加'}).click();
+    await bulk.getByText('候補を修正・元の文字を確認',{exact:true}).click();
+    await bulk.locator('.bulk-candidate').getByLabel('名前',{exact:true}).fill('架空の食卓候補');
+    await bulk.getByLabel('金額を反映する商品').selectOption('0');
+    await bulk.getByRole('button',{name:'19,990円を使う（数字から推定）'}).click();
+    await expect(bulk.locator('.bulk-candidate')).toHaveCount(1);
+    await expect(bulk.getByText('候補価格（円）：19990',{exact:true})).toBeVisible();
     page.once('dialog',prompt=>prompt.accept());
     await bulk.getByRole('button',{name:'閉じる'}).click();
     await choose(page,'手続き');
