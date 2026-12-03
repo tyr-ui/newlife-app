@@ -45,7 +45,7 @@ export function Modal({ title, close, busy, children }) {
 function CategorySelect({label,value,set,categories}){
   const [custom,setCustom]=useState(false);
   const choices=[...new Set([...categories.filter(n=>n!=='未分類'),...(value&&!custom?[value]:[])])];
-  return <><label>{label}<select value={custom?'__new_category__':value} onChange={e=>{
+  return <><label>{label}<select aria-label={label} value={custom?'__new_category__':value} onChange={e=>{
     if(e.target.value==='__new_category__'){setCustom(true);set('');}
     else{setCustom(false);set(e.target.value);}
   }}><option value="">未分類</option>{choices.map(n=><option key={n} value={n}>{n}</option>)}<option value="__new_category__">＋ 新しい分類を入力</option></select></label>
