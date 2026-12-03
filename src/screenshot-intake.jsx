@@ -56,6 +56,9 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
   const validTarget=priceTarget==='new'?canNew:emptyOffers.some(o=>o.id===priceTarget);
   const reviewed=chosenPrice!==''&&hints.some(h=>String(h.amount)===chosenPrice)?{...parsed,price:Number(chosenPrice)}:parsed;
   const fields=kind==='contacts'?[['name','連絡先名'],['phone','電話番号'],['hours','受付時間']]:[['name','商品名'],['category','分類'],['manufacturer','メーカー'],['product','商品名・型番'],['store','店舗'],['price','候補価格（円）'],['shipping','送料（円）'],['fees','設置費（円）'],['discount','値引き（円）'],['points','獲得予定ポイント'],['notes','購入候補の仕様・メモ']];
+  const hasValue=key=>reviewed[key]!=null&&reviewed[key]!=='';
+  const previewFields=kind==='contacts'?fields:fields.filter(([key])=>key==='product'||key==='price'
+    ||(hasValue(key)&&(key!=='name'||reviewed.name!==reviewed.product)));
   return <details className="record">
     <summary>スクリーンショットから読み取る</summary>
     <p className="muted">JPEG・PNG・WebP、12MB以下。画像と認識全文は端末内だけで処理し、保存しません。誤認識や複数価格は手動で確認してください。</p>
@@ -66,7 +69,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
     {busy&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>{running.current?.abort()}}>読み取りを中止</button></>}
     <label>認識テキスト（手入力・貼り付けも可）<textarea rows="5" maxLength={20000} value={raw} disabled={busy||disabled} onChange={e=>{setRaw(e.target.value);setRetryHints([]);setChosenPrice('')}}/></label>
     {numericRecognition&&raw.trim()&&<div className="row"><p className="muted">現在は、金額だけを確認するモードです。商品ページの文字を貼り付けたときは、通常の候補に切り替えられます。</p><button type="button" className="button secondary" disabled={busy||disabled} onClick={()=>{setNumericRecognition(false);setRetryHints([]);setChosenPrice('');setPriceTarget('');setMessage('認識テキストを通常の方法で解析しました。');}}>入力した文字から商品も読み取る</button></div>}
-    {raw.trim()&&<><p>読み取り候補：</p><ul>{fields.map(([key,label])=><li key={key}>{label}：{reviewed[key]??'未確認'}</li>)}</ul>
+    {raw.trim()&&<><p>読み取り候補：</p><ul>{previewFields.map(([key,label])=><li key={key}>{label}：{hasValue(key)?reviewed[key]:'未確認'}</li>)}</ul>
       {hints.length>0&&<label>商品に反映する価格（原本を確認）<select aria-label="商品に反映する価格（原本を確認）" value={chosenPrice} disabled={disabled||busy} onChange={e=>setChosenPrice(e.target.value)}><option value="">価格は未確認のまま</option>{hints.map(h=><option key={h.amount} value={h.amount}>{h.amount.toLocaleString('ja-JP')}円{h.uncertain?'（推定）':''}</option>)}</select></label>}
       {priceOnly&&hints.length>0&&<label>金額の反映先<select aria-label="金額の反映先" value={priceTarget} disabled={disabled||busy} onChange={e=>setPriceTarget(e.target.value)}><option value="">選択してください</option>{emptyOffers.map((o,i)=><option key={o.id} value={o.id}>{o.product||'購入候補'}{o.store?'（'+o.store+'）':''}・価格未入力 {i+1}</option>)}{canNew&&<option value="new">この品目の新しい購入候補</option>}</select></label>}
       <button type="button" className="button secondary" disabled={disabled||busy||(priceOnly&&(!chosenPrice||!validTarget))} onClick={()=>{const applied=apply(priceOnly?{...reviewed,priceOnlyTarget:priceTarget}:reviewed);if(applied){setAppliedRaw(raw);setPriceTarget('');setChosenPrice('');}setMessage(applied?'編集欄に反映しました。内容を確認して保存してください。':'追加できる候補がありません。認識テキストを整えるか、編集欄へ手入力してください。')}}>{kind==='contacts'?'空欄へ取り込む':'購入候補へ取り込む'}</button>
