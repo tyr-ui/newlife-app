@@ -236,7 +236,7 @@ export function extractPriceHints(raw){
  const found=new Map();
  for(let i=0;i<lines.length;i++){
   const line=lines[i],prev=lines[i-1]??'';
-  if(excluded.test(line)||excluded.test(prev)&&!label.test(line))continue;
+  if(excluded.test(line)||excluded.test(prev)&&/^[^\d:：]+[:：]?\s*$/.test(prev)&&!label.test(line))continue;
   const pattern=/(?<![\dA-Za-z.,+\/-])(?:¥\s*)?(\d{1,3}(?:[,\.]\d{3})+|\d{1,9})(?:\s*円)?(?![\dA-Za-z.,\/-])/g;
   for(const m of line.matchAll(pattern)){
    const token=m[0],number=m[1],start=m.index,end=start+token.length;
@@ -247,7 +247,7 @@ export function extractPriceHints(raw){
    const grouped=/^\d{1,3}(?:,\d{3})+$|^\d{1,3}(?:\.\d{3})+$/.test(number);
    // Grouped numbers without a currency sign are possible OCR mistakes.
    // Only accept a standalone line or a token separated by whitespace.
-   const loose=grouped&&(!before.trim()||/\s$/.test(before))&&(!after.trim()||/^\s/.test(after));
+   const loose=grouped&&(!before.trim()||/\s$/.test(before))&&(!after.trim()||/^[\s。]/.test(after));
    if(!marked&&!labelled&&!loose)continue;
    if(!/^\d+$|^\d{1,3}(?:,\d{3})+$|^\d{1,3}(?:\.\d{3})+$/.test(number))continue;
    const amount=Number(number.replace(/[,.]/g,''));
