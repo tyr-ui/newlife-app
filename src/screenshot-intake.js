@@ -228,7 +228,7 @@ export function intakePatch(kind,values,parsed,id) {
 
 // Money hints deliberately do not depend on successful product classification.
 // They are never a product price until explicitly chosen by the user.
-export function extractPriceHints(raw){
+export function extractPriceHints(raw,{priceOnly=false}={}){
  if(typeof raw!=='string'||raw.length>20000)return [];
  const lines=raw.normalize('NFKC').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
  const excluded=/(?:送料|配送料|設置費|設置料|ポイント|値引|割引|クーポン|月々|分割|税抜|通常価格|参考価格|商品コード|商品番号|JAN|電話|TEL|FAX|郵便番号|寸法|サイズ|型番)/i;
@@ -248,11 +248,12 @@ export function extractPriceHints(raw){
    // Grouped numbers without a currency sign are possible OCR mistakes.
    // Only accept a standalone line or a token separated by whitespace.
    const loose=grouped&&(!before.trim()||/\s$/.test(before))&&(!after.trim()||/^[\s。]/.test(after));
-   if(!marked&&!labelled&&!loose)continue;
+   const bare=priceOnly&&/^\d{1,9}$/.test(number)&&!before.trim()&&!after.trim();
+   if(!marked&&!labelled&&!loose&&!bare)continue;
    if(!/^\d+$|^\d{1,3}(?:,\d{3})+$|^\d{1,3}(?:\.\d{3})+$/.test(number))continue;
    const amount=Number(number.replace(/[,.]/g,''));
    if(!Number.isSafeInteger(amount)||amount<=0||amount>1e9)continue;
-   const uncertain=number.includes('.')||!marked&&!labelled;
+   const uncertain=priceOnly||number.includes('.')||!marked&&!labelled;
    const hint={amount,uncertain,token:token.trim().slice(0,40)};
    if(!found.has(amount)||found.get(amount).uncertain&&!uncertain)found.set(amount,hint);
   }

@@ -7,6 +7,7 @@ import {extractPriceHints} from './screenshot-intake.js';
 const labels={method:'受取方法',date:'配送日（YYYY-MM-DD）',location:'場所',condition:'受取条件',cost:'配送料（円）',topic:'生活情報の分類',amount:'金額（円）',stage:'手続きの分類',phase:'時期',assignee:'担当',due:'固定の期限（YYYY-MM-DD）',contact:'窓口',detail:'手続きメモ',area:'場所',answer:'採寸結果',unit:'単位（mm/cm/m）',when:'測る時期',impact:'搬入・設置の確認事項',name:'名前',category:'分類',phone:'電話番号',hours:'受付時間',reference:'参照',url:'URL',notes:'メモ（住所・メール・FAXなど）',manufacturer:'メーカー',product:'商品名・型番',store:'購入先',price:'候補価格（円）',shipping:'送料（円）',fees:'設置費（円）',discount:'値引き（円）',points:'獲得予定ポイント'};
 const keys={...extraFields,contacts:['name','category','phone','hours','reference','url','notes'],items:['name','category','manufacturer','product','store','price','shipping','fees','discount','points','notes']};
 const fieldLabel=(kind,key)=>kind==='guides'&&key==='detail'?'生活情報の詳細':kind==='items'&&key==='notes'?'購入候補の仕様・メモ':labels[key];
+const parseForMode=(text,mode)=>mode==='price'?{candidates:[],unassigned:text.split(/\r?\n/).filter(line=>line.trim())}:parseBulkScreenshot(text,mode);
 const displayKind=kind=>({contacts:'連絡先',items:'購入候補',tasks:'手続き',measurements:'採寸',delivery:'配送',guides:'生活情報'}[kind]);
 
 export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto'}){
@@ -23,10 +24,10 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const plan=useMemo(()=>previewBulk(candidates,baseRows),[candidates,baseRows]);
   const eligible=plan.filter(p=>!p.blocked);
   const priceHints=useMemo(()=>{
-    if(!['auto','items'].includes(mode))return [];
+    if(!['auto','items','price'].includes(mode))return [];
     const text=rawPending?(!candidates.length?raw:unassigned.join('\n')):'';
     const merged=new Map();
-    for(const hint of [...extractPriceHints(text),...retryPrices]){
+    for(const hint of [...extractPriceHints(text,{priceOnly:mode==='price'}),...retryPrices]){
       if(!merged.has(hint.amount)||merged.get(hint.amount).uncertain&&!hint.uncertain)merged.set(hint.amount,hint);
     }
     return [...merged.values()].sort((a,b)=>Number(a.uncertain)-Number(b.uncertain)).slice(0,12);
@@ -37,17 +38,17 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const confirmReplacement=()=>!candidates.length||window.confirm('未登録の候補と修正内容を破棄して置き換えますか？');
   function analyze(text=raw,kind=mode,confirmed=false){
     try{
-      const result=parseBulkScreenshot(text,kind);
+      const result=parseForMode(text,kind);
       if(!confirmed&&!confirmReplacement())return;
       reset();setRaw(text);setRawPending(Boolean(text.trim()));setCandidates(result.candidates);setUnassigned(result.unassigned);setBaseRows(latest.current);
-      if(!result.candidates.length)setNotice('自動で分類できる候補がありません。認識テキストを整えるか、候補を手動追加してください。');
+      if(!result.candidates.length)setNotice(kind==='price'?(extractPriceHints(text,{priceOnly:true}).length?'数字を抽出しました。下の金額を原本と照合してください。':'金額を判別できませんでした。価格部分だけの画像でお試しください。'):'自動で分類できる候補がありません。認識テキストを整えるか、候補を手動追加してください。');
     }catch(e){setError(e.message)}
   }
   function appendText(){
     const text=extraText.trim();
     if(!text||busy||saving||reading||locked.current)return;
     try{
-      const result=parseBulkScreenshot(text,mode);
+      const result=parseForMode(text,mode);
       const joined=[rawPending?raw:'',text].filter(Boolean).join('\n\n');
       if(joined.length>20000||candidates.length+result.candidates.length>BULK_LIMIT)
         throw Error('候補または認識テキストの上限です。先に登録・整理してください。');
@@ -77,12 +78,13 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         let stage='画像の準備・文字認識';
         try{
           const text=await recognizeScreenshotImage(files[i],controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted){stage=message.replace(/…$/,'');setProgress(prefix+message)}},{
-            countCandidates:value=>{try{return parseBulkScreenshot(value,mode).candidates.length}catch{return -1}},
+            priceOnly:mode==='price',
+            countCandidates:mode==='price'?undefined:value=>{try{return parseBulkScreenshot(value,mode).candidates.length}catch{return -1}},
             onRetry:(outcome,alternative)=>{if(outcome==='used')retried.push((i+1)+'枚目');else if(alternative&&['auto','items'].includes(mode)){const hints=extractPriceHints(alternative);if(hints.length)setRetryPrices(old=>[...new Map([...old,...hints].map(h=>[h.amount,h])).values()].slice(0,12))}}
           });
           if(running.current!==controller||controller.signal.aborted)break;
           stage='文字認識後の候補抽出';
-          const result=parseBulkScreenshot(text,mode);
+          const result=parseForMode(text,mode);
           const joined=[nextRaw,text].filter(Boolean).join('\n\n');
           if(joined.length>20000||nextCandidates.length+result.candidates.length>BULK_LIMIT)throw Error('候補または認識テキストの上限です。先に登録・整理してください。');
           nextRaw=joined;nextCandidates.push(...result.candidates);nextUnassigned.push(...result.unassigned);successes++;
@@ -93,7 +95,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         }catch(e){if(!controller.signal.aborted)failures.push((i+1)+'枚目（'+stage+'）：'+e.message);}
       }
       if(running.current===controller){
-        if(successes)setNotice(successes+'枚の読み取り結果を追加しました。'+nextCandidates.length+'件の候補を確認してください。'+(retried.length?' '+retried.join('・')+'は別の読み取り方式で候補を抽出しました。':'')+(unclassified.length?' '+unclassified.join('・')+'は文字を認識しましたが、自動分類できませんでした。認識テキストをご確認ください。':''));
+        if(successes&&mode==='price')setNotice(successes+'枚の数字を読み取りました。金額候補があれば原本と照合してください。金額が表示されなければ価格部分だけに切り取った画像をお試しください。');
+        else if(successes)setNotice(successes+'枚の読み取り結果を追加しました。'+nextCandidates.length+'件の候補を確認してください。'+(retried.length?' '+retried.join('・')+'は別の読み取り方式で候補を抽出しました。':'')+(unclassified.length?' '+unclassified.join('・')+'は文字を認識しましたが、自動分類できませんでした。認識テキストをご確認ください。':''));
         if(failures.length||controller.signal.aborted)setError([...failures,...(controller.signal.aborted?['読み取りを中止しました。処理済みの候補は保持しています。']:[])].join(' / '));
       }
     }finally{if(running.current===controller){running.current=null;setReading(false)}}
@@ -127,8 +130,9 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   return <Modal title="画像からまとめて登録" close={requestClose} busy={busy||saving}>
     <p className="muted">画像を1〜5枚選ぶと自動で候補を抽出します。続けて画像を追加できます。選んだ候補だけ保存し、画像・認識全文は端末内で処理します。</p>
     <label>読み取り対象<select disabled={disabled} value={mode} onChange={e=>{if(!confirmReplacement())return;setMode(e.target.value);reset();setRawPending(Boolean(raw.trim()))}}>
-      <option value="auto">自動判別（連絡先・商品・手続き・採寸・配送・生活情報）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option><option value="tasks">手続きのみ</option><option value="measurements">採寸のみ</option><option value="delivery">配送のみ</option><option value="guides">生活情報のみ</option>
+      <option value="auto">自動判別（連絡先・商品・手続き・採寸・配送・生活情報）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option><option value="price">金額だけ（値札・価格部分）</option><option value="tasks">手続きのみ</option><option value="measurements">採寸のみ</option><option value="delivery">配送のみ</option><option value="guides">生活情報のみ</option>
     </select></label>
+    {mode==='price'&&<p className="muted">写真アプリで金額部分だけに切り取った画像が適しています。数字を優先して読み取るため、ポイントや数量も金額候補に混ざることがあります。原本と照合してください。</p>}
     <label>まとめて読み取る画像<input type="file" multiple accept={screenshotImageAccept} disabled={disabled||!enabled} onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void read(files)}}/></label>
     {reading&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
     {notice&&<p role="status">{notice}</p>}

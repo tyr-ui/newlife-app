@@ -556,6 +556,12 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(bulk.getByRole('heading',{name:'1件の候補（登録可能 1件）'})).toBeVisible();
     await expect(bulk.getByRole('button',{name:'選択した 0 件を反映'})).toBeDisabled();
     page.once('dialog',prompt=>prompt.accept());
+    await bulk.getByRole('combobox',{name:/^読み取り対象/}).selectOption('price');
+    await expect(bulk.getByText('写真アプリで金額部分だけに切り取った画像が適しています。',{exact:false})).toBeVisible();
+    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('19990');
+    await bulk.getByRole('button',{name:'候補を抽出する'}).click();
+    await expect(bulk.getByRole('button',{name:'19,990円を使う（数字から推定）'})).toBeVisible();
+    page.once('dialog',prompt=>prompt.accept());
     await bulk.getByRole('button',{name:'閉じる'}).click();
     await choose(page,'手続き');
     await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
@@ -757,4 +763,23 @@ test('OCRの別方式は通常候補がない場合だけ再試行し改善し�
  expect(result.calls).toEqual([['normal.png',false],['recover.png',false],['recover.png',true],['no-improvement.png',false],['no-improvement.png',true],['retry-fails.png',false],['retry-fails.png',true],['invalid.png',false],['invalid.png',true]]);
  expect(result.runs[2].retryHints).toEqual(['18.490']);
  expect(result.runs[1].progress).toContain('別の文字配置で再読み取りしています…');
+});
+
+
+test('金額専用のOCRは数字を優先し通常再認識を追加しない',async({page})=>{
+ await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:
+ 'window.ocrCalls=[];window.Tesseract={createWorker:async()=>({setParameters:async(params)=>window.ocrCalls.push(params),recognize:async()=>{window.ocrCalls.push("recognize");return {data:{text:"19990"}}},terminate:async()=>{}})};'
+ }));
+ await page.goto('/');
+ const result=await page.evaluate(async(base64)=>{
+  const {recognizeScreenshotImage}=await import('/src/screenshot-ocr.js');
+  const {extractPriceHints}=await import('/src/screenshot-intake.js');
+  const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+  const text=await recognizeScreenshotImage(new File([bytes],'price.png',{type:'image/png'}),new AbortController().signal,()=>{},{
+   priceOnly:true,countCandidates:()=>0
+  });
+  return {hints:extractPriceHints(text,{priceOnly:true}),calls:window.ocrCalls};
+ },syntheticJapanesePng);
+ expect(result.hints).toEqual([{amount:19990,uncertain:true,token:'19990'}]);
+ expect(result.calls).toEqual([{tessedit_pageseg_mode:'11',tessedit_char_whitelist:'0123456789０１２３４５６７８９,.，．¥￥円'},'recognize']);
 });

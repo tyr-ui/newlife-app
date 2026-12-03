@@ -792,3 +792,11 @@ test('商品名を認識できなくても金額を抽出し、不明な数字�
  assert.deepEqual(extractPriceHints('18.490\n18,490円').map(h=>[h.amount,h.uncertain]),[[18490,false]]);
  assert.equal(parseBulkScreenshot('18.490').candidates.length,0);
 });
+
+
+test('金額専用モードでは通貨記号のない単独数字も要確認候補にする',()=>{
+ const raw='19990\n90\n18.490\n￥50,000\n1234567890123';
+ assert.deepEqual(extractPriceHints('19990\n90'),[]);
+ assert.deepEqual(extractPriceHints(raw,{priceOnly:true}).map(h=>[h.amount,h.uncertain]),[[19990,true],[90,true],[18490,true],[50000,true]]);
+ assert.deepEqual(extractPriceHints('0\n12.5\n2026/12/03\n03-1111-2222',{priceOnly:true}),[]);
+});
