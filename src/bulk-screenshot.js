@@ -164,6 +164,16 @@ export function cleanBulkCandidate(candidate) {
 const matchesPhone=(a,b)=>phoneKeys(a).some(n=>phoneKeys(b).includes(n));
 const valuesEqual=(key,a,b)=>key==='phone'?phoneKeys(a).length>0&&phoneKeys(a).length===phoneKeys(b).length&&phoneKeys(a).every(n=>phoneKeys(b).includes(n)):keyName(a)===keyName(b);
 const provisional = new Set(['','未検討','検討中','比較中','寸法待ち']);
+// Unplanned items are eligible only when they already have comparison offers.
+// This includes the candidate-only records created by the OCR flow itself.
+export function canAttachOffer(row){
+ return row?.kind==='items'&&!row.deleted&&!hasActual(row.data)&&!ownsItem(row.data)&&row.data.completed!==true&&provisional.has(row.data.status??'')&&(includesPurchase(row.data)||Array.isArray(row.data.offers)&&row.data.offers.length>0);
+}
+export function purchaseTargets(rows,name){
+ const key=keyName(name);
+ const score=row=>{const n=keyName(row.data.name);return n&&key===n?0:n&&key&&(n.includes(key)||key.includes(n))?1:2};
+ return rows.filter(canAttachOffer).sort((a,b)=>score(a)-score(b)||String(a.data.name).localeCompare(String(b.data.name),'ja'));
+}
 export function previewBulk(candidates, rows) {
   const results=candidates.map((candidate,index)=>{
     const result={index,kind:candidate.kind,candidate};
@@ -171,10 +181,13 @@ export function previewBulk(candidates, rows) {
     try{data=cleanBulkCandidate(candidate);}catch(e){return {...result,blocked:e.message};}
     const sameName=rows.filter(r=>r.kind===candidate.kind&&keyName(candidate.kind==='delivery'?r.data.target:extraKinds.includes(candidate.kind)?r.data.title:r.data.name)===keyName(data.name));
     const samePhone=candidate.kind==='contacts'?rows.filter(r=>r.kind==='contacts'&&data.phone&&matchesPhone(data.phone,r.data.phone)):[];
-    const matches=[...new Map([...sameName,...samePhone].map(r=>[r.key,r])).values()];
+    const explicit=candidate.kind==='items'&&typeof candidate.targetKey==='string'&&candidate.targetKey!=='';
+    const target=explicit?rows.find(r=>r.key===candidate.targetKey&&r.kind==='items'):null;
+    if(explicit&&!target)return {...result,blocked:'選んだ登録先が見つかりません。登録先を選び直してください。'};
+    const matches=explicit?[target]:[...new Map([...sameName,...samePhone].map(r=>[r.key,r])).values()];
     if(matches.length>1||matches.some(r=>r.deleted))return {...result,blocked:'複数の登録先またはゴミ箱に一致。個別に確認してください。'};
     const row=matches[0];
-    if(row&&sameName.length===0)return {...result,blocked:'同じ電話番号の別名の連絡先があります。名前を確認してください。'};
+    if(row&&candidate.kind==='contacts'&&sameName.length===0)return {...result,blocked:'同じ電話番号の別名の連絡先があります。名前を確認してください。'};
     if(extraKinds.includes(candidate.kind)){
       if(candidate.kind==='measurements'&&row&&norm(row.data.area)&&data.area&&keyName(row.data.area)!==keyName(data.area))return {...result,row,blocked:'同名の採寸で場所が異なります。個別に確認してください。'};
       return {...result,row,data,...extraPatch(candidate.kind,data,row)};
@@ -198,8 +211,10 @@ export function previewBulk(candidates, rows) {
       if(row&&!Object.keys(patch).length)return {...result,row,data,patch,kept,differences,blocked:differences.length?'変更を選択していません':'登録済み'};
       return {...result,row,data,patch,kept,differences,action:row?(differences.some(d=>d.apply)?'update':'fill'):'create'};
     }
-    if(row&&(hasActual(row.data)||ownsItem(row.data)||!includesPurchase(row.data)||row.data.completed===true||!provisional.has(row.data.status??'')))return {...result,row,blocked:'確定・所有・購入済み、または対象外の商品を保護'};
+    if(row&&!canAttachOffer(row))return {...result,row,blocked:'確定・所有・購入済み、または対象外の商品を保護'};
     const patch=intakePatch('items',row?.data??{},data,'bulk-offer-'+index);
+    // Attaching a different title must not rename or reclassify an existing item.
+    if(row){delete patch.name;delete patch.category;}
     if(!patch.offers?.length||row&&patch.offers.length===(row.data.offers?.length??0))return {...result,row,blocked:'登録済みの購入候補、または候補数上限'};
     return {...result,row,data,patch,kept:[],action:row?'offer':'create'};
   });
