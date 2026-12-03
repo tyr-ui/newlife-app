@@ -554,6 +554,40 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     page.once('dialog',prompt=>prompt.accept());
     await bulk.getByRole('button',{name:'閉じる'}).click();
     await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+    // Optional OCR: mock only the separately distributed SDK entry.
+    let paddleRequests=0;
+    await page.route('**/paddle-ocr/v5/engine.js',route=>{
+      paddleRequests++;
+      return route.fulfill({contentType:'application/javascript',body:`
+        window.paddleCalls=[];
+        export async function createEngine(){
+          window.paddleCalls.push('create');
+          return {initialize:async()=>window.paddleCalls.push('init'),
+            predict:async file=>{
+              window.paddleCalls.push(file.name);
+              const chair=file.name==='chair.png';
+              return [{items:[{text:chair?'商品名: 架空高精度チェア':'商品名: 架空高精度テーブル'},{text:chair?'税込価格: 8990円':'税込価格: 19990円'}]}];
+            },
+            dispose:async()=>window.paddleCalls.push('dispose')};
+        }
+      `});
+    });
+    await expect(bulk.getByLabel('読み取り方式')).toHaveValue('standard');
+    await bulk.getByLabel('読み取り方式').selectOption('paddle');
+    expect(paddleRequests).toBe(0);
+    await bulk.getByLabel('まとめて読み取る画像').setInputFiles([
+      {name:'table.png',mimeType:'image/png',buffer:imageBytes},
+      {name:'chair.png',mimeType:'image/png',buffer:imageBytes}
+    ]);
+    await expect(bulk.getByText('2枚の読み取り結果を追加しました。2件の候補を確認してください。',{exact:true})).toBeVisible();
+    await expect(bulk.getByText('候補価格（円）：19990',{exact:true})).toBeVisible();
+    await expect(bulk.getByText('候補価格（円）：8990',{exact:true})).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>window.paddleCalls)).toEqual(['create','init','table.png','chair.png','dispose']);
+    expect(paddleRequests).toBe(1);
+    await page.unroute('**/paddle-ocr/v5/engine.js');
+    page.once('dialog',prompt=>prompt.accept());
+    await bulk.getByRole('button',{name:'閉じる'}).click();
+    await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
     await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空の食卓セット\n型番: OM004-2H\n販売店: ニトリ\n商品コード: 2110100030659-2110100030543\n税込価格: 20990円');
     await bulk.getByRole('button',{name:'候補を抽出する'}).click();
     await expect(bulk.getByText('商品コードが一致する別名の品目があります。登録先を選択してください。',{exact:true})).toBeVisible();
