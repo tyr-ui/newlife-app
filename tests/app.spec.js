@@ -395,8 +395,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await choose(partner,'生活情報');
     await partner.getByRole('searchbox').fill('架空OCR生活情報');
     await partner.getByRole('button',{name:'架空OCR生活情報',exact:true}).click();
-    await expect(partner.getByRole('dialog').getByLabel('詳細',{exact:true})).toHaveValue('架空の案内');
-    await expect(partner.getByRole('dialog').getByLabel('金額（円）')).toHaveValue('0');
+    await expect(partner.getByRole('dialog').getByRole('textbox',{name:/^詳細/})).toHaveValue('架空の案内');
+    await expect(partner.getByRole('dialog').getByRole('spinbutton',{name:'金額（円）'})).toHaveValue('0');
     await partner.getByRole('dialog').getByRole('button',{name:'閉じる'}).click();
     await partner.getByRole('searchbox').fill('');
     await choose(page,'その他');
