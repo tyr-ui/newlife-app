@@ -61,7 +61,7 @@ function restoreRetailClipboard(raw){
  // A flattened clipboard can put a short option label between the product
  // code and price. Split only a single, text-only color before an explicit yen
  // amount; never strip free-form notes, fees, or other numeric values.
- const color=/^((?:カラー|色)\s*[:：]?\s*[\p{L}ー・/()]{1,32})\s+(.+)$/u.exec(pricePart);
+ const color=/^((?:カラー|色)\s*[:：]?\s*[\p{Script=Katakana}ー・/()黒白赤青黄緑灰茶紫橙紺]{1,32})\s+(.+)$/u.exec(pricePart);
  // Explicit yen amount, optionally followed by a recognizable points display.
  // Anything else in the price fragment remains unclassified rather than guessed.
  const price=/^(?:(?:税込価格|販売価格|商品価格|価格)\s*[:：]?\s*)?((?:¥\s*)?(?:\d+|\d{1,3}(?:,\d{3})+)\s*円(?:\s*\(?税込\)?)?)(?:\s+(会員なら\s*[\d,]+\s*(?:pt|ポイント)))?$/i.exec(color?.[2]??pricePart);

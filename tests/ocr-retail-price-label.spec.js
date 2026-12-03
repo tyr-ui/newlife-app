@@ -25,6 +25,9 @@ test('Webの貼り付けが1行になっても、色に続く円価格と送料�
    ['カラー グレー 通常価格 31,250円',null],
    ['カラー グレー 31,250円 32,250円 送料 900円',null],
    ['カラー グレー 商品説明 31,250円',null],
+   ['カラー 小計 31,250円',null],
+   ['カラー 総額 31,250円',null],
+   ['色: 黒/白 31,250円',31250],
  ];
  for(const [body,price] of scenarios){
   const product=parseScreenshot('items',prefix+body);
