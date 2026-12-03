@@ -312,3 +312,34 @@ test('確認済み単一寸法と必要余裕だけを比較する',()=>{
   assert.equal(clearance(row,'90','cm',''),null);
   assert.equal(clearance(row,'90','cm','-1'),null);
 });
+
+test('一括OCRで明示された手続き・採寸だけを候補化し安全に補完する',async()=>{
+  const result=parseBulkScreenshot('手続き名: 架空契約\n期限: 2027年1月15日\n担当: 架空担当\n窓口: 架空窓口\n採寸箇所: 架空設置幅\n場所: 架空台所\n採寸結果: 65.5cm\n商品名: 架空商品\n価格: 2000円');
+  assert.deepEqual(result.candidates.map(c=>c.kind),['tasks','measurements','items']);
+  const [task,measure]=result.candidates;
+  assert.equal(task.data.due,'2027-01-15');assert.equal(task.data.assignee,'架空担当');
+  assert.equal(measure.data.answer,'65.5');assert.equal(measure.data.unit,'cm');
+  const existing=bulkRow('measurements','existing',{title:'架空設置幅',area:'架空台所',answer:'',unit:'cm',checked:false,futureField:'保持'});
+  const current=bulkRow('tasks','task',{title:'架空契約',dueOffsetDays:0,completed:false,assignee:'既存担当'});
+  const plan=previewBulk([task,measure],[current,existing]);
+  assert.deepEqual(plan[0].patch,{contact:'架空窓口'});
+  assert.deepEqual(plan[1].patch,{answer:'65.5'});
+  const changes=await bulkChanges(plan,[0,1]);
+  assert.equal(changes[1].record.data.futureField,'保持');
+  assert.equal(changes[1].record.data.checked,false);
+  assert.equal(changes[0].record.data.dueOffsetDays,0);
+  assert.equal(changes[0].record.data.assignee,'既存担当');
+  const created=await bulkChanges(previewBulk([task,measure],[]),[0,1]);
+  assert.equal(created[0].record.data.title,'架空契約');
+  assert.equal(created[0].record.data.completed,false);
+  assert.equal(created[1].record.data.checked,false);
+  assert.equal(created[1].record.data.carryIn,'確認待ち');
+  assert.ok(previewBulk([measure],[{...existing,data:{...existing.data,checked:true}}])[0].blocked);
+  assert.ok(previewBulk([measure],[{...existing,data:{...existing.data,area:'別の場所'}}])[0].blocked);
+  assert.ok(previewBulk([measure],[{...existing,data:{...existing.data,answer:'70'}}])[0].blocked);
+  assert.ok(previewBulk([task],[{...current,data:{...current.data,completed:true}}])[0].blocked);
+  assert.ok(previewBulk([measure,measure],[]).every(p=>p.blocked));
+  assert.ok(previewBulk(parseBulkScreenshot('採寸箇所: 架空\n採寸結果: 60-70cm').candidates,[])[0].blocked);
+  assert.equal(parseBulkScreenshot('手続き名: 架空\n期限: 1月15日').candidates[0].data.due,'');
+  assert.equal(parseBulkScreenshot('採寸結果: 100cm').candidates.length,0);
+});
