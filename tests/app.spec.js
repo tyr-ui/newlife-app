@@ -214,6 +214,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await dialog.getByLabel('送料', {exact:true}).fill('500');
     await dialog.getByLabel('設置・その他手数料').fill('0');
     await dialog.getByLabel('値引き', {exact:true}).fill('100');
+    await dialog.getByLabel('獲得予定ポイント（円相当）',{exact:true}).fill('400');
     await dialog.getByRole('button',{name:'＋ 購入候補を追加'}).click();
     await dialog.getByText('商品・店舗・購入候補（候補2件）',{exact:true}).click();
     await expect(dialog.getByLabel('商品名・型番',{exact:true}).last()).toBeHidden();
@@ -225,6 +226,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await partner.getByText('購入候補を比較（1件）').click();
     await expect(partner.getByText('架空型番A', {exact:false})).toBeVisible();
     await expect(partner.getByText('支払見込：￥10,400', {exact:false})).toBeVisible();
+    await expect(partner.getByText('ポイント考慮の参考額：￥10,000',{exact:true})).toBeVisible();
     await expect(partner.locator('.offer-summary').getByRole('link',{name:'価格.comで比較'})).toHaveAttribute('href','https://search.kakaku.com/'+encodeURIComponent('架空メーカー 架空型番A')+'/');
     await choose(partner,'その他');
     await partner.getByRole('button',{name:'アプリ改善要望',exact:true}).click();
