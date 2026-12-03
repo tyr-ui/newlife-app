@@ -88,6 +88,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         let stage='画像の準備・文字認識';
         try{
           let layout=[];
+          let imageRetryHints=[];
           const report=message=>{if(running.current===controller&&!controller.signal.aborted){stage=message.replace(/…$/,'');setProgress(prefix+message)}};
           let text;
           if(session){const result=await session.recognize(files[i],controller.signal,report);text=result.text;layout=result.layout;}
@@ -101,7 +102,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
                 return result.candidates.some(c=>c.kind==='items'&&c.data.name&&(c.data.price==null||c.data.price==='')&&!candidatePriceHints(c).length)&&!extractPriceHints(result.unassigned.join('\n')).length;
               }catch{return false}
             }:undefined,
-            onRetry:(outcome,alternative)=>{if(outcome==='used')retried.push((i+1)+'枚目');else if(alternative&&['auto','items'].includes(mode)){const hints=extractPriceHints(alternative);if(hints.length)setRetryPrices(old=>[...new Map([...old,...hints].map(h=>[h.amount,h])).values()].slice(0,12))}}
+            onRetry:(outcome,alternative)=>{if(outcome==='used')retried.push((i+1)+'枚目');else if(alternative&&['auto','items'].includes(mode)){imageRetryHints=extractPriceHints(alternative)}}
           });
           if(running.current!==controller||controller.signal.aborted)break;
           stage='文字認識後の候補抽出';
@@ -115,6 +116,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           // Commit the local review state after each successful image, even if a later image fails.
           if(successes===1&&!candidates.length)setBaseRows(latest.current);
           setRaw(nextRaw);setRawPending(true);setCandidates([...nextCandidates]);setUnassigned([...nextUnassigned]);setSelected([]);
+          if(imageRetryHints.length)setRetryPrices(old=>[...new Map([...old,...imageRetryHints].map(h=>[h.amount,h])).values()].slice(0,12));
         }catch(e){if(!controller.signal.aborted)failures.push((i+1)+'枚目（'+stage+'）：'+e.message);if(session){if(!controller.signal.aborted)failures.push('高精度読み取りを停止しました。残りの画像は未処理です。通常読み取りに切り替えて再試行できます。');break;}}
       }
       if(running.current===controller){
