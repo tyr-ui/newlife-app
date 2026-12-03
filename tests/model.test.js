@@ -800,3 +800,16 @@ test('金額専用モードでは通貨記号のない単独数字も要確認�
  assert.deepEqual(extractPriceHints(raw,{priceOnly:true}).map(h=>[h.amount,h.uncertain]),[[19990,true],[90,true],[18490,true],[50000,true]]);
  assert.deepEqual(extractPriceHints('0\n12.5\n2026/12/03\n03-1111-2222',{priceOnly:true}),[]);
 });
+
+
+test('OCRの重複区切りは推定金額として提示し明示選択した既存購入候補だけ補完する',()=>{
+ const raw='19,.990。';
+ assert.equal(parseScreenshot('items',raw).price,null);
+ assert.deepEqual(extractPriceHints(raw),[{amount:19990,uncertain:true,token:raw}]);
+ assert.deepEqual(extractPriceHints('送料 19,.990。\n型番\n19,.990。\n19,.99。'),[]);
+ const values={name:'架空食卓',estimatedPrice:10000,actualPrice:12000,offers:[{id:'a',product:'候補A',price:null,notes:'維持'},{id:'b',product:'候補B',price:1000}]};
+ assert.deepEqual(intakePatch('items',values,{price:19990,priceOnlyTarget:'a'},'new'),{offers:[{...values.offers[0],price:19990},values.offers[1]]});
+ assert.deepEqual(intakePatch('items',values,{price:19990,priceOnlyTarget:'b'},'new'),{});
+ assert.deepEqual(intakePatch('items',values,{price:19990,priceOnlyTarget:'missing'},'new'),{});
+ assert.equal(intakePatch('items',{name:'架空食卓',offers:[]},{price:19990,priceOnlyTarget:'new'},'new').offers[0].price,19990);
+});
