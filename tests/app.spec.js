@@ -115,6 +115,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByText('条件に一致する項目がありません。')).toBeVisible();
     await page.getByRole('searchbox').fill('架空');
     await expect(page.getByRole('button', { name: '架空の商品', exact: true })).toHaveCount(20);
+    const hierarchy=await page.locator('.list-controls').evaluate(el=>{const support=document.querySelector('.list-support');return !!support&&Boolean(el.compareDocumentPosition(support)&Node.DOCUMENT_POSITION_FOLLOWING)});
+    expect(hierarchy).toBe(true);
+    await expect(page.locator('.list-support').getByRole('heading',{name:'管理・確認'})).toBeVisible();
     await page.getByRole('searchbox').fill('家具　架空');
     await expect(page.getByRole('button', { name: '架空の商品', exact: true })).toHaveCount(20);
     await page.getByRole('searchbox').fill('架空 存在しない検索語');
