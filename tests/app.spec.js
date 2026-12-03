@@ -1,3 +1,4 @@
+import {syntheticJapanesePng} from './ocr-fixture.js';
 import { readFile } from 'node:fs/promises';
 import { devices, expect, test } from '@playwright/test';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
@@ -489,16 +490,13 @@ test('端末内OCRが架空のPNGを同一オリジンの資材から認識す�
     }
   }
   await page.goto('/');
-  const text=await page.evaluate(async()=>{
+  const text=await page.evaluate(async(base64)=>{
     const {recognizeScreenshotImage}=await import('/src/screenshot-ocr.js');
-    const canvas=document.createElement('canvas');
-    canvas.width=1000;canvas.height=230;
-    const ctx=canvas.getContext('2d');
-    ctx.fillStyle='white';ctx.fillRect(0,0,1000,230);
-    ctx.fillStyle='black';ctx.font='96px monospace';
-    ctx.fillText('1234567890',60,150);
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-    return recognizeScreenshotImage(new File([blob],'synthetic.png',{type:'image/png'}),new AbortController().signal);
-  });
-  expect(text.replace(/\D/g,'')).toContain('1234567890');
+    const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+    return recognizeScreenshotImage(new File([bytes],'synthetic-japanese.png',{type:'image/png'}),new AbortController().signal);
+  },syntheticJapanesePng);
+  const normalized=text.normalize('NFKC').replace(/\s/g,'');
+  expect(normalized).toContain('冷蔵庫');
+  expect(normalized.replace(/\D/g,'')).toContain('50000');
+  expect(normalized.replace(/\D/g,'')).toContain('0311112222');
 });
