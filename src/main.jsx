@@ -109,7 +109,7 @@ function Notebook({ user, logout, online }) {
   const select = (next,filter='') => {
     setError('');
     // An explicit home shortcut must show its promised set, not a hidden old search.
-    if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter});
+    if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter,page:0});
     const target=next==='other'?'menu':next;
     if(target===screen){if(filter)window.scrollTo(0,0);return;}
     scrollPositions.current[screen]=window.scrollY;
@@ -172,7 +172,7 @@ function Notebook({ user, logout, online }) {
     <main className="content">
       {!canWrite && <p className="offline-note" role="status">最後に同期した内容を表示しています。編集・保存は通信の再開後にできます。</p>}
       {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
-      {tab === 'other' && <OtherNav section={other} select={select} />}
+      {tab === 'other' && <OtherNav section={other} select={select} rows={visible} />}
       {['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>setBulkOpen(true)}>画像からまとめて登録</button></div>}
       {tab === 'home' ? <Home visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
         select(next,filter);

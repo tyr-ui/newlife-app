@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { parseScreenshot,intakePatch } from '../src/screenshot-intake.js';
 import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
 import { checkScreenshotImage } from '../src/screenshot-ocr.js';
-import { backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
+import { itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
 
 test('旧v1の全件・ID・候補・未知の項目を往復できる', () => {
@@ -443,4 +443,19 @@ test('一括OCRで明示型番を伴うラベルなし家電見出しだけを�
  const mixed=parseBulkScreenshot('会社名: 架空管理会社\n電話: 03-1111-2222\n'+raw);
  assert.deepEqual(mixed.candidates.map(c=>c.kind),['contacts','items','items']);
  assert.equal(mixed.candidates[0].data.phone,'03-1111-2222');
+});
+
+
+test('表示用の購入状態3区分と完了フィルターは元データや予算を変更しない',()=>{
+ const rows=[{status:'未検討'},{status:'検討中'},{status:'注文済み'},{status:'受取済み'},{status:'購入済み'},{status:'所有',owned:true},{status:'不要',owned:true},{status:'旧版独自の状態'}];
+ const before=JSON.stringify(rows);
+ assert.deepEqual(rows.map(itemDisplayStatus),['consider','consider','consider','owned','owned','owned','skipped','consider']);
+ assert.equal(listMatchesStatus('items',rows[2],'receive'),true);
+ assert.equal(listMatchesStatus('items',rows[6],'owned'),false);
+ assert.equal(listDefaultStatus('tasks'),'open');assert.equal(listDefaultStatus('contacts'),'');
+ assert.equal(listMatchesStatus('tasks',{completed:true},'open'),false);
+ assert.equal(listMatchesStatus('questions',{checked:true},'done'),true);
+ assert.equal(listMatchesStatus('network',{checked:true},'open'),false);
+ assert.equal(listComplete('delivery',{status:'受領済み'}),true);
+ assert.equal(JSON.stringify(rows),before);
 });

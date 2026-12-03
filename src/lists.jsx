@@ -1,4 +1,4 @@
-import { budget, budgetBreakdown, effectiveDay, hasActual, includesPurchase, ownsItem, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview } from './model.js';
+import { budget, budgetBreakdown, effectiveDay, hasActual, includesPurchase, ownsItem, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus } from './model.js';
 import { itemStatuses, tables } from './schema.js';
 import { OfferComparison } from './offers.jsx';
 import { choreOverview, restockNeededRows } from './chores.js';
@@ -9,6 +9,10 @@ const amount = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JP
 export const yen = (value) => amount.format(value);
 const ja = new Intl.Collator('ja', { numeric: true });
 const complete = (row, key) => key && row.data[key] === true;
+const groupName=(data,table)=>String(data[table.group]??'').trim()||'未分類';
+const pageSize=20;
+const broadStatusLabels={consider:'検討・手配中',owned:'所有・購入済み',skipped:'見送り・不要'};
+const listHelp={tasks:'期限・担当者のある実行作業（契約・届出・手配など）。',questions:'不明点や回答待ちを記録。ネット・防犯の確認もここから切り替えられます。',network:'通信環境・防犯設備の確認記録。一般の確認事項と同じ目的ですが、事業者・場所の専用欄があります。',measurements:'設置場所・搬入経路の寸法記録。',delivery:'配送予定・受取の記録。',contacts:'後から参照する連絡先。確認済みも通常表示します。'};
 
 function offsetLabel(offset) {
   if (!Number.isInteger(offset)) return '';
@@ -162,7 +166,7 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed }) {
         onClick={() => change(row, { [table.completion]: !complete(row, table.completion) })}>
         {complete(row, table.completion) ? '✓ ' : ''}{table.completion === 'checked' ? (complete(row,table.completion)?'確認済み':'未確認') : (complete(row,table.completion)?'完了済み':'未完了')}
       </button>}
-      {kind === 'items' && ownsItem(data) && <span className="tag">所有</span>}
+      {kind === 'items' && <span className="tag">{broadStatusLabels[itemDisplayStatus(data)]}</span>}
       {kind==='items'&&itemComparisonUrl(data)&&<a className="button secondary" href={itemComparisonUrl(data)} target="_blank" rel="noopener noreferrer">価格.comで比較</a>}
       {href && <a className="button secondary" href={href} target="_blank" rel="noopener noreferrer">{kind==='items'?'登録済み商品ページ':'リンク'}</a>}
       <details className="record-more"><summary>詳細・操作</summary>{kind==='items'&&!detailed&&data.notes&&<p className="record-note">{data.notes}</p>}<button className="button text-danger" disabled={!enabled} onClick={() => onDelete(row)}>削除</button></details>
@@ -171,18 +175,19 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed }) {
 }
 
 export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview }) {
-  const {detailed=false,search='',group='',status='',sort=kind==='tasks'||kind==='delivery'?'due':'updated'}=view;
-  const setSearch=search=>patchView({search});
-  const setGroup=group=>patchView({group});
-  const setStatus=status=>patchView({status});
-  const setSort=sort=>patchView({sort});
+  const {detailed=false,search='',group='',status=listDefaultStatus(kind),sort=kind==='tasks'||kind==='delivery'?'due':'updated',page=0}=view;
+  const setSearch=search=>patchView({search,page:0});
+  const setGroup=group=>patchView({group,page:0});
+  const setStatus=status=>patchView({status,page:0});
+  const setSort=sort=>patchView({sort,page:0});
   const table = tables[kind];
-  const groups = [...new Set(rows.map(({ data }) => data[table.group]).filter(Boolean))].sort(ja.compare);
-  const statuses = [...new Set(rows.map(({ data }) => data.status).filter(Boolean))].sort(ja.compare);
+  const groups = [...new Set(rows.map(({ data }) => groupName(data,table)))].sort(ja.compare);
+  const canComplete=kind!=='items'&&(Boolean(table.completion)||kind==='delivery');
+  const doneCount=canComplete?rows.filter(({data})=>listComplete(kind,data)).length:0;
   const query = search.trim().normalize('NFKC').toLocaleLowerCase('ja');
   const filtered = rows.filter(({ data }) =>
-    (!group || group === data[table.group]) &&
-    (!status || (status === 'open' ? !data[table.completion] : status === 'owned' ? ownsItem(data) : ['buy','receive','amount'].includes(status) ? purchaseIssues(data).includes(status) : status.slice(7) === data.status)) &&
+    (!group || group === groupName(data,table)) &&
+    listMatchesStatus(kind,data,status) &&
     (!query || Object.values(data).some((value) => (
       (typeof value === 'string' || Array.isArray(value)) && String(typeof value === 'string' ? value : JSON.stringify(value)).normalize('NFKC').toLocaleLowerCase('ja').includes(query)
     ))),
@@ -193,8 +198,16 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     if (sort === 'group') return ja.compare(a.data[table.group] ?? '', b.data[table.group] ?? '');
     return ja.compare(a.data[table.title] ?? '', b.data[table.title] ?? '');
   });
+  const byGroup=new Map();
+  for(const row of filtered){const name=groupName(row.data,table);byGroup.set(name,(byGroup.get(name)||0)+1)}
+  const categoryView=!query&&!group&&filtered.length>pageSize&&!['buy','receive','amount'].includes(status);
+  const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
+  const currentPage=Math.max(0,Math.min(page,pages-1));
+  const pageRows=filtered.slice(currentPage*pageSize,(currentPage+1)*pageSize);
   return <section>
     <div className="section-title list-title"><h2>{table.label}</h2><span className="muted">{filtered.length} / {rows.length} 件</span><button className="button primary" onClick={()=>add()} disabled={!enabled}>＋ {table.label}に追加</button></div>
+    {listHelp[kind]&&<p className="muted">{listHelp[kind]}</p>}
+    {canComplete&&<div className="list-counts"><button type="button" className="button secondary" aria-pressed={status==='open'} onClick={()=>setStatus('open')}>未完了・未確認 {rows.length-doneCount}件</button><button type="button" className="button secondary" aria-pressed={status==='done'} onClick={()=>setStatus('done')}>完了・確認済み {doneCount}件</button></div>}
     {kind==='items'&&<EssentialCheck rows={rows} enabled={enabled} add={add} edit={edit}/>}
     {purchaseReview}
     <div className="filters">
@@ -206,10 +219,8 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
       </select>
       <select aria-label="状態" value={status} onChange={(event) => setStatus(event.target.value)}>
         <option value="">全状態</option>
-        {table.completion && <option value="open">未完了・未確認</option>}
-        {kind === 'items' && <><option value="owned">所有品</option><option value="buy">未購入</option><option value="receive">受取待ち</option><option value="amount">実額未入力</option></>}
-        {status.startsWith('status:')&&!statuses.includes(status.slice(7))&&<option value={status}>{status.slice(7)}（該当なし）</option>}
-        {statuses.map((value) => <option key={value} value={`status:${value}`}>{value}</option>)}
+        {canComplete&&<><option value="open">未完了・未確認</option><option value="done">完了・確認済み</option></>}
+        {kind==='items'&&<><option value="consider">検討・手配中</option><option value="owned">所有・購入済み</option><option value="skipped">見送り・不要</option><optgroup label="購入の確認（詳細）"><option value="buy">未購入</option><option value="receive">受取待ち</option><option value="amount">実額未入力</option></optgroup></>}
       </select>
       <select aria-label="並び順" value={sort} onChange={(event) => setSort(event.target.value)}>
         <option value="updated">更新順</option>
@@ -220,9 +231,12 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
       </select>
     </div>
     <button className="button secondary display-toggle" aria-pressed={detailed} onClick={()=>patchView({detailed:!detailed})}>{detailed?'コンパクト表示にする':'詳細表示にする'}</button>
-    {(search||group||status)&&<button className="button secondary" onClick={()=>patchView({search:'',group:'',status:''})}>絞り込みを解除</button>}
-    {filtered.length > 0 ? <div className="record-list">{filtered.map((row) =>
-      <Row key={row.key} detailed={detailed} row={row} meta={meta} edit={edit} change={change} enabled={enabled} onDelete={onDelete} />,
-    )}</div> : <p className="empty">{rows.length ? '条件に一致する項目がありません。' : '項目はまだありません。'}</p>}
+    {(search||group||status!==listDefaultStatus(kind))&&<button className="button secondary" onClick={()=>patchView({search:'',group:'',status:listDefaultStatus(kind),page:0})}>絞り込みを解除</button>}
+    {group&&<button className="button secondary" onClick={()=>setGroup('')}>‹ 分類一覧に戻る</button>}
+    {categoryView?<div className="category-overview" aria-label="分類一覧"><p className="muted">分類を選んで品目を表示します。検索は全分類から探せます（分類指定時はその分類内）。</p>{[...byGroup].sort(([a],[b])=>ja.compare(a,b)).map(([name,count])=><button type="button" className="category-link" key={name} onClick={()=>setGroup(name)}><strong>{name}</strong><span>{count}件 ›</span></button>)}</div>:filtered.length > 0 ? <>
+      <p className="muted" role="status">{currentPage*pageSize+1}〜{currentPage*pageSize+pageRows.length} / {filtered.length} 件</p>
+      <div className="record-list">{pageRows.map(row=><Row key={row.key} detailed={detailed} row={row} meta={meta} edit={edit} change={change} enabled={enabled} onDelete={onDelete}/>)}</div>
+      {pages>1&&<div className="list-pagination"><button type="button" className="button secondary" disabled={currentPage===0} onClick={()=>{patchView({page:currentPage-1});window.scrollTo(0,0)}}>前の20件</button><span>{currentPage+1} / {pages}</span><button type="button" className="button secondary" disabled={currentPage+1===pages} onClick={()=>{patchView({page:currentPage+1});window.scrollTo(0,0)}}>次の20件</button></div>}
+    </> : <p className="empty">{rows.length ? '条件に一致する項目がありません。' : '項目はまだありません。'}</p>}
   </section>;
 }
