@@ -100,7 +100,23 @@ async function prepareImage(file,signal){
  }finally{decoded.release()}
 }
 
-export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, {countCandidates,needsPriceRetry,onRetry=()=>{},priceOnly=false}={}) {
+// Optional, bounded layout output in coordinates of the actual OCR input.
+export function screenshotLayout(data){
+  const lines=[];
+  for(const block of data?.blocks??[]){
+    for(const paragraph of block.paragraphs??[]){
+      for(const line of paragraph.lines??[]){
+        const b=line.bbox;
+        if(typeof line.text!=='string'||!line.text.trim()||!b||![b.x0,b.y0,b.x1,b.y1].every(Number.isFinite)||b.x1<=b.x0||b.y1<=b.y0)continue;
+        lines.push({text:line.text.trim().slice(0,500),bbox:{x0:b.x0,y0:b.y0,x1:b.x1,y1:b.y1},confidence:Number.isFinite(line.confidence)?line.confidence:null});
+        if(lines.length>=300)return lines;
+      }
+    }
+  }
+  return lines;
+}
+
+export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, {countCandidates,needsPriceRetry,onRetry=()=>{},priceOnly=false,onLayout}={}) {
   if (signal.aborted) throw Error('読み取りを中止しました。')
   onProgress('画像を準備しています…')
   const image=await imageWithKnownType(file,signal)
@@ -128,7 +144,8 @@ export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, 
       await bounded(worker.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:'0123456789０１２３４５６７８９,.，．¥￥円'}),signal,5000)
     }
     onProgress(priceOnly?'画像の数字を読み取っています…':'画像の文字を読み取っています…')
-    const result = await bounded(worker.recognize(input), signal, 90000)
+    const recognize=()=>typeof onLayout==='function'?worker.recognize(input,{}, {blocks:true,text:true}):worker.recognize(input)
+    const result = await bounded(recognize(), signal, 90000)
     const text = result.data.text.trim()
     if (text.length > 20000) throw Error('認識結果が長すぎます。画像を分けてください。')
     // At most one optional second pass. When only a price is missing, preserve
@@ -136,12 +153,13 @@ export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, 
     const noCandidates=!priceOnly&&countCandidates&&countCandidates(text)===0;
     const missingPrice=!priceOnly&&!noCandidates&&needsPriceRetry?.(text)===true;
     if ((noCandidates||missingPrice) && typeof worker.setParameters === 'function') {
-      let alternative = ''
+      let alternative = '',alternativeData
       onProgress(missingPrice?'価格が未認識のため別の文字配置で再読み取りしています…':'別の文字配置で再読み取りしています…')
       try {
         await bounded(worker.setParameters({tessedit_pageseg_mode:'11'}), signal, 5000)
-        const retry = await bounded(worker.recognize(input), signal, 35000)
+        const retry = await bounded(recognize(), signal, 35000)
         alternative = retry.data.text.trim()
+        alternativeData=retry.data
       } catch (error) {
         if (signal.aborted) throw error
         // An unsuccessful optional pass must not discard the ordinary result.
@@ -149,11 +167,13 @@ export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, 
       if (signal.aborted) throw Error('読み取りを中止しました。')
       if (noCandidates && alternative && alternative.length <= 20000 && countCandidates(alternative)>0) {
         onRetry('used')
+        if(typeof onLayout==='function')onLayout(screenshotLayout(alternativeData))
         return alternative
       }
       onRetry(missingPrice?'price-hints':'kept',alternative.length<=20000?alternative:'')
     }
     if (!text) throw Error('文字が認識できませんでした。')
+    if(typeof onLayout==='function')onLayout(screenshotLayout(result.data))
     return text
   } finally {
     accepting = false
