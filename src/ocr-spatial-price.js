@@ -11,6 +11,8 @@ const excluded=/(送料|配送料|設置|手数料|ポイント|値引|割引|�
 // Japanese OCR may insert spaces into labels such as 送 料 or ポ イ ン ト.
 const isExcluded=s=>excluded.test(norm(s));
 const netContextLabel=s=>/^(?:税抜(?:き)?(?:価格|金額)?|税別(?:価格|金額)?|本体価格):?$/.test(norm(s));
+const separatePriceLabel=s=>/^(?:税込価格|税込金額|販売価格|商品価格|セット価格|価格):?$/.test(norm(s));
+const separateGrossLabel=s=>/^(?:税込価格|税込金額):?$/.test(norm(s));
 const explicitGross=s=>/^(?:税込価格|税込金額)(?=[:¥\d])/.test(norm(s));
 const productHeading=s=>/^(?:商品名|製品名|品名|商品タイトル)(?::|$)/.test(norm(s));
 export function spatialPriceHints(candidates,lines){
@@ -40,7 +42,14 @@ export function spatialPriceHints(candidates,lines){
   // Adjacent competing columns or two headings at nearly the same height:
   // abstain rather than attaching one price to the wrong product.
   if(possible[1]&&a.row.bbox.y1-possible[1].row.bbox.y1<h)continue;
-  const preceding=rows.filter(l=>l!==row&&l.bbox.y1<=b.y0&&sameColumn(l.bbox,b)).sort((a,b)=>b.bbox.y1-a.bbox.y1)[0];
+  const context=rows.filter(l=>l!==row&&l.bbox.y1<=b.y0&&sameColumn(l.bbox,b)).sort((a,b)=>b.bbox.y1-a.bbox.y1);
+  const [preceding,prior]=context;
+  // An isolated price heading can sit between a fee heading and a bare amount.
+  // Keep using explicit gross amounts after tax-exclusive labels only.
+  if(preceding&&prior&&separatePriceLabel(preceding.text)&&isExcluded(prior.text)
+    &&b.y0-preceding.bbox.y1<=2*h&&preceding.bbox.y0>=prior.bbox.y1
+    &&preceding.bbox.y0-prior.bbox.y1<=2*h
+    &&!(netContextLabel(prior.text)&&separateGrossLabel(preceding.text)))continue;
   if(preceding&&isExcluded(preceding.text)&&b.y0-preceding.bbox.y1<=2*h){
    // An explicitly marked gross amount may follow a separate net-price label.
    // Never exempt other nearby excluded context (shipping, points, etc.).
