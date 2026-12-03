@@ -1,8 +1,8 @@
-import { costFields, offerTextFields, offerTotal, offerAfterPoints, summarizeOffers, MAX_OFFERS } from './offers.js';
+import { costFields, offerTextFields, offerTotal, offerBudget, offerAfterPoints, summarizeOffers, MAX_OFFERS } from './offers.js';
 import { safeUrl } from './model.js';
 import { comparisonUrl } from './comparison-links.js';
 const yen = n => new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
-export function OfferEditor({ value, set }) {
+export function OfferEditor({ value, set, adoptBudget }) {
   const offers = Array.isArray(value) ? value : [];
   const update = (id, key, v) => set(offers.map(o => o.id === id ? {...o,[key]:v} : o));
   return <fieldset className="offer-editor"><legend>メーカー・購入先の比較</legend>
@@ -14,6 +14,7 @@ export function OfferEditor({ value, set }) {
         : <input type={key === 'date'?'date':'text'} required={key === 'product'} value={o[key] ?? ''} onChange={e=>update(o.id,key,e.target.value)} />}</label>)}
       <div className="offer-costs">{[...costFields,['points','獲得予定ポイント（円相当）']].map(([key,label])=><label key={key}>{label}<input type="number" min="0" max="1000000000" step="1" inputMode="numeric" value={o[key] ?? ''} onChange={e=>update(o.id,key,e.target.value === '' ? null : Number(e.target.value))}/></label>)}</div>
       <p>支払見込：{offerTotal(o) === null ? '未確定' : yen(offerTotal(o))}</p>
+      {adoptBudget&&offerBudget(o)!==null&&<><button type="button" className="button secondary" onClick={()=>adoptBudget(offerBudget(o))}>{yen(offerBudget(o).amount)}を仮予算に採用</button>{!offerBudget(o).complete&&<p className="muted">未確認の送料・手数料・値引きは含まない暫定額です。</p>}</>}
       <label className="check-field"><input type="checkbox" checked={o.recommended === true} onChange={e=>update(o.id,'recommended',e.target.checked)} />推奨候補にする</label>
       <button type="button" className="button text-danger" onClick={()=>set(offers.filter(v=>v.id!==o.id))}>この候補を削除</button>
     </div>)}
