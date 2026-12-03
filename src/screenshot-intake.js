@@ -2,12 +2,14 @@
 const bounded=(value,max=200)=>value?.trim().slice(0,max)||'';
 export const offerCostKeys=['shipping','fees','discount','points'];
 const costLabels={shipping:'送料|配送料',fees:'設置費|設置料|設置手数料',discount:'値引き|値引額',points:'獲得ポイント|獲得予定ポイント'};
-const nonProductLabel=/^(?:送料|配送料|設置費|設置料|設置手数料|値引き|値引額|ポイント|獲得ポイント|獲得予定ポイント|税抜価格|月々|分割|通常価格|参考価格|クーポン|割引|合計|小計|支払総額|税込合計|商品コード|商品番号|JANコード|型番|品番|型式|モデル|電話番号|電話|TEL|FAX|郵便番号|サイズ|寸法|備考|メモ)(?:\s*[:：]?\s*)$/i;
+const netPriceLabel=/^(?:税抜(?:き)?(?:価格|金額)?|税別(?:価格|金額)?|本体価格)\s*:?\s*$/;
+const grossPriceLine=/^(?:税込価格|税込金額)(?=\s|:|¥|\d|$)|税込\s*\)?$/;
+const nonProductLabel=/^(?:送料|配送料|設置費|設置料|設置手数料|値引き|値引額|ポイント|獲得ポイント|獲得予定ポイント|税抜価格|税抜き価格|税抜金額|税抜き|税抜|税別価格|税別金額|税別|本体価格|月々|分割|通常価格|参考価格|クーポン|割引|合計|小計|支払総額|税込合計|商品コード|商品番号|JANコード|型番|品番|型式|モデル|電話番号|電話|TEL|FAX|郵便番号|サイズ|寸法|備考|メモ)(?:\s*[:：]?\s*)$/i;
 // Normalize only known labels at the start of an amount line. Product names,
 // notes, numbers, and the original recognized text are not rewritten.
 const amountLabels=[
   '税込価格','販売価格','商品価格','税込金額','価格','送料','配送料','設置費','設置料','設置手数料','値引き','値引額','ポイント','獲得ポイント','獲得予定ポイント',
-  '税抜価格','月々','分割','通常価格','参考価格','クーポン','割引','合計','小計','支払総額','税込合計','商品コード','商品番号','JANコード',
+  '税抜価格','税抜き価格','税抜金額','税抜き','税抜','税別価格','税別金額','税別','本体価格','月々','分割','通常価格','参考価格','クーポン','割引','合計','小計','支払総額','税込合計','商品コード','商品番号','JANコード',
   '型番','品番','型式','モデル','電話番号','電話','TEL','FAX','郵便番号','サイズ','寸法','備考','メモ',
 ];
 const spacedAmountLabel=new RegExp('^(?:'+amountLabels.sort((a,b)=>b.length-a.length).map(label=>Array.from(label).join('[ \\t]*')).join('|')+')(?=[ \\t:¥\\d]|無料|$)','i');
@@ -117,7 +119,8 @@ export function parseRetailProduct(raw){
   // and 会員なら may become Latin noise. Only propose a comma-grouped amount
   // next to an explicit pt token in the identified store's product price area.
   // Conflicting amounts are never resolved by guessing.
-  const uncertain=store==='ニトリ'?priceArea.flatMap(s=>{
+  const uncertain=store==='ニトリ'?priceArea.flatMap((s,j)=>{
+   if(j>0&&nonProductLabel.test(priceArea[j-1]))return [];
    const m=/^(\d{1,3}(?:,\d{3})+)\s*[。.] +(?:[a-zA-Z]{1,12}\s+)?(\d{1,6})\s*pt(?:\s*[〇○◯ⓘ①])?\s*$/i.exec(s);
    if(!m)return [];
    const price=Number(m[1].replaceAll(',','')),points=Number(m[2]);
@@ -199,8 +202,10 @@ export function parseScreenshot(kind,raw) {
   const amountPattern=/^(?:(税込)\s*)?(¥\s*)?(\d+|\d{1,3}(?:,\d{3})+)\s*(円)?(?:\s*\(?税込\)?)?$/;
   const amountLines=lines.map(normalizeAmountLine);
   const priceCandidates=[...new Set(amountLines.flatMap((line,i)=>{
-    if(/送料|ポイント|割引|値引|クーポン|税抜|月々|分割|通常価格|参考価格/.test(line))return [];
-    if(i>0&&nonProductLabel.test(amountLines[i-1])&&!priceField.test(line)&&!priceOnly.test(line))return [];
+    if(/送料|ポイント|割引|値引|クーポン|税抜|税別|本体価格|月々|分割|通常価格|参考価格/.test(line))return [];
+    const previous=amountLines[i-1]??'';
+    if(netPriceLabel.test(previous)&&!grossPriceLine.test(line))return [];
+    if(nonProductLabel.test(previous)&&!priceField.test(line)&&!priceOnly.test(line)&&!grossPriceLine.test(line))return [];
     const field=priceField.exec(line);
     const separate=priceOnly.test(line)&&i+1<amountLines.length;
     const amount=(field?field[1]:separate?amountLines[i+1]:line).trim();
@@ -263,15 +268,15 @@ export function extractPriceHints(raw,{priceOnly=false}={}){
  // Tesseract sometimes inserts spaces between Japanese characters.
  // Normalize only a bounded vocabulary of price/exclusion labels; never
  // concatenate arbitrary digits or unrelated fields.
- const labelWords=['セット価格','販売価格','税込価格','商品価格','税込金額','送料','配送料','設置費','設置料','ポイント','値引','割引','クーポン','月々','分割','税抜','通常価格','参考価格','商品コード','商品番号','JAN','電話','TEL','FAX','郵便番号','寸法','サイズ','型番','合計','小計','支払総額','価格'];
+ const labelWords=['セット価格','販売価格','税込価格','商品価格','税込金額','送料','配送料','設置費','設置料','ポイント','値引','割引','クーポン','月々','分割','税抜','税別','本体価格','通常価格','参考価格','商品コード','商品番号','JAN','電話','TEL','FAX','郵便番号','寸法','サイズ','型番','合計','小計','支払総額','価格'];
  const spacedLabels=new RegExp(labelWords.sort((a,b)=>b.length-a.length).map(word=>Array.from(word).join('[ \\t]*')).join('|'),'gi');
  const lines=raw.normalize('NFKC').split(/\r?\n/).map(s=>s.trim().replace(spacedLabels,m=>m.replace(/[ \t]/g,''))).filter(Boolean);
- const excluded=/(?:送料|配送料|設置費|設置料|ポイント|値引|割引|クーポン|月々|分割|税抜|通常価格|参考価格|商品コード|商品番号|JAN|電話|TEL|FAX|郵便番号|寸法|サイズ|型番|合計|小計|支払総額)/i;
+ const excluded=/(?:送料|配送料|設置費|設置料|ポイント|値引|割引|クーポン|月々|分割|税抜|税別|本体価格|通常価格|参考価格|商品コード|商品番号|JAN|電話|TEL|FAX|郵便番号|寸法|サイズ|型番|合計|小計|支払総額)/i;
  const label=/(?:セット価格|販売価格|税込価格|商品価格|価格|税込金額)\s*[:：]?\s*$/;
  const found=new Map();
  for(let i=0;i<lines.length;i++){
   const line=lines[i],prev=lines[i-1]??'';
-  if(excluded.test(line)||excluded.test(prev)&&/^[^\d:：]+[:：]?\s*$/.test(prev)&&!label.test(line))continue;
+  if(excluded.test(line)||netPriceLabel.test(prev)&&!grossPriceLine.test(line)||excluded.test(prev)&&/^[^\d:：]+[:：]?\s*$/.test(prev)&&!label.test(line)&&!grossPriceLine.test(line))continue;
   // A duplicated separator is a common OCR artifact, not an exact price.
   // Recover only an entire grouped-number line (optional currency/period suffix).
   const malformed=/^\s*(?:(?:セット価格|販売価格|税込価格|商品価格|価格|税込金額)\s*[:：]?\s*)?(?:¥\s*)?(\d{1,3}(?:(?:,\.|\.,|,,|\.\.|,|\.)\d{3})+)\s*(?:円|。)?\s*$/.exec(line);
