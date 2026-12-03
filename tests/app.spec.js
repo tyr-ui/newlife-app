@@ -384,6 +384,12 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await dialog.getByRole('button', { name: 'ゴミ箱へ移動' }).click();
     await expect(partner.getByRole('button', { name: '追加の照明', exact: true })).toHaveCount(0);
     await settings(page);
+    await expect(page.getByRole('button', { name: '復元', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: /ゴミ箱（\d+件）を開く/ }).click();
+    await expect(page.getByRole('button', { name: '復元', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /ゴミ箱（\d+件）を閉じる/ }).click();
+    await expect(page.getByRole('button', { name: '復元', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: /ゴミ箱（\d+件）を開く/ }).click();
     await page.getByRole('button', { name: '復元', exact: true }).click();
     await expect(partner.getByRole('button', { name: '追加の照明', exact: true })).toBeVisible();
     const saveEvent = page.waitForEvent('download');
