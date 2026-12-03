@@ -1,4 +1,5 @@
 import { pack, recordKey, safeUrl, hasActual, ownsItem, includesPurchase } from './model.js';
+import {offerBudget} from './offers.js';
 import { parseScreenshot, parseRetailProduct, intakePatch, offerCostKeys } from './screenshot-intake.js';
 import {extraKinds,extraFields,extraData,validateExtra,extraPatch,newExtra} from './bulk-extra.js';
 
@@ -254,6 +255,9 @@ export function previewBulk(candidates, rows) {
     // Attaching a different title must not rename or reclassify an existing item.
     if(row){delete patch.name;delete patch.category;}
     if(!patch.offers?.length)return {...result,row,blocked:'登録済みの購入候補、または候補数上限'};
+    const estimate=candidate.adoptBudget===true?offerBudget(data):null;
+    if(candidate.adoptBudget===true&&!estimate)return {...result,row,data,blocked:'仮予算に採用する金額を確認してください。'};
+    if(estimate){patch.estimatedPrice=estimate.amount;patch.purchasePlanned=true;}
     return {...result,row,data,patch,kept:[],action:row?(patch.offers.length===(row.data.offers?.length??0)?'supplement':'offer'):'create'};
   });
   // Distinct offers for the same purchase item may be saved together. Other
@@ -301,6 +305,8 @@ export async function bulkChanges(plan, selected) {
   for(const group of grouped.values()){
     const p=group[0];
     if(group.length>1&&group.some(q=>q.kind!=='items'))throw Error('重複する登録先があります。');
+    const estimates=group.filter(q=>q.kind==='items'&&Object.hasOwn(q.patch,'estimatedPrice'));
+    if(estimates.length>1)throw Error('同じ品目の仮予算に採用する購入候補は1件にしてください。');
     let next;
     if(p.row)next={...p.row.data,...p.patch};
     else {
@@ -321,6 +327,7 @@ export async function bulkChanges(plan, selected) {
       }
       next.offers=offers;
     }
+    if(estimates.length){next.estimatedPrice=estimates[0].patch.estimatedPrice;next.purchasePlanned=true;}
     // Stable offer IDs avoid collisions with offers added by earlier imports.
     if(p.kind==='items'&&Array.isArray(next.offers)){
       const old=p.row?.data.offers??[];
