@@ -895,3 +895,26 @@ test('OCR画像前処理の比較：元画像・小さい文字・拡大・コ�
  expect(results[0].priceDigits).toBe(true);
  // Experimental variants are measured, not required to improve. Keep defaults unchanged.
 });
+
+
+test('実OCRの位置情報で商品名と価格の上下関係を取得できる',async({page})=>{
+ test.setTimeout(180_000);
+ await page.goto('/');
+ const result=await page.evaluate(async(base64)=>{
+  const {recognizeScreenshotImage,screenshotLayout}=await import('/src/screenshot-ocr.js');
+  const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+  let layout=[];
+  const text=await recognizeScreenshotImage(new File([bytes],'layout-fixture.png',{type:'image/png'}),new AbortController().signal,()=>{},{onLayout:lines=>{layout=lines}});
+  const product=layout.find(l=>l.text.normalize('NFKC').replace(/\s/g,'').includes('冷蔵庫'));
+  const price=layout.find(l=>l.text.replace(/\D/g,'').includes('50000'));
+  const invalid=screenshotLayout({blocks:[{paragraphs:[{lines:[{text:'invalid',bbox:{x0:1,y0:1,x1:0,y1:2}}]}]}]});
+  return {count:layout.length,product:product?.bbox,price:price?.bbox,invalid,recognized:text.includes('冷蔵庫')};
+ },syntheticJapanesePng);
+ console.log('OCR_LAYOUT_BENCHMARK '+JSON.stringify(result));
+ expect(result.recognized).toBe(true);
+ expect(result.count).toBeGreaterThan(1);
+ expect(result.product).toBeTruthy();
+ expect(result.price).toBeTruthy();
+ expect(result.price.y0).toBeGreaterThan(result.product.y0);
+ expect(result.invalid).toEqual([]);
+});
