@@ -160,7 +160,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const disabled=busy||saving||reading;
   const priceDestinations=candidates.map((c,i)=>({c,i})).filter(({c})=>c.kind==='items'&&!c.priceOnly&&c.data.name&&(c.data.price==null||c.data.price===''));
   return <Modal title="画像からまとめて登録" close={requestClose} busy={busy||saving}>
-    <p className="muted">画像を1〜5枚選ぶと自動で候補を抽出します。続けて画像を追加できます。選んだ候補だけ保存し、画像・認識全文は端末内で処理します。</p>
+    <p className="muted">画像を1〜5枚選ぶと自動で候補を抽出します。続けて画像を追加できます。選んだ候補だけ保存します。登録できない候補は理由を確認し、登録先を選び直してください。画像・認識全文は端末内で処理します。</p>
     <label>読み取り対象<select disabled={disabled} value={mode} onChange={e=>{if(!confirmReplacement())return;setMode(e.target.value);reset();setRawPending(Boolean(raw.trim()))}}>
       <option value="auto">自動判別（連絡先・商品・手続き・採寸・配送・生活情報）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option><option value="price">金額だけ（値札・価格部分）</option><option value="tasks">手続きのみ</option><option value="measurements">採寸のみ</option><option value="delivery">配送のみ</option><option value="guides">生活情報のみ</option>
     </select></label>
@@ -185,6 +185,17 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       {plan.map(p=><article className="record bulk-candidate" key={p.index}>
         <label className="check-field"><input type="checkbox" checked={selected.includes(p.index)&&!p.blocked} disabled={disabled||changed||Boolean(p.blocked)} onChange={e=>setSelected(old=>e.target.checked?[...old,p.index]:old.filter(i=>i!==p.index))}/><strong>{displayKind(p.kind)}：{p.candidate.data.name||'名前未入力'}</strong></label>
         <p className="muted">{p.blocked||({create:'新規登録',fill:'既存の空欄へ補完',update:'既存情報を更新',offer:'既存商品の購入候補へ追加',supplement:'既存の購入候補へ追加情報を追記'}[p.action])}</p>
+        {p.conflict&&<div className="bulk-values">
+          <p role="status">同名の有効な品目：{p.conflict.live}件／ゴミ箱：{p.conflict.trash}件</p>
+          {p.conflict.targetKeys.length>0?<><p className="muted">登録先を選ぶと、登録可否を再判定します。</p>{p.conflict.targetKeys.map(key=>{
+            const row=baseRows.find(r=>r.key===key);
+            if(!row)return null;
+            const d=row.data;
+            return <button key={key} type="button" className="button secondary" disabled={disabled||changed||!enabled} onClick={()=>chooseTarget(p.index,key)}>
+              {d.name}（{d.category||'未分類'}・{d.status||'未設定'}）{d.product?' '+d.product:''}{d.estimatedPrice!=null?' ／ 仮予算 '+Number(d.estimatedPrice).toLocaleString('ja-JP')+'円':''} ／ 候補{d.offers?.length??0}件
+            </button>;
+          })}</>:<p className="muted">ゴミ箱の品目には登録できません。必要な場合は閉じてゴミ箱から復元し、再度取り込んでください。</p>}
+        </div>}
         {p.kind==='items'&&<label>購入候補の登録先<select value={p.candidate.targetKey||''} disabled={disabled||changed} onChange={e=>chooseTarget(p.index,e.target.value)}>
           <option value="">自動照合（同名なら既存、それ以外は新規）</option>
           {p.candidate.targetKey&&!purchaseTargets(baseRows,p.candidate.data).some(row=>row.key===p.candidate.targetKey)&&<option value={p.candidate.targetKey}>選択済みの登録先（要確認）</option>}
