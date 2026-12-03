@@ -188,13 +188,15 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   const groups=entries.map(e=>e.name);
   const canComplete=kind!=='items'&&(Boolean(table.completion)||kind==='delivery');
   const doneCount=canComplete?rows.filter(({data})=>listComplete(kind,data)).length:0;
-  const query = search.trim().normalize('NFKC').toLocaleLowerCase('ja');
+  const query = search.normalize('NFKC').trim().toLocaleLowerCase('ja');
+  const terms = query.split(/\s+/).filter(Boolean);
   const filtered = rows.filter(({ data }) =>
     (!group || group === categoryName(kind,data,meta)) &&
     listMatchesStatus(kind,data,status) &&
-    (!query || Object.values(data).some((value) => (
-      (typeof value === 'string' || Array.isArray(value)) && String(typeof value === 'string' ? value : JSON.stringify(value)).normalize('NFKC').toLocaleLowerCase('ja').includes(query)
-    ))),
+    (!terms.length || (()=>{
+      const fields=[categoryName(kind,data,meta),...Object.values(data)].filter(value=>typeof value==='string'||Array.isArray(value)).map(value=>String(typeof value==='string'?value:JSON.stringify(value)).normalize('NFKC').toLocaleLowerCase('ja'));
+      return terms.every(term=>fields.some(value=>value.includes(term)));
+    })()),
   ).sort((a, b) => {
     if (sort === 'updated') return (b.updatedAt?.toMillis() ?? 0) - (a.updatedAt?.toMillis() ?? 0);
     if (sort === 'due') return (effectiveDay(kind, a.data, meta) || '~').localeCompare(effectiveDay(kind, b.data, meta) || '~');
@@ -220,7 +222,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     {categoryKinds.includes(kind)&&<CategoryManager kind={kind} rows={rows} meta={meta} enabled={enabled} save={saveCategoryLayout} afterSave={()=>patchView({group:'',page:0})}/>}
     {kind==='guides'&&<LivingCostSummary rows={rows} edit={edit}/>}
     <div className="filters">
-      <input type="search" aria-label="項目を検索" placeholder="項目を検索" value={search} onChange={(event) => setSearch(event.target.value)} />
+      <input type="search" aria-label="項目を検索" placeholder="項目名・分類・メモなど" value={search} onChange={(event) => setSearch(event.target.value)} />
       <select aria-label="分類" value={group} onChange={(event) => setGroup(event.target.value)}>
         <option value="">全分類</option>
         {group&&!groups.includes(group)&&<option value={group}>{group}（該当なし）</option>}
