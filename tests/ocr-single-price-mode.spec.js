@@ -43,4 +43,12 @@ test('個別OCRの金額モードで数字を推定値として提示し明示�
   await expect(apply).toBeEnabled();
   await apply.click();
   await expect(dialog.getByText('編集欄に反映しました。内容を確認して保存してください。')).toBeVisible();
+  // Pasted product text can switch to standard parsing without choosing another image.
+  await source.fill('商品名: 架空のデスク A-901\n販売価格: 22000円');
+  await expect(apply).toBeDisabled();
+  await dialog.getByRole('button',{name:'入力した文字から商品も読み取る',exact:true}).click();
+  await expect(source).toHaveValue(/架空のデスク A-901/);
+  await expect(dialog.getByText('商品名・型番：架空のデスク A-901',{exact:true})).toBeVisible();
+  await expect(dialog.getByLabel('金額の反映先')).toHaveCount(0);
+  await expect(apply).toBeEnabled();
 });
