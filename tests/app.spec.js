@@ -809,3 +809,31 @@ test('金額専用のOCRは数字を優先し通常再認識を追加しない',
  expect(result.hints).toEqual([{amount:19990,uncertain:true,token:'19990'}]);
  expect(result.calls).toEqual([{tessedit_pageseg_mode:'11',tessedit_char_whitelist:'0123456789０１２３４５６７８９,.，．¥￥円'},'recognize']);
 });
+
+
+test('商品名を認識済みで価格がない場合だけ再認識し価格候補を別に保持する',async({page})=>{
+ await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:
+ 'window.ocrCalls=[];window.Tesseract={createWorker:async()=>{let sparse=false;return {setParameters:async()=>{sparse=true},recognize:async(file)=>{window.ocrCalls.push([file.name,sparse]);if(sparse)return {data:{text:"商品名: 別の誤認識\\n税込価格: 19990円"}};return {data:{text:file.name==="missing.png"?"商品名: 架空冷蔵庫":"商品名: 架空冷蔵庫\\n税込価格: 19990円"}}},terminate:async()=>{}}}};'
+ }));
+ await page.goto('/');
+ const result=await page.evaluate(async(base64)=>{
+  const {recognizeScreenshotImage}=await import('/src/screenshot-ocr.js');
+  const {parseScreenshot,extractPriceHints}=await import('/src/screenshot-intake.js');
+  const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+  const runs=[];
+  for(const name of ['missing.png','complete.png']){
+   const hints=[],outcomes=[];
+   const text=await recognizeScreenshotImage(new File([bytes],name,{type:'image/png'}),new AbortController().signal,()=>{},{
+    needsPriceRetry:value=>{const p=parseScreenshot('items',value);return Boolean(p.product)&&p.price==null&&!extractPriceHints(value).length},
+    onRetry:(outcome,alternative)=>{outcomes.push(outcome);hints.push(...extractPriceHints(alternative))}
+   });
+   runs.push({text,hints,outcomes});
+  }
+  return {runs,calls:window.ocrCalls};
+ },syntheticJapanesePng);
+ expect(result.runs[0].text).toBe('商品名: 架空冷蔵庫');
+ expect(result.runs[0].hints.map(h=>h.amount)).toEqual([19990]);
+ expect(result.runs[0].outcomes).toEqual(['price-hints']);
+ expect(result.runs[1].hints).toEqual([]);
+ expect(result.calls).toEqual([['missing.png',false],['missing.png',true],['complete.png',false]]);
+});
