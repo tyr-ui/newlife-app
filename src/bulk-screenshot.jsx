@@ -160,7 +160,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const disabled=busy||saving||reading;
   const priceDestinations=candidates.map((c,i)=>({c,i})).filter(({c})=>c.kind==='items'&&!c.priceOnly&&c.data.name&&(c.data.price==null||c.data.price===''));
   return <Modal title="画像からまとめて登録" close={requestClose} busy={busy||saving}>
-    <p className="muted">画像は端末内で読み取り、確認して登録するまで保存しません。</p>
+    <p className="muted">画像・認識全文は保存せず、確認した候補だけ共有ノートに登録します。</p>
     <h3>1. 画像を選ぶ</h3>
     <label>読み取り対象<select disabled={disabled} value={mode} onChange={e=>{if(!confirmReplacement())return;setMode(e.target.value);reset();setRawPending(Boolean(raw.trim()))}}>
       <option value="auto">自動判別（すべて）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option><option value="price">金額だけ（値札・価格部分）</option><option value="tasks">手続きのみ</option><option value="measurements">採寸のみ</option><option value="delivery">配送のみ</option><option value="guides">生活情報のみ</option>
@@ -170,7 +170,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     <label>まとめて読み取る画像<input type="file" multiple accept={screenshotImageAccept} disabled={disabled||!enabled} onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void read(files)}}/></label>
     {reading&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
     {notice&&<p role="status">{notice}</p>}
-    {error&&<p role="alert" className="alert">{error} 読み取りが難しい場合は、下の欄に写真アプリの認識文字またはWebページの文字を貼り付けてください。</p>}
+    {notice&&plan.length===0&&!reading&&notice.includes('共有ノートに反映しました。')&&<button type="button" className="button primary" onClick={requestClose}>登録を終了する</button>}
+    {error&&<p role="alert" className="alert">{error}</p>}
     {priceHints.length>0&&plan.length===0&&<h3>2. 読み取り結果を確認</h3>}
     {plan.length>0&&<>
       <h3>2. 読み取り結果を確認</h3>
@@ -203,6 +204,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           <p className="muted">必要数量分の合計として採用します。ポイントは差し引かず、実額は変更しません。{!p.row?'購入対象に追加し、ホームの合計に含めます。':'同一品目では1件だけ選択してください。'}</p>
         </div>}
         {p.candidate.priceOnly&&<fieldset className="editor-fields" disabled={disabled}><legend>金額から購入候補を作成</legend><label>品目名（新規の場合）<input value={p.candidate.data.name??''} onChange={e=>edit(p.index,'name',e.target.value)}/></label><label>商品名・型番（任意で詳細を入力）<input value={p.candidate.data.product??''} onChange={e=>edit(p.index,'product',e.target.value)}/></label><label>確認した金額（円）<input inputMode="numeric" value={p.candidate.data.price??''} onChange={e=>edit(p.index,'price',e.target.value)}/></label></fieldset>}
+        {p.kind==='items'&&!p.blocked&&p.candidate.data.price!=null&&p.candidate.data.price!==''&&<p className="bulk-quick-price"><strong>{Number(p.candidate.data.price).toLocaleString('ja-JP')}円</strong> <span className="muted">商品価格</span></p>}
+        {!p.blocked&&<button type="button" className="button primary bulk-register" disabled={disabled||!enabled||changed} onClick={()=>void apply([p.index])}>この候補を登録する</button>}
         {p.action==='supplement'&&!p.blocked&&<div className="bulk-values"><strong>追記後の購入候補メモ</strong>{p.patch.offers.filter((offer,i)=>offer.notes!==p.row.data.offers[i]?.notes).map(offer=><p key={offer.id} style={{whiteSpace:'pre-wrap'}}>{offer.notes}</p>)}<p className="muted">既存のメモは残します。追加情報に矛盾がないか確認してください。</p></div>}
         {p.differences?.length>0&&<div className="bulk-differences"><strong>既存情報との差分</strong>{p.differences.map(d=><div className="bulk-difference" key={d.key}><label className="check-field"><input type="checkbox" checked={d.apply} disabled={disabled||changed} onChange={e=>toggleDifference(p.index,d.key,e.target.checked)}/>{labels[d.key]}を{d.key==='notes'?'追記':'更新'}</label><p className="muted">現在：{d.before}</p><p>反映後：{d.after}</p></div>)}</div>}
         {['tasks','measurements','delivery','guides'].includes(p.kind)&&!p.blocked&&p.patch&&<div className="bulk-values"><strong>実際に反映する項目</strong>{Object.entries(p.patch).map(([key,value])=><p key={key}>{fieldLabel(p.kind,key)}：{value}</p>)}</div>}
@@ -215,7 +218,6 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           {candidatePriceHints(p.candidate).length>0&&<><p className="muted">この候補の認識文字にある金額です。セット・単品など原本と照合してください。</p><div className="row bulk-controls">{candidatePriceHints(p.candidate).map(h=><button key={h.amount} type="button" className="button secondary" onClick={()=>{edit(p.index,'price',h.amount);setNotice('選択した商品に金額を反映しました。')}}>{h.amount.toLocaleString('ja-JP')}円をこの商品に使う{h.uncertain?'（推定）':''}</button>)}</div></>}
           <label>価格を直接入力（円）<input inputMode="numeric" value={p.candidate.data.price??''} onChange={e=>edit(p.index,'price',e.target.value)}/></label>
         </fieldset>}
-        {!p.blocked&&<button type="button" className="button primary" disabled={disabled||!enabled||changed} onClick={()=>void apply([p.index])}>この候補を登録する</button>}
         <details><summary>候補を修正・元の文字を確認</summary><fieldset className="editor-fields" disabled={disabled}>
           <legend>{p.index+1}件目の{displayKind(p.kind)}</legend>
           {keys[p.kind].map(k=><label key={k}>{fieldLabel(p.kind,k)}{['notes','detail','impact'].includes(k)?<textarea rows={3} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>:<input inputMode={k==='phone'?'tel':['price','shipping','fees','discount','points','cost','amount'].includes(k)?'numeric':k==='url'?'url':undefined} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>}</label>)}
