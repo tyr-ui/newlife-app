@@ -937,3 +937,26 @@ test('仮予算の採用は旧検討ステータスも許可し、支払済み�
  for(const data of [{actualPrice:1000},{actualPrice:0,actualPriceRecorded:true},{owned:true},{completed:true}])assert.equal(canAdoptOfferBudget({status:'検討中',...data}),false);
  assert.equal(canAdoptOfferBudget({status:'未検討',actualPrice:0}),true);
 });
+
+test('OCRで同名品目とゴミ箱が一致しても有効な登録先を明示選択できる',async()=>{
+ const candidate=parseBulkScreenshot('商品名: 架空テーブル\n税込価格: 19990円').candidates[0];
+ const live=bulkRow('items','live',{name:'架空テーブル',status:'検討中',purchasePlanned:true,estimatedPrice:10000});
+ const second=bulkRow('items','second',{name:'架空テーブル',status:'検討中',purchasePlanned:true,estimatedPrice:20000});
+ const trash={...bulkRow('items','trash',{name:'架空テーブル',status:'検討中',purchasePlanned:true}),deleted:true};
+ const rows=[live,second,trash];
+ const ambiguous=previewBulk([candidate],rows)[0];
+ assert.ok(ambiguous.blocked);
+ assert.equal(ambiguous.conflict.live,2);
+ assert.equal(ambiguous.conflict.trash,1);
+ assert.deepEqual(new Set(ambiguous.conflict.targetKeys),new Set([live.key,second.key]));
+ const plan=previewBulk([{...candidate,targetKey:live.key,adoptBudget:true}],rows);
+ assert.equal(plan[0].blocked,undefined);
+ const [change]=await bulkChanges(plan,[0]);
+ assert.equal(change.record.data.id,live.data.id);
+ assert.equal(change.record.data.estimatedPrice,19990);
+ assert.ok(previewBulk([{...candidate,targetKey:trash.key}],rows)[0].blocked);
+ const onlyTrash=previewBulk([candidate],[trash])[0];
+ assert.equal(onlyTrash.conflict.live,0);
+ assert.deepEqual(onlyTrash.conflict.targetKeys,[]);
+ assert.match(onlyTrash.blocked,/復元/);
+});
