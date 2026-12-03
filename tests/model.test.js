@@ -108,7 +108,7 @@ test('間取りを画像の形式・バイト数・画素数で検証し、リ�
   assert.equal(safeUrl('https://example.invalid/'), 'https://example.invalid/');
 });
 
-import { offerTotal, validateOffers, feedbackMarker } from '../src/offers.js';
+import { offerTotal, summarizeOffers, validateOffers, feedbackMarker } from '../src/offers.js';
 test('比較候補の不明額を0にせず、送料・手数料・値引きを含める',()=>{
   const o={id:'o1',product:'架空モデル',price:10000,shipping:1000,fees:500,discount:300,points:200};
   assert.equal(offerTotal(o),11200);
@@ -360,4 +360,29 @@ test('配送・生活情報の一括OCRは明示情報と金額を扱い、既�
  assert.equal(parseBulkScreenshot('配送品: 架空\n配送日: 3月5日\n配送料: 約1000円').candidates[0].data.date,'');
  assert.equal(parseBulkScreenshot('配送品: 架空\n配送料: 1000〜2000円').candidates[0].data.cost,'');
  assert.equal(parseBulkScreenshot('配送日: 2028-03-05').candidates.length,0);
+});
+
+
+test('購入候補比較は確定した現金支払額だけで順位と差額を計算する',()=>{
+  const base={price:10000,shipping:0,fees:0,discount:0};
+  const offers=[
+    {...base,id:'unknown',price:1000,shipping:null},
+    {...base,id:'higher',shipping:1200,points:5000},
+    {...base,id:'tie',points:100},
+    {...base,id:'lowest',price:11000,discount:1000},
+    {...base,id:'zero',price:0,shipping:undefined},
+    {...base,id:'invalid',discount:20000}
+  ];
+  const before=JSON.stringify(offers);
+  const s=summarizeOffers(offers);
+  assert.equal(s.minimum,10000);
+  assert.equal(s.completeCount,3);
+  assert.equal(s.incompleteCount,3);
+  assert.deepEqual(s.ordered.map(e=>[e.offer.id,e.difference]),[['tie',0],['lowest',0],['higher',1200],['unknown',null],['zero',null],['invalid',null]]);
+  assert.deepEqual(s.ordered[3].missing,['送料']);
+  assert.deepEqual(s.ordered[5].missing,[]);
+  assert.equal(JSON.stringify(offers),before);
+  assert.equal(summarizeOffers([{id:'unknown'}]).minimum,null);
+  assert.equal(summarizeOffers([{...base,id:'free',price:0}]).minimum,0);
+  assert.equal(summarizeOffers([]).minimum,null);
 });
