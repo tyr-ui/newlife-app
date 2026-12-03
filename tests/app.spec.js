@@ -114,6 +114,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button',{name:'次の20件'}).click();
     await expect(page.getByText('21〜40 / 74 件',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'分類一覧に戻る'}).click();
+    await page.getByRole('button',{name:'家具 74件 ›'}).click();
+    await expect(page.getByRole('searchbox')).toHaveAttribute('placeholder','家具内を検索');
+    await page.getByRole('searchbox').fill('架空');
+    await page.getByRole('button',{name:'全分類で検索する',exact:true}).click();
+    await expect(page.getByRole('searchbox')).toHaveValue('架空');
+    await expect(page.getByLabel('分類',{exact:true})).toHaveValue('');
+    await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(20);
     await page.getByRole('searchbox').fill('ありません');
     await expect(page.getByText('条件に一致する項目がありません。')).toBeVisible();
     await page.getByRole('searchbox').fill('架空');
