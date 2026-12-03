@@ -285,3 +285,28 @@ details.purchase-edit-section { display: block; }
 .menu-description {display:block;font-weight:400;font-size:.78rem;margin-top:.2rem;}
 .feedback-heading {margin:1rem 0 .5rem;}
 .completed-feedback {margin-top:.8rem;}
+
+/* Neutral, quiet mobile notebook: hierarchy rather than uniformly tinted cards. */
+:root {color:#20262e;background:#f5f6f8;--green:#263b56;--green-soft:#e9eef5;--lime:#f1f4f8;--muted:#596574;--border:#d9dee5;--paper:#fff;--danger:#9b3038;}
+.header-inner {min-height:60px;}
+.brand h1 {font-weight:650;letter-spacing:0;}
+h2 {font-weight:650;letter-spacing:0;}
+h3 {font-weight:650;}
+.button {border-radius:7px;font-weight:600;}
+.record,.budget>div,.progress-card,.data-card,.category-link {border-radius:9px;}
+.move-card {background:#fff;color:#20262e;border:1px solid var(--border);border-left:4px solid #263b56;border-radius:9px;}
+.move-card p {color:var(--muted);}
+.on-dark {background:var(--green-soft);color:var(--green);}
+.budget .budget-total {background:#fff;border-top:3px solid #263b56;}
+.record-category {color:#586778;font-weight:600;}
+.record-amount strong,.budget strong,.living-cost-grid strong {font-variant-numeric:tabular-nums;}
+.bottom-nav button {border-radius:7px;font-weight:600;}
+.bottom-nav button[aria-current] {background:transparent;border-top:3px solid #263b56;color:#263b56;}
+.completed {color:#226346;background:#e8f3ec;}
+.record .tag {background:#edf1f5;color:#3e4b5b;}
+.category-link {background:var(--paper);border-color:var(--border);}
+.category-manager label {margin:.6rem 0;}
+.living-cost-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;}
+.living-cost-grid>div {display:grid;gap:.25rem;border:1px solid var(--border);border-radius:9px;background:var(--paper);padding:.8rem;}
+.living-cost-grid span,.living-cost-grid small {font-size:.82rem;color:var(--muted);}
+.living-cost-grid strong {font-size:clamp(1.05rem,4vw,1.45rem);overflow-wrap:anywhere;}

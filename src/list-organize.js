@@ -1,0 +1,65 @@
+import { tables } from './schema.js';
+export const categoryKinds=['items','tasks','guides','contacts'];
+export const categoryLayoutKey='listCategoryLayoutV1';
+const clean=value=>String(value??'').trim();
+const rawName=value=>clean(value)||'未分類';
+function layout(meta,kind){
+ const v=meta?.[categoryLayoutKey]?.[kind];
+ const names=Array.isArray(v?.names)?v.names.filter(n=>typeof n==='string'&&n===clean(n)&&n&&n.length<=80).slice(0,200):[];
+ const aliases=Array.isArray(v?.aliases)?v.aliases.filter(a=>a&&typeof a.from==='string'&&typeof a.to==='string'&&a.from&&a.to&&a.from.length<=80&&a.to.length<=80).slice(0,200):[];
+ return {names:[...new Set(names)],aliases};
+}
+export function categoryName(kind,data,meta){
+ const raw=rawName(data[tables[kind].group]);
+ if(!categoryKinds.includes(kind))return raw;
+ return layout(meta,kind).aliases.find(a=>a.from===raw)?.to??raw;
+}
+export function categoryEntries(kind,rows,meta){
+ const counts=new Map();
+ if(categoryKinds.includes(kind))for(const name of layout(meta,kind).names)counts.set(name,0);
+ for(const row of rows)if(!row.deleted&&row.kind===kind){const name=categoryName(kind,row.data,meta);counts.set(name,(counts.get(name)||0)+1)}
+ return [...counts].map(([name,count])=>({name,count})).sort((a,b)=>a.name.localeCompare(b.name,'ja'));
+}
+export function changeCategoryLayout(meta,kind,rows,action,from,to){
+ if(!categoryKinds.includes(kind))throw Error('分類編集の対象外です。');
+ const current=layout(meta,kind), entries=categoryEntries(kind,rows,meta), source=entries.find(e=>e.name===from);
+ const target=clean(to);
+ if(action!=='delete'&&(!target||target==='未分類'||target.length>80))throw Error('80文字以内の分類名を入力してください（未分類は予約名）。');
+ const existing=entries.some(e=>e.name===target);
+ if(action==='add'){
+  if(existing||current.aliases.some(a=>a.from===target))throw Error('同じ分類名または統合前の分類名があります。');
+  current.names.push(target);
+ }else if(action==='delete'){
+  if(!source||source.count!==0)throw Error('品目がある分類は削除せず、別の分類へ統合してください。');
+  current.names=current.names.filter(n=>n!==from);
+  current.aliases=current.aliases.filter(a=>a.to!==from);
+ }else if(action==='merge'){
+  if(!source||from===target||from==='未分類'||current.aliases.some(a=>a.from===target))throw Error('移動元・移動先を確認してください。未分類や統合前の名称は移動先にできません。');
+  current.names=current.names.filter(n=>n!==from);
+  if(!current.names.includes(target))current.names.push(target);
+  current.aliases=current.aliases.map(a=>a.to===from?{...a,to:target}:a).filter(a=>a.from!==from);
+  current.aliases.push({from,to:target});
+ }else throw Error('操作が正しくありません。');
+ if(current.names.length>200||current.aliases.length>200)throw Error('分類設定の上限（各200件）です。');
+ return {...meta,[categoryLayoutKey]:{...meta?.[categoryLayoutKey],[kind]:current}};
+}
+export function administrativeGroups(entries){
+ return entries.filter(e=>/(事務手続|行政手続|役所手続|公的手続|官公庁|届出手続)/.test(e.name)).map(e=>e.name);
+}
+export const costBasisOptions=['月額固定費（確定）','月額固定費（見込み）','年額固定費（確定）','年額固定費（見込み）','集計対象外'];
+export function livingCosts(rows){
+ const totals={confirmedAnnual:0,estimatedAnnual:0,confirmedCount:0,estimatedCount:0,missing:0,unclassified:0};
+ for(const row of rows){
+  if(row.kind!=='guides'||row.deleted)continue;
+  const d=row.data,basis=d.costBasis;
+  if(!costBasisOptions.slice(0,4).includes(basis)){
+   if(!basis&&/生活費|固定費/.test(String(d.topic??'')))totals.unclassified++;
+   continue;
+  }
+  if(!Number.isSafeInteger(d.amount)||d.amount<0||d.amount>1000000000){totals.missing++;continue}
+  const annual=d.amount*(basis.startsWith('月額')?12:1);
+  if(basis.endsWith('（確定）')){totals.confirmedAnnual+=annual;totals.confirmedCount++}
+  else{totals.estimatedAnnual+=annual;totals.estimatedCount++}
+ }
+ return {...totals,confirmedMonthly:Math.round(totals.confirmedAnnual/12),estimatedMonthly:Math.round(totals.estimatedAnnual/12)};
+}
