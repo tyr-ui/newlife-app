@@ -389,7 +389,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await partner.getByRole('button',{name:'架空OCR配送',exact:true}).click();
     await expect(partner.getByRole('dialog').getByLabel('日付',{exact:true})).toHaveValue('2028-03-06');
     await expect(partner.getByRole('dialog').getByLabel('配送料（円）')).toHaveValue('1500');
-    await expect(partner.getByRole('dialog').getByLabel('状況',{exact:true})).toHaveValue('未定');
+    await expect(partner.getByRole('dialog').getByRole('combobox',{name:/^状況/})).toHaveValue('未定');
     await partner.getByRole('dialog').getByRole('button',{name:'閉じる'}).click();
     await partner.getByRole('searchbox').fill('');
     await choose(partner,'生活情報');
