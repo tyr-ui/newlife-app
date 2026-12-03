@@ -82,6 +82,12 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           const text=await recognizeScreenshotImage(files[i],controller.signal,message=>{if(running.current===controller&&!controller.signal.aborted){stage=message.replace(/…$/,'');setProgress(prefix+message)}},{
             priceOnly:mode==='price',
             countCandidates:mode==='price'?undefined:value=>{try{return parseBulkScreenshot(value,mode).candidates.length}catch{return -1}},
+            needsPriceRetry:['auto','items'].includes(mode)?value=>{
+              try{
+                const result=parseBulkScreenshot(value,mode);
+                return result.candidates.some(c=>c.kind==='items'&&c.data.name&&(c.data.price==null||c.data.price===''))&&!extractPriceHints(result.unassigned.join('\n')).length;
+              }catch{return false}
+            }:undefined,
             onRetry:(outcome,alternative)=>{if(outcome==='used')retried.push((i+1)+'枚目');else if(alternative&&['auto','items'].includes(mode)){const hints=extractPriceHints(alternative);if(hints.length)setRetryPrices(old=>[...new Map([...old,...hints].map(h=>[h.amount,h])).values()].slice(0,12))}}
           });
           if(running.current!==controller||controller.signal.aborted)break;
