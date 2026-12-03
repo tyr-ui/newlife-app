@@ -150,7 +150,16 @@ export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, 
     onProgress(priceOnly?'画像の数字を読み取っています…':'画像の文字を読み取っています…')
     const recognize=()=>typeof onLayout==='function'?worker.recognize(input,{}, {blocks:true,text:true}):worker.recognize(input)
     const result = await bounded(recognize(), signal, 90000)
-    const text = result.data.text.trim()
+    let text = result.data.text.trim()
+    // Sparse mode can miss a cropped line of large digits, especially on a
+    // solid-color price card. Retry once, only if it found no text.
+    if(priceOnly&&!text){
+      onProgress('1行の金額として再読み取りしています…')
+      try {
+        await bounded(worker.setParameters({tessedit_pageseg_mode:'7'}),signal,5000)
+        text=(await bounded(recognize(),signal,15000)).data.text.trim()
+      }catch(error){if(signal.aborted)throw error}
+    }
     if (text.length > 20000) throw Error('認識結果が長すぎます。画像を分けてください。')
     // At most one optional second pass. Try sparse layout even in the single-item
     // editor if the standard pass found no text. For a missing price, keep the
