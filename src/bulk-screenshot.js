@@ -124,7 +124,7 @@ export function parseBulkScreenshot(raw, mode='auto') {
     else if(extraKinds.includes(block.kind))data=extraData(block.kind,block.name,label=>valuesOf(block.lines,label));
     else {
       const parsed=parseScreenshot('items',block.lines.join('\n'));
-      data={name:block.name,manufacturer:parsed.manufacturer||'',product:parsed.product||block.name,store:parsed.store||'',price:parsed.price??null,...Object.fromEntries(offerCostKeys.map(key=>[key,parsed[key]??null]))};
+      data={name:block.name,manufacturer:parsed.manufacturer||'',product:parsed.product||block.name,store:parsed.store||'',...(parsed.notes?{notes:parsed.notes}:{}),price:parsed.price??null,...Object.fromEntries(offerCostKeys.map(key=>[key,parsed[key]??null]))};
     }
     if(!data.name||data.name.length>300){unassigned.push(...block.lines);continue;}
     // A contact title alone is not enough to infer a contact record.
@@ -216,6 +216,10 @@ export function previewBulk(candidates, rows) {
     const explicit=candidate.kind==='items'&&typeof candidate.targetKey==='string'&&candidate.targetKey!=='';
     const target=explicit?rows.find(r=>r.key===candidate.targetKey&&r.kind==='items'):null;
     if(explicit&&!target)return {...result,blocked:'選んだ登録先が見つかりません。登録先を選び直してください。'};
+    if(candidate.kind==='items'&&!explicit){
+      const codeMatches=rows.filter(r=>r.kind==='items'&&purchaseMatchReason(r,data)==='商品コード一致');
+      if(codeMatches.some(r=>!sameName.some(n=>n.key===r.key)))return {...result,data,blocked:'商品コードが一致する別名の品目があります。登録先を選択してください。'};
+    }
     const matches=explicit?[target]:[...new Map([...sameName,...samePhone].map(r=>[r.key,r])).values()];
     if(matches.length>1||matches.some(r=>r.deleted))return {...result,blocked:'複数の登録先またはゴミ箱に一致。個別に確認してください。'};
     const row=matches[0];
