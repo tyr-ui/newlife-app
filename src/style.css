@@ -317,3 +317,12 @@ h3 {font-weight:650;}
 .list-controls > .button { margin:.15rem .25rem .15rem 0; }
 .list-support { margin-top:1.3rem; padding-top:1rem; border-top:1px solid var(--border); display:grid; gap:.55rem; }
 .list-support > h3 { color:var(--muted); }
+
+/* Purchase editing: compact related fields while retaining mobile touch targets. */
+.purchase-field-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;}
+.purchase-price-block {display:grid;gap:.55rem;border-top:1px solid var(--border);padding-top:.75rem;}
+.purchase-price-block h4 {margin:0;font-size:.95rem;}
+.purchase-price-block input {font-variant-numeric:tabular-nums;}
+.purchase-flags {display:flex;flex-wrap:wrap;gap:0 .7rem;border-top:1px solid var(--border);padding-top:.25rem;}
+.purchase-flags .check-field {min-height:44px;flex:1 1 130px;}
+@media(max-width:360px){.purchase-field-pair{grid-template-columns:minmax(0,1fr);}.purchase-flags .check-field{flex-basis:100%;}}

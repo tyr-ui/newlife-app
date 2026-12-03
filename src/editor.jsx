@@ -76,7 +76,7 @@ function Field({ name, field, initial, value, set, required, stores, plainCandid
 }
 
 const purchaseGroups = [
-  { key: 'basic', label: '基本情報・購入状況', keys: ['name','category','status','purchasePlanned','owned','completed','qty','estimatedPrice','actualPrice','notes'] },
+  { key: 'basic', label: '基本情報・購入状況', keys: [] },
   { key: 'product', label: '商品・店舗・購入候補', keys: ['product','manufacturer','store','url','offers','candidates'] },
   { key: 'delivery', label: '購入時期・配送・担当', keys: ['phase','delivery','buyer','owner','check'] },
 ];
@@ -179,7 +179,18 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
           {kind==='items' ? purchaseGroups.map(group => group.key==='basic' ?
             <section className="purchase-edit-section" key={group.key} aria-label={group.label}>
               <h3>{group.label}</h3>
-              {group.keys.map(key=>renderField(key,fields[key]))}
+              {renderField('name',fields.name)}
+              <div className="purchase-field-pair">{['category','status'].map(key=>renderField(key,fields[key]))}</div>
+              {renderField('qty',fields.qty)}
+              <div className="purchase-price-block">
+                <h4>予算・支払額</h4>
+                <div className="purchase-field-pair">{['estimatedPrice','actualPrice'].map(key=>renderField(key,fields[key]))}</div>
+                <p className="muted">数量分の合計。実額は空欄なら未入力、0円なら支払額0円として扱います。</p>
+              </div>
+              <div className="purchase-flags" role="group" aria-label="購入対象・確認状況">
+                {['purchasePlanned','owned','completed'].map(key=>renderField(key,fields[key]))}
+              </div>
+              {renderField('notes',fields.notes)}
             </section> :
             <details className="purchase-edit-section" key={group.key} data-purchase-group={group.key}
               open={expanded[group.key]} onToggle={event=>{

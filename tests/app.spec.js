@@ -169,6 +169,16 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await dialog.getByLabel('幅に必要な追加余裕（cm）').fill('6');
     await expect(dialog.getByText('寸法不足 10 mm',{exact:false})).toBeVisible();
     await dialog.getByText('採寸と商品寸法を照合',{exact:true}).click();
+    const priceBlock=dialog.locator('.purchase-price-block');
+    await expect(priceBlock.getByRole('heading',{name:'予算・支払額'})).toBeVisible();
+    await expect(priceBlock.getByLabel('仮予算（品目合計・円）')).toBeVisible();
+    await expect(priceBlock.getByLabel('実額（品目合計・円）')).toBeVisible();
+    await expect(dialog.getByRole('group',{name:'購入対象・確認状況'}).getByRole('checkbox')).toHaveCount(3);
+    await page.setViewportSize({width:320,height:700});
+    expect(await dialog.locator('.purchase-price-block .purchase-field-pair').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(1);
+    expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await page.setViewportSize({width:390,height:844});
+    expect(await dialog.locator('.purchase-price-block .purchase-field-pair').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
     await expect(dialog.getByLabel('仮予算（品目合計・円）')).toBeVisible();
     await expect(dialog.getByLabel('実額（品目合計・円）')).toBeVisible();
     await expect(dialog.getByLabel('候補・型番',{exact:true})).toBeHidden();
