@@ -110,7 +110,9 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
   const trash = rows.filter((row) => row.deleted);
   const trashKey=value=>String(value??'').normalize('NFKC').trim().toLowerCase();
   const trashQuery=trashOpen?trashKey(trashSearch):'';
-  const visibleTrash=trashQuery?trash.filter(row=>trashKey(tables[row.kind].label+' '+(row.data[tables[row.kind].title]||'無題')).includes(trashQuery)):trash;
+  const changedAt=row=>row.updatedAt?.toMillis?.()??0;
+  const visibleTrash=trashOpen?trash.filter(row=>!trashQuery||trashKey(tables[row.kind].label+' '+(row.data[tables[row.kind].title]||'無題')).includes(trashQuery))
+    .sort((a,b)=>changedAt(b)-changedAt(a)):[];
 
   async function prepare(event) {
     const file = event.target.files[0];
@@ -198,6 +200,7 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
       <h3><button type="button" className="button secondary" aria-expanded={trashOpen} onClick={()=>{setTrashOpen(v=>!v);setTrashLimit(20);setTrashSearch('')}}>ゴミ箱（{trash.length}件）{trashOpen?'を閉じる':'を開く'}</button></h3>
       {trashOpen&&(trash.length === 0 ? <p className="muted">削除した項目はありません。</p> : <>
         <label>ゴミ箱内を検索<input type="search" value={trashSearch} onChange={e=>{setTrashSearch(e.target.value);setTrashLimit(20)}} placeholder="項目名・種類"/></label>
+        <p className="muted">更新日時の新しい順に表示します。</p>
         <p className="muted" role="status">{visibleTrash.length?Math.min(trashLimit,visibleTrash.length)+' / '+visibleTrash.length+'件を表示':'検索条件に一致する項目はありません。'}</p>
         {!!visibleTrash.length&&<ul className="trash">
           {visibleTrash.slice(0,trashLimit).map((row) => <li key={row.key}>
