@@ -21,7 +21,7 @@ jobs:
           java-version: '21'
       - run: bash -n scripts/setup-github-wif.sh
       - run: bash -n scripts/setup-auto-hosting-wif.sh
-      - run: node --test scripts/auto-hosting.test.mjs scripts/development-status.test.mjs
+      - run: node --test scripts/auto-hosting.test.mjs scripts/development-status.test.mjs scripts/summarize-ocr-benchmark.test.mjs
       - run: node --check scripts/deploy-production.mjs
       - run: npm ci
       - run: npm test
