@@ -1,3 +1,5 @@
+import { extractPriceHints } from './screenshot-intake.js';
+
 // Same-origin OCR, reused from futari-kakeibo. No image upload.
 export const maxOcrBytes = 12 * 1024 * 1024
 export const screenshotImageAccept = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp'
@@ -158,14 +160,14 @@ export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, 
     const recognize=()=>typeof onLayout==='function'?worker.recognize(input,{}, {blocks:true,text:true}):worker.recognize(input)
     const result = await bounded(recognize(), signal, 90000)
     let text = result.data.text.trim()
-    // Sparse mode can miss a cropped line of large digits, especially on a
-    // solid-color price card. Retry once, only if it found no text.
-    if(priceOnly&&!text){
+    // Sparse mode can miss a cropped price line or return non-price noise.
+    // Retry once only if the existing price parser found no usable hint.
+    if(priceOnly&&text.length<=20000&&!extractPriceHints(text,{priceOnly:true}).length){
       onProgress('1行の金額として再読み取りしています…')
       try {
         await bounded(worker.setParameters({tessedit_pageseg_mode:'7'}),signal,5000)
         const retry=(await bounded(recognize(),signal,15000)).data.text.trim()
-        if(plausiblePriceRetry(retry))text=retry
+        if(plausiblePriceRetry(retry)&&extractPriceHints(retry,{priceOnly:true}).length)text=retry
       }catch(error){if(signal.aborted)throw error}
     }
     if (text.length > 20000) throw Error('認識結果が長すぎます。画像を分けてください。')
