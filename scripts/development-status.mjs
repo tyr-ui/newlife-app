@@ -39,8 +39,11 @@ function prChecks(get, root, workflow, pulls, report) {
   const active = pulls.filter(p => !p.draft && p.base?.ref === 'main' && validSha(p.head?.sha) && validSha(p.base?.sha))
   if (!active.length) return
   try {
-    // One bounded request per repository; absent or ambiguous matches remain unknown.
-    const runs = get(root + '/actions/runs?event=pull_request&per_page=100')?.workflow_runs
+    // Keep one request per repository. When these PRs share one exact head,
+    // filter at GitHub so older relevant checks aren't displaced by other runs.
+    const heads = new Set(active.map(pr => pr.head.sha))
+    const headFilter = heads.size === 1 ? '&head_sha=' + active[0].head.sha : ''
+    const runs = get(root + '/actions/runs?event=pull_request' + headFilter + '&per_page=100')?.workflow_runs
     if (!Array.isArray(runs)) throw Error('invalid PR runs')
     report.prChecksMayBeTruncated = runs.length === 100
     for (const pr of active) {

@@ -96,3 +96,33 @@ test('PR checks require exact head, base, PR number and workflow', () => {
   assert.ok(collectStatus(fixture({ active: true, prBase: next }).get).repositories.every(row => row.openPrs[0].ci === null))
   assert.ok(collectStatus(fixture({ active: true, fail: '/actions/runs?event=pull_request' }).get).repositories.every(row => row.openPrs[0].ci === null && row.errors.includes('pr-ci-unavailable')))
 })
+
+test('a single active head avoids fetching 100 unrelated run records', () => {
+  const f = fixture({ active: true })
+  let prQueries=0, transferred=0
+  const report=collectStatus(path => {
+    const res=f.get(path)
+    if(!path.includes('/actions/runs?event=pull_request'))return res
+    prQueries++
+    const runs=path.includes('&head_sha='+next+'&')?res.workflow_runs:
+      Array.from({length:100},(_,i)=>({id:100+i,path:'unrelated.yml',head_sha:sha}))
+    transferred+=runs.length
+    return {workflow_runs:runs}
+  })
+  assert.equal(prQueries,3)
+  assert.equal(transferred,6)
+  assert.ok(report.repositories.every(row=>row.openPrs[0].ci?.id===11))
+})
+
+test('multiple distinct active heads use one bounded PR-check request, not one per PR', () => {
+  const f=fixture({active:true})
+  const report=collectStatus(path=>{
+    const res=f.get(path)
+    if(path.includes('/pulls?'))return [...res,{number:6,head:{sha:'c'.repeat(40)},base:{ref:'main',sha},draft:false}]
+    return res
+  })
+  const requests=f.calls.filter(path=>path.includes('/actions/runs?event=pull_request'))
+  assert.equal(requests.length,3)
+  assert.ok(requests.every(path=>!path.includes('head_sha=')))
+  assert.ok(report.repositories.every(row=>row.openPrs[0].ci?.id===11&&row.openPrs[1].ci===null))
+})
