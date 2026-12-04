@@ -1,4 +1,4 @@
-import {extractPriceHints,recurringPaymentHeading} from './screenshot-intake.js';
+import {extractPriceHints,paymentFeeHeading,recurringPaymentHeading} from './screenshot-intake.js';
 
 // Suggestions only: no automatic assignment. The caller supplies lines from
 // one image and the product candidates parsed from that same image.
@@ -12,6 +12,7 @@ const excluded=/(送料|配送料|設置|手数料|ポイント|値引|割引|�
 const isExcluded=s=>excluded.test(norm(s))||recurringPaymentHeading(s);
 const netContextLabel=s=>/^(?:税抜(?:き)?(?:価格|金額)?|税別(?:価格|金額)?|本体価格):?$/.test(norm(s));
 const separatePriceLabel=s=>/^(?:税込価格|税込金額|販売価格|商品価格|セット価格|価格):?$/.test(norm(s));
+const feeTaxCaption=s=>/^税込:?$/.test(norm(s));
 const separateGrossLabel=s=>/^(?:税込価格|税込金額):?$/.test(norm(s));
 const explicitGross=s=>/^(?:税込価格|税込金額)(?=[:¥\d])/.test(norm(s));
 const productHeading=s=>/^(?:商品名|製品名|品名|商品タイトル)(?::|$)/.test(norm(s));
@@ -46,7 +47,7 @@ export function spatialPriceHints(candidates,lines){
   const [preceding,prior]=context;
   // An isolated price heading can sit between a fee heading and a bare amount.
   // Keep using explicit gross amounts after tax-exclusive labels only.
-  if(preceding&&prior&&separatePriceLabel(preceding.text)&&isExcluded(prior.text)
+  if(preceding&&prior&&(separatePriceLabel(preceding.text)&&isExcluded(prior.text)||feeTaxCaption(preceding.text)&&paymentFeeHeading(prior.text))
     &&b.y0-preceding.bbox.y1<=2*h&&preceding.bbox.y0>=prior.bbox.y1
     &&preceding.bbox.y0-prior.bbox.y1<=2*h
     &&!(netContextLabel(prior.text)&&separateGrossLabel(preceding.text)))continue;
