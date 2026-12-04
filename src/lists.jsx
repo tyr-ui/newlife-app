@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {normalizeOrder,homeSections} from './layout-preferences.js';
 import { budget, budgetBreakdown, effectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, ownsItem, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus } from './model.js';
 import { itemStatuses, tables } from './schema.js';
@@ -192,6 +192,9 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed }) {
 export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout, saveBatch }) {
   const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState([]),[destination,setDestination]=useState(''),[moveError,setMoveError]=useState(''),[moving,setMoving]=useState(false);
   const moveLock=useRef(false);
+  // Explicit category navigation should reveal the new list, not retain the old scroll offset.
+  const scrollAfterCategoryAction=useRef(false);
+  useLayoutEffect(()=>{if(scrollAfterCategoryAction.current){scrollAfterCategoryAction.current=false;window.scrollTo(0,0)}});
   const [matchesSearch]=useState(createListSearchMatcher);
   const {detailed=false,search='',group='',status=listDefaultStatus(kind),sort=kind==='tasks'||kind==='delivery'?'due':'updated',page=0,layout='auto'}=view;
   const setSearch=search=>patchView({search,page:0});
@@ -241,7 +244,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
       setSelected([]);setSelecting(false);setDestination('');
     }catch(e){setMoveError(e.message)}finally{moveLock.current=false;setMoving(false)}
   }
-  const bulkControls=kind==='items'&&<div className="row bulk-controls"><button type="button" className="button secondary" aria-pressed={selecting} disabled={!enabled||moving} onClick={()=>{setSelecting(!selecting);setSelected([]);setDestination('');setMoveError('')}}>{selecting?'選択モードを終了':'複数選択・分類変更'}</button></div>;
+  const bulkControls=kind==='items'&&<div className="row bulk-controls"><button type="button" className="button secondary" aria-pressed={selecting} disabled={!enabled||moving} onClick={()=>{if(categoryView)scrollAfterCategoryAction.current=true;setSelecting(!selecting);setSelected([]);setDestination('');setMoveError('')}}>{selecting?'選択モードを終了':'複数選択・分類変更'}</button></div>;
   return <section>
     <div className="section-title list-title"><h2>{table.label}</h2><span className="muted">{filtered.length} / {rows.length} 件</span><button className="button primary" onClick={()=>add()} disabled={!enabled}>＋ {table.label}に追加</button></div>
     {listHelp[kind]&&<p className="muted">{listHelp[kind]}</p>}
@@ -280,7 +283,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
       <button type="button" className="button primary" disabled={!enabled||moving||!selection.length||!destination} onClick={()=>void moveSelected()}>選択した{selection.length}件の分類を変更</button>
       {moveError&&<p role="alert" className="alert">{moveError}</p>}
     </section>}
-    {categoryView?<div className={`category-overview${kind==='items'?' purchase-category-overview':''}`} aria-label="分類一覧"><p className="muted">{kind==='items'?'分類を選ぶか、上の検索欄で探す。':'分類を選んで品目を表示します。検索は全分類から探せます（分類指定時はその分類内）。'}</p>{[...byGroup].sort(([a],[b])=>ja.compare(a,b)).map(([name,count])=><button type="button" className="category-link" key={name} onClick={()=>setGroup(name)}><strong>{name}</strong><span>{count}件 ›</span></button>)}</div>:filtered.length > 0 ? <>
+    {categoryView?<div className={`category-overview${kind==='items'?' purchase-category-overview':''}`} aria-label="分類一覧"><p className="muted">{kind==='items'?'分類を選ぶか、上の検索欄で探す。':'分類を選んで品目を表示します。検索は全分類から探せます（分類指定時はその分類内）。'}</p>{[...byGroup].sort(([a],[b])=>ja.compare(a,b)).map(([name,count])=><button type="button" className="category-link" key={name} onClick={()=>{scrollAfterCategoryAction.current=true;setGroup(name)}}><strong>{name}</strong><span>{count}件 ›</span></button>)}</div>:filtered.length > 0 ? <>
       <p className="muted" role="status">{currentPage*pageSize+1}〜{currentPage*pageSize+pageRows.length} / {filtered.length} 件</p>
       <div className="record-list">{pageRows.map(row=>selecting&&kind==='items'?<div key={row.key} className="record"><label className="check-field"><input type="checkbox" aria-label={(row.data.name||'無題')+'を選択'} checked={selection.some(s=>s.key===row.key)} disabled={!enabled||moving} onChange={e=>toggleRow(row,e.target.checked)}/><strong>{row.data.name||'無題'}</strong></label><p className="muted">{categoryName(kind,row.data,meta)}</p></div>:<Row key={row.key} detailed={detailed} row={row} meta={meta} edit={edit} change={change} enabled={enabled} onDelete={onDelete}/>)}</div>
       {pages>1&&<div className="list-pagination"><button type="button" className="button secondary" disabled={currentPage===0} onClick={()=>{patchView({page:currentPage-1});window.scrollTo(0,0)}}>前の20件</button><span>{currentPage+1} / {pages}</span><button type="button" className="button secondary" disabled={currentPage+1===pages} onClick={()=>{patchView({page:currentPage+1});window.scrollTo(0,0)}}>次の20件</button></div>}

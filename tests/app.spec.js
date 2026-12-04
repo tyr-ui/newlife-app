@@ -123,6 +123,14 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(20);
     await page.getByLabel('状態',{exact:true}).selectOption('');
     await expect(page.getByLabel('分類一覧',{exact:true})).toBeVisible();
+    const categoryBulk=page.getByRole('button',{name:'複数選択・分類変更',exact:true});
+    await categoryBulk.evaluate(el=>el.scrollIntoView({block:'center'}));
+    expect(await page.evaluate(()=>window.scrollY)).toBeGreaterThan(0);
+    await categoryBulk.click();
+    await expect(page.getByRole('region',{name:'分類の一括変更'})).toBeVisible();
+    await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);
+    await page.getByRole('button',{name:'選択モードを終了',exact:true}).click();
+    await expect(page.getByLabel('分類一覧',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'全分類の項目を表示',exact:true}).click();
     await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(20);
     await expect(page.getByLabel('分類一覧',{exact:true})).toHaveCount(0);
@@ -150,8 +158,12 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('button',{name:'分類一覧を表示',exact:true})).toBeVisible();
     await page.getByRole('button',{name:'分類一覧を表示',exact:true}).click();
     await expect(page.getByLabel('分類一覧',{exact:true})).toBeVisible();
-    await page.getByRole('button',{name:'家具 74件 ›'}).click();
+    const furnitureCategory=page.getByRole('button',{name:'家具 74件 ›'});
+    await furnitureCategory.evaluate(el=>el.scrollIntoView({block:'center'}));
+    expect(await page.evaluate(()=>window.scrollY)).toBeGreaterThan(0);
+    await furnitureCategory.click();
     await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(20);
+    await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);
     await page.getByRole('button',{name:'次の20件'}).click();
     await expect(page.getByText('21〜40 / 74 件',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'分類一覧に戻る'}).click();
