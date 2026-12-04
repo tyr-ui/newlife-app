@@ -126,3 +126,35 @@ test('定期家事は2人で共有され第三者は不可、完了競合を検�
  await bob.save([{record:next,revision:row.revision}]);
  await assert.rejects(alice.save([{record:next,revision:row.revision}]),EditConflict);
 });
+
+import {saveConfirmedPurchaseReceipt} from '../experiments/purchase-receipt-shared-save.js';
+import {copyConfirmedPurchaseReceipt} from '../experiments/purchase-receipt-v2.js';
+test('会計ID実験: 実際の共有ストアで同時確定・再読込・削除復元を検証',async()=>{
+ const alice=createStore(user(uidA),uidA),bob=createStore(user(uidB),uidB);
+ const data={id:'receipt-shared-test',name:'架空家具',status:'購入済み',actualPrice:36000};
+ const key='items~'+data.id;
+ await alice.save([{record:{kind:'items',data},revision:0}]);
+ const read=async store=>(await store.readAll()).find(row=>row.key===key);
+ const [a,b]=await Promise.all([read(alice),read(bob)]);
+ const idA='12345678-1234-4123-8123-123456789abc',idB='12345678-1234-4123-8123-123456789abd';
+ const date='2026-12-02',merchant='架空店',category='furniture';
+ const results=await Promise.allSettled([
+  saveConfirmedPurchaseReceipt(alice,a,date,merchant,category,()=>idA),
+  saveConfirmedPurchaseReceipt(bob,b,date,merchant,category,()=>idB),
+ ]);
+ assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+ assert.ok(results.find(r=>r.status==='rejected').reason instanceof EditConflict);
+ const winner=results.find(r=>r.status==='fulfilled').value;
+ const current=await read(bob);
+ assert.equal(current.revision,2);
+ assert.equal(copyConfirmedPurchaseReceipt(current.data),winner);
+ assert.equal(await saveConfirmedPurchaseReceipt(bob,current,date,merchant,category,()=>{throw Error('must not generate')}),winner);
+ assert.equal((await read(alice)).revision,2);
+ await assert.rejects(saveConfirmedPurchaseReceipt(alice,a,date,merchant,category,()=>idA),EditConflict);
+ await alice.save([{record:{...current,deleted:true},revision:current.revision}]);
+ const deleted=await read(bob);
+ await assert.rejects(saveConfirmedPurchaseReceipt(bob,deleted,date,merchant,category,()=>idB),/開き直/);
+ await bob.save([{record:{...deleted,deleted:false},revision:deleted.revision}]);
+ assert.equal(copyConfirmedPurchaseReceipt((await read(alice)).data),winner);
+ await assertFails(getDoc(doc(user(uidOutsider),rowPath(key))));
+});
