@@ -74,3 +74,7 @@ npm audit --omit=dev --audit-level=moderate
 
 ### 購入候補の総額比較（2026-12-03）
 商品代・送料・手数料・値引きがすべて確定した候補だけで最安と差額を表示します。同額最安は同じ扱いとし、未確定項目のある候補は別扱いにします。0円は確定値です。ポイントは現金支払額から控除せず、従来どおり別表示します。価格の自動取得・推奨候補の自動変更・仮予算/実額の変更は行いません。単体試験追加。CI・実機未確認。
+
+
+## 生活系3アプリの開発状況（読み取り専用）
+既にNode.jsとGitHub CLI（gh）が利用できる環境で、リポジトリ直下から `node scripts/development-status.mjs > status.json` を実行すると、3アプリのmain SHA・未完了PR・main CI・Hostingジョブの結果をJSONで確認できます。次回は `node scripts/development-status.mjs --previous status.json > status-next.json` とすると、同じmain/CI attemptで成功済みのHostingジョブ詳細を再利用します。出力先は前回ファイルと別にしてください。未取得はnull・errorsとして明記。認証情報・本番データ・リポジトリの書込・マージ・公開操作は行いません。GitHub CLIの既存認証でGETのみを利用し、未認証・権限不足はエラー扱いです。認証の追加や有料サービス導入を要求しません。キャッシュ済み情報は `hostingEvidence: previous-report`、当回のジョブ確認は `jobs` と区別します。公開成功ジョブは現在の公開サイトの実機確認や承認の代替ではありません。前回JSONは自分で取得した信頼できるもののみ使用し、公開・コミットは不要です。単体試験は `node --test scripts/development-status.test.mjs`、ネットワーク不要のfixtureで初回12取得・同一成功attemptの再確認9取得を検証します。実運用のトークン・時間は未計測。
