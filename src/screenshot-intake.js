@@ -5,14 +5,16 @@ const costLabels={shipping:'送料|配送料',fees:'設置費|設置料|設置�
 const netPriceLabel=/^(?:税抜(?:き)?(?:価格|金額)?|税別(?:価格|金額)?|本体価格)\s*:?\s*$/;
 // A recurring payment can also be marked tax-inclusive. It is not the
 // one-time purchase price, even when OCR separates its heading and amount.
-const monthWords='月額(?:料金|費用|利用料|支払額)?|毎月の(?:お支払い(?:額|金額)?|支払額|支払い金額)';
+const monthWords='月額(?:料金|費用|利用料|支払額)?|(?:毎月|月々)の(?:お支払い(?:額|金額)?|支払額|支払い金額)|月々|分割(?:払い|支払額|支払い金額)?';
+const monthlyUnit='(?:月|1(?:か|ヶ|ケ|カ|箇)月)(?:あたり|当たり|ごと)';
+const monthlySuffix=new RegExp('(?:円|¥[\\d,.]+)(?:(?:\\(税込\\))?/月(?:額)?(?:\\(税込\\))?|(?:\\(税込\\))?(?:\\('+monthlyUnit+'\\)|'+monthlyUnit+'))$','u');
 const monthHeading=new RegExp('^(?:'+monthWords+'):?$');
 const monthPrefix=new RegExp('^(?:'+monthWords+')(?=[:¥0-9]|$)');
 const compactPayment=s=>s.normalize('NFKC').replace(/[ \t]/g,'');
 export const recurringPaymentHeading=line=>monthHeading.test(compactPayment(line));
 const recurringPaymentLine=line=>{
   const text=compactPayment(line);
-  return monthPrefix.test(text)||/(?:円|¥[\d,.]+)\/月(?:額)?(?:\(税込\))?$/.test(text);
+  return monthPrefix.test(text)||monthlySuffix.test(text);
 };
 const standalonePriceHeading=/^(?:セット価格|販売価格|税込価格|商品価格|価格|税込金額)\s*:?$/;
 const recurringPaymentContext=(lines,i)=>recurringPaymentLine(lines[i])
