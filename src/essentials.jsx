@@ -14,13 +14,13 @@ export function EssentialCheck({rows,enabled,add,edit}){
  const suggestions=essentialSuggestions(rows),unmatched=suggestions.filter(x=>!x.matches.length),matched=suggestions.filter(x=>x.matches.length);
  return <details className="essential-check">
    <summary>生活必需品の登録確認 <span className="essential-counts">未登録候補 {unmatched.length} / 登録済み候補 {matched.length}</span></summary>
-   <p className="muted">一般的な品目と登録名を照合します。未登録候補は不足・未所有とは限りません。必要なものだけ登録してください。件数は品目候補数で、実際の登録件数とは異なります。</p>
+   <p className="muted">一般的な品目と登録名を照合します。未登録候補は不足・未所有とは限りません。必要なものは追加、不要なものは見送りとして記録できます。件数は品目候補数で、登録済み候補には見送りも含みます。</p>
    <div className="essential-groups" aria-label="未登録候補">
     {groupByCategory(suggestions).map(([category,items])=>{
      const missing=items.filter(x=>!x.matches.length);
      return <details key={category} className="essential-group">
       <summary>{category} <span className="muted">未登録候補 {missing.length} / {items.length}</span></summary>
-      {missing.length?missing.map(s=><div className="essential-row" key={s.name}><strong>{s.name}</strong><button type="button" className="button secondary" disabled={!enabled} onClick={()=>add({name:s.name,category:s.category})} aria-label={s.name+'を登録候補にする'}>追加</button></div>):<p className="muted">すべてに登録名の一致があります。</p>}
+      {missing.length?missing.map(s=><div className="essential-row" key={s.name}><strong>{s.name}</strong><div className="essential-actions"><button type="button" className="button secondary" disabled={!enabled} onClick={()=>add({name:s.name,category:s.category,status:'見送り',purchasePlanned:false})} aria-label={s.name+'を見送りとして登録する'}>見送り</button><button type="button" className="button secondary" disabled={!enabled} onClick={()=>add({name:s.name,category:s.category})} aria-label={s.name+'を登録候補にする'}>追加</button></div></div>):<p className="muted">すべてに登録名の一致があります。</p>}
      </details>
     })}
    </div>

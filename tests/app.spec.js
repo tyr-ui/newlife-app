@@ -120,7 +120,14 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await checklist.locator('summary').first().click();
     await expect(checklist.locator('.essential-registered')).not.toHaveAttribute('open','');
     await checklist.locator('.essential-group').filter({has:page.locator('summary').filter({hasText:'家具・家電'})}).locator('summary').click();
+    await page.getByRole('button',{name:'冷蔵庫を見送りとして登録する',exact:true}).click();
+    await expect(dialog.getByLabel('商品名',{exact:true})).toHaveValue('冷蔵庫');
+    await expect(dialog.getByLabel('購入状況',{exact:true})).toHaveValue('見送り');
+    await expect(dialog.getByLabel('今回の購入に含める',{exact:true})).not.toBeChecked();
+    await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+    await expect(checklist).toContainText('登録済み候補 0');
     await page.getByRole('button',{name:'冷蔵庫を登録候補にする',exact:true}).click();
+    await expect(dialog.getByLabel('購入状況',{exact:true})).toHaveValue('検討中');
     await expect(dialog.getByLabel('商品名',{exact:true})).toHaveValue('冷蔵庫');
     await expect(dialog.getByLabel('分類',{exact:true})).toHaveValue('家具・家電');
     await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
