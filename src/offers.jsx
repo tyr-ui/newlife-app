@@ -4,10 +4,10 @@ import { safeUrl } from './model.js';
 import { comparisonUrl } from './comparison-links.js';
 const yen = n => new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
 const knownPrice = offer => Number.isSafeInteger(offer.price) && offer.price >= 0 && offer.price <= 1_000_000_000;
-export function OfferEditor({ value, set, adoptBudget }) {
+export function OfferEditor({ value, set, adoptBudget, reviewTarget }) {
   const offers = Array.isArray(value) ? value : [];
   const update = (id, key, v) => set(offers.map(o => o.id === id ? {...o,[key]:v} : o));
-  return <fieldset className="offer-editor"><legend>メーカー・購入先の比較</legend>
+  return <fieldset className="offer-editor"><legend ref={reviewTarget} tabIndex={-1}>メーカー・購入先の比較</legend>
     <p className="muted">価格は必要数量分の税込合計。送料・手数料・値引きがない場合は0、分からない場合は空欄。推奨は2人で選んだ候補の印です。</p>
     {offers.map((o,i) => <div className="offer-card" key={o.id}>
       <h3>候補 {i+1}</h3>
