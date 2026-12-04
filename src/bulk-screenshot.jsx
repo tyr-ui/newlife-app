@@ -250,9 +250,9 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     {priceHints.length>0&&<section className="record" aria-label="読み取れた金額">
       <h3>読み取れた金額（要確認）</h3>
       <p className="bulk-quick-price" data-testid="ocr-price-summary"><strong>{priceHints.slice(0,3).map(h=>h.amount.toLocaleString('ja-JP')+'円').join(' ／ ')}</strong>{priceHints.length>3&&<span className="muted"> ほか{priceHints.length-3}件</span>}</p>
-      <p className="muted">元の画像と照合して、使う金額を選んでください。</p>
+      {priceDestinations.length>0&&<p className="ocr-price-products" data-testid="ocr-price-products">商品候補：<strong>{priceDestinations[0].c.data.name}</strong>{priceDestinations.length>1&&' ほか'+(priceDestinations.length-1)+'件'}</p>}
+      <p className="muted">{priceDestinations.length?'原本と照合し、反映先・金額を選択してください。':'原本と照合して金額を選択してください。'}</p>
       {priceDestinations.length>0&&<label>金額を反映する商品<select aria-label="金額を反映する商品" value={priceDestination} disabled={disabled} onChange={e=>setPriceDestination(e.target.value)}><option value="">反映先を選択</option><option value="new">別の購入候補として追加</option>{priceDestinations.map(({c,i})=><option key={i} value={i}>{c.data.name}（{i+1}件目）</option>)}</select></label>}
-      {priceDestinations.length>0&&<p className="muted">反映先を選択してから金額を押してください。</p>}
       <div className="row bulk-controls">{priceHints.map(hint=><button key={hint.amount} type="button" className="button secondary" disabled={disabled||!enabled||priceTargetRequired||(addingStandalonePrice&&candidates.length>=BULK_LIMIT)} onClick={()=>addPrice(hint)}>{hint.amount.toLocaleString('ja-JP')}円を使う{hint.uncertain?'（数字から推定）':''}</button>)}</div>
     </section>}
 
@@ -333,7 +333,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     </div>
     </details>
     {plan.length>0&&<div className="dialog-foot" aria-label="登録操作">
-      <p role="status" className="muted">{changed?'最新データと照合してください。':selected.length?selected.length+'件を共有ノートに登録します。':eligible.length?'登録する候補にチェックを入れてください。':'登録先や入力内容を確認してください。'}</p>
+      <p role="status" className="muted">{changed?'最新データと照合してください。':selected.length?(priceHints.length>0&&priceDestinations.some(({i})=>selected.includes(i))?'選択中の候補に未反映の金額があります。':selected.length+'件を共有ノートに登録します。'):eligible.length?'登録する候補にチェックを入れてください。':'登録先や入力内容を確認してください。'}</p>
       <button ref={registerButton} type="button" className="button primary" disabled={disabled||!enabled||changed||!selected.length} onClick={()=>void apply()}>{saving?'登録中…':`選択した ${selected.length} 件を登録`}</button>
     </div>}
   </Modal>
