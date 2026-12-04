@@ -87,4 +87,6 @@ npm audit --omit=dev --audit-level=moderate
 
 
 ## CI内の検証ビルド再利用（2026-12-04）
-同一検証ジョブで `npm run build` を成功させた後は `npm run test:ui:prepared` でそのビルドを使う。ローカルの `npm run test:ui` は従来どおりビルドから実行する。OCR準備、Rules、ブラウザ試験、監査、公開専用ジョブでの再ビルド・承認ゲートを維持する。CI内の検証ビルド呼出しは2回から1回になる。時間はCIの実測で比較し、未計測の削減率は断定しない。共通の開発・検証手順は [docs/DEVELOPMENT_WORKFLOW.md](docs/DEVELOPMENT_WORKFLOW.md) を参照。
+CIの `npm run test:ui` は従来どおりビルド・OCR準備から実行するため、先行する重複した `npm run build` だけを省く。package.jsonは公開済み版と完全一致に戻し、公開ゲートを変更しない。ローカルの操作は変更しない。OCR準備、Rules、ブラウザ試験、監査、公開専用ジョブでの再ビルド・承認ゲートを維持する。CI内の検証ビルド呼出しは2回から1回になる。時間はCIの実測で比較し、未計測の削減率は断定しない。共通の開発・検証手順は [docs/DEVELOPMENT_WORKFLOW.md](docs/DEVELOPMENT_WORKFLOW.md) を参照。
+
+#130のmain CIは成功したが、package.jsonの変更によりHostingゲートが公開を停止した。アプリ本体は変更されていない。今回の修正は既存ゲートを維持したままpackage.jsonを公開済み版へ戻し、全ブラウザ試験内のビルドを1回実行する。公開済み基準は実際の公開成功後にのみ更新する。
