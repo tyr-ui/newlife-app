@@ -16,10 +16,12 @@ function ChoreHistory({history,actor}){
 }
 export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilter}){
  const [editing,setEditing]=useState(null),[error,setError]=useState('');
+ const edited=editing?.row,latest=edited?rows.find(row=>row.key===edited.key):null;
+ const stale=!!edited&&(!latest||latest.revision!==edited.revision);
  function open(row,template){setError('');const values=row?{...row.data}:{...blank(today),...template,id:crypto.randomUUID()};setEditing({row,values,original:JSON.stringify(values)})}
  const requestClose=useUnsavedClose(Boolean(editing&&JSON.stringify(editing.values)!==editing.original),()=>{setEditing(null);setError('')});
  const set=(k,v)=>setEditing(e=>({...e,values:{...e.values,[k]:v}}));
- async function submit(e){e.preventDefault();if(!enabled||busy||!editing)return;try{const data={...editing.values,title:editing.values.title.trim()};if(data.category!==consumableCategory)delete data.restockNeeded;validateChore(data);if(await save({kind:'chores',data},editing.row?.revision??0))setEditing(null)}catch(issue){setError(issue.message)}}
+ async function submit(e){e.preventDefault();if(!enabled||busy||!editing||stale)return;try{const data={...editing.values,title:editing.values.title.trim()};if(data.category!==consumableCategory)delete data.restockNeeded;validateChore(data);if(await save({kind:'chores',data},editing.row?.revision??0))setEditing(null)}catch(issue){setError(issue.message)}}
  async function done(row){setError('');try{await save({...row,data:completeChore(row.data,today,actor)},row.revision)}catch(issue){setError(issue.message)}}
  async function restock(row){setError('');try{await save({...row,data:setRestockNeeded(row.data,!row.data.restockNeeded)},row.revision)}catch(issue){setError(issue.message)}}
  const needed=new Set(restockNeededRows(rows).map(row=>row.key));
@@ -40,7 +42,9 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  <details className="data-card"><summary>消耗品の残量確認を追加</summary><p className="muted">残量を確認する周期の目安です。必要なものだけ追加し、買い足しの必要性は本人が判断します。購入や家計簿への支出は自動登録しません。</p><button className="button primary" disabled={!enabled} onClick={()=>open(null,{category:consumableCategory,interval:7})}>＋ 自由に消耗品を追加</button>{rows.filter(r=>r.data.category===consumableCategory&&!consumableTemplates.some(t=>templateMatches([r],t).length)).map(r=><div className="row" key={r.key}><span>{r.data.title}</span><button type="button" className="button secondary" disabled={!enabled} onClick={()=>open(r)}>登録済みを確認</button></div>)}{consumableTemplates.map(t=>{const matches=templateMatches(rows,t);return <div className="row" key={t.title}><span>{t.title}（{t.interval}日）</span>{matches.length?matches.map(r=><button key={r.key} type="button" className="button secondary" disabled={!enabled} onClick={()=>open(r)}>{r.data.active?'登録済みを確認':'停止中の項目を確認'}</button>):<button type="button" className="button secondary" disabled={!enabled} onClick={()=>open(null,t)}>{t.title}を追加</button>}</div>})}</details>
  <details className="data-card"><summary>家事テンプレートから追加</summary><p className="muted">目安の周期です。説明書や使用状況に応じて変更してください。</p>{choreTemplates.map(t=>{const matches=templateMatches(rows,t);return <div className="row" key={t.title}><span>{t.title}（{t.interval}日）</span>{matches.length?matches.map(r=><button key={r.key} type="button" className="button secondary" disabled={!enabled} onClick={()=>open(r)}>{r.data.active?'登録済みを確認':'停止中の項目を確認'}</button>):<button type="button" className="button secondary" disabled={!enabled} onClick={()=>open(null,t)}>{t.title}を追加</button>}</div>})}</details>
  </section>
- {v&&<Modal title={editing.row?'家事を編集':'家事を追加'} busy={busy} close={requestClose}><form onSubmit={submit}><fieldset className="editor-fields" disabled={busy}>
+ {v&&<Modal title={editing.row?'家事を編集':'家事を追加'} busy={busy} close={requestClose}><form onSubmit={submit}>
+ {stale&&<p className="alert" role="alert">別の編集が先に保存されました。入力内容は保持しています。必要な内容を控え、閉じて最新の家事を開き直してください。</p>}
+ <fieldset className="editor-fields" disabled={busy}>
  <label>家事名<input required maxLength={120} value={v.title} onChange={e=>set('title',e.target.value)}/></label>
  <label>分類<input maxLength={80} value={v.category} onChange={e=>set('category',e.target.value)}/></label>
  <label>周期（日）<input type="number" min={1} max={3650} step={1} required value={v.interval} onChange={e=>set('interval',Number(e.target.value))}/></label>
@@ -50,6 +54,6 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  <label>メモ・型番・消耗品<textarea maxLength={2000} value={v.notes} onChange={e=>set('notes',e.target.value)}/></label>
  <label>説明書URL<input maxLength={2000} value={v.url} onChange={e=>set('url',e.target.value)}/></label>
  <label className="check-field"><input type="checkbox" checked={v.active} onChange={e=>set('active',e.target.checked)}/> 有効</label>
- </fieldset>{error&&<p className="alert" role="alert">{error}</p>}<div className="dialog-foot"><button className="button primary" disabled={!enabled||busy}>保存</button></div></form></Modal>}
+ </fieldset>{error&&<p className="alert" role="alert">{error}</p>}<div className="dialog-foot"><button className="button primary" disabled={!enabled||busy||stale}>保存</button></div></form></Modal>}
  </section>
 }
