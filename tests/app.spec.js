@@ -113,7 +113,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByText('予算の内訳（分類・品目別）',{exact:true}).click();
     await expect(page.getByRole('button',{name:'架空の商品の予算を編集',exact:true,includeHidden:true})).toHaveCount(0);
     await page.getByRole('button',{name:'未購入 74 件'}).click();
-    await page.getByText(/生活必需品の登録確認/).click();
+    const checklist=page.locator('.essential-check').filter({has:page.locator('summary').filter({hasText:'生活必需品の登録確認'})});
+    await expect(checklist).toContainText('未登録候補');
+    await expect(checklist).toContainText('登録済み候補 0');
+    await expect(checklist).not.toHaveAttribute('open','');
+    await checklist.locator('summary').first().click();
+    await expect(checklist.locator('.essential-registered')).not.toHaveAttribute('open','');
+    await checklist.locator('.essential-group').filter({has:page.locator('summary').filter({hasText:'家具・家電'})}).locator('summary').click();
     await page.getByRole('button',{name:'冷蔵庫を登録候補にする',exact:true}).click();
     await expect(dialog.getByLabel('商品名',{exact:true})).toHaveValue('冷蔵庫');
     await expect(dialog.getByLabel('分類',{exact:true})).toHaveValue('家具・家電');

@@ -354,3 +354,17 @@ h3 {font-weight:650;}
 .purchase-category-overview .category-link{gap:.35rem;padding:.6rem;min-width:0;}
 .purchase-category-overview .category-link strong{min-width:0;}
 @media(max-width:340px){.purchase-category-overview{grid-template-columns:minmax(0,1fr);}}
+
+/* Registration checklist: compact while closed, missing items grouped on demand. */
+.essential-check>summary{display:flex;align-items:center;flex-wrap:wrap;gap:.2rem .6rem;padding:.4rem 0;font-weight:650;}
+.essential-check>summary::before{content:'▸';font-size:.85rem;}
+.essential-check[open]>summary::before{content:'▾';}
+.essential-counts{font-size:.8rem;font-weight:500;}
+.essential-group,.essential-registered{border-top:1px solid var(--border);}
+.essential-group>summary,.essential-registered>summary{display:flex;align-items:center;justify-content:space-between;gap:.4rem;font-size:.9rem;padding:.35rem 0;}
+.essential-group>summary::before,.essential-registered>summary::before{content:'▸';}
+.essential-group[open]>summary::before,.essential-registered[open]>summary::before{content:'▾';}
+.essential-row{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.35rem 0;}
+.essential-row .button{min-height:44px;}
+.essential-matched{display:block;}
+.essential-matched .button{margin:.2rem 0;width:100%;text-align:left;}
