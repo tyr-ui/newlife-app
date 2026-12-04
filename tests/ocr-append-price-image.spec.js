@@ -115,6 +115,13 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   await search.fill('LOAD-212');
   const registered=page.locator('article.record').filter({hasText:/架空の棚/});
   await expect(registered).toHaveCount(1);
+  await expect(registered.locator('.offer-known-price')).toContainText(/商品代：.*22,350.*総額未確定/);
+  await expect(registered.locator('.offer-summary')).not.toHaveAttribute('open','');
+  await registered.locator('.offer-summary summary').click();
+  await expect(registered.locator('.offer-card')).toContainText(/商品代：.*22,350/);
+  await expect(registered.locator('.offer-card')).toContainText('支払見込：未確定');
+  await expect(registered.locator('.offer-summary')).not.toContainText('総額確定候補の最安：');
+  await registered.locator('.offer-summary summary').click();
   await registered.getByRole('button',{name:/架空の棚.*を編集/}).click();
   const editor=page.getByRole('dialog',{name:'項目を編集'});
   await editor.getByRole('button',{name:'購入候補の金額を確認する',exact:true}).click();
