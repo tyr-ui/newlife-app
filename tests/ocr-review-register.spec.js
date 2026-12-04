@@ -36,6 +36,12 @@ test('OCRの候補は価格の確認欄を見てから個別登録できる', as
   const priceNode=await price.elementHandle();
   expect(await add.evaluate((button,field)=>Boolean(field.compareDocumentPosition(button)&Node.DOCUMENT_POSITION_FOLLOWING),priceNode)).toBe(true);
   await price.fill('5200');
+  const prompts=[];
+  const capture=prompt=>{prompts.push(prompt.message());return prompt.dismiss()};
+  page.on('dialog',capture);
   await add.click();
-  await expect(dialog.getByText(/1件を共有ノートに反映しました/)).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('1件を共有ノートに反映しました。',{exact:true})).toBeVisible();
+  expect(prompts).toEqual([]);
+  page.off('dialog',capture);
 });
