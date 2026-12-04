@@ -33,6 +33,16 @@ jobs:
         timeout-minutes: 8
       # test:ui builds and prepares pinned OCR assets before starting browser tests.
       - run: npm run test:ui
+      # Only an explicitly captured synthetic test image, never traces or production data.
+      - name: Save mobile UI review image
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-mobile-ui-review
+          path: test-results/ui-review/ocr-price-first-screen.png
+          if-no-files-found: ignore
+          retention-days: 3
+          compression-level: 0
 
   auto-hosting-gate:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1474403092'
