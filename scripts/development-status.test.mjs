@@ -126,3 +126,23 @@ test('multiple distinct active heads use one bounded PR-check request, not one p
   assert.ok(requests.every(path=>!path.includes('head_sha=')))
   assert.ok(report.repositories.every(row=>row.openPrs[0].ci?.id===11&&row.openPrs[1].ci===null))
 })
+
+test('retain previously verified Hosting when the new main is not deployed', () => {
+  const first=collectStatus(fixture().get)
+  const f=fixture({main:next,attempt:2,conclusion:'failure'})
+  const failed=collectStatus(f.get,first)
+  assert.ok(failed.repositories.every(row=>row.main===next && row.hosting==='ci-not-successful'))
+  for(const row of failed.repositories)assert.deepEqual(row.lastVerifiedHosting,{sha,runId:10,attempt:1})
+  const skipped=collectStatus(fixture({main:next,attempt:3,release:'skipped'}).get,failed)
+  assert.ok(skipped.repositories.every(row=>row.hosting==='not-deployed'&&row.lastVerifiedHosting.sha===sha))
+  const deployed=collectStatus(fixture({main:next,attempt:4}).get,skipped)
+  for(const row of deployed.repositories)assert.deepEqual(row.lastVerifiedHosting,{sha:next,runId:10,attempt:4})
+})
+
+test('invalid history is never promoted to a main or hosting success', () => {
+  const prior={schemaVersion:1,repositories:repositories.map(({name})=>({
+    repository:name,lastVerifiedHosting:{sha:'wrong',runId:10,attempt:1}
+  }))}
+  const report=collectStatus(fixture({status:'in_progress',conclusion:null}).get,prior)
+  assert.ok(report.repositories.every(row=>row.lastVerifiedHosting===null&&row.hosting==='pending-or-unknown'))
+})

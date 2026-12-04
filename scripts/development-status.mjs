@@ -35,6 +35,18 @@ function summarizeRun(run) {
   return { id: run.id, attempt: run.run_attempt, status: run.status, conclusion: run.conclusion }
 }
 
+// Historical report evidence only. Never change the verdict for current main.
+function reportedHosting(row) {
+  const valid = value => value && validSha(value.sha) && validId(value.runId) && validId(value.attempt)
+  if (row?.hosting === 'hosting-job-success' && ['jobs', 'previous-report'].includes(row.hostingEvidence) &&
+      row.run?.status === 'completed' && row.run.conclusion === 'success') {
+    const current = { sha: row.main, runId: row.run.id, attempt: row.run.attempt }
+    if (valid(current)) return current
+  }
+  const previous = row?.lastVerifiedHosting
+  return valid(previous) ? { sha: previous.sha, runId: previous.runId, attempt: previous.attempt } : null
+}
+
 function prChecks(get, root, workflow, pulls, report) {
   const active = pulls.filter(p => !p.draft && p.base?.ref === 'main' && validSha(p.head?.sha) && validSha(p.base?.sha))
   if (!active.length) return
@@ -77,6 +89,7 @@ export function collectStatus(get = githubGet, previous = null) {
         prListMayBeTruncated: false, prChecksMayBeTruncated: false, diff: null, run: null, hosting: 'unknown', hostingEvidence: 'none', errors: [] }
       const prior = previous?.schemaVersion === 1 && Array.isArray(previous.repositories)
         ? previous.repositories.find(row => row?.repository === name) : null
+      report.lastVerifiedHosting = reportedHosting(prior)
       try {
         const sha = get(root + '/git/ref/heads/main')?.object?.sha
         if (!validSha(sha)) throw Error('invalid main SHA')
@@ -107,6 +120,7 @@ export function collectStatus(get = githubGet, previous = null) {
             ['jobs', 'previous-report'].includes(prior.hostingEvidence)) {
           report.hosting = prior.hosting
           report.hostingEvidence = 'previous-report'
+          report.lastVerifiedHosting = reportedHosting(report)
           return report
         }
         if (run.status !== 'completed' || run.conclusion !== 'success') {
@@ -117,6 +131,7 @@ export function collectStatus(get = githubGet, previous = null) {
         if (!Array.isArray(jobs)) throw Error('invalid jobs')
         report.hosting = releaseState(run, jobs)
         report.hostingEvidence = 'jobs'
+        if(report.hosting === 'hosting-job-success')report.lastVerifiedHosting=reportedHosting(report)
       } catch { report.errors.push('ci-or-jobs-unavailable') }
       return report
     }),
