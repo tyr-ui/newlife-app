@@ -31,6 +31,7 @@ test('金額だけ拾えたときも、抽出と追記の結果を正しく伝�
   await dialog.getByRole('button',{name:'候補を抽出する'}).click();
   await expect(notice).toBeVisible();
   await expect(dialog.getByRole('button',{name:'19,990円を使う（数字から推定）',exact:true})).toBeVisible();
+  expect(await dialog.getByRole('region',{name:'読み取れた金額'}).evaluate(el=>Boolean(el.compareDocumentPosition(el.closest('dialog').querySelector('textarea')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   await dialog.getByText('別のページの文字を追加',{exact:true}).click();
   const additional=dialog.getByLabel('追加するページの文字');
   await additional.fill('架空の案内だけです');
