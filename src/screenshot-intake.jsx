@@ -77,6 +77,10 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
       <button type="button" className="button secondary" disabled={disabled||busy||(priceOnly&&(!chosenPrice||!validTarget))} onClick={()=>{const applied=apply(priceOnly?{...reviewed,priceOnlyTarget:priceTarget}:reviewed);if(applied){setAppliedRaw(raw);setPriceTarget('');setChosenPrice('');}setMessage(applied?'編集欄に反映しました。内容を確認して保存してください。':'追加できる候補がありません。認識テキストを整えるか、編集欄へ手入力してください。')}}>{kind==='contacts'?'空欄へ取り込む':'購入候補へ取り込む'}</button>
       <ul className="ocr-result-fields">{previewFields.map(([key,label])=><li key={key}>{label}：{hasValue(key)?reviewed[key]:'未確認'}</li>)}</ul>
     </div>}
+    {raw.trim()&&raw!==appliedRaw&&<button type="button" className="button secondary" disabled={busy||disabled} onClick={()=>{
+      if(!window.confirm('未反映の認識テキストを破棄しますか？ 編集欄の入力済み情報は残ります。'))return;
+      setRaw('');setAppliedRaw('');setRetryHints([]);setNumericRecognition(false);setChosenPrice('');setPriceTarget('');setMessage('認識テキストを破棄しました。編集欄の内容は保持しています。');
+    }}>未反映の認識テキストを破棄</button>}
     {message&&<p role="status">{message}</p>}
     <label>認識テキスト（手入力・貼り付けも可）<textarea rows="5" maxLength={20000} value={raw} disabled={busy||disabled} onChange={e=>{setRaw(e.target.value);setRetryHints([]);setChosenPrice('')}}/></label>
     <p className="muted">{kind==='contacts'?'既存の連絡先情報は上書きしません。':'価格は購入候補にのみ追加し、仮予算や実額には反映しません。既存品目に候補を追記できます。'}保存ボタンを押すまで共有されません。</p>
