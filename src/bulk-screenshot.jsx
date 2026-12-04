@@ -4,7 +4,7 @@ import {recognizeScreenshotImage,screenshotImageAccept} from './screenshot-ocr.j
 import {openPaddleSession,paddleEnabled} from './paddle-ocr-loader.js';
 import {OcrEngineChoice} from './ocr-engine-choice.jsx';
 import {OcrPasteGuide} from './ocr-paste-guide.jsx';
-import {parseBulkScreenshot,previewBulk,bulkSignature,bulkChanges,BULK_LIMIT,purchaseTargets,purchaseMatchReason} from './bulk-screenshot.js';
+import {parseBulkScreenshot,previewBulk,bulkSignature,bulkChanges,BULK_LIMIT,purchaseTargetChoices} from './bulk-screenshot.js';
 import {extraFields} from './bulk-extra.js';
 import {extractPriceHints} from './screenshot-intake.js';
 import {offerBudget} from './offers.js';
@@ -43,6 +43,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   useEffect(()=>()=>{running.current?.abort();running.current=null},[]);
   const plan=useMemo(()=>previewBulk(candidates,baseRows),[candidates,baseRows]);
   const eligible=plan.filter(p=>!p.blocked);
+  const targetChoices=useMemo(()=>candidates.map(c=>c.kind==='items'?purchaseTargetChoices(baseRows,c.data):[]),[candidates,baseRows]);
   const priceHints=useMemo(()=>{
     if(!['auto','items','price'].includes(mode))return [];
     // Once the parser has separated unassigned text, never surface prices from already registered candidates again.
@@ -286,9 +287,9 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         {p.kind==='items'&&(p.row?<p className="muted">登録先の品目の分類は変更しません。</p>:<fieldset className="editor-fields" disabled={disabled||changed}><legend>新しい品目の分類</legend><CategorySelect key={JSON.stringify([p.candidate.evidence,p.candidate.data.name])} label="分類" value={p.candidate.data.category??''} set={value=>edit(p.index,'category',value)} categories={itemCategories}/></fieldset>)}
         {p.kind==='items'&&<label>購入候補の登録先<select value={p.candidate.targetKey||''} disabled={disabled||changed} onChange={e=>chooseTarget(p.index,e.target.value)}>
           <option value="">自動照合（同名なら既存、それ以外は新規）</option>
-          {p.candidate.targetKey&&!purchaseTargets(baseRows,p.candidate.data).some(row=>row.key===p.candidate.targetKey)&&<option value={p.candidate.targetKey}>選択済みの登録先（要確認）</option>}
-          {purchaseTargets(baseRows,p.candidate.data).map(row=><option key={row.key} value={row.key}>{row.data.name}{row.data.category?'（'+row.data.category+'）':''}{purchaseMatchReason(row,p.candidate.data)?'・'+purchaseMatchReason(row,p.candidate.data):''}</option>)}
-        </select>{purchaseTargets(baseRows,p.candidate.data).some(row=>purchaseMatchReason(row,p.candidate.data))&&<span className="muted">商品コード・型番が一致する候補を上位に表示しています。登録先を確認してください。</span>}{p.row&&!p.blocked&&<span className="muted">反映先：{p.row.data.name}（{p.action==='supplement'?'仕様・メモを追記':'購入候補を追加'}）</span>}</label>}
+          {p.candidate.targetKey&&!targetChoices[p.index].some(({row})=>row.key===p.candidate.targetKey)&&<option value={p.candidate.targetKey}>選択済みの登録先（要確認）</option>}
+          {targetChoices[p.index].map(({row,reason})=><option key={row.key} value={row.key}>{row.data.name}{row.data.category?'（'+row.data.category+'）':''}{reason?'・'+reason:''}</option>)}
+        </select>{targetChoices[p.index].some(({reason})=>reason)&&<span className="muted">商品コード・型番が一致する候補を上位に表示しています。登録先を確認してください。</span>}{p.row&&!p.blocked&&<span className="muted">反映先：{p.row.data.name}（{p.action==='supplement'?'仕様・メモを追記':'購入候補を追加'}）</span>}</label>}
         {p.kind==='items'&&offerBudget(p.data)!==null&&(!p.blocked||p.candidate.adoptBudget)&&<div className="bulk-values">
           <label className="check-field"><input type="checkbox" checked={p.candidate.adoptBudget===true} disabled={disabled||changed||!enabled} onChange={e=>{setCandidates(old=>old.map((c,i)=>i===p.index?{...c,adoptBudget:e.target.checked}:c));setError('');setNotice('')}}/>この候補の金額を仮予算に採用する</label>
           <p>仮予算：{p.row?.data.estimatedPrice==null?'未入力':Number(p.row.data.estimatedPrice).toLocaleString('ja-JP')+'円'} → {offerBudget(p.data).amount.toLocaleString('ja-JP')}円{!offerBudget(p.data).complete?'（未確認費用を除く暫定額）':''}</p>
