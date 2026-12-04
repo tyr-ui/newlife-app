@@ -254,8 +254,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await partnerDialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(partnerDialog).toHaveCount(0);
     await dialog.getByRole('textbox', { name: 'メモ', exact: true }).fill('残しておく下書き');
-    await dialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(dialog.getByRole('alert')).toContainText('別の編集が先に保存');
+    await expect(dialog.getByRole('button', { name: '保存', exact: true })).toBeDisabled();
     await expect(dialog.getByRole('textbox', { name: 'メモ', exact: true })).toHaveValue('残しておく下書き');
     page.once('dialog', prompt=>prompt.dismiss());
     await dialog.getByRole('button', { name: '閉じる' }).click();
