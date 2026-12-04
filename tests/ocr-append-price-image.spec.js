@@ -47,11 +47,12 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   const priceSummary=dialog.getByTestId('ocr-price-summary');
   await expect(priceSummary).toHaveText('22,350円');
   await expect(priceSummary).toBeInViewport({ratio:1});
-  const imageSettings=dialog.locator('details').filter({has:dialog.getByText('別の画像を追加・読み取り設定',{exact:true})});
+  const imageSettings=dialog.locator('details').filter({has:page.locator('summary').filter({hasText:'別の画像を追加・読み取り設定'})});
   await expect(imageSettings).not.toHaveAttribute('open','');
   await imageSettings.locator('summary').click();
   await expect(imageSettings).toHaveAttribute('open','');
   await imageSettings.locator('summary').click();
+  await expect(imageSettings).not.toHaveAttribute('open','');
   await expect(checked).toBeChecked();
   await expect(dialog.getByRole('combobox',{name:/読み取り対象/})).toHaveValue('auto');
   await expect(card).toHaveCount(1);
