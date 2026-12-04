@@ -79,11 +79,34 @@ function collectDiff(get, root, prior, report) {
   } catch { report.errors.push('diff-unavailable') }
 }
 
-export function collectStatus(get = githubGet, previous = null) {
+function selectedRepositories(names) {
+  if (names === undefined) return repositories
+  if (!Array.isArray(names) || names.length === 0 ||
+      names.some(name => !repositories.some(repo => repo.name === name))) throw Error('Unknown repository selection')
+  const chosen = new Set(names)
+  return repositories.filter(repo => chosen.has(repo.name))
+}
+
+export function parseStatusArgs(args) {
+  let previous = null
+  const selected = []
+  for (let i = 0; i < args.length; i += 2) {
+    const [flag, value] = [args[i], args[i + 1]]
+    if (typeof value !== 'string' || !value.trim() || value.startsWith('--')) throw Error('Missing argument')
+    if (flag === '--previous' && previous === null) previous = value
+    else if (flag === '--repo') selected.push(value)
+    else throw Error('Unknown or repeated option')
+  }
+  const names = selected.length ? selected : undefined
+  selectedRepositories(names)
+  return { previous, names }
+}
+
+export function collectStatus(get = githubGet, previous = null, names = undefined) {
   return {
     schemaVersion: 1,
     checkedAt: new Date().toISOString(),
-    repositories: repositories.map(({ name, workflow }) => {
+    repositories: selectedRepositories(names).map(({ name, workflow }) => {
       const root = 'repos/tyr-ui/' + name
       const report = { repository: name, main: null, changed: null, openPrs: null,
         prListMayBeTruncated: false, prChecksMayBeTruncated: false, diff: null, run: null, hosting: 'unknown', hostingEvidence: 'none', requests: { attempted: 0, failed: 0 }, errors: [] }
@@ -143,14 +166,17 @@ export function collectStatus(get = githubGet, previous = null) {
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-  const args = process.argv.slice(2)
-  if (args.length && (args.length !== 2 || args[0] !== '--previous')) {
-    console.error('Usage: node scripts/development-status.mjs [--previous previous.json]')
+  let options
+  try {
+    options = parseStatusArgs(process.argv.slice(2))
+  } catch {
+    console.error('Usage: node scripts/development-status.mjs [--previous previous.json] [--repo <name>]...')
     process.exitCode = 2
-  } else {
+  }
+  if (options) {
     try {
-      const prior = args.length ? JSON.parse(readFileSync(args[1], 'utf8')) : null
-      const report = collectStatus(githubGet, prior)
+      const prior = options.previous ? JSON.parse(readFileSync(options.previous, 'utf8')) : null
+      const report = collectStatus(githubGet, prior, options.names)
       console.log(JSON.stringify(report, null, 2))
       if (report.repositories.some(row => row.errors.length)) process.exitCode = 1
     } catch {
