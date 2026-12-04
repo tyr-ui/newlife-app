@@ -16,13 +16,15 @@ test('家事履歴は開いたときだけ20件ずつ表示し、編集破棄の
  await expect(page.getByText('共有ノートにアクセスできません。',{exact:false})).toBeVisible();
  await page.getByText('管理者に伝える登録用UID').click();
  const uid=await page.locator('.uid').innerText();
- const fixture=await initializeTestEnvironment({projectId:'demo-newlife',firestore:{rules:await readFile('firestore.rules','utf8')}});
+ const firestore={rules:await readFile('firestore.rules','utf8')};
+ const fixture=await initializeTestEnvironment({projectId:'demo-newlife',firestore});
+ const id='chore-history-demo',fixtureHistory=Array.from({length:25},(_,n)=>{const day='2026-01-'+String(n+1).padStart(2,'0');return [day,day,uid]});
+ const data={id,title:'架空の履歴確認家事',category:'掃除',interval:7,mode:'done',nextDue:'2027-01-01',active:true,assignee:'',notes:'',url:'',history:fixtureHistory};
  try{
   await fixture.withSecurityRulesDisabled(async admin=>{
    const db=admin.firestore();
    await setDoc(doc(db,groupPath),{memberUids:[uid,'demo-unused-chore-history-uid']});
-   const id='chore-history-demo',history=Array.from({length:25},(_,n)=>{const day='2026-01-'+String(n+1).padStart(2,'0');return [day,day,uid]});
-   await setDoc(doc(db,rowPath('chores~'+id)),{kind:'chores',json:JSON.stringify({id,title:'架空の履歴確認家事',category:'掃除',interval:7,mode:'done',nextDue:'2027-01-01',active:true,assignee:'',notes:'',url:'',history}),deleted:false,revision:1,updatedBy:uid,updatedAt:serverTimestamp()});
+   await setDoc(doc(db,rowPath('chores~'+id)),{kind:'chores',json:JSON.stringify(data),deleted:false,revision:1,updatedBy:uid,updatedAt:serverTimestamp()});
   });
  }finally{await fixture.cleanup()}
  await page.getByRole('button',{name:'アクセスを再確認'}).click();
@@ -52,6 +54,22 @@ test('家事履歴は開いたときだけ20件ずつ表示し、編集破棄の
  await expect(card.getByRole('heading',{name:'架空の履歴確認家事'})).toBeVisible();
  await card.getByRole('button',{name:'編集',exact:true}).click();
  await expect(title).toHaveValue('架空の履歴確認家事');
+ await title.fill('架空の同期中の下書き');
+ const peer=await initializeTestEnvironment({projectId:'demo-newlife',firestore});
+ try{
+  await peer.withSecurityRulesDisabled(admin=>setDoc(doc(admin.firestore(),rowPath('chores~'+id)),{
+   kind:'chores',json:JSON.stringify({...data,title:'架空の別端末の変更'}),revision:2,deleted:false,updatedBy:'demo-unused-chore-history-uid',updatedAt:serverTimestamp()
+  }));
+ }finally{await peer.cleanup()}
+ await expect(dialog.getByRole('alert')).toContainText('入力内容は保持しています');
+ await expect(dialog.getByRole('button',{name:'保存',exact:true})).toBeDisabled();
+ await expect(title).toHaveValue('架空の同期中の下書き');
+ page.once('dialog',prompt=>prompt.accept());
+ await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+ const latestCard=page.locator('article').filter({has:page.getByRole('heading',{name:'架空の別端末の変更'})});
+ await latestCard.getByRole('button',{name:'編集',exact:true}).click();
+ await expect(title).toHaveValue('架空の別端末の変更');
+ await expect(dialog.getByRole('button',{name:'保存',exact:true})).toBeEnabled();
  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
  // The regular chore templates should behave like the consumable templates.
  const templates=page.locator('.chore-management details').filter({hasText:'家事テンプレートから追加'});
