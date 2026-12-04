@@ -253,7 +253,7 @@ test('購入見直しは同一の未確定品目のみ選択可能、購入/編�
  assert.throws(()=>parsePurchaseReview(JSON.stringify({...plan,items:[{...plan.items[0],next:{...next,actualPrice:0}}]})));
 });
 
-import { parseBulkScreenshot, previewBulk, bulkChanges, bulkSignature, purchaseTargets, purchaseMatchReason } from '../src/bulk-screenshot.js';
+import { parseBulkScreenshot, previewBulk, bulkChanges, bulkSignature, purchaseTargets, purchaseMatchReason, purchaseTargetChoices } from '../src/bulk-screenshot.js';
 const bulkContact=(name,phone,other={})=>({kind:'contacts',data:{name,phone,...other},evidence:'架空のOCR全文'});
 const bulkRow=(kind,id,data,revision=4)=>({key:recordKey(kind,id),kind,data:{id,...data},revision});
 test('1枚の認識文字から複数連絡先と商品を分離し、電話・受付・URL・メール・FAXを保持する',()=>{
@@ -689,6 +689,19 @@ test('商品コード・型番から別名の既存品目を探し完全一致�
  assert.equal(purchaseMatchReason({...model,data:{...model.data,offers:[{notes:'JANコード: 4901234567890',store:'別店舗'}]}},jan.data),'商品コード一致');
 });
 
+
+test('登録先選択肢は品目につき一度だけ照合し、商品コード・型番・同名の優先順を維持する',()=>{
+ let reads=0;
+ const data={name:'架空洗濯機',product:'ABC-123',store:'架空店',get notes(){reads++;return '商品コード: 1234567890123'}};
+ const make=(id,name,extra={})=>bulkRow('items',id,{name,purchasePlanned:true,status:'検討中',...extra});
+ const rows=Array.from({length:200},(_,i)=>make('other'+i,'その他'+i));
+ rows.push(make('partial','架空洗濯機用ラック'),make('same','架空洗濯機'),make('model','別名の型番一致品',{product:data.product}),make('code','別名の商品コード一致品',{store:data.store,notes:'商品コード: 1234567890123'}));
+ rows.push({...make('deleted','削除済み',{product:data.product}),deleted:true});
+ const choices=purchaseTargetChoices(rows,data);
+ assert.equal(reads,204);
+ assert.equal(choices.length,204);
+ assert.deepEqual(choices.slice(0,4).map(({row,reason})=>[row.data.id,reason]),[['code','商品コード一致'],['model','型番一致'],['same',''],['partial','']]);
+});
 
 test('同じ購入候補へ認識した仕様だけを追記し既存メモ・ID・価格を保持する',async()=>{
  const old={id:'existing',product:'OM004-2H',manufacturer:'',store:'ニトリ',price:19990,shipping:0,notes:'自分のメモ\n座面高: 約46cm',recommended:true,url:'https://example.invalid/item'};

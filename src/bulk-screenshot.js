@@ -209,23 +209,24 @@ export function purchaseMatchReason(row,data){
  if(model&&sources.some(source=>exactModel(source)===model&&(!keyName(data.manufacturer)||!keyName(source.manufacturer)||keyName(data.manufacturer)===keyName(source.manufacturer))))return '型番一致';
  return '';
 }
-export function purchaseTargets(rows,input){
+export function purchaseTargetChoices(rows,input){
  const data=typeof input==='string'?{name:input}:input??{};
  const key=keyName(data.name);
- const score=row=>{
+ return rows.filter(canAttachOffer).map(row=>{
   const reason=purchaseMatchReason(row,data);
-  if(reason==='商品コード一致')return 0;
-  if(reason==='型番一致')return 1;
   const n=keyName(row.data.name);
-  return n&&key===n?2:n&&key&&(n.includes(key)||key.includes(n))?3:4;
- };
- return rows.filter(canAttachOffer).sort((a,b)=>score(a)-score(b)||String(a.data.name).localeCompare(String(b.data.name),'ja'));
+  const score=reason==='商品コード一致'?0:reason==='型番一致'?1:n&&key===n?2:n&&key&&(n.includes(key)||key.includes(n))?3:4;
+  return {row,reason,score};
+ }).sort((a,b)=>a.score-b.score||String(a.row.data.name).localeCompare(String(b.row.data.name),'ja'));
+}
+export function purchaseTargets(rows,input){
+ return purchaseTargetChoices(rows,input).map(({row})=>row);
 }
 // Offer explicit live targets for conflicts without bypassing the save guard.
 export function purchaseConflictTargets(rows,data){
  if(!data||!keyName(data.name))return [];
  const name=keyName(data.name);
- return purchaseTargets(rows,data).filter(row=>keyName(row.data.name)===name||purchaseMatchReason(row,data)==='商品コード一致');
+ return purchaseTargetChoices(rows,data).filter(({row,reason})=>keyName(row.data.name)===name||reason==='商品コード一致').map(({row})=>row);
 }
 export function previewBulk(candidates, rows) {
   const results=candidates.map((candidate,index)=>{
