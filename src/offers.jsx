@@ -3,6 +3,7 @@ import { costFields, offerTextFields, offerTotal, offerBudget, offerAfterPoints,
 import { safeUrl } from './model.js';
 import { comparisonUrl } from './comparison-links.js';
 const yen = n => new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
+const knownPrice = offer => Number.isSafeInteger(offer.price) && offer.price >= 0 && offer.price <= 1_000_000_000;
 export function OfferEditor({ value, set, adoptBudget }) {
   const offers = Array.isArray(value) ? value : [];
   const update = (id, key, v) => set(offers.map(o => o.id === id ? {...o,[key]:v} : o));
@@ -25,9 +26,13 @@ export function OfferEditor({ value, set, adoptBudget }) {
 export function OfferComparison({offers}) {
   const [expanded,setExpanded]=useState(false);
   if (!Array.isArray(offers) || !offers.length) return null;
-  return <details className="offer-summary" onToggle={event=>setExpanded(event.currentTarget.open)}><summary>購入候補を比較（{offers.length}件）</summary>
-    {expanded&&<OfferComparisonBody offers={offers}/>}
-  </details>;
+  const single=offers.length===1?offers[0]:null;
+  return <>
+    {single&&knownPrice(single)&&offerTotal(single)===null&&<p className="offer-known-price">商品代：<strong>{yen(single.price)}</strong> <span className="muted">（総額未確定）</span></p>}
+    <details className="offer-summary" onToggle={event=>setExpanded(event.currentTarget.open)}><summary>購入候補を比較（{offers.length}件）</summary>
+      {expanded&&<OfferComparisonBody offers={offers}/>}
+    </details>
+  </>;
 }
 function OfferComparisonBody({offers}){
   const {ordered, minimum, completeCount, incompleteCount} = summarizeOffers(offers);
@@ -39,6 +44,7 @@ function OfferComparisonBody({offers}){
     {ordered.map(({offer:o,total,difference,missing})=><div className="offer-card" key={o.id}>
       <strong>{[o.manufacturer,o.product].filter(Boolean).join(' / ')} {o.recommended && <span className="tag">推奨候補</span>}</strong>
       <p>{[o.store,o.method].filter(Boolean).join(' ・ ') || '購入先未設定'}</p>
+      <p>商品代：{knownPrice(o)?yen(o.price):'未確認'}</p>
       <p>支払見込：{total === null ? '未確定' : yen(total)}／ポイント：{o.points == null ? '未確認' : yen(o.points)}</p>
       {offerAfterPoints(o)!==null&&<p className="muted">ポイント考慮の参考額：{yen(offerAfterPoints(o))}</p>}
       {difference !== null && <p>{difference === 0 ? '総額確定候補内で最安' : '総額確定候補の最安との差：+'+yen(difference)}</p>}
