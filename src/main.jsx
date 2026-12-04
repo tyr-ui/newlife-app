@@ -90,6 +90,7 @@ function Notebook({ user, logout, online }) {
   const [editor, setEditor] = useState(null);
   const [deleteRow, setDeleteRow] = useState(null);
   const [bulkOpen,setBulkOpen]=useState(false);
+  const [bulkNotice,setBulkNotice]=useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -124,7 +125,7 @@ function Notebook({ user, logout, online }) {
   const settings = { timezone: 'Asia/Tokyo', ...meta?.data.settings };
   const stores = [...new Set([...defaultStores, ...visible.filter((row) => row.kind === 'items').map((row) => row.data.store).filter(Boolean)])].sort();
   const select = (next,filter='') => {
-    setError('');
+    setError('');setBulkNotice('');
     // An explicit home shortcut must show its promised set, not a hidden old search.
     if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter,page:0});
     if(next==='chores'&&['due','soon','restock'].includes(filter))patchList('chores',{filter});
@@ -190,8 +191,9 @@ function Notebook({ user, logout, online }) {
     <main className="content">
       {!canWrite && <p className="offline-note" role="status">最後に同期した内容を表示しています。編集・保存は通信の再開後にできます。</p>}
       {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
+      {bulkNotice&&<p role="status">{bulkNotice}</p>}
       {tab === 'other' && <OtherNav section={other} select={select} rows={visible} />}
-      {['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>setBulkOpen(true)}>画像からまとめて登録</button></div>}
+      {['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>{setBulkNotice('');setBulkOpen(true)}}>画像からまとめて登録</button></div>}
       {tab === 'home' ? <Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
         select(next,filter);
         if (row) edit(next, row);
@@ -212,7 +214,7 @@ function Notebook({ user, logout, online }) {
         <span aria-hidden="true">{icon}</span>{label}
       </button>)}
     </div></nav>
-    {bulkOpen&&<BulkScreenshot rows={view.rows} itemCategories={categoryEntries('items',visible,settings).map(e=>e.name)} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} close={()=>setBulkOpen(false)}/>}
+    {bulkOpen&&<BulkScreenshot rows={view.rows} itemCategories={categoryEntries('items',visible,settings).map(e=>e.name)} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} close={message=>{setBulkOpen(false);if(message)setBulkNotice(message)}}/>}
     {editor && <Editor {...editor} categories={categoryKinds.includes(editor.kind)?categoryEntries(editor.kind,visible,settings).map(e=>e.name).filter(n=>n!=='未分類'):[]} measurements={visible.filter(row=>row.kind==='measurements')} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor}
       save={async (record, revision) => { if (await save(record, revision)) closeEditor(); }} />}
     {deleteRow && <Modal title="項目をゴミ箱へ移動" close={closeDelete} busy={busy}>

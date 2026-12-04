@@ -193,9 +193,26 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         const remaining=candidates.filter((_,i)=>!indices.includes(i));
         // Retire explicitly used retry amounts only after saving; unreviewed hints stay available.
         const used=new Set(indices.map(i=>candidates[i]?.appliedLoosePrice).filter(value=>value!=null));
-        if(used.size)setRetryPrices(old=>old.filter(hint=>!used.has(hint.amount)));
-        setCandidates(remaining);setSelected([]);setBaseRows(latest.current);setRawPending(remaining.length>0||unassigned.length>0);
-        setNotice(changes.length+'件を共有ノートに反映しました。'+(changes.length<indices.length?'（'+indices.length+'候補をまとめて反映）':'')+(remaining.length?'残り'+remaining.length+'件は候補に保持しました。続けて確認・登録できます。':unassigned.length?'未分類の内容が残っています。確認してから閉じてください。':'すべての候補を反映しました。'));
+        const remainingRetry=retryPrices.filter(hint=>!used.has(hint.amount));
+        // An exact standalone amount explicitly used for a saved candidate is no longer a draft.
+        // Keep other text (including ambiguous/multiple amounts) for review.
+        const remainingUnassigned=unassigned.filter(line=>{
+          const plain=line.normalize('NFKC').trim();
+          if(!/^(?:¥\s*)?[0-9][0-9,]*(?:\s*円)?$/.test(plain))return true;
+          const hints=extractPriceHints(line,{priceOnly:true});
+          return hints.length!==1||!used.has(hints[0].amount);
+        });
+        const message=changes.length+'件を共有ノートに反映しました。'+(changes.length<indices.length?'（'+indices.length+'候補をまとめて反映）':'');
+        const pending=remaining.length>0||remainingUnassigned.length>0||remainingRetry.length>0||Boolean(extraText.trim());
+        if(!pending){
+          // A confirmed save closes directly, without consulting the old dirty render.
+          close(message);
+          return;
+        }
+        setRetryPrices(remainingRetry);setUnassigned(remainingUnassigned);
+        setCandidates(remaining);setSelected([]);setBaseRows(latest.current);
+        setRawPending(remaining.length>0||remainingUnassigned.length>0);
+        setNotice(message+(remaining.length?'残り'+remaining.length+'件は候補に保持しました。続けて確認・登録できます。':'未登録の文字・金額が残っています。確認するか、不要なら終了してください。'));
       }
     }catch(e){setError(e.message)}finally{locked.current=false;setSaving(false)}
   }
@@ -215,7 +232,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     {['auto','items'].includes(mode)&&priceDestinations.length>0&&<label>金額部分だけの追加画像（商品候補は保持）<input type="file" accept={screenshotImageAccept} disabled={disabled||!enabled} onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void read(files,'price')}}/></label>}
     {reading&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
     {notice&&<p role="status">{notice}</p>}
-    {notice&&plan.length===0&&!reading&&notice.includes('共有ノートに反映しました。')&&<button type="button" className="button primary" onClick={requestClose}>登録を終了する</button>}
+    {notice&&plan.length===0&&!reading&&notice.includes('共有ノートに反映しました。')&&<button type="button" className="button primary" disabled={disabled} onClick={()=>close(notice.split('未登録の文字・金額')[0])}>残りの未登録内容を破棄して終了</button>}
     {error&&<p role="alert" className="alert">{error}</p>}
     {(priceHints.length>0||plan.length>0)&&<h3 ref={resultHeading} className="ocr-result-heading" tabIndex={-1}>2. 読み取り結果を確認</h3>}
     {priceHints.length>0&&<section className="record" aria-label="読み取れた金額">

@@ -48,7 +48,8 @@ test('一括OCRの新規商品は既存の分類をドロップダウンから�
   await item.getByRole('textbox',{name:'新しい分類名',exact:true}).fill('架空の別分類');
   await selection.selectOption({label:'架空の生活家電'});
   await item.getByRole('button',{name:'この候補を登録する',exact:true}).click();
-  await expect(dialog.getByText(/1件を共有ノートに反映しました/)).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('1件を共有ノートに反映しました。',{exact:true})).toBeVisible();
   const resultDb=await initializeTestEnvironment({projectId:'demo-newlife',firestore:{rules:await readFile('firestore.rules','utf8')}});
   try {
     await resultDb.withSecurityRulesDisabled(async admin=>{

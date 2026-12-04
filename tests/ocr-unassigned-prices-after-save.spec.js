@@ -37,4 +37,16 @@ test('最後の商品を登録した後も未分類の金額だけを提示す�
   await expect(dialog.getByText(/1件を共有ノートに反映しました/)).toBeVisible();
   await expect(prices.getByRole('button',{name:'8,990円を使う',exact:true})).toBeVisible();
   await expect(prices.getByRole('button',{name:'5,000円を使う',exact:true})).toHaveCount(0);
+  // Genuine pending content stays protected when using the ordinary close button.
+  page.once('dialog',prompt=>prompt.dismiss());
+  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(dialog).toBeVisible();
+  const prompts=[];
+  const capture=prompt=>{prompts.push(prompt.message());return prompt.dismiss()};
+  page.on('dialog',capture);
+  await dialog.getByRole('button',{name:'残りの未登録内容を破棄して終了',exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('1件を共有ノートに反映しました。',{exact:true})).toBeVisible();
+  expect(prompts).toEqual([]);
+  page.off('dialog',capture);
 });

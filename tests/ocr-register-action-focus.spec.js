@@ -42,5 +42,6 @@ test('一括OCRの選択後は登録ボタンへ移動でき、移動だけで�
   await expect(item).toBeVisible();
   await expect(dialog.getByText(/共有ノートに反映しました/)).toHaveCount(0);
   await save.click();
-  await expect(dialog.getByText(/1件を共有ノートに反映しました/)).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('1件を共有ノートに反映しました。',{exact:true})).toBeVisible();
 });

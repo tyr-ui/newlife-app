@@ -521,8 +521,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(bulk.getByText('保持する入力済み項目：メモ（住所・メール・FAXなど）',{exact:true})).toBeVisible();
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
     await bulk.getByRole('button',{name:'選択した 2 件を登録'}).click();
-    await expect(bulk.getByText('2件を共有ノートに反映しました。',{exact:false})).toBeVisible();
-    await bulk.getByRole('button',{name:'閉じる'}).click();
+    await expect(bulk).toHaveCount(0);
+    await expect(page.getByText('2件を共有ノートに反映しました。',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'架空一括管理会社',exact:true}).click();
     await expect(dialog.getByLabel('受付時間')).toHaveValue('10:00-16:00');
     await expect(dialog.getByLabel('メモ')).toHaveValue('備考:既存メモとして保持');
@@ -665,8 +665,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
     await bulk.getByRole('button',{name:'選択した 2 件を登録'}).click();
-    await expect(bulk.getByText('2件を共有ノートに反映しました。',{exact:false})).toBeVisible();
-    await bulk.getByRole('button',{name:'閉じる'}).click();
+    await expect(bulk).toHaveCount(0);
+    await expect(page.getByText('2件を共有ノートに反映しました。',{exact:true})).toBeVisible();
     await choose(partner,'手続き');
     await partner.getByRole('searchbox').fill('架空OCR手続き');
     await partner.getByRole('button',{name:'架空OCR手続き',exact:true}).click();
@@ -689,8 +689,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
     await bulk.getByRole('button',{name:'選択した 2 件を登録'}).click();
-    await expect(bulk.getByText('2件を共有ノートに反映しました。',{exact:false})).toBeVisible();
-    await bulk.getByRole('button',{name:'閉じる'}).click();
+    await expect(bulk).toHaveCount(0);
+    await expect(page.getByText('2件を共有ノートに反映しました。',{exact:true})).toBeVisible();
     await choose(partner,'配送');
     await partner.getByRole('searchbox').fill('架空OCR配送');
     await partner.getByRole('button',{name:'架空OCR配送',exact:true}).click();
@@ -754,8 +754,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await bulk.getByLabel('この候補の金額を仮予算に採用する').check();
     await expect(bulk.getByRole('button',{name:'選択した 1 件を登録'})).toBeEnabled();
     await bulk.getByRole('button',{name:'この候補を登録する',exact:true}).click();
-    await expect(bulk.getByText('1件を共有ノートに反映しました。',{exact:false})).toBeVisible();
-    await bulk.getByRole('button',{name:'閉じる'}).click();
+    await expect(bulk).toHaveCount(0);
+    await expect(page.getByText('1件を共有ノートに反映しました。',{exact:true})).toBeVisible();
     await expect.poll(()=>readYen(page)).toBe(beforeBudget+22740);
     await expect.poll(()=>readYen(partner)).toBe(beforeBudget+22740);
     await choose(page,'買い物');

@@ -36,7 +36,8 @@ test('OCR候補の価格は円記号や桁区切りのある貼り付けでも�
   await price.fill('１９，９９０円');
   await expect(candidate.locator('.bulk-quick-price')).toContainText('19,990円');
   await candidate.getByRole('button',{name:'この候補を登録する',exact:true}).click();
-  await expect(dialog.getByText(/1件を共有ノートに反映しました/)).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('1件を共有ノートに反映しました。',{exact:true})).toBeVisible();
 });
 test('日本語の金額・ポイントだけを安全に正規化する',()=>{
   const clean=(price,points)=>cleanBulkCandidate({kind:'items',data:{name:'架空の取込品',product:'架空の取込品',price,points}});
