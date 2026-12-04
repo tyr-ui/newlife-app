@@ -253,6 +253,21 @@ test('購入見直しは同一の未確定品目のみ選択可能、購入/編�
  assert.throws(()=>parsePurchaseReview(JSON.stringify({...plan,items:[{...plan.items[0],next:{...next,actualPrice:0}}]})));
 });
 
+test('個別連絡先OCRはFAXや識別番号を電話欄に反映しない',()=>{
+  const contact='会社名：架空管理会社\n営業時間：9:00-17:00\n';
+  for(const text of ['FAX: 03-1234-5678','Ｆ Ａ Ｘ：\n03-1234-5678','ファックス：\n03-1234-5678','お客様番号：\n03-1234-5678','TEL：\nFAX 03-1234-5678','電話番号: 03-1234-5678\n電話番号: 03-1234-9999']){
+    const parsed=parseScreenshot('contacts',contact+text);
+    assert.equal(parsed.phone,'',text);
+    assert.equal(parsed.hours,'9:00-17:00',text);
+    assert.equal(intakePatch('contacts',{},parsed,'synthetic').phone,undefined,text);
+  }
+  for(const [text,expected] of [['03-1234-5678','03-1234-5678'],['電話番号：\n0120-123-456','0120-123-456'],['TEL：０３−１２３４−５６７８（代表）','03-1234-5678'],['TEL: 03-1234-5678 FAX: 03-1234-9999','03-1234-5678'],['TEL: +81 (0)3 1234 5678','+81 (0)3 1234 5678']]){
+    const parsed=parseScreenshot('contacts',contact+text);
+    assert.equal(parsed.phone,expected,text);
+    assert.equal(intakePatch('contacts',{phone:'登録済み'},parsed,'synthetic').phone,undefined,text);
+  }
+});
+
 import { parseBulkScreenshot, previewBulk, bulkChanges, bulkSignature, purchaseTargets, purchaseMatchReason, purchaseTargetChoices } from '../src/bulk-screenshot.js';
 const bulkContact=(name,phone,other={})=>({kind:'contacts',data:{name,phone,...other},evidence:'架空のOCR全文'});
 const bulkRow=(kind,id,data,revision=4)=>({key:recordKey(kind,id),kind,data:{id,...data},revision});
