@@ -464,7 +464,7 @@ test('表示用の購入状態3区分と完了フィルターは元データや�
  assert.equal(JSON.stringify(rows),before);
 });
 
-import {categoryName,categoryEntries,changeCategoryLayout,administrativeGroups,livingCosts,livingCostEntries} from '../src/list-organize.js';
+import {categoryName,categoryEntries,categoryNameForList,categoryLayoutKey,changeCategoryLayout,administrativeGroups,livingCosts,livingCostEntries} from '../src/list-organize.js';
 test('分類追加・統合・削除は元の項目を変更せず、連鎖統合も保持する',()=>{
  const rows=[{kind:'tasks',data:{stage:'事務手続き',title:'A'}},{kind:'tasks',data:{stage:'行政手続き',title:'B'}}];
  const snapshot=JSON.stringify(rows);
@@ -1031,4 +1031,26 @@ test('座標OCRで月額の文脈は同じ列の近接金額だけに適用す�
  const l=(text,x,y)=>({text,bbox:{x0:x,x1:x+110,y0:y,y1:y+15}});
  const layout=[l('商品名: 架空洗濯機',0,0),l('商品名: 架空冷蔵庫',150,0),l('月 額 料 金',0,30),l('税込価格',0,47),l('2,480円',0,65),l('24,000円',150,65)];
  assert.deepEqual(spatialPriceHints(c,layout),[{index:1,amount:24000,uncertain:true}]);
+});
+
+
+test('一覧分類は統合・重複設定・空分類を保ち、同じ分類設定を項目ごとに解析しない',()=>{
+ const names=['統合先','空分類'],aliases=[{from:'旧分類',to:'統合先'},{from:'旧分類',to:'予備'},{from:'統合先',to:'別分類'},{from:'無効',to:''}];
+ let settingsReads=0;
+ const meta={[categoryLayoutKey]:{get items(){settingsReads++;return {names,aliases}}}};
+ const rows=Array.from({length:800},(_,i)=>({kind:'items',data:{name:'架空の品目 '+i,category:'旧分類',estimatedPrice:1},deleted:i%10===0}));
+ const expected=rows.map(r=>categoryName('items',r.data,meta));
+ settingsReads=0;
+ const resolve=categoryNameForList('items',meta);
+ assert.deepEqual(rows.map(r=>resolve(r.data)),expected);
+ assert.equal(resolve({category:'未設定名'}),'未設定名');
+ assert.equal(resolve({category:' '}),'未分類');
+ assert.equal(resolve({category:'無効'}),'無効');
+ assert.equal(settingsReads,1);
+ settingsReads=0;
+ assert.deepEqual(categoryEntries('items',rows,meta),[{name:'空分類',count:0},{name:'統合先',count:720}]);
+ assert.equal(settingsReads,1);
+ settingsReads=0;
+ const [group]=budgetBreakdown(rows,meta);
+ assert.equal(group.category,'統合先');assert.equal(group.sums.initial,720);assert.equal(settingsReads,1);
 });

@@ -14,10 +14,20 @@ export function categoryName(kind,data,meta){
  if(!categoryKinds.includes(kind))return raw;
  return layout(meta,kind).aliases.find(a=>a.from===raw)?.to??raw;
 }
+function categoryResolver(kind,aliases){
+ const byFrom=new Map();
+ // Legacy records may contain duplicate aliases: categoryName used the first.
+ for(const {from,to} of aliases)if(!byFrom.has(from))byFrom.set(from,to);
+ const group=tables[kind].group;
+ return data=>{const raw=rawName(data[group]);return byFrom.get(raw)??raw};
+}
+export function categoryNameForList(kind,meta){
+ return categoryResolver(kind,categoryKinds.includes(kind)?layout(meta,kind).aliases:[]);
+}
 export function categoryEntries(kind,rows,meta){
- const counts=new Map();
- if(categoryKinds.includes(kind))for(const name of layout(meta,kind).names)counts.set(name,0);
- for(const row of rows)if(!row.deleted&&row.kind===kind){const name=categoryName(kind,row.data,meta);counts.set(name,(counts.get(name)||0)+1)}
+ const {names,aliases}=categoryKinds.includes(kind)?layout(meta,kind):{names:[],aliases:[]};
+ const counts=new Map(names.map(name=>[name,0])), categoryOf=categoryResolver(kind,aliases);
+ for(const row of rows)if(!row.deleted&&row.kind===kind){const name=categoryOf(row.data);counts.set(name,(counts.get(name)||0)+1)}
  return [...counts].map(([name,count])=>({name,count})).sort((a,b)=>a.name.localeCompare(b.name,'ja'));
 }
 export function changeCategoryLayout(meta,kind,rows,action,from,to){
