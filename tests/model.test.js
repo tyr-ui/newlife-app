@@ -976,3 +976,18 @@ test('調理用品は別品目として照合し、片方の登録で両方を�
  const s=essentialSuggestions(rows),has=name=>s.find(x=>x.name===name).matches.length>0;
  assert.equal(has('包丁'),true);assert.equal(has('まな板'),false);assert.equal(has('フライパン'),true);assert.equal(has('鍋'),false);assert.equal(has('電子レンジ'),true);
 });
+
+test('付属品だけの登録で本体や食器の未登録候補を隠さない',()=>{
+ const names=['掛け布団カバー','マットレスカバー','枕カバー','冷蔵庫マット','洗濯機ラック','カーテンレール','テーブルクロス','鍋敷き','包丁スタンド','食器用洗剤','食器用スポンジ','箸置き','掃除機用フィルター','踏み台いす収納ケース'];
+ const rows=names.map((name,i)=>({key:String(i),kind:'items',data:{name}}));
+ const find=(result,name)=>result.find(x=>x.name===name).matches.map(r=>r.data.name);
+ const before=essentialSuggestions(rows);
+ for(const name of ['掛け布団','マットレス','枕','冷蔵庫','洗濯機','カーテン','テーブル','鍋','包丁','食器','箸','床掃除用品','椅子'])assert.deepEqual(find(before,name),[],name);
+ assert.deepEqual(find(before,'掛け布団カバー'),['掛け布団カバー']);
+ assert.deepEqual(find(before,'食器用洗剤'),['食器用洗剤']);
+ assert.deepEqual(find(before,'食器用スポンジ'),['食器用スポンジ']);
+ const main=['小型冷蔵庫','ドラム式洗濯機','ダイニングテーブル','片手鍋','食器セット','箸','いす','机'];
+ const result=essentialSuggestions(rows.concat(main.map(name=>({kind:'items',data:{name}}))));
+ for(const [name,expected] of [['冷蔵庫','小型冷蔵庫'],['洗濯機','ドラム式洗濯機'],['テーブル','ダイニングテーブル'],['鍋','片手鍋'],['食器','食器セット'],['箸','箸'],['椅子','いす']])assert.ok(find(result,name).includes(expected),name);
+ assert.ok(find(result,'テーブル').includes('机'));
+});
