@@ -2,6 +2,7 @@ import {
   collection, doc, getDocFromServer, getDocsFromServer, onSnapshot, query, runTransaction, serverTimestamp, where,
 } from 'firebase/firestore';
 import { pack, unpack } from './model.js';
+import { createSnapshotRowsReader } from './snapshot-rows.js';
 
 export class EditConflict extends Error {
   constructor() {
@@ -23,7 +24,7 @@ export function createStore(db, uid) {
   }
   return {
     subscribeRows: (callback, onError) => subscribe(
-      query(records, where('kind', '!=', 'floorplan')), callback, onError, readRows,
+      query(records, where('kind', '!=', 'floorplan')), callback, onError, createSnapshotRowsReader(unpack),
     ),
     subscribeImage: (callback, onError) => subscribe(
       doc(records, 'floorplan'), callback, onError,
