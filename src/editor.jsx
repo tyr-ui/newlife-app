@@ -91,7 +91,7 @@ const purchaseGroups = [
   { key: 'delivery', label: '購入時期・配送・担当', keys: ['phase','delivery','buyer','owner','check'] },
 ];
 
-export function Editor({ kind, row, stores, actor, save, close, online, busy, error, feedback = false, draft, measurements = [], categories=[] }) {
+export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[] }) {
   const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (kind==='items'?draft:undefined) ?? {};
@@ -139,6 +139,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   };
   const submit = async (event) => {
     event.preventDefault();
+    if(stale||busy||!online)return;
     const next = { ...initial, ...(feedback ? {to:feedbackMarker} : {}) };
     try {
       for (const [key, field] of Object.entries(fields)) {
@@ -183,6 +184,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     <Modal title={feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : `${tables[kind].label}に追加`} close={requestClose} busy={busy}>
       <form onSubmit={submit} onInvalidCapture={revealInvalid}>
         {dirty&&<p className="muted" role="status">未保存の入力があります。</p>}
+        {stale&&<p className="alert" role="alert">別の編集が先に保存されました。入力内容は保持しています。必要な内容を控え、閉じて最新の項目を開き直してください。</p>}
         {['items','contacts'].includes(kind)&&<ScreenshotIntake kind={kind} itemValues={kind==='items'?values:undefined} disabled={busy} onPending={setOcrPending} apply={parsed=>{
           const patch=intakePatch(kind,values,parsed,crypto.randomUUID());
           if(!Object.keys(patch).length)return false;
@@ -224,11 +226,11 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {kind==='guides'&&<p className="muted">生活費は契約額・実際の固定費、仮試算は見込みとして区分を選んでください。月額・年額を区別します。集計区分を指定しない旧データは自動集計しません。</p>}
         {kind==='items'&&<p className="muted">仮予算・実額は数量分の合計を入力してください。今回の購入対象で実額を保存すると予算集計に反映されます。空欄は未入力、明示した0円は実額0円です。購入状況や完了チェックだけでは実額になりません。</p>}
         {kind==='items'&&<DimensionCheck rows={measurements}/>}
-        {kind==='items'&&row&&<PurchaseHandoff item={initial} dirty={Object.keys(changed).length>0}/>}
+        {kind==='items'&&row&&<PurchaseHandoff item={initial} dirty={stale||Object.keys(changed).length>0}/>}
         {row?.updatedAt && <p className="muted">更新 {row.updatedAt.toDate().toLocaleString('ja-JP')}・{row.updatedBy === actor ? '自分' : '共有相手'}</p>}
         {(validation || error) && <p className="alert" role="alert">{validation || error}</p>}
         {!online && <p className="muted">通信が戻ると保存できます。</p>}
-        <div className="dialog-foot"><button className="button primary" disabled={busy || !online}>{busy ? '保存中…' : '保存'}</button></div>
+        <div className="dialog-foot"><button className="button primary" disabled={busy || !online || stale}>{busy ? '保存中…' : '保存'}</button></div>
       </form>
     </Modal>
   );
