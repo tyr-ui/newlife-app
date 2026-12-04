@@ -69,8 +69,19 @@ test('家事履歴は開いたときだけ20件ずつ表示し、編集破棄の
  const latestCard=page.locator('article').filter({has:page.getByRole('heading',{name:'架空の別端末の変更'})});
  await latestCard.getByRole('button',{name:'編集',exact:true}).click();
  await expect(title).toHaveValue('架空の別端末の変更');
- await expect(dialog.getByRole('button',{name:'保存',exact:true})).toBeEnabled();
- await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+ const interval=dialog.getByLabel('周期（日）');
+ const save=dialog.getByRole('button',{name:'保存',exact:true});
+ await expect(interval).toHaveValue('7');
+ await interval.clear();
+ await expect(interval).toHaveValue('');
+ await save.click();
+ await expect(dialog).toBeVisible();
+ await expect(interval).toHaveValue('');
+ await interval.fill('14');
+ await save.click();
+ await expect(dialog).toHaveCount(0);
+ await expect(latestCard).toContainText('14日ごと');
+ await expect(latestCard).toContainText('2027-01-01');
  // The regular chore templates should behave like the consumable templates.
  const templates=page.locator('.chore-management details').filter({hasText:'家事テンプレートから追加'});
  await templates.getByText('家事テンプレートから追加',{exact:true}).click();
