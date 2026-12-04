@@ -275,6 +275,18 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await partner.getByRole('searchbox').fill('追加');
     for (const member of [page, partner]) await member.getByRole('button', { name: '追加の照明', exact: true }).click();
     const partnerDialog = partner.getByRole('dialog');
+    // A no-op save from the other device must not invalidate this open editor.
+    await partnerDialog.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(partnerDialog).toHaveCount(0);
+    await dialog.getByRole('textbox', { name: 'メモ', exact: true }).fill('変更なし保存の後も反映できる');
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await partner.getByRole('searchbox').fill('変更なし保存の後も反映できる');
+    await expect(partner.getByRole('button', { name: '追加の照明', exact: true })).toBeVisible();
+    await partner.getByRole('searchbox').fill('追加');
+    await partner.getByRole('button', { name: '追加の照明', exact: true }).click();
+    await expect(partnerDialog.getByRole('textbox', { name: 'メモ', exact: true })).toHaveValue('変更なし保存の後も反映できる');
+    await page.getByRole('button', { name: '追加の照明', exact: true }).click();
     await partnerDialog.getByRole('textbox', { name: 'メモ', exact: true }).fill('共有相手が先に保存');
     await partnerDialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(partnerDialog).toHaveCount(0);
