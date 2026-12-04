@@ -6,7 +6,7 @@ import { groupPath } from './fixtures.js';
 import { syntheticJapanesePng } from './ocr-fixture.js';
 
 test('一括OCRの確認中に金額用の画像だけを追加で読める', async ({page})=>{
-  await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:'window.Tesseract={createWorker:async()=>{let numeric=false;return {setParameters:async p=>{numeric=Boolean(p.tessedit_char_whitelist)},recognize:async()=>({data:{text:numeric?"22350\\n19800":""}}),terminate:async()=>{}}}};'}));
+  await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:'let priceAttempts=0;window.Tesseract={createWorker:async()=>{let numeric=false;return {setParameters:async p=>{numeric=Boolean(p.tessedit_char_whitelist)},recognize:async()=>{if(numeric&&++priceAttempts===1)throw Error("架空の一時エラー");return {data:{text:numeric?"22350\\n19800":""}}},terminate:async()=>{}}}};'}));
   await page.goto('/');
   const opened=page.waitForEvent('popup');
   await page.getByRole('button',{name:'Googleでログイン'}).click();
@@ -36,6 +36,11 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   await checked.check();
   const source=dialog.getByLabel('金額部分だけの追加画像（商品候補は保持）',{exact:true});
   await source.setInputFiles({name:'synthetic-price.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')});
+  await expect(dialog.getByRole('alert')).toContainText('架空の一時エラー');
+  await expect(checked).toBeChecked();
+  const retry=dialog.getByRole('button',{name:'同じ金額画像で再試行',exact:true});
+  await retry.click();
+  await expect(retry).toHaveCount(0);
   const amount=dialog.getByRole('button',{name:'22,350円を使う（数字から推定）',exact:true});
   await expect(amount).toBeVisible();
   await expect(amount).toBeDisabled();
