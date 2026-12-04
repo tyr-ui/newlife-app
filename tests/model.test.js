@@ -1026,6 +1026,26 @@ test('税込を含む月額料金を購入価格として候補にせず、別�
  assert.deepEqual(extractPriceHints('2,480円',{priceOnly:true}).map(x=>x.amount),[2480]);
 });
 
+test('明示された送料・設置費・手数料の税込額を商品代にしない',()=>{
+ const product='商品名：架空洗濯機\n';
+ for(const fee of ['送 料：\n税込価格：\n550円','配送料（税込）\n550円（税込）','設置料：\n税込金額 2,200円','決済手数料：\n税込：\n330円']){
+  assert.equal(parseScreenshot('items',product+fee).price,null,fee);
+  assert.deepEqual(extractPriceHints(product+fee),[],fee);
+  assert.deepEqual(extractPriceHints(fee,{priceOnly:true}),[],fee);
+  const combined=product+fee+'\n販売価格：33,000円';
+  assert.equal(parseScreenshot('items',combined).price,33000,fee);
+  assert.equal(parseBulkScreenshot(combined,'items').candidates[0].data.price,33000,fee);
+  assert.deepEqual(extractPriceHints(combined).map(x=>x.amount),[33000],fee);
+ }
+ const separate='送料：\n550円\n税込価格：\n33,000円';
+ assert.equal(parseScreenshot('items',product+separate).shipping,550);
+ for(const text of [separate,'送料：\n販売価格：\n33,000円','送料：\n税込価格：\n販売価格：33,000円','税抜価格：\n税込価格：\n33,000円']){
+  assert.equal(parseScreenshot('items',product+text).price,33000,text);
+  assert.deepEqual(extractPriceHints(text).map(x=>x.amount),[33000],text);
+ }
+ assert.deepEqual(extractPriceHints('550円',{priceOnly:true}).map(x=>x.amount),[550]);
+});
+
 test('座標OCRで月額の文脈は同じ列の近接金額だけに適用する',()=>{
  const c=['架空洗濯機','架空冷蔵庫'].map(name=>({kind:'items',data:{name}}));
  const l=(text,x,y)=>({text,bbox:{x0:x,x1:x+110,y0:y,y1:y+15}});
