@@ -39,7 +39,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: synthetic-mobile-ui-review
-          path: test-results/ui-review/ocr-price-first-screen.png
+          path: |
+            test-results/ui-review/ocr-price-first-screen.png
+            test-results/ui-review/home-synthetic.png
+            test-results/ui-review/shopping-list-synthetic.png
           if-no-files-found: ignore
           retention-days: 3
           compression-level: 0
