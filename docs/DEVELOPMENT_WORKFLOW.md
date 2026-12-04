@@ -4,7 +4,7 @@
 
 ## 1. 状況確認
 - 前回のmain SHA、未完了PR番号・head、CI実行ID・attempt、最後に公開したSHAを基準にする。
-- Node.jsと認証済みGitHub CLIが利用できる場合は `node scripts/development-status.mjs [--previous 前回JSON]` で差分を取得する（newlife-appから実行）。利用不可ならGitHub連携のGETを使う。取得失敗を成功扱いしない。
+- Node.jsと認証済みGitHub CLIが利用できる場合は `node scripts/development-status.mjs [--previous 前回JSON]` で差分を取得する（newlife-appから実行）。対象が限定される場合は `--repo newlife-app --repo MealLife` のように許可された名前だけを繰り返し指定し、既定の全件取得を使わない。未指定は従来どおり全対象、誤った指定は取得前に停止する。利用不可なら対象を限定してGitHub連携のGETを使う。取得失敗を成功扱いしない。
 - 成功済みの同じ検証結果は再利用する。main、PR head、base、実行attemptが変わった場合は再確認。失敗時は該当ステップと必要なログだけ確認する。
 - `hosting` は現在のmainだけの結果。`lastVerifiedHosting` は今回または以前のレポートで公開ステップを確認できた最後のSHA・実行ID・試行番号で、mainが失敗・未確認でも消さない。現在の本番稼働や公開承認の根拠には使わない。この履歴欄のための追加照会は行わない。
 - レポートは読み取り専用であり、公開承認・マージの根拠を単独で保証しない。

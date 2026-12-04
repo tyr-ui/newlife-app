@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { collectStatus, repositories } from './development-status.mjs'
+import { collectStatus, parseStatusArgs, repositories } from './development-status.mjs'
 const sha = 'a'.repeat(40), next = 'b'.repeat(40)
 function fixture({ main = sha, attempt = 1, status = 'completed', conclusion = 'success', release = 'success', deploy = 'success', fail = '', active = false, prBase = sha, prRunBase = sha, prStatus = 'completed', prConclusion = 'failure' } = {}) {
   const calls = []
@@ -157,4 +157,27 @@ test('GET試行数と例外数を既存照会のまま測定する',()=>{
  const broken=fixture({fail:'/pulls?'}),partial=collectStatus(broken.get,first)
  assert.equal(partial.repositories.reduce((n,r)=>n+r.requests.attempted,0),broken.calls.length)
  assert.ok(partial.repositories.every(r=>r.requests.failed===1&&r.errors.includes('pulls-unavailable')))
+})
+
+test('明示した対象のみにGitHub GETを限定し、選外の前回結果は引き継がない', () => {
+  const original = fixture(), prior = collectStatus(original.get)
+  const f = fixture()
+  const opts = parseStatusArgs(['--repo', 'MealLife', '--previous', 'old.json', '--repo', 'newlife-app', '--repo', 'MealLife'])
+  const report = collectStatus(f.get, prior, opts.names)
+  assert.equal(opts.previous, 'old.json')
+  assert.deepEqual(report.repositories.map(r => r.repository), ['newlife-app', 'MealLife'])
+  assert.equal(f.calls.length, 6)
+  assert.ok(f.calls.every(path => /^repos\/tyr-ui\/(newlife-app|MealLife)\//.test(path)))
+  assert.ok(report.repositories.every(r => r.hostingEvidence === 'previous-report'))
+  assert.deepEqual(parseStatusArgs([]), { previous: null, names: undefined })
+  assert.deepEqual(parseStatusArgs(['--previous','old.json']), {previous:'old.json',names:undefined})
+})
+
+test('無効・欠損の対象指定では既定の全リポジトリへ切り替えず、GET前に停止する', () => {
+  for (const args of [['--repo'], ['--repo',''], ['--repo','tyr-ui/MealLife'], ['--repo','../MealLife'], ['--repo','newlife-app','--repos','MealLife'], ['--previous','a.json','--previous','b.json']]) {
+    assert.throws(() => parseStatusArgs(args))
+  }
+  const f = fixture()
+  for (const names of [[], ['newlife-app','unknown'], 'MealLife', null]) assert.throws(() => collectStatus(f.get, null, names))
+  assert.equal(f.calls.length, 0)
 })
