@@ -134,7 +134,16 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   await registered.getByRole('button',{name:/架空の棚.*を編集/}).click();
   const editor=page.getByRole('dialog',{name:'項目を編集'});
   await editor.getByRole('button',{name:'購入候補の金額を確認する',exact:true}).click();
+  const offerHeading=editor.getByText('メーカー・購入先の比較',{exact:true});
+  await expect(offerHeading).toBeFocused();
+  await expect(offerHeading).toBeInViewport();
+  const box=await offerHeading.boundingBox();
+  const header=await editor.locator('.dialog-head').boundingBox();
+  const footer=await editor.locator('.dialog-foot').boundingBox();
+  expect(box.y).toBeGreaterThanOrEqual(header.y+header.height-1);
+  expect(box.y+box.height).toBeLessThanOrEqual(footer.y+1);
   await expect(editor.getByLabel('商品代（税込・必要数量分）',{exact:true})).toHaveValue('22350');
+  await expect(editor.getByText('未保存の入力があります。',{exact:true})).toHaveCount(0);
   await editor.getByRole('button',{name:'閉じる',exact:true}).click();
   await expect(editor).toHaveCount(0);
 });

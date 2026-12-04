@@ -51,10 +51,10 @@ export function CategorySelect({label,value,set,categories}){
   }}><option value="">未分類</option>{choices.map(n=><option key={n} value={n}>{n}</option>)}<option value="__new_category__">＋ 新しい分類を入力</option></select></label>
   {custom&&<label>新しい分類名<input maxLength={80} value={value} onChange={e=>set(e.target.value)} required/></label>}</>;
 }
-function Field({ name, field, initial, value, set, required, stores, plainCandidates, categories, categoryField, categoryDropdown, adoptBudget }) {
+function Field({ name, field, initial, value, set, required, stores, plainCandidates, categories, categoryField, categoryDropdown, adoptBudget, reviewTarget }) {
   const { label, type, options, min, max } = fieldSpec(field);
   if (categoryDropdown) return <CategorySelect label={label} value={value} set={set} categories={categories}/>;
-  if (type === 'offers') return <OfferEditor value={value} set={set} adoptBudget={adoptBudget}/>;
+  if (type === 'offers') return <OfferEditor value={value} set={set} adoptBudget={adoptBudget} reviewTarget={reviewTarget}/>;
   if (type === 'checkbox') {
     return <label className="check-field"><input type="checkbox" checked={value === true} onChange={(event) => set(event.target.checked)} />{label}</label>;
   }
@@ -115,10 +115,21 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [initialSignature] = useState(() => JSON.stringify(values));
   const [ocrPending,setOcrPending] = useState(false);
   const [expanded,setExpanded] = useState({ product:false, delivery:false });
+  const productSection = useRef(null);
+  const offerHeading = useRef(null);
+  const jumpToOffers = () => {
+    // Open the section before focusing its heading, including when it was collapsed.
+    if (!productSection.current || !offerHeading.current) return;
+    productSection.current.open = true;
+    setExpanded(previous => ({...previous,product:true}));
+    offerHeading.current.focus({preventScroll:true});
+    offerHeading.current.scrollIntoView({block:'center'});
+  };
   const dirty = JSON.stringify(values) !== initialSignature || ocrPending;
   const requestClose = useUnsavedClose(dirty, close);
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
+    reviewTarget={key==='offers'?offerHeading:undefined}
     initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates} categories={categories} categoryField={!feedback&&kind!=='meta'&&key===tables[kind].group} categoryDropdown={kind==='items'&&key==='category'}
     adoptBudget={kind==='items'&&key==='offers'&&canAdoptOfferBudget({...values,actualPrice:values.actualPrice===''?null:Number(values.actualPrice),actualPriceRecorded:changed.actualPrice?values.actualPrice!=='':initial.actualPriceRecorded})?({amount,complete})=>{
       const before=values.estimatedPrice;
@@ -204,7 +215,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
                 <h4>予算・支払額</h4>
                 <div className="purchase-field-pair">{['estimatedPrice','actualPrice'].map(key=>renderField(key,fields[key]))}</div>
                 <p className="muted">数量分の合計。仮予算・実額ともに空欄は未入力、0円は0円として扱います。</p>
-                {values.offers.length>0&&<button type="button" className="button secondary" onClick={()=>setExpanded(previous=>({...previous,product:true}))}>購入候補の金額を確認する</button>}
+                {values.offers.length>0&&<button type="button" className="button secondary" onClick={jumpToOffers}>購入候補の金額を確認する</button>}
                 {!values.purchasePlanned&&<p className="muted">現在は購入対象外のため、ホームの予算合計に含まれません。</p>}
               </div>
               <div className="purchase-flags" role="group" aria-label="購入対象・確認状況">
@@ -212,7 +223,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
               </div>
               {renderField('notes',fields.notes)}
             </section> :
-            <details className="purchase-edit-section" key={group.key} data-purchase-group={group.key}
+            <details className="purchase-edit-section" key={group.key} data-purchase-group={group.key} ref={group.key==='product'?productSection:null}
               open={expanded[group.key]} onToggle={event=>{
                 const open=event.currentTarget.open;
                 setExpanded(previous=>previous[group.key]===open?previous:{...previous,[group.key]:open});
