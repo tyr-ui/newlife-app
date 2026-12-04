@@ -96,4 +96,17 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   await mode.selectOption('contacts');
   await expect(mode).toHaveValue('contacts');
   await expect(unused).toHaveCount(0);
+  // The only record created in this emulator test is the synthetic OCR item above.
+  page.once('dialog',prompt=>prompt.accept());
+  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'買い物予算',exact:true})).toBeVisible();
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.screenshot({path:'test-results/ui-review/home-synthetic.png',animations:'disabled'});
+  await nav.getByRole('button',{name:'買い物',exact:true}).click();
+  await expect(page.getByText(/架空の棚/).first()).toBeVisible();
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.screenshot({path:'test-results/ui-review/shopping-list-synthetic.png',animations:'disabled'});
 });
