@@ -43,5 +43,16 @@ test('OCRの候補は価格の確認欄を見てから個別登録できる', as
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('1件を共有ノートに反映しました。',{exact:true})).toBeVisible();
   expect(prompts).toEqual([]);
+  await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+  await dialog.getByRole('combobox',{name:/読み取り対象/}).selectOption('price');
+  await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('27,840.');
+  await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+  await dialog.getByRole('button',{name:'27,840円を使う（数字から推定）',exact:true}).click();
+  const amountOnly=dialog.locator('article.bulk-candidate');
+  await amountOnly.getByLabel('品目名（新規の場合）',{exact:true}).fill('架空の単独読取');
+  await amountOnly.getByRole('button',{name:'この候補を登録する',exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('1件を共有ノートに反映しました。',{exact:true})).toBeVisible();
+  expect(prompts).toEqual([]);
   page.off('dialog',capture);
 });

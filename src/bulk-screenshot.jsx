@@ -198,11 +198,11 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         // Retire explicitly used retry amounts only after saving; unreviewed hints stay available.
         const used=new Set(indices.map(i=>candidates[i]?.appliedLoosePrice).filter(value=>value!=null));
         const remainingRetry=retryPrices.filter(hint=>!used.has(hint.amount));
-        // An exact standalone amount explicitly used for a saved candidate is no longer a draft.
+        // A standalone amount (including recognized separator noise) explicitly used for a saved candidate is no longer a draft.
         // Keep other text (including ambiguous/multiple amounts) for review.
         const remainingUnassigned=unassigned.filter(line=>{
           const plain=line.normalize('NFKC').trim();
-          if(!/^(?:¥\s*)?[0-9][0-9,]*(?:\s*円)?$/.test(plain))return true;
+          if(!/^(?:¥\s*)?(?:\d{1,9}|\d{1,3}(?:(?:,\.|\.,|,,|\.\.|,|\.)\d{3})+)(?:\s*円|[.。])?$/.test(plain))return true;
           const hints=extractPriceHints(line,{priceOnly:true});
           return hints.length!==1||!used.has(hints[0].amount);
         });
