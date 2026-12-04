@@ -42,7 +42,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
         needsPriceRetry:kind==='items'?value=>{const p=parseScreenshot(kind,value);return Boolean(p.product)&&p.price==null&&!extractPriceHints(value).length}:undefined,
         onRetry:(_,value)=>{if(value)alternate=extractPriceHints(value)}
       });
-      if(running.current===controller&&!controller.signal.aborted){revealResults.current=true;setRaw(text);setNumericRecognition(justPrice);setRetryHints(alternate);setChosenPrice('');setAppliedRaw('');}
+      if(running.current===controller&&!controller.signal.aborted){revealResults.current=true;setRaw(text);setNumericRecognition(justPrice);setRetryHints(alternate);setChosenPrice('');setPriceTarget('');setAppliedRaw('');}
     }catch(error){if(running.current===controller)setMessage(error.message)}
     finally{session?.close();if(running.current===controller){running.current=null;setBusy(false)}}
   }
@@ -82,7 +82,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
       setRaw('');setAppliedRaw('');setRetryHints([]);setNumericRecognition(false);setChosenPrice('');setPriceTarget('');setMessage('認識テキストを破棄しました。編集欄の内容は保持しています。');
     }}>未反映の認識テキストを破棄</button>}
     {message&&<p role="status">{message}</p>}
-    <label>認識テキスト（手入力・貼り付けも可）<textarea rows="5" maxLength={20000} value={raw} disabled={busy||disabled} onChange={e=>{setRaw(e.target.value);setRetryHints([]);setChosenPrice('')}}/></label>
+    <label>認識テキスト（手入力・貼り付けも可）<textarea rows="5" maxLength={20000} value={raw} disabled={busy||disabled} onChange={e=>{setRaw(e.target.value);setRetryHints([]);setChosenPrice('');setMessage('')}}/></label>
     <p className="muted">{kind==='contacts'?'既存の連絡先情報は上書きしません。':'価格は購入候補にのみ追加し、仮予算や実額には反映しません。既存品目に候補を追記できます。'}保存ボタンを押すまで共有されません。</p>
   </details>;
 }

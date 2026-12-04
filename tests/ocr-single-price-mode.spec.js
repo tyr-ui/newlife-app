@@ -45,12 +45,26 @@ test('個別OCRの金額モードで数字を推定値として提示し明示�
   await expect(apply).toBeDisabled();
   await price.selectOption('19990');
   await expect(apply).toBeDisabled();
-  await dialog.getByLabel('金額の反映先').selectOption('new');
+  const target=dialog.getByLabel('金額の反映先');
+  await target.selectOption('new');
+  await expect(apply).toBeEnabled();
+  // Another image can produce identical recognized text. It still requires
+  // a new destination; the text value alone cannot identify the last review.
+  page.once('dialog',confirm=>confirm.accept());
+  await dialog.getByLabel('画像を選ぶ').setInputFiles({name:'synthetic-reread.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')});
+  await expect(source).toHaveValue('19,990.');
+  await expect(price).toHaveValue('');
+  await expect(target).toHaveValue('');
+  await expect(dialog.getByLabel('商品名',{exact:true})).toHaveValue('架空の買い足し品');
+  await price.selectOption('19990');
+  await expect(apply).toBeDisabled();
+  await target.selectOption('new');
   await expect(apply).toBeEnabled();
   await apply.click();
   await expect(dialog.getByText('編集欄に反映しました。内容を確認して保存してください。')).toBeVisible();
   // Pasted product text can switch to standard parsing without choosing another image.
   await source.fill('商品名: 架空のデスク A-901\n販売価格: 22000円');
+  await expect(dialog.getByText('編集欄に反映しました。内容を確認して保存してください。')).toHaveCount(0);
   await expect(apply).toBeDisabled();
   await dialog.getByRole('button',{name:'入力した文字から商品も読み取る',exact:true}).click();
   await expect(source).toHaveValue(/架空のデスク A-901/);
