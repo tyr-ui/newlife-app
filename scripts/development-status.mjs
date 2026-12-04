@@ -1,0 +1,104 @@
+// Read-only development report for the three living apps. No deployment approval.
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { resolve } from 'node:path'
+
+export const repositories = Object.freeze([
+  { name: 'newlife-app', workflow: '.github/workflows/verify.yml' },
+  { name: 'MealLife', workflow: '.github/workflows/ci.yml' },
+  { name: 'futari-kakeibo', workflow: '.github/workflows/verify.yml' },
+])
+const validSha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value)
+const validId = value => Number.isSafeInteger(value) && value > 0
+
+// Never pass arbitrary shell commands, credentials, or non-GET requests.
+export function githubGet(path) {
+  return JSON.parse(execFileSync('gh', ['api', '--method', 'GET', path], {
+    encoding: 'utf8', timeout: 30000, maxBuffer: 8 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }))
+}
+
+function releaseState(run, jobs) {
+  if (!run || run.status !== 'completed') return 'pending-or-unknown'
+  if (run.conclusion !== 'success') return 'ci-not-successful'
+  const release = jobs.find(job => job.name === 'auto-hosting-release')
+  if (release?.conclusion === 'skipped') return 'not-deployed'
+  if (release?.conclusion !== 'success') return 'unknown'
+  const deploy = release.steps?.find(step => step.name === 'Deploy static Hosting only')
+  return deploy?.conclusion === 'success' ? 'hosting-job-success' : 'unknown'
+}
+
+export function collectStatus(get = githubGet, previous = null) {
+  return {
+    schemaVersion: 1,
+    checkedAt: new Date().toISOString(),
+    repositories: repositories.map(({ name, workflow }) => {
+      const root = 'repos/tyr-ui/' + name
+      const report = { repository: name, main: null, changed: null, openPrs: null,
+        prListMayBeTruncated: false, run: null, hosting: 'unknown', hostingEvidence: 'none', errors: [] }
+      const prior = previous?.schemaVersion === 1 && Array.isArray(previous.repositories)
+        ? previous.repositories.find(row => row?.repository === name) : null
+      try {
+        const sha = get(root + '/git/ref/heads/main')?.object?.sha
+        if (!validSha(sha)) throw Error('invalid main SHA')
+        report.main = sha
+        report.changed = validSha(prior?.main) ? prior.main !== sha : null
+      } catch { report.errors.push('main-unavailable') }
+      try {
+        const pulls = get(root + '/pulls?state=open&per_page=100')
+        if (!Array.isArray(pulls)) throw Error('invalid PR list')
+        report.openPrs = pulls.map(p => ({ number: p.number, head: p.head?.sha, draft: Boolean(p.draft) }))
+        report.prListMayBeTruncated = pulls.length === 100
+      } catch { report.errors.push('pulls-unavailable') }
+      if (!report.main) return report
+      try {
+        const runs = get(root + '/actions/runs?head_sha=' + report.main + '&event=push&per_page=100')?.workflow_runs
+        if (!Array.isArray(runs)) throw Error('invalid runs')
+        const run = runs.find(r => r.path === workflow && r.head_sha === report.main && r.event === 'push' && r.head_branch === 'main')
+        if (!run) return report
+        if (!validId(run.id) || !validId(run.run_attempt)) throw Error('invalid run identity')
+        report.run = { id: run.id, attempt: run.run_attempt, status: run.status, conclusion: run.conclusion }
+        // Reuse positive evidence only for the identical successful attempt; this is
+        // explicitly a report cache, never a proof of authorization or current site contents.
+        if (run.status === 'completed' && run.conclusion === 'success' &&
+            prior?.main === report.main && prior.run?.id === run.id &&
+            prior.run?.attempt === run.run_attempt && prior.run?.status === 'completed' &&
+            prior.run?.conclusion === 'success' && prior.hosting === 'hosting-job-success' &&
+            ['jobs', 'previous-report'].includes(prior.hostingEvidence)) {
+          report.hosting = prior.hosting
+          report.hostingEvidence = 'previous-report'
+          return report
+        }
+        if (run.status !== 'completed' || run.conclusion !== 'success') {
+          report.hosting = releaseState(run, [])
+          return report
+        }
+        const jobs = get(root + '/actions/runs/' + run.id + '/attempts/' + run.run_attempt + '/jobs?per_page=100')?.jobs
+        if (!Array.isArray(jobs)) throw Error('invalid jobs')
+        report.hosting = releaseState(run, jobs)
+        report.hostingEvidence = 'jobs'
+      } catch { report.errors.push('ci-or-jobs-unavailable') }
+      return report
+    }),
+  }
+}
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  const args = process.argv.slice(2)
+  if (args.length && (args.length !== 2 || args[0] !== '--previous')) {
+    console.error('Usage: node scripts/development-status.mjs [--previous previous.json]')
+    process.exitCode = 2
+  } else {
+    try {
+      const prior = args.length ? JSON.parse(readFileSync(args[1], 'utf8')) : null
+      const report = collectStatus(githubGet, prior)
+      console.log(JSON.stringify(report, null, 2))
+      if (report.repositories.some(row => row.errors.length)) process.exitCode = 1
+    } catch {
+      console.error('Could not read previous report or collect development status.')
+      process.exitCode = 1
+    }
+  }
+}
