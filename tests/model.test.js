@@ -991,3 +991,24 @@ test('付属品だけの登録で本体や食器の未登録候補を隠さな�
  for(const [name,expected] of [['冷蔵庫','小型冷蔵庫'],['洗濯機','ドラム式洗濯機'],['テーブル','ダイニングテーブル'],['鍋','片手鍋'],['食器','食器セット'],['箸','箸'],['椅子','いす']])assert.ok(find(result,name).includes(expected),name);
  assert.ok(find(result,'テーブル').includes('机'));
 });
+
+import {sharedFixedCostSnapshot,readSharedFixedCosts,compareSharedFixedCosts} from '../experiments/shared-fixed-cost-read.js';
+test('共用固定費の読み取り試作は停止分を除外し、同名別IDを保持、個人データ・古いキャッシュを拒否する',async()=>{
+ const p={name:'家賃',amount:100000,day:1,category:'housing',active:true};
+ const doc=(id,data)=>({id,data:()=>data}),server=docs=>({docs,metadata:{fromCache:false,hasPendingWrites:false}});
+ const snap=server([doc('a',p),doc('b',{...p,amount:2000,day:2}),doc('stopped',{...p,active:false})]);
+ const result=sharedFixedCostSnapshot(snap);assert.equal(result.monthly,102000);assert.deepEqual(result.items.map(x=>x.id),['a','b']);
+ assert.equal(sharedFixedCostSnapshot(server([])).monthly,0);
+ for(const bad of [{...snap,metadata:{fromCache:true,hasPendingWrites:false}},{...snap,metadata:{fromCache:false,hasPendingWrites:true}},server([doc('a',p),doc('a',p)]),server([doc('private',{...p,ownerUid:'u'})]),server([doc('bad',{...p,amount:-1})])])assert.throws(()=>sharedFixedCostSnapshot(bad));
+ const app={options:{projectId:'futarikakeibo-f281b'}},auth={app,currentUser:{uid:'u'}},db={app},calls=[];
+ const api={db,auth,collection:(d,path)=>{assert.equal(d,db);calls.push(path);return path},getDocsFromServer:async path=>{assert.equal(path,'fixedCosts');return snap}};
+ assert.deepEqual(await readSharedFixedCosts(api),result);assert.deepEqual(calls,['fixedCosts']);
+ await assert.rejects(readSharedFixedCosts({...api,db:{app:{options:{projectId:'wrong'}}}}));
+ await assert.rejects(readSharedFixedCosts({...api,getDocsFromServer:async()=>{auth.currentUser={uid:'v'};return snap}}));
+ const row=(id,title,amount,costBasis)=>({key:id,kind:'guides',data:{title,amount,costBasis}});
+ const rows=[row('m','家賃',100000,'月額固定費（確定）'),row('y','年額契約',12000,'年額固定費（確定）'),row('e','通信費',3000,'月額固定費（見込み）')];
+ const before=JSON.stringify(rows);
+ assert.deepEqual(compareSharedFixedCosts(rows,result),{ledgerMonthly:102000,ledgerCount:2,localMonthly:100000,localMonthlyCount:1,localAnnual:12000,estimatedMonthly:3000,estimatedCount:1});
+ assert.equal(compareSharedFixedCosts(rows,null).ledgerMonthly,null);assert.equal(compareSharedFixedCosts(rows,sharedFixedCostSnapshot(server([]))).ledgerMonthly,0);
+ assert.equal(JSON.stringify(rows),before);
+});
