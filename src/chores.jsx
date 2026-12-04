@@ -18,10 +18,10 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  const [editing,setEditing]=useState(null),[error,setError]=useState('');
  const edited=editing?.row,latest=edited?rows.find(row=>row.key===edited.key):null;
  const stale=!!edited&&(!latest||latest.revision!==edited.revision);
- function open(row,template){setError('');const values=row?{...row.data}:{...blank(today),...template,id:crypto.randomUUID()};setEditing({row,values,original:JSON.stringify(values)})}
+ function open(row,template){setError('');const values=row?{...row.data}:{...blank(today),...template,id:crypto.randomUUID()};values.interval=String(values.interval);setEditing({row,values,original:JSON.stringify(values)})}
  const requestClose=useUnsavedClose(Boolean(editing&&JSON.stringify(editing.values)!==editing.original),()=>{setEditing(null);setError('')});
  const set=(k,v)=>setEditing(e=>({...e,values:{...e.values,[k]:v}}));
- async function submit(e){e.preventDefault();if(!enabled||busy||!editing||stale)return;try{const data={...editing.values,title:editing.values.title.trim()};if(data.category!==consumableCategory)delete data.restockNeeded;validateChore(data);if(await save({kind:'chores',data},editing.row?.revision??0))setEditing(null)}catch(issue){setError(issue.message)}}
+ async function submit(e){e.preventDefault();if(!enabled||busy||!editing||stale)return;try{const data={...editing.values,title:editing.values.title.trim(),interval:Number(editing.values.interval)};if(data.category!==consumableCategory)delete data.restockNeeded;validateChore(data);if(await save({kind:'chores',data},editing.row?.revision??0))setEditing(null)}catch(issue){setError(issue.message)}}
  async function done(row){setError('');try{await save({...row,data:completeChore(row.data,today,actor)},row.revision)}catch(issue){setError(issue.message)}}
  async function restock(row){setError('');try{await save({...row,data:setRestockNeeded(row.data,!row.data.restockNeeded)},row.revision)}catch(issue){setError(issue.message)}}
  const needed=new Set(restockNeededRows(rows).map(row=>row.key));
@@ -47,7 +47,7 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  <fieldset className="editor-fields" disabled={busy}>
  <label>家事名<input required maxLength={120} value={v.title} onChange={e=>set('title',e.target.value)}/></label>
  <label>分類<input maxLength={80} value={v.category} onChange={e=>set('category',e.target.value)}/></label>
- <label>周期（日）<input type="number" min={1} max={3650} step={1} required value={v.interval} onChange={e=>set('interval',Number(e.target.value))}/></label>
+ <label>周期（日）<input type="number" min={1} max={3650} step={1} required value={v.interval} onChange={e=>set('interval',e.currentTarget.value)}/></label>
  <label>周期の基準<select value={v.mode} onChange={e=>set('mode',e.target.value)}>{Object.entries(choreModes).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></label>
  <label>次回予定日<input type="date" required value={v.nextDue} onChange={e=>set('nextDue',e.target.value)}/></label>
  <label>担当（任意）<input maxLength={80} value={v.assignee} onChange={e=>set('assignee',e.target.value)}/></label>
