@@ -406,6 +406,18 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     expect(saved.data.items).toHaveLength(75);
     expect(saved.data.meta.floorplanDataUrl).toMatch(/^data:image\/png;base64,/);
     expect(saved.data.legacyRoot.future).toBe(true);
+    const backupCheck = page.getByLabel('保存したJSONの形式を確認');
+    await backupCheck.setInputFiles({name:'broken.json',mimeType:'application/json',buffer:Buffer.from('broken')});
+    await expect(page.getByRole('alert')).toContainText('JSONの書式');
+    // Verify a valid but deliberately different copy without applying any import.
+    const checkCopy=structuredClone(saved);
+    checkCopy.data.items[0].name='復元確認だけの架空名称';
+    await backupCheck.setInputFiles({name:'check.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(checkCopy))});
+    await expect(page.getByText(/形式確認済み：項目・設定/)).toContainText('共有データは変更していません。');
+    await expect(dialog).toHaveCount(0);
+    const afterCheck=page.waitForEvent('download');
+    await page.getByRole('button',{name:'バックアップを保存'}).click();
+    expect(JSON.parse(await readFile(await (await afterCheck).path(),'utf8'))).toEqual(saved);
 
     // Review one unchanged provisional item; another completed legacy item must stay protected.
     const eligibleItem=saved.data.items.find(item=>item.id==='item/1');
