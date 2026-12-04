@@ -133,13 +133,17 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           // Commit the local review state after each successful image, even if a later image fails.
           if(successes===1&&!candidates.length)setBaseRows(latest.current);
           revealResults.current=true;
-          setRaw(nextRaw);setRawPending(true);setCandidates([...nextCandidates]);setUnassigned([...nextUnassigned]);setSelected([]);
+          setRaw(nextRaw);setRawPending(true);
+          // Price-only attachments add hints, not candidates or registration changes.
+          // Keep existing checks until a price is actually applied; choose its destination anew.
+          if(priceForExisting)setPriceDestination('');
+          else{setCandidates([...nextCandidates]);setUnassigned([...nextUnassigned]);setSelected([]);}
           if(imageUsedRetry)retried.push((i+1)+'枚目');
           if(imageRetryHints.length)setRetryPrices(old=>[...new Map([...old,...imageRetryHints].map(h=>[h.amount,h])).values()].slice(0,12));
         }catch(e){if(!controller.signal.aborted)failures.push((i+1)+'枚目（'+stage+'）：'+e.message);if(session){if(!controller.signal.aborted)failures.push('高精度読み取りを停止しました。残りの画像は未処理です。通常読み取りに切り替えて再試行できます。');break;}}
       }
       if(running.current===controller){
-        if(successes&&priceForExisting)setNotice(extractedPrices?loosePriceNotice:'金額を判別できませんでした。商品候補は保持しています。');
+        if(successes&&priceForExisting)setNotice(extractedPrices?loosePriceNotice+' 選ぶまでは商品に反映しません。':'金額を判別できませんでした。商品候補は保持しています。');
         else if(successes&&readMode==='price')setNotice(successes+'枚の数字を読み取りました。金額候補があれば原本と照合してください。金額が表示されなければ価格部分だけに切り取った画像をお試しください。');
         else if(successes)setNotice(successes+'枚の読み取り結果を追加しました。'+nextCandidates.length+'件の候補を確認してください。'+(retried.length?' '+retried.join('・')+'は別の読み取り方式で候補を抽出しました。':'')+(unclassified.length?' '+unclassified.join('・')+'は文字を認識しましたが、自動分類できませんでした。認識テキストをご確認ください。':''));
         if(failures.length||controller.signal.aborted)setError([...failures,...(controller.signal.aborted?['読み取りを中止しました。処理済みの候補は保持しています。']:[])].join(' / '));
