@@ -1104,3 +1104,28 @@ test('一覧分類は統合・重複設定・空分類を保ち、同じ分類�
  const [group]=budgetBreakdown(rows,meta);
  assert.equal(group.category,'統合先');assert.equal(group.sums.initial,720);assert.equal(settingsReads,1);
 });
+
+test('明記された決済や振込などの手数料を商品価格や金額候補にしない',()=>{
+ const item='商品名：架空冷蔵庫\n型番：ACX-101\n';
+ const retail='架空冷蔵庫 (ACX-101)\n商品コード：1234567890\n';
+ const sale='\n販売価格：39,800円';
+ for(const fee of ['決済手数料：330円','取 扱 手 数 料： 550円','手数料\n330円','代引手数料（税込）\n330円','代引き手数料\n税込：\n330円','振込手数料\n¥330','設置手数料：550円']){
+  assert.equal(parseScreenshot('items',item+fee).price,null,fee);
+  assert.equal(parseScreenshot('items',retail+fee).price,null,fee);
+  assert.deepEqual(extractPriceHints(fee),[],fee);
+  assert.deepEqual(extractPriceHints(fee,{priceOnly:true}),[],fee);
+  assert.equal(parseScreenshot('items',item+fee+sale).price,39800,fee);
+  assert.equal(parseScreenshot('items',retail+fee+sale).price,39800,fee);
+  assert.equal(parseBulkScreenshot(item+fee+sale,'items').candidates[0].data.price,39800,fee);
+  assert.deepEqual(extractPriceHints(fee+sale).map(x=>x.amount),[39800],fee);
+ }
+ assert.equal(parseScreenshot('items',item+'設置手数料：550円'+sale).fees,550);
+ assert.deepEqual(extractPriceHints('330円',{priceOnly:true}).map(x=>x.amount),[330]);
+});
+
+test('決済手数料の税込見出しをまたいで別の商品に割り当てない',()=>{
+ const c=['架空洗濯機','架空冷蔵庫'].map(name=>({kind:'items',data:{name}}));
+ const l=(text,x,y)=>({text,bbox:{x0:x,x1:x+110,y0:y,y1:y+15}});
+ const layout=[l('商品名: 架空洗濯機',0,0),l('商品名: 架空冷蔵庫',150,0),l('振 込 手 数 料',0,30),l('税込：',0,47),l('330円',0,65),l('24,000円',150,65)];
+ assert.deepEqual(spatialPriceHints(c,layout),[{index:1,amount:24000,uncertain:true}]);
+});

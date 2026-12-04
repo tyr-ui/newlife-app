@@ -22,13 +22,20 @@ const recurringPaymentContext=(lines,i)=>recurringPaymentLine(lines[i])
   ||(standalonePriceHeading.test(lines[i-1]??'')&&recurringPaymentHeading(lines[i-2]??''));
 // A fee field ending in a colon or marked tax-inclusive owns the amount below it.
 // A bare section heading can precede a separate explicit sale price.
-const feeHeading=/^(?:送料|配送料|設置費|設置料|設置手数料|(?:決済|取扱)?手数料)(?::|\(税込\):?)$/;
+const feeType='(?:決済|取扱い?|代引き?|代金引換|振込|設置)?手数料';
+const feeLabel='(?:送料|配送料|設置費|設置料|'+feeType+')';
+const feeHeading=new RegExp('^'+feeLabel+'(?::|\\(税込\\):?)$');
+const serviceFeeHeading=new RegExp('^'+feeType+':?$');
+const inlineFee=new RegExp('^'+feeLabel+'(?:\\(税込\\))?(?::|¥|[0-9]|無料)');
+export const paymentFeeHeading=line=>serviceFeeHeading.test(compactPayment(line))||feeHeading.test(compactPayment(line));
 const feeTaxHeading=/^(?:税込価格|税込金額|税込):?$/;
 const explicitSale=/^(?:販売価格|商品価格|セット価格)(?=[:¥0-9]|$)/;
 const feeAmountContext=(lines,i)=>{
   const previous=compactPayment(lines[i-1]??'');
-  if(explicitSale.test(compactPayment(lines[i])))return false;
-  return feeHeading.test(previous)||(feeTaxHeading.test(previous)&&feeHeading.test(compactPayment(lines[i-2]??'')));
+  const current=compactPayment(lines[i]);
+  if(explicitSale.test(current))return false;
+  return inlineFee.test(current)||paymentFeeHeading(previous)
+    ||(feeTaxHeading.test(previous)&&paymentFeeHeading(lines[i-2]??''));
 };
 const grossPriceLine=/^(?:税込価格|税込金額)(?=\s|:|¥|\d|$)|税込\s*\)?$/;
 const nonProductLabel=/^(?:送料|配送料|設置費|設置料|設置手数料|値引き|値引額|ポイント|獲得ポイント|獲得予定ポイント|税抜価格|税抜き価格|税抜金額|税抜き|税抜|税別価格|税別金額|税別|本体価格|月々|分割|通常価格|参考価格|クーポン|割引|合計|小計|支払総額|税込合計|商品コード|商品番号|JANコード|型番|品番|型式|モデル|電話番号|電話|TEL|FAX|郵便番号|サイズ|寸法|備考|メモ)(?:\s*[:：]?\s*)$/i;
@@ -143,7 +150,7 @@ export function parseRetailProduct(raw){
    const beforeLabel=normalizeAmountLine(priceArea[j-2]??'');
    // A standalone sale/gross label may introduce the next complete value.
    const separate=/^(?:税込価格|税込金額|販売価格|商品価格)\s*:?\s*$/.test(before);
-   if(separate&&(nonProductLabel.test(beforeLabel)||/^(?:決済|取扱)?手数料\s*:?\s*$/.test(beforeLabel))
+   if(separate&&(nonProductLabel.test(beforeLabel)||paymentFeeHeading(beforeLabel))
       &&!(netPriceLabel.test(beforeLabel)&&grossPriceLine.test(before)))return [];
    const line=normalizeAmountLine(s).replace(/\s*会員なら\s*[\d,]+\s*(?:pt|ポイント).*$/i,'');
    const labelled=/^(?:税込価格|税込金額|販売価格|商品価格|価格)(?:\s*[:：]\s*|\s+|(?=[¥\d]))(.+)$/.exec(line);
@@ -160,7 +167,7 @@ export function parseRetailProduct(raw){
   // next to an explicit pt token in the identified store's product price area.
   // Conflicting amounts are never resolved by guessing.
   const uncertain=store==='ニトリ'?priceArea.flatMap((s,j)=>{
-   if(recurringPaymentContext(priceArea,j)||j>0&&nonProductLabel.test(priceArea[j-1]))return [];
+   if(recurringPaymentContext(priceArea,j)||feeAmountContext(priceArea,j)||j>0&&nonProductLabel.test(priceArea[j-1]))return [];
    const m=/^(\d{1,3}(?:,\d{3})+)\s*[。.] +(?:[a-zA-Z]{1,12}\s+)?(\d{1,6})\s*pt(?:\s*[〇○◯ⓘ①])?\s*$/i.exec(s);
    if(!m)return [];
    const price=Number(m[1].replaceAll(',','')),points=Number(m[2]);
