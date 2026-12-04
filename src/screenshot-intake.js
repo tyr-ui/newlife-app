@@ -199,6 +199,26 @@ export function parseRetailProduct(raw){
  return null;
 }
 
+// A contact's fax or identifier is never a phone suggestion just because
+// it is the only number in the image. Require an entire, valid phone field.
+function singleContactPhone(lines){
+ const label=/^(?:電話番号|電話|TEL|フリーダイヤル)(?=[\s:+0-9]|$)\s*:?\s*(.*)$/i;
+ const other=/^(?:(?:F[ \t]*A[ \t]*X|ファックス)(?:番号)?|住所|所在地|郵便番号|お客様番号|契約番号|受付番号|管理番号|備考|メモ)(?=[\s:(+0-9]|$)/i;
+ const phone=value=>{
+  const raw=value.trim().replace(/[‐‑‒–—−]/g,'-').replace(/(?:\s+|(?<=\d))(?=(?:F[ \t]*A[ \t]*X|ファックス)(?:番号)?\s*:).*$/i,'').replace(/\s*\(代表\)\s*$/,'').trim();
+  if(!/^(?:\+81[ -]*(?:\(0\)[ -]*)?|0)[\d -]+$/.test(raw))return '';
+  const digits=raw.replace(/\D/g,'');
+  if(raw.startsWith('+81')?!/^81(?:0)?[1-9]\d{8,9}$/.test(digits):!/^0[1-9]\d{8,9}$/.test(digits))return '';
+  return raw.startsWith('+81')?raw:raw.replace(/\s*-\s*/g,'-').replace(/ +/g,'-');
+ };
+ const labelled=lines.map((line,index)=>({match:label.exec(line),index})).filter(({match})=>match);
+ const candidates=labelled.length
+  ? labelled.map(({match,index})=>phone(match[1]||lines[index+1]||''))
+  : lines.flatMap((line,index)=>other.test(line)||other.test(lines[index-1]??'')?[]:[phone(line)]);
+ const unique=[...new Set(candidates.filter(Boolean))];
+ return unique.length===1?unique[0]:'';
+}
+
 export function parseScreenshot(kind,raw) {
   if(!['contacts','items'].includes(kind)||typeof raw!=='string'||raw.length>20000)return {};
   const lines=raw.normalize('NFKC').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
@@ -213,8 +233,7 @@ export function parseScreenshot(kind,raw) {
     return unique.length===1?unique[0]:'';
   };
   if(kind==='contacts'){
-    const candidates=[...new Set(lines.flatMap(line=>line.match(/(?:\+81[- ]?)?0\d{1,4}[- ]\d{1,4}[- ]\d{3,4}\b/g)||[]).map(s=>s.replaceAll(' ','-')))];
-    const phone=find('電話番号|電話|TEL')|| (candidates.length===1?candidates[0]:'');
+    const phone=singleContactPhone(lines);
     const name=find('連絡先名|会社名|店舗名|窓口|名称')||bounded(lines.find(line=>/(株式会社|有限会社|管理会社|管理センター|サービスセンター)/.test(line)&&!/電話|TEL|受付|https?:/i.test(line)));
     return {name,phone,hours:find('受付時間|営業時間|対応時間')};
   }
