@@ -368,3 +368,7 @@ h3 {font-weight:650;}
 .essential-row .button{min-height:44px;}
 .essential-matched{display:block;}
 .essential-matched .button{margin:.2rem 0;width:100%;text-align:left;}
+
+.essential-row>strong{min-width:0;overflow-wrap:anywhere;}
+.essential-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.35rem;flex-shrink:0;max-width:60%;}
+.essential-actions .button{padding-inline:.6rem;}
