@@ -14,7 +14,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test tests/model.test.js tests/purchase-transfer.test.js",
     "test:rules": "firebase emulators:exec --project demo-newlife --only firestore 'node tests/rules.test.js'",
-    "test:ui": "npm run build && firebase emulators:exec --project demo-newlife --only auth,firestore 'playwright test'"
+    "test:ui": "npm run build && npm run test:ui:prepared",
+    "test:ui:prepared": "firebase emulators:exec --project demo-newlife --only auth,firestore 'playwright test'"
   },
   "dependencies": {
     "firebase": "13.4.0",
