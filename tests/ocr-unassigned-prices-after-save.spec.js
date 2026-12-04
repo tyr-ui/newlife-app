@@ -37,6 +37,22 @@ test('最後の商品を登録した後も未分類の金額だけを提示す�
   await expect(dialog.getByText(/1件を共有ノートに反映しました/)).toBeVisible();
   await expect(prices.getByRole('button',{name:'8,990円を使う',exact:true})).toBeVisible();
   await expect(prices.getByRole('button',{name:'5,000円を使う',exact:true})).toHaveCount(0);
+  // A completed candidate does not make the remaining loose price disposable.
+  const mode=dialog.getByRole('combobox',{name:/読み取り対象/});
+  page.once('dialog',prompt=>prompt.dismiss());
+  await mode.selectOption('contacts');
+  await expect(mode).toHaveValue('auto');
+  await expect(prices.getByRole('button',{name:'8,990円を使う',exact:true})).toBeVisible();
+  const raw=dialog.getByLabel('一括認識テキスト（貼り付け可）');
+  const before=await raw.inputValue();
+  page.once('dialog',prompt=>prompt.dismiss());
+  await raw.fill('新しい入力');
+  await expect(raw).toHaveValue(before);
+  await expect(prices.getByRole('button',{name:'8,990円を使う',exact:true})).toBeVisible();
+  page.once('dialog',prompt=>prompt.dismiss());
+  await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+  await expect(dialog.locator('article.bulk-candidate')).toHaveCount(0);
+  await expect(prices.getByRole('button',{name:'8,990円を使う',exact:true})).toBeVisible();
   // Genuine pending content stays protected when using the ordinary close button.
   page.once('dialog',prompt=>prompt.dismiss());
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();

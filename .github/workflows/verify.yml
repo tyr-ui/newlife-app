@@ -7,7 +7,8 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -29,6 +30,7 @@ jobs:
         run: npm audit --audit-level=none
       - run: npm run test:rules
       - run: npm exec -- playwright install --with-deps chromium
+        timeout-minutes: 8
       # test:ui builds and prepares pinned OCR assets before starting browser tests.
       - run: npm run test:ui
 

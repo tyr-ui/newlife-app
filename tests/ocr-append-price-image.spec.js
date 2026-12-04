@@ -51,4 +51,13 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   await expect(card).toHaveCount(0);
   await expect(amount).toHaveCount(0);
   await expect(unused).toBeVisible();
+  const mode=dialog.getByRole('combobox',{name:/読み取り対象/});
+  page.once('dialog',prompt=>prompt.dismiss());
+  await mode.selectOption('contacts');
+  await expect(mode).toHaveValue('auto');
+  await expect(unused).toBeVisible();
+  page.once('dialog',prompt=>prompt.accept());
+  await mode.selectOption('contacts');
+  await expect(mode).toHaveValue('contacts');
+  await expect(unused).toHaveCount(0);
 });
