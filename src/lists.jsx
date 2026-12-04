@@ -6,7 +6,7 @@ import { OfferComparison } from './offers.jsx';
 import { choreOverview, restockNeededRows } from './chores.js';
 import { EssentialCheck } from './essentials.jsx';
 import { itemComparisonUrl } from './comparison-links.js';
-import {categoryName,categoryEntries,categoryKinds} from './list-organize.js';
+import {categoryNameForList,categoryEntries,categoryKinds} from './list-organize.js';
 import {CategoryManager,LivingCostSummary} from './list-organize.jsx';
 import {createListSearchMatcher} from './list-search.js';
 
@@ -137,7 +137,7 @@ export function Home({ visible, meta, open, settings, order }) {
   return <>{normalizeOrder(order,homeSections).map(key=>sections[key])}</>;
 }
 
-function Row({ row, meta, edit, change, enabled, onDelete, detailed }) {
+function Row({ row, meta, edit, change, enabled, onDelete, detailed, category }) {
   const { kind, data } = row;
   const table = tables[kind];
   const label = data[table.title] || '無題';
@@ -154,7 +154,7 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed }) {
   }[kind].filter(Boolean);
   return <article className={`record ${detailed?'record-detailed':'record-compact'}`}>
     <div className="record-main">
-      <div>{data[table.group] && <p className="record-category">{categoryName(kind,data,meta)}</p>}
+      <div>{data[table.group] && <p className="record-category">{category}</p>}
         <h3><button className="text-button" onClick={() => edit(row)}>{label}</button></h3>
         {summary.length > 0 && <p className="record-summary">{summary.join(' ・ ')}</p>}
       </div>
@@ -202,6 +202,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   const setStatus=status=>patchView({status,page:0});
   const setSort=sort=>patchView({sort,page:0});
   const table = tables[kind];
+  const categoryOf=categoryNameForList(kind,meta);
   const entries=categoryEntries(kind,rows,meta);
   const groups=entries.map(e=>e.name);
   const canComplete=kind!=='items'&&(Boolean(table.completion)||kind==='delivery');
@@ -209,18 +210,18 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   const query = search.normalize('NFKC').trim().toLocaleLowerCase('ja');
   const terms = query.split(/\s+/).filter(Boolean);
   const filtered = rows.filter(({ data }) =>
-    (!group || group === categoryName(kind,data,meta)) &&
+    (!group || group === categoryOf(data)) &&
     listMatchesStatus(kind,data,status) &&
-    (!terms.length || matchesSearch(data,categoryName(kind,data,meta),terms)),
+    (!terms.length || matchesSearch(data,categoryOf(data),terms)),
   ).sort((a, b) => {
     if (sort === 'updated') return (b.updatedAt?.toMillis() ?? 0) - (a.updatedAt?.toMillis() ?? 0);
     if (sort === 'due') return (effectiveDay(kind, a.data, meta) || '~').localeCompare(effectiveDay(kind, b.data, meta) || '~');
     if (sort === 'amount') return ((hasActual(b.data) ? b.data.actualPrice : b.data.estimatedPrice) || 0) - ((hasActual(a.data) ? a.data.actualPrice : a.data.estimatedPrice) || 0);
-    if (sort === 'group') return ja.compare(categoryName(kind,a.data,meta),categoryName(kind,b.data,meta));
+    if (sort === 'group') return ja.compare(categoryOf(a.data),categoryOf(b.data));
     return ja.compare(a.data[table.title] ?? '', b.data[table.title] ?? '');
   });
   const byGroup=new Map();
-  for(const row of filtered){const name=categoryName(kind,row.data,meta);byGroup.set(name,(byGroup.get(name)||0)+1)}
+  for(const row of filtered){const name=categoryOf(row.data);byGroup.set(name,(byGroup.get(name)||0)+1)}
   const showEmpty=categoryKinds.includes(kind)&&entries.some(e=>e.count===0);
   if(showEmpty&&!query&&!group)for(const e of entries)if(e.count===0)byGroup.set(e.name,0);
   const canChooseLayout=!query&&!group&&(filtered.length>pageSize||showEmpty)&&!['buy','receive','amount'].includes(status);
@@ -239,7 +240,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     if(!window.confirm(selection.length+'件を「'+destination+'」に移動しますか？'))return;
     moveLock.current=true;setMoving(true);setMoveError('');
     try{
-      const changes=chosen.filter(r=>categoryName(kind,r.data,meta)!==destination).map(r=>({record:{...r,data:{...r.data,category:destination==='未分類'?'':destination}},revision:r.revision}));
+      const changes=chosen.filter(r=>categoryOf(r.data)!==destination).map(r=>({record:{...r,data:{...r.data,category:destination==='未分類'?'':destination}},revision:r.revision}));
       if(changes.length)await saveBatch(changes);
       setSelected([]);setSelecting(false);setDestination('');
     }catch(e){setMoveError(e.message)}finally{moveLock.current=false;setMoving(false)}
@@ -286,7 +287,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     </section>}
     {categoryView?<div className={`category-overview${kind==='items'?' purchase-category-overview':''}`} aria-label="分類一覧"><p className="muted">{kind==='items'?'分類を選ぶか、上の検索欄で探す。':'分類を選んで品目を表示します。検索は全分類から探せます（分類指定時はその分類内）。'}</p>{[...byGroup].sort(([a],[b])=>ja.compare(a,b)).map(([name,count])=><button type="button" className="category-link" key={name} onClick={()=>{scrollAfterCategoryAction.current=true;setGroup(name)}}><strong>{name}</strong><span>{count}件 ›</span></button>)}</div>:filtered.length > 0 ? <>
       <p className="muted" role="status">{currentPage*pageSize+1}〜{currentPage*pageSize+pageRows.length} / {filtered.length} 件</p>
-      <div className="record-list">{pageRows.map(row=>selecting&&kind==='items'?<div key={row.key} className="record"><label className="check-field"><input type="checkbox" aria-label={(row.data.name||'無題')+'を選択'} checked={selection.some(s=>s.key===row.key)} disabled={!enabled||moving} onChange={e=>toggleRow(row,e.target.checked)}/><strong>{row.data.name||'無題'}</strong></label><p className="muted">{categoryName(kind,row.data,meta)}</p></div>:<Row key={row.key} detailed={detailed} row={row} meta={meta} edit={edit} change={change} enabled={enabled} onDelete={onDelete}/>)}</div>
+      <div className="record-list">{pageRows.map(row=>selecting&&kind==='items'?<div key={row.key} className="record"><label className="check-field"><input type="checkbox" aria-label={(row.data.name||'無題')+'を選択'} checked={selection.some(s=>s.key===row.key)} disabled={!enabled||moving} onChange={e=>toggleRow(row,e.target.checked)}/><strong>{row.data.name||'無題'}</strong></label><p className="muted">{categoryOf(row.data)}</p></div>:<Row key={row.key} detailed={detailed} category={categoryOf(row.data)} row={row} meta={meta} edit={edit} change={change} enabled={enabled} onDelete={onDelete}/>)}</div>
       {pages>1&&<div className="list-pagination"><button type="button" className="button secondary" disabled={currentPage===0} onClick={()=>{patchView({page:currentPage-1});window.scrollTo(0,0)}}>前の20件</button><span>{currentPage+1} / {pages}</span><button type="button" className="button secondary" disabled={currentPage+1===pages} onClick={()=>{patchView({page:currentPage+1});window.scrollTo(0,0)}}>次の20件</button></div>}
     </> : <p className="empty">{rows.length ? '条件に一致する項目がありません。' : '項目はまだありません。'}</p>}
     {categoryView&&bulkControls}

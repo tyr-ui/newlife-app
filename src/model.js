@@ -1,6 +1,6 @@
 import { fieldSpec, metaFields, tables } from './schema.js';
 import { validateOffers } from './offers.js';
-import {categoryName} from './list-organize.js';
+import {categoryNameForList} from './list-organize.js';
 import {validateChore} from './chores.js';
 
 const encoder = new TextEncoder();
@@ -274,9 +274,10 @@ export function budget(records) {
 // The home totals and breakdown share the same inclusion and calculation rules.
 export function budgetBreakdown(rows,meta={}) {
   const groups = new Map();
+  const categoryOf = categoryNameForList('items',meta);
   for (const row of rows) {
     if (row.kind !== 'items' || row.deleted || !includesPurchase(row.data)) continue;
-    const category = categoryName('items',row.data,meta);
+    const category = categoryOf(row.data);
     if (!groups.has(category)) groups.set(category, []);
     groups.get(category).push(row);
   }
