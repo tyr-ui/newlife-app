@@ -47,6 +47,17 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   const priceSummary=dialog.getByTestId('ocr-price-summary');
   await expect(priceSummary).toHaveText('22,350円');
   await expect(priceSummary).toBeInViewport({ratio:1});
+  const productSummary=dialog.getByTestId('ocr-price-products');
+  await expect(productSummary).toContainText('架空の棚');
+  await expect(productSummary).toBeInViewport({ratio:1});
+  await expect(dialog.getByText('選択中の候補に未反映の金額があります。',{exact:true})).toBeVisible();
+  // Capture the current viewport, not a scrolled or stitched full-page image.
+  // This test uses only the demo-newlife emulator and a synthetic OCR result.
+  const viewport=page.viewportSize();
+  const bounds=await priceSummary.boundingBox();
+  console.log('OCR_UI_EVIDENCE '+JSON.stringify({viewport,amount:bounds&&{x:Math.round(bounds.x),y:Math.round(bounds.y),width:Math.round(bounds.width),height:Math.round(bounds.height)}}));
+  await page.screenshot({path:'test-results/ui-review/ocr-price-first-screen.png',animations:'disabled'});
+
   const imageSettings=dialog.locator('details').filter({has:page.locator('summary').filter({hasText:'別の画像を追加・読み取り設定'})});
   await expect(imageSettings).not.toHaveAttribute('open','');
   await imageSettings.locator('summary').click();
