@@ -115,5 +115,10 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   await search.fill('LOAD-212');
   const registered=page.locator('article.record').filter({hasText:/架空の棚/});
   await expect(registered).toHaveCount(1);
-  await expect(registered).toContainText(/22,350/);
+  await registered.getByRole('button',{name:/架空の棚.*を編集/}).click();
+  const editor=page.getByRole('dialog',{name:'項目を編集'});
+  await editor.getByRole('button',{name:'購入候補の金額を確認する',exact:true}).click();
+  await expect(editor.getByLabel('商品代（税込・必要数量分）',{exact:true})).toHaveValue('22350');
+  await editor.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(editor).toHaveCount(0);
 });
