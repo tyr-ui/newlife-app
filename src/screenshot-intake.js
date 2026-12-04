@@ -203,9 +203,9 @@ export function parseRetailProduct(raw){
 // it is the only number in the image. Require an entire, valid phone field.
 function singleContactPhone(lines){
  const label=/^(?:電話番号|電話|TEL|フリーダイヤル)(?=[\s:+0-9]|$)\s*:?\s*(.*)$/i;
- const other=/^(?:F[ \t]*A[ \t]*X|ファックス|住所|所在地|郵便番号|お客様番号|契約番号|受付番号|管理番号|備考|メモ)(?=[\s:+0-9]|$)/i;
+ const other=/^(?:(?:F[ \t]*A[ \t]*X|ファックス)(?:番号)?|住所|所在地|郵便番号|お客様番号|契約番号|受付番号|管理番号|備考|メモ)(?=[\s:(+0-9]|$)/i;
  const phone=value=>{
-  const raw=value.trim().replace(/[‐‑‒–—−]/g,'-').replace(/(?:\s+|(?<=\d))(?=(?:F[ \t]*A[ \t]*X|ファックス)\s*:).*$/i,'').replace(/\s*\(代表\)\s*$/,'').trim();
+  const raw=value.trim().replace(/[‐‑‒–—−]/g,'-').replace(/(?:\s+|(?<=\d))(?=(?:F[ \t]*A[ \t]*X|ファックス)(?:番号)?\s*:).*$/i,'').replace(/\s*\(代表\)\s*$/,'').trim();
   if(!/^(?:\+81[ -]*(?:\(0\)[ -]*)?|0)[\d -]+$/.test(raw))return '';
   const digits=raw.replace(/\D/g,'');
   if(raw.startsWith('+81')?!/^81(?:0)?[1-9]\d{8,9}$/.test(digits):!/^0[1-9]\d{8,9}$/.test(digits))return '';
