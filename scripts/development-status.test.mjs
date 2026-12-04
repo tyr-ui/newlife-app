@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { collectStatus, repositories } from './development-status.mjs'
 const sha = 'a'.repeat(40), next = 'b'.repeat(40)
-function fixture({ main = sha, attempt = 1, status = 'completed', conclusion = 'success', release = 'success', deploy = 'success', fail = '' } = {}) {
+function fixture({ main = sha, attempt = 1, status = 'completed', conclusion = 'success', release = 'success', deploy = 'success', fail = '', active = false, prBase = sha, prRunBase = sha, prStatus = 'completed', prConclusion = 'failure' } = {}) {
   const calls = []
   function get(path) {
     calls.push(path)
@@ -10,7 +10,13 @@ function fixture({ main = sha, attempt = 1, status = 'completed', conclusion = '
     const repo = repositories.find(r => path.startsWith('repos/tyr-ui/' + r.name + '/'))
     assert.ok(repo)
     if (path.endsWith('/git/ref/heads/main')) return { object: { sha: main } }
-    if (path.includes('/pulls?')) return [{ number: 5, head: { sha: next }, draft: false }]
+    if (path.includes('/pulls?')) return active ? [{ number: 5, head: { sha: next }, base: { ref: 'main', sha: prBase }, draft: false }] : []
+    if (path.includes('/compare/')) return { status: 'ahead', total_commits: 2, files: [{ filename: 'src/example.js', status: 'modified' }] }
+    if (path.includes('/actions/runs?event=pull_request')) return { workflow_runs: [
+      { id: 11, path: repo.workflow, event: 'pull_request', head_sha: next, run_attempt: 1, status: prStatus, conclusion: prConclusion,
+        pull_requests: [{ number: 5, head: { sha: next }, base: { sha: prRunBase } }] },
+      { id: 12, path: 'other.yml', event: 'pull_request', head_sha: next, run_attempt: 1, status: 'completed', conclusion: 'success', pull_requests: [{ number: 5, head: { sha: next }, base: { sha: prBase } }] },
+    ] }
     if (path.includes('/actions/runs?')) return { workflow_runs: [
       { id: 9, path: 'other.yml', head_sha: main, event: 'push', head_branch: 'main' },
       { id: 10, path: repo.workflow, head_sha: main, event: 'push', head_branch: 'main', run_attempt: attempt, status, conclusion },
@@ -28,7 +34,7 @@ test('fresh report checks exact main CI and Hosting deployment step for all apps
   for (const row of report.repositories) {
     assert.equal(row.main, sha)
     assert.equal(row.changed, null)
-    assert.deepEqual(row.openPrs, [{ number: 5, head: next, draft: false }])
+    assert.deepEqual(row.openPrs, [])
     assert.equal(row.run.id, 10)
     assert.equal(row.hosting, 'hosting-job-success')
     assert.equal(row.hostingEvidence, 'jobs')
@@ -43,7 +49,7 @@ test('unchanged successful attempt reuses job evidence, changed SHA or retry rec
   for (const options of [{ main: next }, { attempt: 2 }]) {
     const changed = fixture(options)
     assert.ok(collectStatus(changed.get, report).repositories.every(r => r.hostingEvidence === 'jobs'))
-    assert.equal(changed.calls.length, 12)
+    assert.equal(changed.calls.length, options.main ? 15 : 12)
   }
 })
 test('pending, failed, skipped, and missing deployment never report success', () => {
@@ -64,5 +70,29 @@ test('partial API errors remain explicit and do not discard independent facts', 
     row.errors.includes('pulls-unavailable') && row.hosting === 'hosting-job-success'))
   const missing = collectStatus(fixture({ fail: '/git/ref/' }).get)
   assert.ok(missing.repositories.every(row => row.main === null && row.run === null &&
-    row.hosting === 'unknown' && row.openPrs.length === 1))
+    row.hosting === 'unknown' && row.openPrs.length === 0))
+})
+
+test('changed main fetches bounded comparison; unchanged main does not', () => {
+  const prior = collectStatus(fixture().get)
+  const changed = fixture({ main: next })
+  const report = collectStatus(changed.get, prior)
+  assert.equal(changed.calls.filter(path => path.includes('/compare/')).length, 3)
+  for (const row of report.repositories) assert.deepEqual(row.diff, { from: sha, to: next, status: 'ahead', commits: 2,
+    files: [{ path: 'src/example.js', status: 'modified' }], filesMayBeTruncated: false })
+  const same = fixture({ main: next })
+  assert.ok(collectStatus(same.get, report).repositories.every(row => row.diff === null))
+  assert.equal(same.calls.length, 9)
+  const failed = collectStatus(fixture({ main: next, fail: '/compare/' }).get, prior)
+  assert.ok(failed.repositories.every(row => row.diff === null && row.errors.includes('diff-unavailable') && row.run.id === 10))
+})
+test('PR checks require exact head, base, PR number and workflow', () => {
+  const f = fixture({ active: true })
+  const report = collectStatus(f.get)
+  assert.equal(f.calls.length, 15)
+  assert.ok(report.repositories.every(row => row.openPrs[0].ci.conclusion === 'failure'))
+  const rerun = fixture({ active: true, prStatus: 'in_progress', prConclusion: null })
+  assert.ok(collectStatus(rerun.get, report).repositories.every(row => row.openPrs[0].ci.status === 'in_progress'))
+  assert.ok(collectStatus(fixture({ active: true, prBase: next }).get).repositories.every(row => row.openPrs[0].ci === null))
+  assert.ok(collectStatus(fixture({ active: true, fail: '/actions/runs?event=pull_request' }).get).repositories.every(row => row.openPrs[0].ci === null && row.errors.includes('pr-ci-unavailable')))
 })

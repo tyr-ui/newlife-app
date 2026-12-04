@@ -30,6 +30,40 @@ function releaseState(run, jobs) {
   return deploy?.conclusion === 'success' ? 'hosting-job-success' : 'unknown'
 }
 
+function summarizeRun(run) {
+  if (!validId(run.id) || !validId(run.run_attempt)) throw Error('invalid run identity')
+  return { id: run.id, attempt: run.run_attempt, status: run.status, conclusion: run.conclusion }
+}
+
+function prChecks(get, root, workflow, pulls, report) {
+  const active = pulls.filter(p => !p.draft && p.base?.ref === 'main' && validSha(p.head?.sha) && validSha(p.base?.sha))
+  if (!active.length) return
+  try {
+    // One bounded request per repository; absent or ambiguous matches remain unknown.
+    const runs = get(root + '/actions/runs?event=pull_request&per_page=100')?.workflow_runs
+    if (!Array.isArray(runs)) throw Error('invalid PR runs')
+    report.prChecksMayBeTruncated = runs.length === 100
+    for (const pr of active) {
+      const match = runs.find(run => run.path === workflow && run.event === 'pull_request' &&
+        run.head_sha === pr.head.sha && run.pull_requests?.some(p =>
+          p.number === pr.number && p.head?.sha === pr.head.sha && p.base?.sha === pr.base.sha))
+      if (match) report.openPrs.find(p => p.number === pr.number).ci = summarizeRun(match)
+    }
+  } catch { report.errors.push('pr-ci-unavailable') }
+}
+
+function collectDiff(get, root, prior, report) {
+  if (!report.changed || !validSha(prior?.main)) return
+  try {
+    const comparison = get(root + '/compare/' + prior.main + '...' + report.main + '?per_page=1')
+    if (!Array.isArray(comparison?.files) || !Number.isSafeInteger(comparison.total_commits) ||
+        !['ahead', 'behind', 'diverged', 'identical'].includes(comparison.status)) throw Error('invalid comparison')
+    report.diff = { from: prior.main, to: report.main, status: comparison.status,
+      commits: comparison.total_commits, files: comparison.files.slice(0, 20).map(f => ({ path: f.filename, status: f.status })),
+      filesMayBeTruncated: comparison.files.length > 20 }
+  } catch { report.errors.push('diff-unavailable') }
+}
+
 export function collectStatus(get = githubGet, previous = null) {
   return {
     schemaVersion: 1,
@@ -37,7 +71,7 @@ export function collectStatus(get = githubGet, previous = null) {
     repositories: repositories.map(({ name, workflow }) => {
       const root = 'repos/tyr-ui/' + name
       const report = { repository: name, main: null, changed: null, openPrs: null,
-        prListMayBeTruncated: false, run: null, hosting: 'unknown', hostingEvidence: 'none', errors: [] }
+        prListMayBeTruncated: false, prChecksMayBeTruncated: false, diff: null, run: null, hosting: 'unknown', hostingEvidence: 'none', errors: [] }
       const prior = previous?.schemaVersion === 1 && Array.isArray(previous.repositories)
         ? previous.repositories.find(row => row?.repository === name) : null
       try {
@@ -49,17 +83,18 @@ export function collectStatus(get = githubGet, previous = null) {
       try {
         const pulls = get(root + '/pulls?state=open&per_page=100')
         if (!Array.isArray(pulls)) throw Error('invalid PR list')
-        report.openPrs = pulls.map(p => ({ number: p.number, head: p.head?.sha, draft: Boolean(p.draft) }))
+        report.openPrs = pulls.map(p => ({ number: p.number, head: p.head?.sha, draft: Boolean(p.draft), ci: null }))
         report.prListMayBeTruncated = pulls.length === 100
+        prChecks(get, root, workflow, pulls, report)
       } catch { report.errors.push('pulls-unavailable') }
       if (!report.main) return report
+      collectDiff(get, root, prior, report)
       try {
         const runs = get(root + '/actions/runs?head_sha=' + report.main + '&event=push&per_page=100')?.workflow_runs
         if (!Array.isArray(runs)) throw Error('invalid runs')
         const run = runs.find(r => r.path === workflow && r.head_sha === report.main && r.event === 'push' && r.head_branch === 'main')
         if (!run) return report
-        if (!validId(run.id) || !validId(run.run_attempt)) throw Error('invalid run identity')
-        report.run = { id: run.id, attempt: run.run_attempt, status: run.status, conclusion: run.conclusion }
+        report.run = summarizeRun(run)
         // Reuse positive evidence only for the identical successful attempt; this is
         // explicitly a report cache, never a proof of authorization or current site contents.
         if (run.status === 'completed' && run.conclusion === 'success' &&
