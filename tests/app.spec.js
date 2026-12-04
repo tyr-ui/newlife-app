@@ -382,8 +382,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await dialog.getByRole('button',{name:'家計簿連携データをコピー'}).click();
     await expect(dialog.getByLabel('連携用データ（3行）')).toBeVisible();
     await expect(dialog.getByLabel('連携用データ（3行）')).toHaveValue(/"category":"daily"/);
+    const ledgerLink=dialog.getByRole('link',{name:'共用家計簿を開く（別画面）'});
+    await expect(ledgerLink).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/');
+    await expect(ledgerLink).toHaveAttribute('target','_blank');
+    await expect(ledgerLink).toHaveAttribute('rel','noopener noreferrer');
     await dialog.getByLabel('家計簿用の実際の支払日').fill('2026-12-04');
     await expect(dialog.getByRole('button',{name:'家計簿連携データをコピー'})).toHaveCount(0);
+    await expect(ledgerLink).toHaveCount(0);
     await dialog.getByLabel('実額（品目合計・円）').fill('0');
     await dialog.getByRole('button',{name:'保存',exact:true}).click();
     await expect(dialog).toHaveCount(0);
