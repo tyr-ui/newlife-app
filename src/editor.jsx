@@ -60,7 +60,7 @@ function Field({ name, field, initial, value, set, required, stores, plainCandid
   }
   if (type === 'choice') {
     const choices = value && !options.includes(value) ? [value, ...options] : options;
-    return <label>{label}<select value={value} onChange={(event) => set(event.target.value)}>
+    return <label>{label}<select aria-label={label} value={value} onChange={(event) => set(event.target.value)}>
       <option value="">未設定</option>
       {choices.map((choice) => <option key={choice}>{choice}</option>)}
     </select></label>;
