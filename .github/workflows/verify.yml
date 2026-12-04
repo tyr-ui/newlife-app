@@ -30,7 +30,7 @@ jobs:
         run: npm audit --audit-level=none
       - run: npm run test:rules
       - run: npm exec -- playwright install --with-deps chromium
-      - run: npm run test:ui
+      - run: npm run test:ui:prepared
 
   auto-hosting-gate:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1474403092'
