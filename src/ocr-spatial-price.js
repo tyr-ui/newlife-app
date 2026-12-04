@@ -1,4 +1,4 @@
-import {extractPriceHints} from './screenshot-intake.js';
+import {extractPriceHints,recurringPaymentHeading} from './screenshot-intake.js';
 
 // Suggestions only: no automatic assignment. The caller supplies lines from
 // one image and the product candidates parsed from that same image.
@@ -9,7 +9,7 @@ const overlap=(a,b)=>Math.max(0,Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0));
 const sameColumn=(a,b)=>overlap(a,b)>=Math.min(a.x1-a.x0,b.x1-b.x0)*0.6;
 const excluded=/(送料|配送料|設置|手数料|ポイント|値引|割引|クーポン|月々|分割|税抜|税別|本体価格|通常価格|参考価格|商品コード|型番|品番|サイズ|寸法|合計|小計)/i;
 // Japanese OCR may insert spaces into labels such as 送 料 or ポ イ ン ト.
-const isExcluded=s=>excluded.test(norm(s));
+const isExcluded=s=>excluded.test(norm(s))||recurringPaymentHeading(s);
 const netContextLabel=s=>/^(?:税抜(?:き)?(?:価格|金額)?|税別(?:価格|金額)?|本体価格):?$/.test(norm(s));
 const separatePriceLabel=s=>/^(?:税込価格|税込金額|販売価格|商品価格|セット価格|価格):?$/.test(norm(s));
 const separateGrossLabel=s=>/^(?:税込価格|税込金額):?$/.test(norm(s));

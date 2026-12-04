@@ -1012,3 +1012,23 @@ test('共用固定費の読み取り試作は停止分を除外し、同名別ID
  assert.equal(compareSharedFixedCosts(rows,null).ledgerMonthly,null);assert.equal(compareSharedFixedCosts(rows,sharedFixedCostSnapshot(server([]))).ledgerMonthly,0);
  assert.equal(JSON.stringify(rows),before);
 });
+
+test('税込を含む月額料金を購入価格として候補にせず、別の一括価格を残す',()=>{
+ for(const monthly of ['月 額 料 金：\n2,480円（税込）','毎 月 の お 支 払 い：\n税込価格：\n2,480円','月額料金：2,480円（税込）','2,480円 / 月']){
+  assert.equal(parseScreenshot('items','商品名：架空洗濯機\n'+monthly).price,null,monthly);
+  assert.deepEqual(extractPriceHints(monthly,{priceOnly:true}),[],monthly);
+  const combined=monthly+'\n販売価格：29,800円';
+  assert.equal(parseScreenshot('items','商品名：架空洗濯機\n'+combined).price,29800,monthly);
+  assert.equal(parseBulkScreenshot('商品名：架空洗濯機\n'+combined,'items').candidates[0].data.price,29800,monthly);
+  assert.equal(parseScreenshot('items','架空洗濯機\n商品コード：12345678\n'+combined).price,29800,monthly);
+  assert.deepEqual(extractPriceHints(combined).map(x=>x.amount),[29800],monthly);
+ }
+ assert.deepEqual(extractPriceHints('2,480円',{priceOnly:true}).map(x=>x.amount),[2480]);
+});
+
+test('座標OCRで月額の文脈は同じ列の近接金額だけに適用する',()=>{
+ const c=['架空洗濯機','架空冷蔵庫'].map(name=>({kind:'items',data:{name}}));
+ const l=(text,x,y)=>({text,bbox:{x0:x,x1:x+110,y0:y,y1:y+15}});
+ const layout=[l('商品名: 架空洗濯機',0,0),l('商品名: 架空冷蔵庫',150,0),l('月 額 料 金',0,30),l('税込価格',0,47),l('2,480円',0,65),l('24,000円',150,65)];
+ assert.deepEqual(spatialPriceHints(c,layout),[{index:1,amount:24000,uncertain:true}]);
+});
