@@ -104,6 +104,7 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
   const [notice, setNotice] = useState('');
   const [showUid, setShowUid] = useState(false);
   const [files, setFiles] = useState([]);
+  const [backupCheck, setBackupCheck] = useState(null);
   const [trashOpen,setTrashOpen]=useState(false);
   const [trashLimit,setTrashLimit]=useState(20);
   const [trashSearch,setTrashSearch]=useState('');
@@ -139,6 +140,24 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
       });
     } catch (issue) {
       setError(errorMessage(issue));
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function verifyBackup(event) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    setWorking(true);
+    setBackupCheck(null);
+    try {
+      if (file.size > IMPORT_BYTES) throw new Error('JSONは5 MBまでです。');
+      const records = parseImport(await file.text());
+      await checkImageDecodes(records.find(record => record.kind === 'floorplan')?.data.value);
+      setBackupCheck({ message: '形式確認済み：項目・設定 ' + records.length + ' 件（ゴミ箱 ' + records.filter(record => record.deleted).length + ' 件）。共有データは変更していません。' });
+    } catch (issue) {
+      setBackupCheck({ error: errorMessage(issue) });
     } finally {
       setWorking(false);
     }
@@ -194,6 +213,10 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
       {files.map((contents, index) => <button key={index} className="button secondary" onClick={() => downloadFile(contents, index, files.length)}>
         バックアップ {index + 1} / {files.length} を保存
       </button>)}
+      <label>保存したJSONの形式を確認<input type="file" accept=".json,application/json" disabled={working} onChange={verifyBackup} /></label>
+      <p className="muted">端末内で1ファイルずつ形式と画像を確認します。共有データは読み書きしません。分割ファイルの全体の完全性・作成元・実際の復元成功は保証しません。</p>
+      {backupCheck?.message && <p role="status">{backupCheck.message}</p>}
+      {backupCheck?.error && <p className="alert" role="alert">{backupCheck.error}</p>}
       {!preview && error && <p className="alert" role="alert">{error}</p>}
     </div>
     <div className="data-card">
