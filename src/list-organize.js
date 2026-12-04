@@ -63,7 +63,9 @@ export function livingCostEntries(rows){
  return entries;
 }
 export function livingCosts(rows){
- const entries=livingCostEntries(rows);
+ return livingCostTotals(livingCostEntries(rows));
+}
+export function livingCostTotals(entries){
  const totals={confirmedAnnual:entries.confirmed.reduce((sum,e)=>sum+e.annual,0),estimatedAnnual:entries.estimated.reduce((sum,e)=>sum+e.annual,0),confirmedCount:entries.confirmed.length,estimatedCount:entries.estimated.length,missing:entries.missing.length,unclassified:entries.unclassified.length};
  return {...totals,confirmedMonthly:Math.round(totals.confirmedAnnual/12),estimatedMonthly:Math.round(totals.estimatedAnnual/12)};
 }

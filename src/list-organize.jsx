@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {categoryEntries,categoryKinds,changeCategoryLayout,administrativeGroups,livingCosts,livingCostEntries} from './list-organize.js';
+import {categoryEntries,categoryKinds,changeCategoryLayout,administrativeGroups,livingCostTotals,livingCostEntries} from './list-organize.js';
 const yen=n=>new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
 export function CategoryManager({kind,rows,meta,enabled,save,afterSave}){
  const [from,setFrom]=useState(''),[to,setTo]=useState(''),[error,setError]=useState('');
@@ -26,12 +26,17 @@ export function CategoryManager({kind,rows,meta,enabled,save,afterSave}){
  </details>
 }
 export function LivingCostSummary({rows,open,edit}){
- const c=livingCosts(rows),entries=livingCostEntries(rows);
- const entryList=items=><ul className="upcoming">{items.map(({row,annual})=><li key={row.key}><button type="button" onClick={()=>edit(row)}><span>{row.data.title||'無題'}<br/><small>{row.data.costBasis} ・ {yen(row.data.amount)}</small></span><span>{yen(Math.round(annual/12))}/月</span></button></li>)}</ul>;
+ const entries=livingCostEntries(rows),c=livingCostTotals(entries);
+ const entryList=(items,period)=><ul className="upcoming">{items.map(({row})=><li key={row.key}><button type="button" onClick={()=>edit(row)}><span>{row.data.title||'無題'}</span><span>{yen(row.data.amount)}{period}</span></button></li>)}</ul>;
+ const breakdown=items=>{
+  const monthly=items.filter(({row})=>row.data.costBasis.startsWith('月額'));
+  const annual=items.filter(({row})=>row.data.costBasis.startsWith('年額'));
+  return <>{monthly.length>0&&<><h4>月ごとに支払う費用</h4>{entryList(monthly,'/月')}</>}{annual.length>0&&<><h4>年ごとに支払う費用</h4>{entryList(annual,'/年')}</>}</>;
+ };
  return <section className="section living-costs" aria-label="生活固定費の集計"><div className="section-title"><h2>毎月の生活固定費</h2>{open&&<button className="button secondary" onClick={()=>open('guides')}>生活情報を見る</button>}</div>
  <div className="living-cost-grid"><div><span>確定分（月換算）</span><strong>{c.confirmedCount?yen(c.confirmedMonthly):'未登録'}</strong><small>{c.confirmedCount}件</small></div><div><span>見込み分（月換算）</span><strong>{c.estimatedCount?yen(c.estimatedMonthly):'未登録'}</strong><small>{c.estimatedCount}件</small></div></div>
- <p className="muted">生活情報で月額・年額固定費の区分を選んだ項目だけ集計します。確定と見込みは別表示（合算しません）。同じ費用を複数登録しないでください。実際の支払履歴は家計簿で管理します。</p>
- {edit&&<details className="data-card"><summary>固定費の内訳・年間合計</summary>{entries.confirmed.length>0&&<><h3>確定分：年 {yen(c.confirmedAnnual)}</h3>{entryList(entries.confirmed)}</>}{entries.estimated.length>0&&<><h3>見込み分：年 {yen(c.estimatedAnnual)}</h3>{entryList(entries.estimated)}</>}{!c.confirmedCount&&!c.estimatedCount&&<p className="empty">集計対象の固定費がありません。</p>}<p className="muted">月換算の内訳は円単位で丸めるため、合計と差が出る場合があります。</p></details>}
+ <p className="muted">このノートの生活情報だけを集計しています。年払いの費用は12で割って月換算します。確定と見込みは合算しません。実際の支払履歴は家計簿で管理します。</p>
+ {edit&&<details className="data-card"><summary>固定費の内訳・年間合計</summary>{entries.confirmed.length>0&&<><h3>確定分：年 {yen(c.confirmedAnnual)}</h3>{breakdown(entries.confirmed)}</>}{entries.estimated.length>0&&<><h3>見込み分：年 {yen(c.estimatedAnnual)}</h3>{breakdown(entries.estimated)}</>}{!c.confirmedCount&&!c.estimatedCount&&<p className="empty">集計対象の固定費がありません。</p>}<p className="muted">内訳は登録時の金額と支払周期です。</p></details>}
  {(c.unclassified>0||c.missing>0)&&<details className="data-card"><summary>集計区分未設定 {c.unclassified}件 ／ 金額未入力・不正 {c.missing}件</summary><p className="muted">月額・年額と確定・見込みを確認し、必要な項目だけ集計してください。</p>{edit&&<ul className="upcoming">{[...entries.unclassified,...entries.missing].map(row=><li key={row.key}><button type="button" onClick={()=>edit(row)}><span>{row.data.title||'無題'}</span><span>{entries.unclassified.includes(row)?'区分未設定':'金額要確認'}</span></button></li>)}</ul>}</details>}
  </section>
 }
