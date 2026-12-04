@@ -11,6 +11,8 @@ const base='/paddle-ocr/v5/';
 const site=join(root,'site');
 await preparePaddleAssets(root,site);
 cpSync('src/screenshot-ocr.js',join(site,'screenshot-ocr.js'));
+// Copy the same-origin dependency of the shared screenshot helper.
+cpSync('src/screenshot-intake.js',join(site,'screenshot-intake.js'));
 cpSync('src/paddle-ocr-adapter.js',join(site,'paddle-ocr-adapter.js'));
 writeFileSync(join(site,'index.html'),'<!doctype html><meta charset="utf-8"><title>OCR isolated static test</title>');
 const config=JSON.parse(readFileSync('firebase.production.example.json','utf8'));
