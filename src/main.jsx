@@ -180,6 +180,8 @@ function Notebook({ user, logout, online }) {
   </main>;
 
   const kind = tab === 'other' ? other : tab;
+  const editorLatest=editor?.row?view.rows.find(row=>row.key===editor.row.key):null;
+  const editorStale=Boolean(editor?.row&&!view.cached&&(!editorLatest||editorLatest.deleted||editorLatest.revision!==editor.row.revision));
   return <>
     <header className="header"><div className="header-inner">
       <div className="brand"><img src="/icon-192.png" alt="" width="42" height="42" /><h1>{settings.title || '新生活ノート'}</h1></div>
@@ -215,7 +217,7 @@ function Notebook({ user, logout, online }) {
       </button>)}
     </div></nav>
     {bulkOpen&&<BulkScreenshot rows={view.rows} itemCategories={categoryEntries('items',visible,settings).map(e=>e.name)} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} close={message=>{setBulkOpen(false);if(message)setBulkNotice(message)}}/>}
-    {editor && <Editor {...editor} categories={categoryKinds.includes(editor.kind)?categoryEntries(editor.kind,visible,settings).map(e=>e.name).filter(n=>n!=='未分類'):[]} measurements={visible.filter(row=>row.kind==='measurements')} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor}
+    {editor && <Editor {...editor} stale={editorStale} categories={categoryKinds.includes(editor.kind)?categoryEntries(editor.kind,visible,settings).map(e=>e.name).filter(n=>n!=='未分類'):[]} measurements={visible.filter(row=>row.kind==='measurements')} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor}
       save={async (record, revision) => { if (await save(record, revision)) closeEditor(); }} />}
     {deleteRow && <Modal title="項目をゴミ箱へ移動" close={closeDelete} busy={busy}>
       <p>設定画面のゴミ箱から復元できます。</p>
