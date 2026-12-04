@@ -106,7 +106,14 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.screenshot({path:'test-results/ui-review/home-synthetic.png',animations:'disabled'});
   await nav.getByRole('button',{name:'買い物',exact:true}).click();
-  await expect(page.getByText(/架空の棚/).first()).toBeVisible();
+  const search=page.getByRole('searchbox',{name:'項目を検索'});
+  await expect(search).toBeVisible();
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.screenshot({path:'test-results/ui-review/shopping-list-synthetic.png',animations:'disabled'});
+  // Other synthetic records in the shared emulator may occupy the first page.
+  // Search by the saved model, then verify the actual persisted candidate.
+  await search.fill('LOAD-212');
+  const registered=page.locator('article.record').filter({hasText:/架空の棚/});
+  await expect(registered).toHaveCount(1);
+  await expect(registered).toContainText(/22,350/);
 });
