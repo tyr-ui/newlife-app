@@ -47,6 +47,10 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   const priceSummary=dialog.getByTestId('ocr-price-summary');
   await expect(priceSummary).toHaveText('22,350円');
   await expect(priceSummary).toBeInViewport({ratio:1});
+  const productSummary=dialog.getByTestId('ocr-price-products');
+  await expect(productSummary).toContainText('架空の棚');
+  await expect(productSummary).toBeInViewport({ratio:1});
+  await expect(dialog.getByText('選択中の候補に未反映の金額があります。',{exact:true})).toBeVisible();
   // Capture the current viewport, not a scrolled or stitched full-page image.
   // This test uses only the demo-newlife emulator and a synthetic OCR result.
   const viewport=page.viewportSize();
