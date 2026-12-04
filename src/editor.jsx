@@ -139,7 +139,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   };
   const submit = async (event) => {
     event.preventDefault();
-    if(stale||busy||!online)return;
+    if(stale||busy||!online||ocrPending)return;
     const next = { ...initial, ...(feedback ? {to:feedbackMarker} : {}) };
     try {
       for (const [key, field] of Object.entries(fields)) {
@@ -230,7 +230,8 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {row?.updatedAt && <p className="muted">更新 {row.updatedAt.toDate().toLocaleString('ja-JP')}・{row.updatedBy === actor ? '自分' : '共有相手'}</p>}
         {(validation || error) && <p className="alert" role="alert">{validation || error}</p>}
         {!online && <p className="muted">通信が戻ると保存できます。</p>}
-        <div className="dialog-foot"><button className="button primary" disabled={busy || !online || stale}>{busy ? '保存中…' : '保存'}</button></div>
+        {ocrPending&&<p className="muted" role="status">画像の読み取り中、または未反映の認識テキストがあります。読み取り・取り込みを完了するか、認識テキストを破棄してから保存してください。</p>}
+        <div className="dialog-foot"><button className="button primary" disabled={busy || !online || stale || ocrPending}>{busy ? '保存中…' : '保存'}</button></div>
       </form>
     </Modal>
   );
