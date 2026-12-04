@@ -40,4 +40,21 @@ test('個別OCRで文字は読めても候補がない場合は別の配置を�
   await pick();
   await expect(source).toHaveValue(/架空の別棚 XYZ-456/);
   expect(await page.evaluate(()=>window.ocrReads)).toBe(1);
+  // A failed new image does not replace the draft; a retry needs no file chooser.
+  await setMock([]);
+  page.once('dialog',dialog=>dialog.accept());
+  await pick();
+  await expect(dialog.getByText('文字が認識できませんでした。',{exact:true})).toBeVisible();
+  await expect(source).toHaveValue(/架空の別棚 XYZ-456/);
+  const retry=dialog.getByRole('button',{name:'同じ画像で再試行',exact:true});
+  await setMock(['商品名: 架空の再試行棚 QRS-789\n税込価格: 15000円']);
+  page.once('dialog',dialog=>dialog.dismiss());
+  await retry.click();
+  await expect(source).toHaveValue(/架空の別棚 XYZ-456/);
+  expect(await page.evaluate(()=>window.ocrReads)).toBe(0);
+  page.once('dialog',dialog=>dialog.accept());
+  await retry.click();
+  await expect(source).toHaveValue(/架空の再試行棚 QRS-789/);
+  expect(await page.evaluate(()=>window.ocrReads)).toBe(1);
+  await expect(retry).toHaveCount(0);
 });
