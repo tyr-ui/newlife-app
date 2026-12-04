@@ -55,7 +55,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const currentPlan=useMemo(()=>previewBulk(candidates,rows),[candidates,rows]);
   const changed=bulkSignature(plan)!==bulkSignature(currentPlan);
   const reset=()=>{setRetryPrices([]);setCandidates([]);setSelected([]);setUnassigned([]);setError('');setNotice('')};
-  const confirmReplacement=()=>!candidates.length||window.confirm('未登録の候補と修正内容を破棄して置き換えますか？');
+  const confirmReplacement=()=>!(candidates.length||unassigned.length||retryPrices.length)||window.confirm('未登録の候補・金額・文字と修正内容を破棄して置き換えますか？');
   function analyze(text=raw,kind=mode,confirmed=false){
     try{
       const result=parseForMode(text,kind);
