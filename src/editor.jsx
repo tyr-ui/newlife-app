@@ -151,6 +151,8 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const submit = async (event) => {
     event.preventDefault();
     if(stale||busy||!online||ocrPending)return;
+    // Viewing an existing item should not make another member's draft stale.
+    if(row&&!dirty){close();return;}
     const next = { ...initial, ...(feedback ? {to:feedbackMarker} : {}) };
     try {
       for (const [key, field] of Object.entries(fields)) {
