@@ -35,6 +35,10 @@ test('個別OCRの金額モードで数字を推定値として提示し明示�
   await dialog.getByLabel('画像を選ぶ').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')});
   const source=dialog.getByLabel('認識テキスト（手入力・貼り付けも可）');
   await expect(source).toHaveValue('19,990.');
+  const result=dialog.locator('.ocr-result-first');
+  await expect(result.locator('.bulk-quick-price')).toContainText('19,990円');
+  await expect(result.locator('.bulk-quick-price')).toBeInViewport();
+  expect(await source.evaluate(el=>Boolean(el.compareDocumentPosition(el.closest('details').querySelector('.ocr-result-first')) & Node.DOCUMENT_POSITION_PRECEDING))).toBe(true);
   const price=dialog.getByLabel('商品に反映する価格（原本を確認）');
   await expect(price.locator('option[value="19990"]')).toHaveText('19,990円（推定）');
   const apply=dialog.getByRole('button',{name:'購入候補へ取り込む'});

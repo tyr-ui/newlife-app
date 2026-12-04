@@ -341,3 +341,8 @@ h3 {font-weight:650;}
 .bulk-register{width:100%;min-height:48px;margin:.45rem 0 .7rem}
 .bulk-quick-price{margin:.5rem 0;font-size:1.1rem;overflow-wrap:anywhere}
 .bulk-quick-price strong{font-size:1.3rem}
+
+/* OCR review: keep newly recognized results below the sticky dialog title. */
+.ocr-result-heading{scroll-margin-top:5.5rem;margin:.75rem 0 .4rem}
+.ocr-result-first{border-top:1px solid var(--line,#d9e0e3);padding-top:.35rem;margin-top:.5rem}
+.ocr-result-fields{font-size:.9rem;padding-inline-start:1.3rem;overflow-wrap:anywhere}

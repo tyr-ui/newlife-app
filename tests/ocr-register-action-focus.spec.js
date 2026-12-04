@@ -29,6 +29,9 @@ test('一括OCRの選択後は登録ボタンへ移動でき、移動だけで�
   await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空OCR 登録ショートカット用ライト\n型番: JUMP-294\n税込価格: 6210円');
   await dialog.getByRole('button',{name:'候補を抽出する'}).click();
   const item=dialog.locator('article.bulk-candidate');
+  const amount=item.locator('.bulk-quick-price');
+  await expect(amount).toContainText('6,210円');
+  expect(await item.evaluate(el=>Boolean(el.querySelector('.bulk-quick-price').compareDocumentPosition(el.querySelector('select')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   const go=dialog.getByRole('button',{name:'選択した1件の登録ボタンへ',exact:true});
   await expect(go).toHaveCount(0);
   await item.getByRole('checkbox').first().check();
