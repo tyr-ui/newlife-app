@@ -109,6 +109,15 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   const search=page.getByRole('searchbox',{name:'項目を検索'});
   await expect(search).toBeVisible();
   await page.evaluate(()=>window.scrollTo(0,0));
+  const categories=page.locator('.purchase-category-overview .category-link');
+  await expect(categories.first()).toBeVisible();
+  const categoryBoxes=await categories.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {y:r.y,height:r.height,width:r.width,scrollWidth:node.scrollWidth,clientWidth:node.clientWidth}}));
+  const bottom=await nav.boundingBox();
+  expect(bottom).not.toBeNull();
+  const visibleCategories=categoryBoxes.filter(r=>r.y>=0&&r.y+r.height<=bottom.y);
+  expect(visibleCategories.length).toBeGreaterThanOrEqual(2);
+  expect(categoryBoxes.every(r=>r.scrollWidth<=r.clientWidth+1)).toBe(true);
+  console.log('PURCHASE_CATEGORY_UI_EVIDENCE '+JSON.stringify({viewport:page.viewportSize(),visible:visibleCategories.length,categoryBoxes,nav:bottom}));
   await page.screenshot({path:'test-results/ui-review/shopping-list-synthetic.png',animations:'disabled'});
   // Other synthetic records in the shared emulator may occupy the first page.
   // Search by the saved model, then verify the actual persisted candidate.

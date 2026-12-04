@@ -347,3 +347,10 @@ h3 {font-weight:650;}
 .ocr-result-heading{scroll-margin-top:5.5rem;margin:.75rem 0 .4rem}
 .ocr-result-first{border-top:1px solid var(--line,#d9e0e3);padding-top:.35rem;margin-top:.5rem}
 .ocr-result-fields{font-size:.9rem;padding-inline-start:1.3rem;overflow-wrap:anywhere}
+
+/* Purchase category browsing: show more destinations before secondary bulk editing. */
+.purchase-category-overview{grid-template-columns:repeat(2,minmax(0,1fr));}
+.purchase-category-overview>p{grid-column:1/-1;margin:.15rem 0;}
+.purchase-category-overview .category-link{gap:.35rem;padding:.6rem;min-width:0;}
+.purchase-category-overview .category-link strong{min-width:0;}
+@media(max-width:340px){.purchase-category-overview{grid-template-columns:minmax(0,1fr);}}
