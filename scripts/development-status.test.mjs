@@ -146,3 +146,15 @@ test('invalid history is never promoted to a main or hosting success', () => {
   const report=collectStatus(fixture({status:'in_progress',conclusion:null}).get,prior)
   assert.ok(report.repositories.every(row=>row.lastVerifiedHosting===null&&row.hosting==='pending-or-unknown'))
 })
+
+test('GET試行数と例外数を既存照会のまま測定する',()=>{
+ const f=fixture(),first=collectStatus(f.get)
+ assert.equal(f.calls.length,12)
+ assert.ok(first.repositories.every(r=>r.requests.attempted===4&&r.requests.failed===0))
+ const same=fixture(),report=collectStatus(same.get,first)
+ assert.equal(same.calls.length,9)
+ assert.ok(report.repositories.every(r=>r.requests.attempted===3&&r.requests.failed===0))
+ const broken=fixture({fail:'/pulls?'}),partial=collectStatus(broken.get,first)
+ assert.equal(partial.repositories.reduce((n,r)=>n+r.requests.attempted,0),broken.calls.length)
+ assert.ok(partial.repositories.every(r=>r.requests.failed===1&&r.errors.includes('pulls-unavailable')))
+})

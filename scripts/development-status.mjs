@@ -86,27 +86,31 @@ export function collectStatus(get = githubGet, previous = null) {
     repositories: repositories.map(({ name, workflow }) => {
       const root = 'repos/tyr-ui/' + name
       const report = { repository: name, main: null, changed: null, openPrs: null,
-        prListMayBeTruncated: false, prChecksMayBeTruncated: false, diff: null, run: null, hosting: 'unknown', hostingEvidence: 'none', errors: [] }
+        prListMayBeTruncated: false, prChecksMayBeTruncated: false, diff: null, run: null, hosting: 'unknown', hostingEvidence: 'none', requests: { attempted: 0, failed: 0 }, errors: [] }
+      const request = path => {
+        report.requests.attempted++
+        try { return get(path) } catch (error) { report.requests.failed++; throw error }
+      }
       const prior = previous?.schemaVersion === 1 && Array.isArray(previous.repositories)
         ? previous.repositories.find(row => row?.repository === name) : null
       report.lastVerifiedHosting = reportedHosting(prior)
       try {
-        const sha = get(root + '/git/ref/heads/main')?.object?.sha
+        const sha = request(root + '/git/ref/heads/main')?.object?.sha
         if (!validSha(sha)) throw Error('invalid main SHA')
         report.main = sha
         report.changed = validSha(prior?.main) ? prior.main !== sha : null
       } catch { report.errors.push('main-unavailable') }
       try {
-        const pulls = get(root + '/pulls?state=open&per_page=100')
+        const pulls = request(root + '/pulls?state=open&per_page=100')
         if (!Array.isArray(pulls)) throw Error('invalid PR list')
         report.openPrs = pulls.map(p => ({ number: p.number, head: p.head?.sha, draft: Boolean(p.draft), ci: null }))
         report.prListMayBeTruncated = pulls.length === 100
-        prChecks(get, root, workflow, pulls, report)
+        prChecks(request, root, workflow, pulls, report)
       } catch { report.errors.push('pulls-unavailable') }
       if (!report.main) return report
-      collectDiff(get, root, prior, report)
+      collectDiff(request, root, prior, report)
       try {
-        const runs = get(root + '/actions/runs?head_sha=' + report.main + '&event=push&per_page=100')?.workflow_runs
+        const runs = request(root + '/actions/runs?head_sha=' + report.main + '&event=push&per_page=100')?.workflow_runs
         if (!Array.isArray(runs)) throw Error('invalid runs')
         const run = runs.find(r => r.path === workflow && r.head_sha === report.main && r.event === 'push' && r.head_branch === 'main')
         if (!run) return report
@@ -127,7 +131,7 @@ export function collectStatus(get = githubGet, previous = null) {
           report.hosting = releaseState(run, [])
           return report
         }
-        const jobs = get(root + '/actions/runs/' + run.id + '/attempts/' + run.run_attempt + '/jobs?per_page=100')?.jobs
+        const jobs = request(root + '/actions/runs/' + run.id + '/attempts/' + run.run_attempt + '/jobs?per_page=100')?.jobs
         if (!Array.isArray(jobs)) throw Error('invalid jobs')
         report.hosting = releaseState(run, jobs)
         report.hostingEvidence = 'jobs'
