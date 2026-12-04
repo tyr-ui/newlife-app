@@ -6,7 +6,7 @@ import { groupPath } from './fixtures.js';
 import { syntheticJapanesePng } from './ocr-fixture.js';
 
 test('一括OCRの確認中に金額用の画像だけを追加で読める', async ({page})=>{
-  await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:'let priceAttempts=0;window.Tesseract={createWorker:async()=>{let numeric=false;return {setParameters:async p=>{numeric=Boolean(p.tessedit_char_whitelist)},recognize:async()=>{if(numeric&&++priceAttempts===1)throw Error("架空の一時エラー");return {data:{text:numeric?"22350\\n19800":""}}},terminate:async()=>{}}}};'}));
+  await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:'let priceAttempts=0;window.numericModes=[];window.Tesseract={createWorker:async()=>{let mode="";return {setParameters:async p=>{mode=p.tessedit_pageseg_mode;},recognize:async()=>{window.numericModes.push(mode);const n=++priceAttempts;if(n===1)throw Error("架空の一時エラー");return {data:{text:n===2?"12.5":n===3?"22350":"19800"}}},terminate:async()=>{}}}};'}));
   await page.goto('/');
   const opened=page.waitForEvent('popup');
   await page.getByRole('button',{name:'Googleでログイン'}).click();
@@ -48,6 +48,13 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   await expect(dialog.getByRole('combobox',{name:/読み取り対象/})).toHaveValue('auto');
   await expect(card).toHaveCount(1);
   await expect(card).toContainText('架空の棚 LOAD-212');
+  // Nonempty decimal noise must trigger exactly one single-line fallback.
+  expect(await page.evaluate(()=>window.numericModes)).toEqual(['11','11','7']);
+  // A valid sparse-mode amount must not trigger an additional pass.
+  await source.setInputFiles({name:'synthetic-price-2.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')});
+  await expect(dialog.getByRole('button',{name:'19,800円を使う（数字から推定）',exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>window.numericModes)).toEqual(['11','11','7','11']);
+  await expect(checked).toBeChecked();
   await dialog.getByLabel('金額を反映する商品',{exact:true}).selectOption('0');
   await amount.click();
   await expect(checked).not.toBeChecked();
