@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {recognizeScreenshotImage,screenshotImageAccept} from './screenshot-ocr.js';
+import {checkScreenshotImage,recognizeScreenshotImage,screenshotImageAccept} from './screenshot-ocr.js';
 import {openPaddleSession,paddleEnabled} from './paddle-ocr-loader.js';
 import {OcrEngineChoice} from './ocr-engine-choice.jsx';
 import {parseScreenshot,extractPriceHints} from './screenshot-intake.js';
@@ -13,6 +13,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
   const [progress,setProgress]=useState('');
   const [appliedRaw,setAppliedRaw]=useState('');
   const [retryHints,setRetryHints]=useState([]);
+  const [retryImage,setRetryImage]=useState(null);
   useEffect(()=>{onPending?.(busy||Boolean(raw.trim()&&raw!==appliedRaw))},[raw,busy,appliedRaw,onPending]);
   const [message,setMessage]=useState('');
   const running=useRef(null),resultHeading=useRef(null),revealResults=useRef(false);
@@ -21,6 +22,8 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
   async function read(file){
     if(!file||disabled||running.current)return;
     if(raw.trim()&&raw!==appliedRaw&&!window.confirm('未反映の認識テキストを新しい画像の読み取り結果に置き換えますか？'))return;
+    setRetryImage(null);
+    try{checkScreenshotImage(file)}catch(error){setMessage(error.message);return}
     const controller=new AbortController();
     running.current=controller;
     setProgress('');setBusy(true);setMessage('');
@@ -43,7 +46,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
         onRetry:(_,value)=>{if(value)alternate=extractPriceHints(value)}
       });
       if(running.current===controller&&!controller.signal.aborted){revealResults.current=true;setRaw(text);setNumericRecognition(justPrice);setRetryHints(alternate);setChosenPrice('');setPriceTarget('');setAppliedRaw('');}
-    }catch(error){if(running.current===controller)setMessage(error.message)}
+    }catch(error){if(running.current===controller){setRetryImage(file);setMessage(error.message)}}
     finally{session?.close();if(running.current===controller){running.current=null;setBusy(false)}}
   }
   const [chosenPrice,setChosenPrice]=useState('');
@@ -68,6 +71,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
     <OcrEngineChoice value={engine} onChange={setEngine} disabled={disabled||busy} priceOnly={kind==='items'&&numberMode}/>
     <label>画像を選ぶ<input type="file" accept={screenshotImageAccept} disabled={disabled||busy} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';void read(file)}}/></label>
     {busy&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>{running.current?.abort()}}>読み取りを中止</button></>}
+    {retryImage&&!busy&&<button type="button" className="button secondary" disabled={disabled} onClick={()=>void read(retryImage)}>同じ画像で再試行</button>}
     {numericRecognition&&raw.trim()&&<div className="row"><p className="muted">現在は、金額だけを確認するモードです。商品ページの文字を貼り付けたときは、通常の候補に切り替えられます。</p><button type="button" className="button secondary" disabled={busy||disabled} onClick={()=>{setNumericRecognition(false);setRetryHints([]);setChosenPrice('');setPriceTarget('');setMessage('認識テキストを通常の方法で解析しました。');}}>入力した文字から商品も読み取る</button></div>}
     {raw.trim()&&<div className="ocr-result-first"><h3 ref={resultHeading} className="ocr-result-heading" tabIndex={-1}>読み取り候補</h3>
       {kind==='items'&&<p className="bulk-quick-price"><strong>{hints.length&&!chosenPrice?hints.map(h=>h.amount.toLocaleString('ja-JP')+'円').join(' ／ '):reviewed.price!=null?Number(reviewed.price).toLocaleString('ja-JP')+'円':'金額未確認'}</strong> <span className="muted">{hints.length&&!chosenPrice?'金額候補（要確認）':'候補価格'}</span></p>}
@@ -79,7 +83,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
     </div>}
     {raw.trim()&&raw!==appliedRaw&&<button type="button" className="button secondary" disabled={busy||disabled} onClick={()=>{
       if(!window.confirm('未反映の認識テキストを破棄しますか？ 編集欄の入力済み情報は残ります。'))return;
-      setRaw('');setAppliedRaw('');setRetryHints([]);setNumericRecognition(false);setChosenPrice('');setPriceTarget('');setMessage('認識テキストを破棄しました。編集欄の内容は保持しています。');
+      setRaw('');setAppliedRaw('');setRetryImage(null);setRetryHints([]);setNumericRecognition(false);setChosenPrice('');setPriceTarget('');setMessage('認識テキストを破棄しました。編集欄の内容は保持しています。');
     }}>未反映の認識テキストを破棄</button>}
     {message&&<p role="status">{message}</p>}
     <label>認識テキスト（手入力・貼り付けも可）<textarea rows="5" maxLength={20000} value={raw} disabled={busy||disabled} onChange={e=>{setRaw(e.target.value);setRetryHints([]);setChosenPrice('');setMessage('')}}/></label>
