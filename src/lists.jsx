@@ -8,6 +8,7 @@ import { EssentialCheck } from './essentials.jsx';
 import { itemComparisonUrl } from './comparison-links.js';
 import {categoryName,categoryEntries,categoryKinds} from './list-organize.js';
 import {CategoryManager,LivingCostSummary} from './list-organize.jsx';
+import {createListSearchMatcher} from './list-search.js';
 
 const amount = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 });
 export const yen = (value) => amount.format(value);
@@ -191,6 +192,7 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed }) {
 export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout, saveBatch }) {
   const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState([]),[destination,setDestination]=useState(''),[moveError,setMoveError]=useState(''),[moving,setMoving]=useState(false);
   const moveLock=useRef(false);
+  const [matchesSearch]=useState(createListSearchMatcher);
   const {detailed=false,search='',group='',status=listDefaultStatus(kind),sort=kind==='tasks'||kind==='delivery'?'due':'updated',page=0,layout='auto'}=view;
   const setSearch=search=>patchView({search,page:0});
   const setGroup=group=>patchView({group,page:0});
@@ -206,10 +208,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   const filtered = rows.filter(({ data }) =>
     (!group || group === categoryName(kind,data,meta)) &&
     listMatchesStatus(kind,data,status) &&
-    (!terms.length || (()=>{
-      const fields=[categoryName(kind,data,meta),...Object.values(data)].filter(value=>typeof value==='string'||Array.isArray(value)).map(value=>String(typeof value==='string'?value:JSON.stringify(value)).normalize('NFKC').toLocaleLowerCase('ja'));
-      return terms.every(term=>fields.some(value=>value.includes(term)));
-    })()),
+    (!terms.length || matchesSearch(data,categoryName(kind,data,meta),terms)),
   ).sort((a, b) => {
     if (sort === 'updated') return (b.updatedAt?.toMillis() ?? 0) - (a.updatedAt?.toMillis() ?? 0);
     if (sort === 'due') return (effectiveDay(kind, a.data, meta) || '~').localeCompare(effectiveDay(kind, b.data, meta) || '~');
