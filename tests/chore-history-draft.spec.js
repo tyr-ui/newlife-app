@@ -53,4 +53,22 @@ test('家事履歴は開いたときだけ20件ずつ表示し、編集破棄の
  await card.getByRole('button',{name:'編集',exact:true}).click();
  await expect(title).toHaveValue('架空の履歴確認家事');
  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+ // The regular chore templates should behave like the consumable templates.
+ const templates=page.locator('.chore-management details').filter({hasText:'家事テンプレートから追加'});
+ await templates.getByText('家事テンプレートから追加',{exact:true}).click();
+ const template=templates.locator('.row').filter({hasText:'洗濯槽の洗浄'});
+ await template.getByRole('button',{name:'洗濯槽の洗浄を追加'}).click();
+ await dialog.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ await expect(template.getByRole('button',{name:'洗濯槽の洗浄を追加'})).toHaveCount(0);
+ await template.getByRole('button',{name:'登録済みを確認',exact:true}).click();
+ await expect(title).toHaveValue('洗濯槽の洗浄');
+ await expect(dialog.getByRole('heading',{name:'家事を編集'})).toBeVisible();
+ await dialog.getByLabel('有効',{exact:true}).uncheck();
+ await dialog.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ await template.getByRole('button',{name:'停止中の項目を確認',exact:true}).click();
+ await expect(dialog.getByLabel('有効',{exact:true})).not.toBeChecked();
+ await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'洗濯槽の洗浄',exact:true})).toHaveCount(1);
 });
