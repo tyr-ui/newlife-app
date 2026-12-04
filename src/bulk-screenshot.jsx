@@ -235,8 +235,11 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       <option value="auto">自動判別（すべて）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option><option value="price">金額だけ（値札・価格部分）</option><option value="tasks">手続きのみ</option><option value="measurements">採寸のみ</option><option value="delivery">配送のみ</option><option value="guides">生活情報のみ</option>
     </select></label>
     {mode==='price'&&<p className="muted">写真アプリで金額部分だけに切り取った画像が適しています。数字を優先して読み取るため、ポイントや数量も金額候補に混ざることがあります。原本と照合してください。</p>}
+    <details open={!plan.length&&!priceHints.length} className="record">
+      <summary>{plan.length||priceHints.length?'別の画像を追加・読み取り設定':'画像の選択・読み取り設定'}</summary>
     <OcrEngineChoice value={engine} onChange={setEngine} disabled={disabled||!enabled} priceOnly={mode==='price'}/>
     <label>まとめて読み取る画像<input type="file" multiple accept={screenshotImageAccept} disabled={disabled||!enabled} onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void read(files)}}/></label>
+    </details>
     {['auto','items'].includes(mode)&&priceDestinations.length>0&&<label>金額部分だけの追加画像（商品候補は保持）<input type="file" accept={screenshotImageAccept} disabled={disabled||!enabled} onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void read(files,'price')}}/></label>}
     {retryPriceImage&&['auto','items'].includes(mode)&&priceDestinations.length>0&&!reading&&<button type="button" className="button secondary" disabled={disabled||!enabled} onClick={()=>void read([retryPriceImage],'price')}>同じ金額画像で再試行</button>}
     {reading&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
@@ -246,9 +249,10 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     {(priceHints.length>0||plan.length>0)&&<h3 ref={resultHeading} className="ocr-result-heading" tabIndex={-1}>2. 読み取り結果を確認</h3>}
     {priceHints.length>0&&<section className="record" aria-label="読み取れた金額">
       <h3>読み取れた金額（要確認）</h3>
-      <p className="muted">商品名を判別できなくても、金額だけ利用できます。セット・単品・その他の金額を原本で確認し、使う金額を選んでください。</p>
+      <p className="bulk-quick-price" data-testid="ocr-price-summary"><strong>{priceHints.slice(0,3).map(h=>h.amount.toLocaleString('ja-JP')+'円').join(' ／ ')}</strong>{priceHints.length>3&&<span className="muted"> ほか{priceHints.length-3}件</span>}</p>
+      <p className="muted">元の画像と照合して、使う金額を選んでください。</p>
       {priceDestinations.length>0&&<label>金額を反映する商品<select aria-label="金額を反映する商品" value={priceDestination} disabled={disabled} onChange={e=>setPriceDestination(e.target.value)}><option value="">反映先を選択</option><option value="new">別の購入候補として追加</option>{priceDestinations.map(({c,i})=><option key={i} value={i}>{c.data.name}（{i+1}件目）</option>)}</select></label>}
-      {priceDestinations.length>0&&<p className="muted">同じ商品に入れるか、別の購入候補にするかを選んでから金額を押してください。</p>}
+      {priceDestinations.length>0&&<p className="muted">反映先を選択してから金額を押してください。</p>}
       <div className="row bulk-controls">{priceHints.map(hint=><button key={hint.amount} type="button" className="button secondary" disabled={disabled||!enabled||priceTargetRequired||(addingStandalonePrice&&candidates.length>=BULK_LIMIT)} onClick={()=>addPrice(hint)}>{hint.amount.toLocaleString('ja-JP')}円を使う{hint.uncertain?'（数字から推定）':''}</button>)}</div>
     </section>}
 
