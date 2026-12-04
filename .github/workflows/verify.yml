@@ -24,13 +24,13 @@ jobs:
       - run: node --check scripts/deploy-production.mjs
       - run: npm ci
       - run: npm test
-      - run: npm run build
       - run: npm audit --omit=dev --audit-level=moderate
       - name: Report known vulnerabilities including development tooling
         run: npm audit --audit-level=none
       - run: npm run test:rules
       - run: npm exec -- playwright install --with-deps chromium
-      - run: npm run test:ui:prepared
+      # test:ui builds and prepares pinned OCR assets before starting browser tests.
+      - run: npm run test:ui
 
   auto-hosting-gate:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1474403092'
