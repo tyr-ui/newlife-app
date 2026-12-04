@@ -970,3 +970,9 @@ test('仮予算未入力と登録済み0円を区別し、購入対象外や実�
  assert.equal(budget(rows).pending,2000);
  assert.equal(budget(rows).actual,400);
 });
+
+test('調理用品は別品目として照合し、片方の登録で両方を登録済みにしない',()=>{
+ const rows=[{kind:'items',data:{name:'包丁'}},{kind:'items',data:{name:'フライパン'}},{kind:'items',data:{name:'オーブンレンジ'}}];
+ const s=essentialSuggestions(rows),has=name=>s.find(x=>x.name===name).matches.length>0;
+ assert.equal(has('包丁'),true);assert.equal(has('まな板'),false);assert.equal(has('フライパン'),true);assert.equal(has('鍋'),false);assert.equal(has('電子レンジ'),true);
+});
