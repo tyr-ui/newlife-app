@@ -1129,3 +1129,19 @@ test('決済手数料の税込見出しをまたいで別の商品に割り当�
  const layout=[l('商品名: 架空洗濯機',0,0),l('商品名: 架空冷蔵庫',150,0),l('振 込 手 数 料',0,30),l('税込：',0,47),l('330円',0,65),l('24,000円',150,65)];
  assert.deepEqual(spatialPriceHints(c,layout),[{index:1,amount:24000,uncertain:true}]);
 });
+
+test('個別OCRで原本確認した0円を未入力と区別し、既知価格は上書きしない',()=>{
+ const values={name:'架空のもらい物',offers:[{id:'unknown',product:'架空棚',price:null},{id:'paid',product:'架空机',price:500}]};
+ for(const raw of ['0円','税込価格：0円']){
+  const parsed=parseScreenshot('items',raw);
+  assert.equal(parsed.price,0);
+  assert.deepEqual(intakePatch('items',values,{...parsed,priceOnlyTarget:'unknown'},'dummy'),{offers:[{...values.offers[0],price:0},values.offers[1]]});
+  assert.deepEqual(intakePatch('items',values,{...parsed,priceOnlyTarget:'paid'},'dummy'),{});
+ }
+ for(const raw of ['0','送料：0円','設置費：0円','値引き：0円','0ポイント']){
+  assert.equal(parseScreenshot('items',raw).price,null);
+  assert.deepEqual(extractPriceHints(raw,{priceOnly:true}),[]);
+ }
+ assert.equal(intakePatch('items',{name:'架空棚',offers:[]},{price:0,priceOnlyTarget:'new'},'dummy').offers[0].price,0);
+ assert.deepEqual(intakePatch('items',values,{price:-1,priceOnlyTarget:'unknown'},'dummy'),{});
+});

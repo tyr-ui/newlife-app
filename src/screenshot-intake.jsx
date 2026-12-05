@@ -20,7 +20,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
   useEffect(()=>{if(!busy&&revealResults.current){revealResults.current=false;resultHeading.current?.scrollIntoView({block:'start'});}},[busy,raw]);
   useEffect(()=>()=>{running.current?.abort();running.current=null},[]);
   function countRecognized(value,justPrice=false){
-    if(justPrice)return Number(Boolean(extractPriceHints(value,{priceOnly:true}).length));
+    if(justPrice)return Number(Boolean(extractPriceHints(value,{priceOnly:true}).length)||parseScreenshot('items',value).price===0);
     const fields=parseScreenshot(kind,value);
     return Number(kind==='contacts'
       ? Boolean(fields.name||fields.phone||fields.hours)
