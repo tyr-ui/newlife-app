@@ -229,11 +229,13 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const currentPage=Math.max(0,Math.min(page,pages-1));
   const pageRows=filtered.slice(currentPage*pageSize,(currentPage+1)*pageSize);
-  useEffect(()=>{setSelected([]);setMoveError('')},[search,group,status,sort,currentPage]);
+  useEffect(()=>{setSelected([]);setMoveError('')},[search,group,status,sort,page]);
   const selection=selected.filter(s=>pageRows.some(r=>r.key===s.key));
+  const selectionStale=selected.some(s=>!pageRows.some(r=>r.key===s.key&&r.revision===s.revision));
   const toggleRow=(row,checked)=>setSelected(old=>checked?[...old.filter(s=>s.key!==row.key),{key:row.key,revision:row.revision}]:old.filter(s=>s.key!==row.key));
   async function moveSelected(){
     if(!enabled||moving||moveLock.current||!selection.length||!destination)return;
+    if(selectionStale){setMoveError('選択後に項目や表示位置が更新されました。選択し直してください。');return}
     if(destination!=='未分類'&&!groups.includes(destination)){setMoveError('移動先の分類が変わりました。選択し直してください。');return}
     const chosen=selection.map(s=>pageRows.find(r=>r.key===s.key&&r.revision===s.revision));
     if(chosen.some(r=>!r)){setMoveError('選択後に項目が更新されました。選択し直してください。');return}
@@ -281,8 +283,8 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     {kind==='items'&&selecting&&<section className="record" aria-label="分類の一括変更">
       <p className="muted">現在のページから選択します。分類以外の情報は変更しません。</p>
       <label className="check-field"><input type="checkbox" checked={pageRows.length>0&&selection.length===pageRows.length} disabled={!enabled||moving||!pageRows.length} onChange={e=>setSelected(e.target.checked?pageRows.map(r=>({key:r.key,revision:r.revision})):[])}/>表示中の項目をすべて選択</label>
-      <p>{selection.length}件選択中</p><label>移動先の分類<select aria-label="移動先の分類" value={destination} disabled={!enabled||moving} onChange={e=>setDestination(e.target.value)}><option value="">選択してください</option>{[...new Set([...groups,'未分類'])].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
-      <button type="button" className="button primary" disabled={!enabled||moving||!selection.length||!destination} onClick={()=>void moveSelected()}>選択した{selection.length}件の分類を変更</button>
+      <p>{selected.length}件選択中</p>{selectionStale&&<p role="alert" className="alert">選択した項目の内容または表示位置が変わりました。選択し直してください。</p>}{selected.length>0&&<button type="button" className="button secondary" disabled={moving} onClick={()=>{setSelected([]);setMoveError('')}}>選択をすべて解除</button>}<label>移動先の分類<select aria-label="移動先の分類" value={destination} disabled={!enabled||moving} onChange={e=>setDestination(e.target.value)}><option value="">選択してください</option>{[...new Set([...groups,'未分類'])].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
+      <button type="button" className="button primary" disabled={!enabled||moving||selectionStale||!selection.length||!destination} onClick={()=>void moveSelected()}>選択した{selected.length}件の分類を変更</button>
       {moveError&&<p role="alert" className="alert">{moveError}</p>}
     </section>}
     {categoryView?<div className={`category-overview${kind==='items'?' purchase-category-overview':''}`} aria-label="分類一覧"><p className="muted">{kind==='items'?'分類を選ぶか、上の検索欄で探す。':'分類を選んで品目を表示します。検索は全分類から探せます（分類指定時はその分類内）。'}</p>{[...byGroup].sort(([a],[b])=>ja.compare(a,b)).map(([name,count])=><button type="button" className="category-link" key={name} onClick={()=>{scrollAfterCategoryAction.current=true;setGroup(name)}}><strong>{name}</strong><span>{count}件 ›</span></button>)}</div>:filtered.length > 0 ? <>
