@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import {CategorySelect,Modal,useUnsavedClose} from './editor.jsx';
 import {recognizeScreenshotImage,screenshotImageAccept} from './screenshot-ocr.js';
 import {openPaddleSession,paddleEnabled} from './paddle-ocr-loader.js';
@@ -25,6 +25,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const [extraText,setExtraText]=useState('');
   const [progress,setProgress]=useState('');
   const registerButton=useRef(null),resultHeading=useRef(null),revealResults=useRef(false);
+  const priceReviewId=useId();
   useEffect(()=>{if(!reading&&revealResults.current){revealResults.current=false;resultHeading.current?.scrollIntoView({block:'start'});}},[reading,candidates,notice]);
   function showRegisterAction(){
     const button=registerButton.current;
@@ -43,6 +44,13 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   useEffect(()=>()=>{running.current?.abort();running.current=null},[]);
   const plan=useMemo(()=>previewBulk(candidates,baseRows),[candidates,baseRows]);
   const eligible=plan.filter(p=>!p.blocked);
+  const textPriceHints=useMemo(()=>candidates.map(candidatePriceHints),[candidates]);
+  const linkedPriceReviews=plan.flatMap(({index,candidate:c})=>{
+    if(c.kind!=='items'||!c.data.name||c.priceOnly||c.data.price!=null&&c.data.price!=='')return [];
+    const amounts=[...new Set([...textPriceHints[index],...(c.layoutPriceHints??[])].map(h=>h.amount))];
+    return amounts.length?[{index,name:c.data.name,amounts}]:[];
+  });
+  const firstLinkedPrice=linkedPriceReviews[0];
   const targetChoices=useMemo(()=>candidates.map(c=>c.kind==='items'?purchaseTargetChoices(baseRows,c.data):[]),[candidates,baseRows]);
   const priceHints=useMemo(()=>{
     if(!['auto','items','price'].includes(mode))return [];
@@ -266,6 +274,15 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       <div className="row bulk-controls">{priceHints.map(hint=><button key={hint.amount} type="button" className="button secondary" disabled={disabled||!enabled||priceTargetRequired||(addingStandalonePrice&&candidates.length>=BULK_LIMIT)} onClick={()=>addPrice(hint)}>{hint.amount.toLocaleString('ja-JP')}円を使う{hint.uncertain?'（数字から推定）':''}</button>)}</div>
     </section>}
 
+    {firstLinkedPrice&&<section className="record" aria-label="商品にひもづく金額候補">
+      <p className="bulk-quick-price"><strong>{firstLinkedPrice.amounts.slice(0,3).map(amount=>amount.toLocaleString('ja-JP')+'円').join(' ／ ')}</strong> <span className="muted">（要確認{firstLinkedPrice.amounts.length>3?'・ほか'+(firstLinkedPrice.amounts.length-3)+'件':''}）</span></p>
+      <p className="ocr-price-products">商品候補：<strong>{firstLinkedPrice.name}</strong>{linkedPriceReviews.length>1&&' ほか'+(linkedPriceReviews.length-1)+'商品'}</p>
+      <button type="button" className="button secondary" aria-controls={priceReviewId+'-'+firstLinkedPrice.index} onClick={()=>{
+        const target=document.getElementById(priceReviewId+'-'+firstLinkedPrice.index);
+        target?.focus({preventScroll:true});target?.scrollIntoView({block:'start'});
+      }}>この商品の金額を確認する</button>
+    </section>}
+
     {plan.length>0&&<>
       <h4>{plan.length}件の候補（登録可能 {eligible.length}件）</h4>
       <p className="muted">1件ずつ登録できます。まとめて登録する場合は候補にチェックを入れて、登録ボタンに進んでください。</p>
@@ -275,11 +292,11 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         <label className="check-field"><input type="checkbox" checked={selected.includes(p.index)&&!p.blocked} disabled={disabled||changed||Boolean(p.blocked)} onChange={e=>setSelected(old=>e.target.checked?[...old,p.index]:old.filter(i=>i!==p.index))}/><strong>{displayKind(p.kind)}：{p.candidate.data.name||'名前未入力'}</strong></label>
         {p.kind==='items'&&p.data?.price!=null&&<p className="bulk-quick-price"><strong>{p.data.price.toLocaleString('ja-JP')}円</strong> <span className="muted">商品価格</span></p>}
         {p.kind==='items'&&(p.candidate.data.price==null||p.candidate.data.price==='')&&<p className="muted">価格未認識：商品内の金額候補または上の金額候補を選択するか、価格を直接入力してください。価格が不明でも候補として保存できます。</p>}
-        {p.kind==='items'&&!p.candidate.priceOnly&&<fieldset className="editor-fields" disabled={disabled||!enabled||changed}>
+        {p.kind==='items'&&!p.candidate.priceOnly&&<fieldset className="editor-fields ocr-price-review" id={priceReviewId+'-'+p.index} tabIndex={-1} disabled={disabled||!enabled||changed}>
           <legend>この商品の価格を確認</legend>
           {p.candidate.parallelLayout&&<p className="muted">横並びの商品があるため価格・送料などは自動入力しません。位置から推定した金額か原本を確認して入力してください。</p>}
           {(p.candidate.data.price==null||p.candidate.data.price==='')&&p.candidate.layoutPriceHints?.length>0&&<><p className="muted">画像内の位置から推定した価格（原本と照合）</p><div className="row bulk-controls">{p.candidate.layoutPriceHints.map(h=><button key={h.amount} type="button" className="button secondary" onClick={()=>{edit(p.index,'price',h.amount);setNotice('位置から推定した価格を反映しました。原本と照合してください。')}}>{h.amount.toLocaleString('ja-JP')}円を使う（位置から推定）</button>)}</div></>}
-          {candidatePriceHints(p.candidate).length>0&&<><p className="muted">この候補の認識文字にある金額です。セット・単品など原本と照合してください。</p><div className="row bulk-controls">{candidatePriceHints(p.candidate).map(h=><button key={h.amount} type="button" className="button secondary" onClick={()=>{edit(p.index,'price',h.amount);setNotice('選択した商品に金額を反映しました。')}}>{h.amount.toLocaleString('ja-JP')}円をこの商品に使う{h.uncertain?'（推定）':''}</button>)}</div></>}
+          {textPriceHints[p.index].length>0&&<><p className="muted">この候補の認識文字にある金額です。セット・単品など原本と照合してください。</p><div className="row bulk-controls">{textPriceHints[p.index].map(h=><button key={h.amount} type="button" className="button secondary" onClick={()=>{edit(p.index,'price',h.amount);setNotice('選択した商品に金額を反映しました。')}}>{h.amount.toLocaleString('ja-JP')}円をこの商品に使う{h.uncertain?'（推定）':''}</button>)}</div></>}
           <label>価格を直接入力（円）<input inputMode="numeric" value={p.candidate.data.price??''} onChange={e=>edit(p.index,'price',e.target.value)}/></label>
         </fieldset>}
         <p className="muted">{p.blocked||({create:'新規登録',fill:'既存の空欄へ補完',update:'既存情報を更新',offer:'既存商品の購入候補へ追加',supplement:'既存の購入候補へ追加情報を追記'}[p.action])}</p>
