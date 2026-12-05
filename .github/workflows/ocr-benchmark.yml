@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Standard only, Paddle worker comparison, or all three engines'
+        description: 'Standard, standard layout comparison, Paddle worker, or all three engines'
         type: choice
         default: standard
-        options: [standard, paddle-worker, full]
+        options: [standard, layout, paddle-worker, full]
 permissions:
   contents: read
 jobs:
@@ -30,7 +30,7 @@ jobs:
       - run: npm exec -- playwright install --with-deps chromium
       - run: sudo apt-get install -y fonts-noto-cjk
       - name: Install experimental SDK outside production project
-        if: github.event_name == 'workflow_dispatch' && inputs.mode != 'standard'
+        if: github.event_name == 'workflow_dispatch' && (inputs.mode == 'paddle-worker' || inputs.mode == 'full')
         run: |
           mkdir -p "$RUNNER_TEMP/paddle-ocr-benchmark"
           cp scripts/paddle-runtime/package*.json "$RUNNER_TEMP/paddle-ocr-benchmark/"
@@ -38,10 +38,11 @@ jobs:
           npm ls --prefix "$RUNNER_TEMP/paddle-ocr-benchmark" --all
       - name: Compare selected OCR engines
         env:
-          MODE: ${{ inputs.mode || 'standard' }}
+          MODE: ${{ inputs.mode || 'layout' }}
         run: |
           case "$MODE" in
             standard) node scripts/benchmark-paddle-ocr.mjs "$RUNNER_TEMP/paddle-ocr-benchmark" --standard ;;
+            layout) node scripts/benchmark-paddle-ocr.mjs "$RUNNER_TEMP/paddle-ocr-benchmark" --layout ;;
             paddle-worker) node scripts/benchmark-paddle-ocr.mjs "$RUNNER_TEMP/paddle-ocr-benchmark" ;;
             full) node scripts/benchmark-paddle-ocr.mjs "$RUNNER_TEMP/paddle-ocr-benchmark" --full ;;
             *) exit 1 ;;
