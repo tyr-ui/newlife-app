@@ -268,7 +268,7 @@ test('個別連絡先OCRはFAXや識別番号を電話欄に反映しない',()=
   }
 });
 
-import { parseBulkScreenshot, previewBulk, bulkChanges, bulkSignature, purchaseTargets, purchaseMatchReason, purchaseTargetChoices } from '../src/bulk-screenshot.js';
+import { parseBulkScreenshot, previewBulk, bulkChanges, bulkSignature, purchaseTargets, purchaseMatchReason, purchaseTargetChoices ,savedBulkBaseline} from '../src/bulk-screenshot.js';
 const bulkContact=(name,phone,other={})=>({kind:'contacts',data:{name,phone,...other},evidence:'架空のOCR全文'});
 const bulkRow=(kind,id,data,revision=4)=>({key:recordKey(kind,id),kind,data:{id,...data},revision});
 test('1枚の認識文字から複数連絡先と商品を分離し、電話・受付・URL・メール・FAXを保持する',()=>{
@@ -1218,4 +1218,27 @@ test('座標OCRは同じ列で価格帯の直後にある金額だけを除外�
   assert.deepEqual(spatialPriceHints(items,[a,b,row(heading,0,20),row('販売価格: 3,980円',0,40)]),
    [{index:0,amount:3980,uncertain:true}],heading);
  }
+});
+
+
+test('一括部分保存の照合基準には保存した項目だけを反映する',()=>{
+  const peer={key:'contacts~other',kind:'contacts',deleted:false,revision:4,data:{id:'other',name:'架空の窓口',phone:'0120-111-222'}};
+  const own={key:'contacts~own',kind:'contacts',deleted:false,revision:1,data:{id:'own',name:'架空の受付'}};
+  const unchanged={key:'contacts~unchanged',kind:'contacts',deleted:false,revision:3,data:{id:'unchanged',name:'架空の問い合わせ先'}};
+  const original=[peer,own,unchanged];
+  const changes=[
+    {record:{kind:'contacts',data:{...own.data,hours:'9:00〜18:00'}},revision:1},
+    {record:{kind:'contacts',data:unchanged.data},revision:3},
+    {record:{kind:'items',data:{id:'new',name:'架空ライト'}},revision:0}
+  ];
+  const baseline=savedBulkBaseline(original,changes);
+  assert.equal(baseline[0],peer);
+  assert.equal(baseline[1].revision,2);
+  assert.equal(baseline[1].data.hours,'9:00〜18:00');
+  assert.equal(baseline[2],unchanged); // A no-op does not increment the stored version.
+  assert.deepEqual(baseline[3],{key:'items~new',kind:'items',deleted:false,revision:1,data:{id:'new',name:'架空ライト'}});
+  const candidate=[{kind:'contacts',data:{name:peer.data.name,phone:'0120-555-666'}}];
+  const live=[{...peer,revision:5,data:{...peer.data,phone:'0120-333-444'}},...baseline.slice(1)];
+  assert.notEqual(bulkSignature(previewBulk(candidate,baseline)),bulkSignature(previewBulk(candidate,live)));
+  assert.equal(original[1].revision,1);
 });

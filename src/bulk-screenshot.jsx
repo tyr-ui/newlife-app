@@ -4,7 +4,7 @@ import {recognizeScreenshotImage,screenshotImageAccept} from './screenshot-ocr.j
 import {openPaddleSession,paddleEnabled} from './paddle-ocr-loader.js';
 import {OcrEngineChoice} from './ocr-engine-choice.jsx';
 import {OcrPasteGuide} from './ocr-paste-guide.jsx';
-import {parseBulkScreenshot,previewBulk,bulkSignature,bulkChanges,BULK_LIMIT,purchaseTargetChoices} from './bulk-screenshot.js';
+import {parseBulkScreenshot,previewBulk,bulkSignature,bulkChanges,savedBulkBaseline,BULK_LIMIT,purchaseTargetChoices} from './bulk-screenshot.js';
 import {extraFields} from './bulk-extra.js';
 import {extractPriceHints} from './screenshot-intake.js';
 import {offerBudget} from './offers.js';
@@ -247,7 +247,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           return;
         }
         setRetryPrices(remainingRetry);setUnassigned(remainingUnassigned);
-        setCandidates(remaining);setSelected([]);setBaseRows(latest.current);
+        setCandidates(remaining);setSelected([]);setBaseRows(previous=>savedBulkBaseline(previous,changes));
         setRawPending(remaining.length>0||remainingUnassigned.length>0);
         setNotice(message+(remaining.length?'残り'+remaining.length+'件は候補に保持しました。続けて確認・登録できます。':'未登録の文字・金額が残っています。確認するか、不要なら終了してください。'));
       }
