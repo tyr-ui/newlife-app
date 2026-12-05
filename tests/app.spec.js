@@ -164,6 +164,28 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(20);
     await expect(page.getByLabel('分類一覧',{exact:true})).toHaveCount(0);
     await page.getByRole('button',{name:'複数選択・分類変更'}).click();
+    // A peer's edit on page 2 moves the last selected row off page 1.
+    const selectedRows=page.getByRole('checkbox',{name:'架空の商品を選択',exact:true});
+    await selectedRows.first().check();
+    await selectedRows.last().check();
+    await page.getByLabel('移動先の分類',{exact:true}).selectOption('未分類');
+    await choose(partner,'買い物');
+    await partner.getByLabel('状態',{exact:true}).selectOption('');
+    await partner.getByLabel('並び順').selectOption('updated');
+    await partner.getByRole('button',{name:'全分類の項目を表示',exact:true}).click();
+    await partner.getByRole('button',{name:'次の20件'}).click();
+    await partner.getByRole('button',{name:'架空の商品',exact:true}).first().click();
+    const peerBulkEdit=partner.getByRole('dialog');
+    await peerBulkEdit.getByRole('textbox',{name:'メモ',exact:true}).fill('架空の分類選択中の同期確認');
+    await peerBulkEdit.getByRole('button',{name:'保存',exact:true}).click();
+    await expect(peerBulkEdit).toHaveCount(0);
+    await expect(page.getByText('選択した項目の内容または表示位置が変わりました。選択し直してください。',{exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'選択した2件の分類を変更'})).toBeDisabled();
+    await expect(page.getByText('2件選択中',{exact:true})).toBeVisible();
+    await expect(page.locator('.record-list input:checked')).toHaveCount(1);
+    await page.getByRole('button',{name:'選択をすべて解除',exact:true}).click();
+    await expect(page.getByText('0件選択中',{exact:true})).toBeVisible();
+    await expect(page.getByText('選択した項目の内容または表示位置が変わりました。選択し直してください。',{exact:true})).toHaveCount(0);
     await page.getByRole('checkbox',{name:'架空の商品を選択',exact:true}).nth(0).check();
     await page.getByRole('checkbox',{name:'架空の商品を選択',exact:true}).nth(1).check();
     await page.getByLabel('移動先の分類',{exact:true}).selectOption('未分類');
