@@ -62,6 +62,23 @@ test('個別OCRの金額モードで数字を推定値として提示し明示�
   await expect(apply).toBeEnabled();
   await apply.click();
   await expect(dialog.getByText('編集欄に反映しました。内容を確認して保存してください。')).toBeVisible();
+  // Reusing already applied text still creates a pending selection; it must not vanish on save.
+  const save=dialog.getByRole('button',{name:'保存',exact:true});
+  await expect(save).toBeEnabled();
+  await price.selectOption('19990');
+  await target.selectOption('new');
+  await expect(save).toBeDisabled();
+  let replacementPrompt='';
+  page.once('dialog',confirm=>{replacementPrompt=confirm.message();return confirm.dismiss()});
+  await dialog.getByLabel('画像を選ぶ').setInputFiles({name:'second-choice.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')});
+  expect(replacementPrompt).toContain('選んだ金額・反映先');
+  await expect(price).toHaveValue('19990');
+  await expect(target).toHaveValue('new');
+  await dialog.getByRole('button',{name:'選んだ金額・反映先を取り消す',exact:true}).click();
+  await expect(price).toHaveValue('');
+  await expect(target).toHaveValue('');
+  await expect(source).toHaveValue('19,990.');
+  await expect(save).toBeEnabled();
   // A zero with its currency is selectable, but not automatically applied.
   await source.fill('0');
   await expect(price).toHaveCount(0);

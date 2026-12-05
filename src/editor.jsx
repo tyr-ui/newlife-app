@@ -245,7 +245,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {row?.updatedAt && <p className="muted">更新 {row.updatedAt.toDate().toLocaleString('ja-JP')}・{row.updatedBy === actor ? '自分' : '共有相手'}</p>}
         {(validation || error) && <p className="alert" role="alert">{validation || error}</p>}
         {!online && <p className="muted">通信が戻ると保存できます。</p>}
-        {ocrPending&&<p className="muted" role="status">画像の読み取り中、または未反映の認識テキストがあります。読み取り・取り込みを完了するか、認識テキストを破棄してから保存してください。</p>}
+        {ocrPending&&<p className="muted" role="status">画像の読み取り中、または未反映の文字・金額の選択があります。取り込みを完了するか、未反映の内容を取り消してから保存してください。</p>}
         <div className="dialog-foot"><button className="button primary" disabled={busy || !online || stale || ocrPending}>{busy ? '保存中…' : '保存'}</button></div>
       </form>
     </Modal>
