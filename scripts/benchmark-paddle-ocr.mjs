@@ -5,6 +5,8 @@ import { resolve, join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from '@playwright/test';
 const root=resolve(process.argv[2]||'');
+const standardOnly=process.argv.includes('--standard');
+if(standardOnly&&process.argv.includes('--full'))throw Error('Choose one comparison mode');
 if(!process.argv[2]||!root.startsWith(resolve(process.env.RUNNER_TEMP||'/tmp')+'/'))throw Error('Use an isolated temporary directory');
 mkdirSync(join(root,'public'),{recursive:true});
 cpSync('public/ocr',join(root,'public/ocr'),{recursive:true});
@@ -12,7 +14,10 @@ cpSync('src/screenshot-ocr.js',join(root,'screenshot-ocr.js'));
 cpSync('src/screenshot-intake.js',join(root,'screenshot-intake.js'));
 cpSync('src/ocr-spatial-price.js',join(root,'ocr-spatial-price.js'));
 cpSync('tests/ocr-fixture.js',join(root,'ocr-fixture.js'));
-cpSync(join(root,'node_modules/onnxruntime-web/dist'),join(root,'public/ort'),{recursive:true});
+if(!standardOnly){
+ cpSync(join(root,'node_modules/onnxruntime-web/dist'),join(root,'public/ort'),{recursive:true});
+ writeFileSync(join(root,'paddle-sdk.js'),"export {PaddleOCR} from '@paddleocr/paddleocr-js';");
+}
 writeFileSync(join(root,'index.html'),'<!doctype html><html lang="ja"><meta charset="utf-8"><title>Synthetic OCR benchmark</title><body>Isolated benchmark</body></html>');
 writeFileSync(join(root,'bench.js'),readFileSync('tests/paddle-ocr-benchmark-browser.js'));
 // ORT dynamically imports its own .mjs files. Serve them verbatim before
@@ -37,7 +42,7 @@ try{
  await server.listen();
  browser=await chromium.launch({headless:true});
  const result={caseCount:20,engines:[]};
- const versions=process.argv.includes('--full')?['Tesseract','PP-OCRv5','PP-OCRv6']:['PP-OCRv5','PP-OCRv5-worker'];
+ const versions=standardOnly?['Tesseract']:process.argv.includes('--full')?['Tesseract','PP-OCRv5','PP-OCRv6']:['PP-OCRv5','PP-OCRv5-worker'];
  for(const version of versions){
   // Separate browser contexts isolate storage and page/module state.
   const context=await browser.newContext();
@@ -45,10 +50,10 @@ try{
    const page=await context.newPage();
    const assets=[],pending=[];
    context.on('requestfinished',request=>{pending.push((async()=>{try{const u=new URL(request.url());if(!['http:','https:'].includes(u.protocol))return;const sizes=await request.sizes();assets.push({url:u.origin+u.pathname,bodyBytes:sizes.responseBodySize});}catch{}})())});
-   await context.route('**/*',route=>['GET','HEAD'].includes(route.request().method())?route.continue():route.abort());
+   await context.route('**/*',route=>['GET','HEAD'].includes(route.request().method())&&(!standardOnly||new URL(route.request().url()).origin==='http://127.0.0.1:4188')?route.continue():route.abort());
    page.on('requestfailed',r=>console.log('BENCHMARK_REQUEST_FAILED',new URL(r.url()).hostname,r.failure()?.errorText));
    await page.goto('http://127.0.0.1:4188/');
-   const measured=await page.evaluate(async version=>{const m=await import('/bench.js');return m.runBenchmark(version)},version);
+   const measured=await page.evaluate(async version=>{const m=await import('/bench.js');return m.runBenchmark(version,()=>import('/paddle-sdk.js'))},version);
    if(measured.caseCount!==result.caseCount)throw Error('Unexpected fixture count');
    await Promise.all(pending);
    const total=assets.reduce((s,a)=>s+a.bodyBytes,0);
@@ -62,7 +67,7 @@ try{
  if(result.engines.some(e=>e.error))throw Error('One or more benchmark engines failed; no production change approved.');
  if(result.engines.length!==versions.length||result.engines.some(e=>e.cases?.length!==result.caseCount))throw Error('Incomplete comparison');
  if(result.engines.some(e=>!e.cases[0].namesCorrect||!e.cases[0].amountsCorrect))throw Error('Baseline fixture regression');
- if(!process.argv.includes('--full')){
+ if(!standardOnly&&!process.argv.includes('--full')){
   const [direct,worker]=result.engines;
   for(let i=0;i<result.caseCount;i++){
    const a=direct.cases[i],b=worker.cases[i];
