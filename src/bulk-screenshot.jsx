@@ -180,7 +180,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       return {...c,...(key==='price'?{appliedLoosePrice}:{}),...(identityChanged?{layoutPriceHints:[],priceEvidenceDetached:Boolean(c.evidence)}:{}),
         ...(['name','product','price','shipping','fees','discount'].includes(key)?{adoptBudget:false}:{}),data:{...c.data,[key]:value,...(c.priceOnly&&key==='name'&&(!c.data.product||c.data.product===c.data.name)?{product:value}:{})}};
     }));
-    setSelected([]);setBaseRows(latest.current);setNotice('');setError('');
+    // Routine edits are not approval to accept a peer's newly synced data.
+    setSelected([]);setNotice('');setError('');
   }
   function chooseTarget(index,targetKey){
     const row=baseRows.find(r=>r.key===targetKey);
@@ -198,10 +199,10 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       const appliedProduct=!product||product===name;
       return {...next,priceOnlyPrefill:{name,product,appliedName,appliedProduct},data:{...candidate.data,name:appliedName,product:appliedProduct?appliedName:product}};
     }));
-    setSelected([]);setBaseRows(latest.current);setNotice('');setError('');
+    setSelected([]);setNotice('');setError('');
   }
   function toggleDifference(index,key,apply){setCandidates(old=>old.map((c,i)=>i!==index?c:{...c,keepFields:apply?(c.keepFields??[]).filter(k=>k!==key):[...new Set([...(c.keepFields??[]),key])]}));setSelected([]);setError('');setNotice('')}
-  function add(kind){if(candidates.length>=BULK_LIMIT)return;setCandidates(old=>[...old,{kind,data:{},evidence:''}]);setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
+  function add(kind){if(candidates.length>=BULK_LIMIT)return;if(!candidates.length)setBaseRows(latest.current);setCandidates(old=>[...old,{kind,data:{},evidence:''}]);setSelected([]);setNotice('');setError('')}
   function addPrice(hint){
     if(disabled||!enabled||priceTargetRequired)return;
     if(!addingStandalonePrice){
@@ -213,7 +214,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     }
     if(candidates.length>=BULK_LIMIT)return;
     setCandidates(old=>[...old,{kind:'items',priceOnly:true,appliedLoosePrice:hint.amount,data:{name:'',product:'',price:hint.amount,notes:'画像・テキストから取得した金額（要確認）'},evidence:hint.token}]);
-    setSelected([]);setBaseRows(latest.current);setNotice('金額を購入候補に入力しました。品目を選択または入力し、実際の金額を確認してください。');setError('');
+    if(!candidates.length)setBaseRows(latest.current);
+    setSelected([]);setNotice('金額を購入候補に入力しました。品目を選択または入力し、実際の金額を確認してください。');setError('');
   }
   function refresh(){setBaseRows(latest.current);setSelected([]);setError('');setNotice('最新データと照合しました。候補を選び直してください。')}
   async function apply(indices=selected){
@@ -342,7 +344,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           <legend>{p.index+1}件目の{displayKind(p.kind)}</legend>
           {keys[p.kind].filter(k=>p.kind!=='items'||k!=='category').map(k=><label key={k}>{fieldLabel(p.kind,k)}{['notes','detail','impact'].includes(k)?<textarea rows={3} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>:<input inputMode={k==='phone'?'tel':['price','shipping','fees','discount','points','cost','amount'].includes(k)?'numeric':k==='url'?'url':undefined} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>}</label>)}
         </fieldset>{p.candidate.evidence&&<pre className="bulk-evidence">{p.candidate.evidence}</pre>}
-        <button type="button" className="button secondary" disabled={disabled} onClick={()=>{setCandidates(old=>old.filter((_,i)=>i!==p.index));setSelected([]);setBaseRows(latest.current)}}>この候補を除外</button></details>
+        <button type="button" className="button secondary" disabled={disabled} onClick={()=>{setCandidates(old=>old.filter((_,i)=>i!==p.index));setSelected([])}}>この候補を除外</button></details>
         {!p.blocked&&<button type="button" className="button primary bulk-register" disabled={disabled||!enabled||changed} onClick={()=>void apply([p.index])}>この候補を登録する</button>}
       </article>)}
     </>}
