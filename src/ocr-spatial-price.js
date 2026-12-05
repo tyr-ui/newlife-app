@@ -16,6 +16,15 @@ const feeTaxCaption=s=>/^税込:?$/.test(norm(s));
 const separateGrossLabel=s=>/^(?:税込価格|税込金額):?$/.test(norm(s));
 const explicitGross=s=>/^(?:税込価格|税込金額)(?=[:¥\d])/.test(norm(s));
 const productHeading=s=>/^(?:商品名|製品名|品名|商品タイトル)(?::|$)/.test(norm(s));
+// Reading order is not an ownership signal when explicit product headings are side by side.
+export function hasParallelProductHeadings(candidates,lines){
+ if(!Array.isArray(candidates)||candidates.length<2||candidates.length>20||candidates.some(c=>c.kind!=='items')||!Array.isArray(lines)||lines.length>300)return false;
+ const rows=lines.filter(l=>valid(l?.bbox)&&typeof l.text==='string'&&productHeading(l.text));
+ const anchors=candidates.map(c=>rows.filter(l=>title(l.text)===norm(c.data?.name)));
+ if(anchors.some(a=>a.length!==1)||new Set(anchors.map(a=>a[0])).size!==anchors.length)return false;
+ const boxes=anchors.map(a=>a[0].bbox);
+ return boxes.some((a,i)=>boxes.slice(i+1).some(b=>overlap(a,b)===0&&Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)>=Math.min(a.y1-a.y0,b.y1-b.y0)*0.5));
+}
 export function spatialPriceHints(candidates,lines){
  if(!Array.isArray(candidates)||candidates.length<2||candidates.length>20||candidates.some(c=>c.kind!=='items')||!Array.isArray(lines)||lines.length>300)return [];
  const rows=lines.filter(l=>valid(l?.bbox)&&typeof l.text==='string'&&l.text.trim());
