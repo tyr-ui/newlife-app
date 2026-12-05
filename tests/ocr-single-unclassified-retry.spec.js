@@ -57,4 +57,18 @@ test('個別OCRで文字は読めても候補がない場合は別の配置を�
   await expect(source).toHaveValue(/架空の再試行棚 QRS-789/);
   expect(await page.evaluate(()=>window.ocrReads)).toBe(1);
   await expect(retry).toHaveCount(0);
+  // Successful OCR without usable fields also retains the image for retry.
+  await setMock(['案内だけの文章','別の案内だけの文章']);
+  page.once('dialog',dialog=>dialog.accept());
+  await pick();
+  await expect(source).toHaveValue('案内だけの文章');
+  await expect(dialog.getByText(/登録できる項目を特定できませんでした/)).toBeVisible();
+  await expect(retry).toBeVisible();
+  expect(await page.evaluate(()=>window.ocrReads)).toBe(2);
+  await setMock(['商品名: 架空の確定棚 ZZZ-123\n税込価格: 16000円']);
+  page.once('dialog',dialog=>dialog.accept());
+  await retry.click();
+  await expect(source).toHaveValue(/架空の確定棚 ZZZ-123/);
+  await expect(retry).toHaveCount(0);
+  expect(await page.evaluate(()=>window.ocrReads)).toBe(1);
 });

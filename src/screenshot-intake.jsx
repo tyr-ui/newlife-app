@@ -19,6 +19,13 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
   const running=useRef(null),resultHeading=useRef(null),revealResults=useRef(false);
   useEffect(()=>{if(!busy&&revealResults.current){revealResults.current=false;resultHeading.current?.scrollIntoView({block:'start'});}},[busy,raw]);
   useEffect(()=>()=>{running.current?.abort();running.current=null},[]);
+  function countRecognized(value,justPrice=false){
+    if(justPrice)return Number(Boolean(extractPriceHints(value,{priceOnly:true}).length));
+    const fields=parseScreenshot(kind,value);
+    return Number(kind==='contacts'
+      ? Boolean(fields.name||fields.phone||fields.hours)
+      : Boolean(fields.product||fields.price!=null||extractPriceHints(value).length));
+  }
   async function read(file){
     if(!file||disabled||running.current)return;
     if(raw.trim()&&raw!==appliedRaw&&!window.confirm('未反映の認識テキストを新しい画像の読み取り結果に置き換えますか？'))return;
@@ -36,16 +43,16 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
       if(!justPrice&&paddleEnabled&&engine==='paddle'){session=openPaddleSession();text=(await session.recognize(file,controller.signal,report)).text;}
       else text=await recognizeScreenshotImage(file,controller.signal,report,{
         priceOnly:justPrice,
-        countCandidates:justPrice?undefined:value=>{
-          const fields=parseScreenshot(kind,value);
-          return Number(kind==='contacts'
-            ? Boolean(fields.name||fields.phone||fields.hours)
-            : Boolean(fields.product||fields.price!=null||extractPriceHints(value).length));
-        },
+        countCandidates:justPrice?undefined:countRecognized,
         needsPriceRetry:kind==='items'?value=>{const p=parseScreenshot(kind,value);return Boolean(p.product)&&p.price==null&&!extractPriceHints(value).length}:undefined,
         onRetry:(_,value)=>{if(value)alternate=extractPriceHints(value)}
       });
-      if(running.current===controller&&!controller.signal.aborted){revealResults.current=true;setRaw(text);setNumericRecognition(justPrice);setRetryHints(alternate);setChosenPrice('');setPriceTarget('');setAppliedRaw('');}
+      if(running.current===controller&&!controller.signal.aborted){
+        revealResults.current=true;setRaw(text);setNumericRecognition(justPrice);setRetryHints(alternate);setChosenPrice('');setPriceTarget('');setAppliedRaw('');
+        if(!countRecognized(text,justPrice)&&!alternate.length){
+          setRetryImage(file);setMessage(justPrice?'金額候補を特定できませんでした。同じ画像で再試行するか、認識テキストを修正してください。':'登録できる項目を特定できませんでした。同じ画像で再試行するか、認識テキストを修正してください。');
+        }
+      }
     }catch(error){if(running.current===controller){setRetryImage(file);setMessage(error.message)}}
     finally{session?.close();if(running.current===controller){running.current=null;setBusy(false)}}
   }
@@ -78,7 +85,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
       {hints.length>0&&<label>商品に反映する価格（原本を確認）<select aria-label="商品に反映する価格（原本を確認）" value={chosenPrice} disabled={disabled||busy} onChange={e=>setChosenPrice(e.target.value)}><option value="">価格は未確認のまま</option>{hints.map(h=><option key={h.amount} value={h.amount}>{h.amount.toLocaleString('ja-JP')}円{h.uncertain?'（推定）':''}</option>)}</select></label>}
       {priceOnly&&hints.length>0&&<label>金額の反映先<select aria-label="金額の反映先" value={priceTarget} disabled={disabled||busy} onChange={e=>setPriceTarget(e.target.value)}><option value="">選択してください</option>{emptyOffers.map((o,i)=><option key={o.id} value={o.id}>{o.product||'購入候補'}{o.store?'（'+o.store+'）':''}・価格未入力 {i+1}</option>)}{canNew&&<option value="new">この品目の新しい購入候補</option>}</select></label>}
       {priceOnly&&hints.length>0&&!canNew&&!emptyOffers.length&&<p className="muted" role="status">反映先がありません。下の基本情報で商品名を入力すると、新しい購入候補を選べます。</p>}
-      <button type="button" className="button secondary" disabled={disabled||busy||(priceOnly&&(!chosenPrice||!validTarget))} onClick={()=>{const applied=apply(priceOnly?{...reviewed,priceOnlyTarget:priceTarget}:reviewed);if(applied){setAppliedRaw(raw);setPriceTarget('');setChosenPrice('');}setMessage(applied?'編集欄に反映しました。内容を確認して保存してください。':'追加できる候補がありません。認識テキストを整えるか、編集欄へ手入力してください。')}}>{kind==='contacts'?'空欄へ取り込む':'購入候補へ取り込む'}</button>
+      <button type="button" className="button secondary" disabled={disabled||busy||(priceOnly&&(!chosenPrice||!validTarget))} onClick={()=>{const applied=apply(priceOnly?{...reviewed,priceOnlyTarget:priceTarget}:reviewed);if(applied){setAppliedRaw(raw);setRetryImage(null);setPriceTarget('');setChosenPrice('');}setMessage(applied?'編集欄に反映しました。内容を確認して保存してください。':'追加できる候補がありません。認識テキストを整えるか、編集欄へ手入力してください。')}}>{kind==='contacts'?'空欄へ取り込む':'購入候補へ取り込む'}</button>
       <ul className="ocr-result-fields">{previewFields.map(([key,label])=><li key={key}>{label}：{hasValue(key)?reviewed[key]:'未確認'}</li>)}</ul>
     </div>}
     {raw.trim()&&raw!==appliedRaw&&<button type="button" className="button secondary" disabled={busy||disabled} onClick={()=>{
