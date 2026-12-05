@@ -424,6 +424,17 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(dialog.getByLabel('家計簿用の実際の支払日')).toHaveValue('');
     await expect(dialog.getByLabel('家計簿用の店舗名')).toHaveValue('架空店舗');
     await dialog.getByLabel('家計簿用の実際の支払日').fill('2026-12-03');
+    let handoffPrompt='';
+    page.once('dialog',p=>{handoffPrompt=p.message();return p.dismiss()});
+    await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+    expect(handoffPrompt).toContain('未保存の入力');
+    await expect(dialog.getByLabel('家計簿用の実際の支払日')).toHaveValue('2026-12-03');
+    page.once('dialog',p=>p.dismiss());
+    await dialog.getByRole('button',{name:'保存',exact:true}).click();
+    await expect(dialog.getByLabel('家計簿用の実際の支払日')).toHaveValue('2026-12-03');
+    await dialog.getByRole('button',{name:'連携用の入力を消去',exact:true}).click();
+    await expect(dialog.getByLabel('家計簿用の実際の支払日')).toHaveValue('');
+    await dialog.getByLabel('家計簿用の実際の支払日').fill('2026-12-03');
     await dialog.getByLabel('家計簿用の費目').selectOption('daily');
     await dialog.getByLabel(/共通生活費の1回の支払総額/).check();
     await expect(dialog.getByLabel('連携用データ（3行）')).toBeHidden();
@@ -453,6 +464,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{}}}));
     await copyHandoff.click();
     await expect(dialog.getByText(/コピーしました。家計簿への登録はまだ確認していません/)).toBeVisible();
+    await expect(dialog.getByRole('button',{name:'連携用の入力を消去',exact:true})).toHaveCount(0);
     await confirmHandoff.uncheck();
     await expect(copyHandoff).toHaveCount(0);
     await expect(dialog.getByText(/コピーしました。家計簿への登録はまだ確認していません/)).toHaveCount(0);
