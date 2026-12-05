@@ -4,7 +4,7 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, setDoc } from 'firebase/firestore';
 import { groupPath } from './fixtures.js';
 
-test('別画像を選んでも未反映の個別OCR文字は無断で置き換わらない', async ({page})=>{
+test('個別OCRは未反映の文字を守り、改行された受付時間を空欄だけに補う', async ({page})=>{
   await page.goto('/');
   const opened=page.waitForEvent('popup');
   await page.getByRole('button',{name:'Googleでログイン'}).click();
@@ -41,4 +41,17 @@ test('別画像を選んでも未反映の個別OCR文字は無断で置き換�
   await file.setInputFiles(invalid);
   await expect(dialog.getByText(/JPEG・PNG・WebP画像を選んでください/)).toBeVisible();
   await expect(source).toHaveValue(original);
+  page.once('dialog',p=>p.accept());
+  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'その他',exact:true}).click();
+  await page.getByRole('navigation',{name:'その他の項目'}).getByRole('button',{name:'連絡先',exact:true}).click();
+  await page.getByRole('button',{name:/連絡先に追加$/}).click();
+  await dialog.getByLabel('連絡先名',{exact:true}).fill('入力済みの架空窓口');
+  await dialog.getByText('スクリーンショットから読み取る',{exact:true}).click();
+  await source.fill('会社名: 架空の別表記\n受 付 時 間 ：\n平日：９：００〜１７：３０\nＴ Ｅ Ｌ ：0120-123-456');
+  await expect(dialog.getByText('受付時間：平日:9:00〜17:30',{exact:true})).toBeVisible();
+  await dialog.getByRole('button',{name:'空欄へ取り込む',exact:true}).click();
+  await expect(dialog.getByLabel('連絡先名',{exact:true})).toHaveValue('入力済みの架空窓口');
+  await expect(dialog.getByLabel('受付時間',{exact:true})).toHaveValue('平日:9:00〜17:30');
+  await expect(dialog.getByLabel('電話番号',{exact:true})).toHaveValue('0120-123-456');
 });

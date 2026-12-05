@@ -1172,3 +1172,18 @@ test('OCRで桁の区切りが空白になった価格を一部の数字だけ�
     ]) assert.deepEqual(extractPriceHints(input,mode).map(h=>h.amount),amounts,input);
   }
 });
+
+test('個別連絡先OCRで分かれた受付時間・電話の見出しを読み取り、空欄だけを補う',()=>{
+  const name='会社名: 架空窓口';
+  const parsed=parseScreenshot('contacts',name+'\n受 付 時 間：\n平日：９：００〜１７：３０\nＴ Ｅ Ｌ：\n0120-123-456');
+  assert.deepEqual(parsed,{name:'架空窓口',phone:'0120-123-456',hours:'平日:9:00〜17:30'});
+  assert.deepEqual(intakePatch('contacts',{name:'登録済み',hours:'確認済み受付時間',phone:''},parsed,'synthetic'),{phone:'0120-123-456'});
+  assert.equal(parseScreenshot('contacts',name+'\nＴ Ｅ Ｌ ：0120-123-456').phone,'0120-123-456');
+  assert.equal(parseScreenshot('contacts',name+'\n営 業 時 間 ：\n9:00–17:00 (土日除く)').hours,'9:00–17:00 (土日除く)');
+  assert.equal(parseScreenshot('contacts',name+'\n対応時間\n24時間受付').hours,'24時間受付');
+  for (const after of ['TEL: 03-1234-5678','03-1234-5678','予約: 9:00-17:00','09:72-17:00','https://example.invalid/09:00','別の架空窓口']) {
+    assert.equal(parseScreenshot('contacts',name+'\n受付時間\n'+after).hours,'',after);
+  }
+  assert.equal(parseScreenshot('contacts',name+'\n受付時間\n9:00-17:00\n営業時間: 8:00-19:00').hours,'');
+  assert.equal(parseScreenshot('contacts',name+'\nＦ Ａ Ｘ：\n03-1234-5678').phone,'');
+});
