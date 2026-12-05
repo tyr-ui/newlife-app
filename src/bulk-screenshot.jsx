@@ -122,6 +122,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           if(running.current!==controller||controller.signal.aborted)break;
           stage='文字認識後の候補抽出';
           const result=parseForMode(text,readMode);
+          // An unrecognized extra price must not add noise to the existing draft.
+          if(priceForExisting&&!extractPriceHints(text,{priceOnly:true}).length){successes++;continue;}
           const joined=[nextRaw,text].filter(Boolean).join('\n\n');
           if(joined.length>20000||nextCandidates.length+result.candidates.length>BULK_LIMIT)throw Error('候補または認識テキストの上限です。先に登録・整理してください。');
           const spatial=spatialPriceHints(result.candidates,layout);
@@ -145,9 +147,9 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         }catch(e){if(!controller.signal.aborted)failures.push((i+1)+'枚目（'+stage+'）：'+e.message);if(session){if(!controller.signal.aborted)failures.push('高精度読み取りを停止しました。残りの画像は未処理です。通常読み取りに切り替えて再試行できます。');break;}}
       }
       if(running.current===controller){
-        // Only a failed, single extra price image can be retried here, so a
-        // partially successful ordinary batch is never read twice.
-        if(priceForExisting&&files.length===1&&!successes)setRetryPriceImage(files[0]);
+        // Retry a single extra price image if it failed or yielded no amount.
+        // A partially successful ordinary batch is never read twice.
+        if(priceForExisting&&files.length===1&&!extractedPrices)setRetryPriceImage(files[0]);
         if(successes&&priceForExisting)setNotice(extractedPrices?loosePriceNotice+' 選ぶまでは商品に反映しません。':'金額を判別できませんでした。商品候補は保持しています。');
         else if(successes&&readMode==='price')setNotice(successes+'枚の数字を読み取りました。金額候補があれば原本と照合してください。金額が表示されなければ価格部分だけに切り取った画像をお試しください。');
         else if(successes)setNotice(successes+'枚の読み取り結果を追加しました。'+nextCandidates.length+'件の候補を確認してください。'+(retried.length?' '+retried.join('・')+'は別の読み取り方式で候補を抽出しました。':'')+(unclassified.length?' '+unclassified.join('・')+'は文字を認識しましたが、自動分類できませんでした。認識テキストをご確認ください。':''));
