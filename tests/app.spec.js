@@ -93,8 +93,24 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     expect(reordered.indexOf('買い物予算')).toBeLessThan(reordered.indexOf('期限のある予定'));
     const partnerHeadings=await partner.locator('main h2').allTextContents();
     expect(partnerHeadings.indexOf('期限のある予定')).toBeLessThan(partnerHeadings.indexOf('買い物予算'));
+    // Keep the existing 5-second sync assertion. Record only bounded, synthetic
+    // UI state to distinguish auth restoration, first snapshot, and a real error.
+    const reloadStarted=performance.now();
     await page.reload();
-    await synced(page);
+    const reloadFinished=performance.now();
+    try {
+      await synced(page);
+      console.log('RELOAD_SYNC_EVIDENCE '+JSON.stringify({result:'synced',reloadMs:Math.round(reloadFinished-reloadStarted),syncAfterReloadMs:Math.round(performance.now()-reloadFinished)}));
+    } catch(issue) {
+      const evidence=await page.evaluate(()=>{
+        const statuses=[...document.querySelectorAll('[role="status"]')].map(e=>e.textContent.trim());
+        const known=['ログインを確認中…','共有ノートを確認中…','再接続中','オフライン','同期済み','保存中'];
+        const gate=document.querySelector('main.gate');
+        return {online:navigator.onLine,gate:Boolean(gate),navigation:Boolean(document.querySelector('nav.bottom-nav')),statuses:known.filter(s=>statuses.includes(s)),alertCount:document.querySelectorAll('[role="alert"]').length,retryVisible:Boolean(gate&&[...gate.querySelectorAll('button')].some(b=>b.textContent.trim()==='アクセスを再確認'))};
+      }).catch(()=>({unavailable:true}));
+      console.log('RELOAD_SYNC_EVIDENCE '+JSON.stringify({result:'failed',reloadMs:Math.round(reloadFinished-reloadStarted),syncAfterReloadMs:Math.round(performance.now()-reloadFinished),...evidence}));
+      throw issue;
+    }
     await expect(navigation.getByRole('button').first()).toHaveText(/買い物/);
     await settings(page);
     await page.getByText('表示の並べ替え（この端末のみ）',{exact:true}).click();
