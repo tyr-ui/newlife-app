@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import {expect,test} from '@playwright/test';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
-import {doc,getDoc,setDoc,serverTimestamp} from 'firebase/firestore';
+import {doc,setDoc,serverTimestamp} from 'firebase/firestore';
 import {groupPath,rowPath} from './fixtures.js';
 
 test('家事履歴は開いたときだけ20件ずつ表示し、編集破棄の取消で入力を保護する',async({page})=>{
@@ -82,21 +82,28 @@ test('家事履歴は開いたときだけ20件ずつ表示し、編集破棄の
  await expect(dialog).toHaveCount(0);
  await expect(latestCard).toContainText('14日ごと');
  await expect(latestCard).toContainText('2027-01-01');
- // Saving an unchanged existing record must not create another revision.
- const inspect=await initializeTestEnvironment({projectId:'demo-newlife',firestore});
+ // The store already suppresses identical writes after a transaction read.
+ // Observe the actual transaction RPC for an edited save, then require that
+ // an unchanged save never starts that same RPC.
+ await latestCard.getByRole('button',{name:'編集',exact:true}).click();
+ await interval.fill('15');
+ const isTransactionRequest=request=>/\/(?:[^/?]*:)?(?:beginTransaction|batchGet|commit)(?:[/?]|$)/i.test(new URL(request.url()).pathname);
+ let transactionRequests=0;
+ const observe=request=>{if(isTransactionRequest(request))transactionRequests++};
+ page.on('request',observe);
  try{
-  const persisted=()=>inspect.withSecurityRulesDisabled(async admin=>(await getDoc(doc(admin.firestore(),rowPath('chores~'+id)))).data());
-  const before=await persisted();
-  expect(before.revision).toBe(3);
-  await latestCard.getByRole('button',{name:'編集',exact:true}).click();
-  await expect(interval).toHaveValue('14');
   await save.click();
   await expect(dialog).toHaveCount(0);
-  const after=await persisted();
-  expect(after.revision).toBe(before.revision);
-  expect(after.json).toBe(before.json);
-  expect(after.updatedAt.isEqual(before.updatedAt)).toBe(true);
- }finally{await inspect.cleanup()}
+  await expect(latestCard).toContainText('15日ごと');
+  expect(transactionRequests).toBeGreaterThan(0);
+  await latestCard.getByRole('button',{name:'編集',exact:true}).click();
+  await expect(interval).toHaveValue('15');
+  transactionRequests=0;
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  expect(transactionRequests).toBe(0);
+  await expect(latestCard).toContainText('15日ごと');
+ }finally{page.off('request',observe)}
  // The regular chore templates should behave like the consumable templates.
  const templates=page.locator('.chore-management details').filter({hasText:'家事テンプレートから追加'});
  await templates.getByText('家事テンプレートから追加',{exact:true}).click();
