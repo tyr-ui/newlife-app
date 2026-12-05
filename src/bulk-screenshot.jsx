@@ -15,7 +15,7 @@ const fieldLabel=(kind,key)=>kind==='guides'&&key==='detail'?'生活情報の詳
 const parseForMode=(text,mode)=>mode==='price'?{candidates:[],unassigned:text.split(/\r?\n/).filter(line=>line.trim())}:parseBulkScreenshot(text,mode);
 const hasLoosePrice=(text,mode)=>['auto','items','price'].includes(mode)&&extractPriceHints(text,{priceOnly:mode==='price'}).length>0;
 const loosePriceNotice='金額候補があります。元の画像・ページと照合して、使う金額を選んでください。';
-const candidatePriceHints=c=>c.kind==='items'&&(c.data.price==null||c.data.price==='')&&!c.priceOnly&&!c.parallelLayout?extractPriceHints(c.evidence??''):[];
+const candidatePriceHints=c=>c.kind==='items'&&(c.data.price==null||c.data.price==='')&&!c.priceOnly&&!c.parallelLayout&&!c.priceEvidenceDetached?extractPriceHints(c.evidence??''):[];
 const displayKind=kind=>({contacts:'連絡先',items:'購入候補',tasks:'手続き',measurements:'採寸',delivery:'配送',guides:'生活情報'}[kind]);
 
 export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto',itemCategories=[]}){
@@ -171,7 +171,17 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       }
     }finally{session?.close();if(running.current===controller){running.current=null;setReading(false)}}
   }
-  function edit(index,key,value,appliedLoosePrice){setCandidates(old=>old.map((c,i)=>i===index?{...c,...(key==='price'?{appliedLoosePrice}:{}),...(['name','product'].includes(key)?{layoutPriceHints:[]}:{}),...(['name','product','price','shipping','fees','discount'].includes(key)?{adoptBudget:false}:{}),data:{...c.data,[key]:value,...(c.priceOnly&&key==='name'&&(!c.data.product||c.data.product===c.data.name)?{product:value}:{})}}:c));setSelected([]);setBaseRows(latest.current);setNotice('');setError('')}
+  function edit(index,key,value,appliedLoosePrice){
+    setCandidates(old=>old.map((c,i)=>{
+      if(i!==index)return c;
+      // The old OCR evidence is still useful to read, but no longer belongs
+      // to an item whose name or model was changed by hand.
+      const identityChanged=['name','product'].includes(key)&&String(c.data[key]??'')!==String(value??'');
+      return {...c,...(key==='price'?{appliedLoosePrice}:{}),...(identityChanged?{layoutPriceHints:[],priceEvidenceDetached:Boolean(c.evidence)}:{}),
+        ...(['name','product','price','shipping','fees','discount'].includes(key)?{adoptBudget:false}:{}),data:{...c.data,[key]:value,...(c.priceOnly&&key==='name'&&(!c.data.product||c.data.product===c.data.name)?{product:value}:{})}};
+    }));
+    setSelected([]);setBaseRows(latest.current);setNotice('');setError('');
+  }
   function chooseTarget(index,targetKey){
     const row=baseRows.find(r=>r.key===targetKey);
     setCandidates(old=>old.map((candidate,i)=>{
@@ -291,7 +301,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       {plan.map(p=><article className="record bulk-candidate" key={p.index}>
         <label className="check-field"><input type="checkbox" checked={selected.includes(p.index)&&!p.blocked} disabled={disabled||changed||Boolean(p.blocked)} onChange={e=>setSelected(old=>e.target.checked?[...old,p.index]:old.filter(i=>i!==p.index))}/><strong>{displayKind(p.kind)}：{p.candidate.data.name||'名前未入力'}</strong></label>
         {p.kind==='items'&&p.data?.price!=null&&<p className="bulk-quick-price"><strong>{p.data.price.toLocaleString('ja-JP')}円</strong> <span className="muted">商品価格</span></p>}
-        {p.kind==='items'&&(p.candidate.data.price==null||p.candidate.data.price==='')&&<p className="muted">価格未認識：商品内の金額候補または上の金額候補を選択するか、価格を直接入力してください。価格が不明でも候補として保存できます。</p>}
+        {p.kind==='items'&&(p.candidate.data.price==null||p.candidate.data.price==='')&&<p className="muted">{p.candidate.priceEvidenceDetached?'商品名・型番を編集しました。元の文字や画像と照合し、この商品の価格を確認して入力してください。':'価格未認識：商品内の金額候補または上の金額候補を選択するか、価格を直接入力してください。価格が不明でも候補として保存できます。'}</p>}
         {p.kind==='items'&&!p.candidate.priceOnly&&<fieldset className="editor-fields ocr-price-review" id={priceReviewId+'-'+p.index} tabIndex={-1} disabled={disabled||!enabled||changed}>
           <legend>この商品の価格を確認</legend>
           {p.candidate.parallelLayout&&<p className="muted">横並びの商品があるため価格・送料などは自動入力しません。位置から推定した金額か原本を確認して入力してください。</p>}
