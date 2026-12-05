@@ -314,6 +314,20 @@ export function previewBulk(candidates, rows) {
 }
 
 const bulkTargetKey=p=>p.row?.key??p.kind+':'+keyName(p.data.name);
+// Only advance the comparison baseline for the writes this batch confirmed.
+// A snapshot that arrived during the write may include another member's edits.
+export function savedBulkBaseline(rows,changes){
+  const byKey=new Map(rows.map(row=>[row.key,row]));
+  for(const {record,revision} of changes){
+    const key=recordKey(record.kind,record.data.id),before=byKey.get(key);
+    const deleted=record.deleted??false;
+    // The store does not increment the revision if the serialized data is unchanged.
+    if(before&&deleted===(before.deleted??false)&&JSON.stringify(before.data)===JSON.stringify(record.data))continue;
+    byKey.set(key,{key,kind:record.kind,data:record.data,deleted,revision:revision+1});
+  }
+  return [...byKey.values()];
+}
+
 export function bulkSignature(plan) {
   return JSON.stringify(plan.map(p=>[p.index,p.blocked??'',p.row?.key??'',p.row?.revision??0,p.action??'',p.conflict??null,p.data??{},p.patch??{},p.kept??[],p.differences??[]]));
 }
