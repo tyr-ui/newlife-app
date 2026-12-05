@@ -216,7 +216,7 @@ function Notebook({ user, logout, online }) {
         <span aria-hidden="true">{icon}</span>{label}
       </button>)}
     </div></nav>
-    {bulkOpen&&<BulkScreenshot rows={view.rows} itemCategories={categoryEntries('items',visible,settings).map(e=>e.name)} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} close={message=>{setBulkOpen(false);if(message)setBulkNotice(message)}}/>}
+    {bulkOpen&&<BulkScreenshot initialMode={kind==='items'?'items':'auto'} rows={view.rows} itemCategories={categoryEntries('items',visible,settings).map(e=>e.name)} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} close={message=>{setBulkOpen(false);if(message)setBulkNotice(message)}}/>}
     {editor && <Editor {...editor} stale={editorStale} categories={categoryKinds.includes(editor.kind)?categoryEntries(editor.kind,visible,settings).map(e=>e.name).filter(n=>n!=='未分類'):[]} measurements={visible.filter(row=>row.kind==='measurements')} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor}
       save={async (record, revision) => { if (await save(record, revision)) closeEditor(); }} />}
     {deleteRow && <Modal title="項目をゴミ箱へ移動" close={closeDelete} busy={busy}>
