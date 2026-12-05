@@ -114,6 +114,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [validation, setValidation] = useState('');
   const [initialSignature] = useState(() => JSON.stringify(values));
   const [ocrPending,setOcrPending] = useState(false);
+  const [handoffPending,setHandoffPending] = useState(false);
   const [expanded,setExpanded] = useState({ product:false, delivery:false });
   const productSection = useRef(null);
   const offerHeading = useRef(null);
@@ -126,7 +127,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     offerHeading.current.scrollIntoView({block:'center'});
   };
   const dirty = JSON.stringify(values) !== initialSignature || ocrPending;
-  const requestClose = useUnsavedClose(dirty, close);
+  const requestClose = useUnsavedClose(dirty||handoffPending, close);
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
     reviewTarget={key==='offers'?offerHeading:undefined}
@@ -152,7 +153,8 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     event.preventDefault();
     if(stale||busy||!online||ocrPending)return;
     // Viewing an existing item should not make another member's draft stale.
-    if(row&&!dirty){close();return;}
+    if(row&&!dirty){requestClose();return;}
+    if(handoffPending&&!window.confirm('家計簿連携用の未コピー入力があります。品目を保存して連携用の入力を破棄しますか？'))return;
     const next = { ...initial, ...(feedback ? {to:feedbackMarker} : {}) };
     try {
       for (const [key, field] of Object.entries(fields)) {
@@ -239,7 +241,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {kind==='guides'&&<p className="muted">生活費は契約額・実際の固定費、仮試算は見込みとして区分を選んでください。月額・年額を区別します。集計区分を指定しない旧データは自動集計しません。</p>}
         {kind==='items'&&<p className="muted">仮予算・実額は数量分の合計を入力してください。今回の購入対象で実額を保存すると予算集計に反映されます。空欄は未入力、明示した0円は実額0円です。購入状況や完了チェックだけでは実額になりません。</p>}
         {kind==='items'&&<DimensionCheck rows={measurements}/>}
-        {kind==='items'&&row&&<PurchaseHandoff item={initial} dirty={stale||Object.keys(changed).length>0}/>}
+        {kind==='items'&&row&&<PurchaseHandoff item={initial} dirty={stale||Object.keys(changed).length>0} onPending={setHandoffPending}/>}
         {row?.updatedAt && <p className="muted">更新 {row.updatedAt.toDate().toLocaleString('ja-JP')}・{row.updatedBy === actor ? '自分' : '共有相手'}</p>}
         {(validation || error) && <p className="alert" role="alert">{validation || error}</p>}
         {!online && <p className="muted">通信が戻ると保存できます。</p>}
