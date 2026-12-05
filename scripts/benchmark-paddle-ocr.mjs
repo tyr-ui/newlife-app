@@ -12,13 +12,6 @@ if(!process.argv[2]||!root.startsWith(resolve(process.env.RUNNER_TEMP||'/tmp')+'
 mkdirSync(join(root,'public'),{recursive:true});
 cpSync('public/ocr',join(root,'public/ocr'),{recursive:true});
 cpSync('src/screenshot-ocr.js',join(root,'screenshot-ocr.js'));
-if(layoutComparison){
- // Isolated experiment: keep production code unchanged and vary only initial PSM.
- const source=readFileSync('src/screenshot-ocr.js','utf8');
- const anchor='    if(priceOnly){';
- if(source.split(anchor).length!==2)throw Error('OCR layout experiment insertion point changed; review before comparing');
- writeFileSync(join(root,'screenshot-ocr-sparse.js'),source.replace(anchor,"    await bounded(worker.setParameters({tessedit_pageseg_mode:'11'}),signal,5000)\n"+anchor));
-}
 cpSync('src/screenshot-intake.js',join(root,'screenshot-intake.js'));
 cpSync('src/ocr-spatial-price.js',join(root,'ocr-spatial-price.js'));
 cpSync('tests/ocr-fixture.js',join(root,'ocr-fixture.js'));
@@ -61,7 +54,7 @@ try{
    await context.route('**/*',route=>['GET','HEAD'].includes(route.request().method())&&(!standardOnly||new URL(route.request().url()).origin==='http://127.0.0.1:4188')?route.continue():route.abort());
    page.on('requestfailed',r=>console.log('BENCHMARK_REQUEST_FAILED',new URL(r.url()).hostname,r.failure()?.errorText));
    await page.goto('http://127.0.0.1:4188/');
-   const measured=await page.evaluate(async version=>{const m=await import('/bench.js');return m.runBenchmark(version,()=>import('/paddle-sdk.js'),()=>import('/screenshot-ocr-sparse.js'))},version);
+   const measured=await page.evaluate(async version=>{const m=await import('/bench.js');return m.runBenchmark(version,()=>import('/paddle-sdk.js'))},version);
    if(measured.caseCount!==result.caseCount)throw Error('Unexpected fixture count');
    await Promise.all(pending);
    const total=assets.reduce((s,a)=>s+a.bodyBytes,0);
