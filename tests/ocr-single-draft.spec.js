@@ -43,11 +43,11 @@ test('個別OCRは未反映の文字を守り、改行された受付時間を�
   await expect(source).toHaveValue(original);
   const range='商品名: 架空のライト\n販売価格: 1,980円〜\n3,980円';
   await source.fill(range);
-  await expect(dialog.getByText('価格：未確認',{exact:true})).toBeVisible();
+  await expect(dialog.getByText('候補価格（円）：未確認',{exact:true})).toBeVisible();
   await expect(dialog.getByLabel('商品に反映する価格（原本を確認）')).toHaveCount(0);
   await expect(source).toHaveValue(range);
   await source.fill(range+'\n販売価格: 2,480円');
-  await expect(dialog.getByText('価格：2480',{exact:true})).toBeVisible();
+  await expect(dialog.getByText('候補価格（円）：2480',{exact:true})).toBeVisible();
   page.once('dialog',p=>p.accept());
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
   await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'その他',exact:true}).click();
