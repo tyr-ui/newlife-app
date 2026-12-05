@@ -226,15 +226,26 @@ function singleContactPhone(lines){
  return unique.length===1?unique[0]:'';
 }
 
+const contactScanLabels=['連絡先名','会社名','店舗名','窓口','名称','電話番号','電話','TEL','フリーダイヤル','受付時間','営業時間','対応時間'];
+const contactScanPrefix=new RegExp('^(?:'+contactScanLabels.map(label=>Array.from(label).join('[ \\t]*')).join('|')+')(?=[ \\t:+0-9]|$)','i');
+const contactTime='(?:(?:[01]?\\d|2[0-3]):[0-5]\\d|24:00)';
+const separatedHours=new RegExp('^(?:(?:平日|土日祝?|祝日|毎日|月[～〜~–-]金)[ \\t:]*)?'+contactTime+'[ \\t]*[-～〜~–—ー][ \\t]*'+contactTime+'(?:[ \\t]*(?:\\([^()]{1,60}\\)|まで))?$');
+const isSeparatedHours=line=>separatedHours.test(line)||/^(?:24時間(?:受付|対応|営業)?|年中無休|平日のみ|土日祝?(?:休み|除く))$/.test(line);
+
 export function parseScreenshot(kind,raw) {
   if(!['contacts','items'].includes(kind)||typeof raw!=='string'||raw.length>20000)return {};
   const lines=raw.normalize('NFKC').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
-  const find=(labels)=>{
+  if(kind==='contacts')for(let i=0;i<lines.length;i++)lines[i]=lines[i].replace(contactScanPrefix,label=>label.replace(/[ \t]/g,''));
+  const find=(labels,allowFollowing=line=>!/[:：]/.test(line))=>{
+    const labelOnly=new RegExp('^(?:'+labels+')\\s*[:：]?$','i');
+    const inlineLabel=new RegExp('^(?:'+labels+')(?:\\s*[:：]\\s*|\\s+)(.+)$','i');
     const matches=lines.flatMap((line,index)=>{
-      const match=new RegExp('^(?:'+labels+')(?:\\s*[:：]\\s*|\\s+)(.+)$','i').exec(line);
-      if(match)return [bounded(match[1])];
-      if(new RegExp('^(?:'+labels+')\\s*[:：]?$','i').test(line)&&lines[index+1]&&!/[:：]/.test(lines[index+1]))return [bounded(lines[index+1])];
-      return [];
+      if(labelOnly.test(line)){
+        const next=lines[index+1];
+        return next&&allowFollowing(next)?[bounded(next)]:[];
+      }
+      const match=inlineLabel.exec(line);
+      return match?[bounded(match[1])]:[];
     });
     const unique=[...new Set(matches.filter(Boolean))];
     return unique.length===1?unique[0]:'';
@@ -242,7 +253,7 @@ export function parseScreenshot(kind,raw) {
   if(kind==='contacts'){
     const phone=singleContactPhone(lines);
     const name=find('連絡先名|会社名|店舗名|窓口|名称')||bounded(lines.find(line=>/(株式会社|有限会社|管理会社|管理センター|サービスセンター)/.test(line)&&!/電話|TEL|受付|https?:/i.test(line)));
-    return {name,phone,hours:find('受付時間|営業時間|対応時間')};
+    return {name,phone,hours:find('受付時間|営業時間|対応時間',isSeparatedHours)};
   }
   const retail=parseRetailProduct(raw);
   if(retail)return retail;
