@@ -681,6 +681,33 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(dialog.getByLabel('電話番号')).toHaveValue('03-9999-8888');
     await dialog.getByRole('button',{name:'閉じる'}).click();
 
+    await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('連絡先名: 架空一括ガス窓口\nTEL: 0120-555-666\n商品名: 架空ライト\n税込価格: 3000円');
+    await bulk.getByRole('button',{name:'候補を抽出する',exact:true}).click();
+    const syncedContact=bulk.locator('.bulk-candidate').filter({hasText:'連絡先：架空一括ガス窓口'});
+    await expect(syncedContact.getByText('現在：03-9999-8888',{exact:true})).toBeVisible();
+    await choose(partner,'その他');
+    await partner.getByRole('button',{name:'連絡先',exact:true}).click();
+    await partner.getByRole('button',{name:'架空一括ガス窓口',exact:true}).click();
+    const partnerContact=partner.getByRole('dialog');
+    await partnerContact.getByLabel('電話番号',{exact:true}).fill('0120-333-444');
+    await partnerContact.getByRole('button',{name:'保存',exact:true}).click();
+    await expect(partnerContact).toHaveCount(0);
+    const syncWarning=bulk.getByText('同期中に関連情報が更新されました。最新データと照合してください。',{exact:true});
+    await expect(syncWarning).toBeVisible();
+    const unrelatedItem=bulk.locator('.bulk-candidate').filter({hasText:'購入候補：架空ライト'});
+    await unrelatedItem.getByText('候補を修正・元の文字を確認',{exact:true}).click();
+    await unrelatedItem.getByLabel('名前',{exact:true}).fill('架空ライトの修正');
+    await expect(syncWarning).toBeVisible();
+    await unrelatedItem.getByRole('button',{name:'この候補を除外',exact:true}).click();
+    await expect(syncWarning).toBeVisible();
+    await expect(syncedContact.getByRole('button',{name:'この候補を登録する'})).toBeDisabled();
+    await bulk.getByRole('button',{name:'最新データと照合',exact:true}).click();
+    await expect(syncedContact.getByText('現在：0120-333-444',{exact:true})).toBeVisible();
+    await expect(syncWarning).toHaveCount(0);
+    page.once('dialog',prompt=>prompt.accept());
+    await bulk.getByRole('button',{name:'閉じる',exact:true}).click();
+
     await choose(page,'ホーム');
     await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
     await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('ニトリ\nダイニングテーブル3点セット (OM004-2H)\n商品コード 2110100030659-2110100030543\n19,990円 会員なら90pt\n数量を選択\n受取方法\n送料: 2,750円');
