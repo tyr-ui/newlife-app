@@ -1187,3 +1187,35 @@ test('個別連絡先OCRで分かれた受付時間・電話の見出しを読�
   assert.equal(parseScreenshot('contacts',name+'\n受付時間\n9:00-17:00\n営業時間: 8:00-19:00').hours,'');
   assert.equal(parseScreenshot('contacts',name+'\nＦ Ａ Ｘ：\n03-1234-5678').phone,'');
 });
+
+test('OCRで最低価格や価格帯を購入額の入力候補にしない',()=>{
+ const noAmount=[
+  '販売価格: 1,980円〜','¥1,980～¥3,980','1,980円から','最低価格: 1,980円',
+  '最 高 価 格: 3,980円','税込価格: 1,980円以上','19,800円 (税込) から',
+  '1,980円 ～ 3,980円','¥1,980 – ¥3,980','価格帯\n1,980円',
+  '1,980円〜\n3,980円','¥1,980〜\n〜¥3,980',
+ ];
+ for(const priceOnly of [false,true]){
+  for(const raw of noAmount)assert.deepEqual(extractPriceHints(raw,{priceOnly}),[],raw);
+  assert.deepEqual(extractPriceHints('候補: 2,480円、1,980円〜',{priceOnly}).map(h=>h.amount),[2480]);
+  assert.deepEqual(extractPriceHints('1,980円〜8,990円\n販売価格: 9,500円',{priceOnly}).map(h=>h.amount),[9500]);
+ }
+ for(const raw of noAmount){
+  assert.equal(parseScreenshot('items','商品名: ライト\n'+raw).price,null,raw);
+  assert.equal(parseScreenshot('items','シーリングライト\n商品コード 2110100030659\n'+raw).price,null,raw);
+ }
+ assert.equal(parseScreenshot('items','商品名: ライト\n1,980円〜\n3,980円\n販売価格: 9,500円').price,9500);
+ assert.equal(parseScreenshot('items','商品名: ライト\n税込価格:\n19,800円 (税込)').price,19800);
+});
+
+test('座標OCRは同じ列で価格帯の直後にある金額だけを除外する',()=>{
+ const row=(text,x,y)=>({text,bbox:{x0:x,x1:x+140,y0:y,y1:y+14}});
+ const a=row('商品名: ライト',0,0),b=row('商品名: ベッド',200,0);
+ const items=[{kind:'items',data:{name:'ライト'}},{kind:'items',data:{name:'ベッド'}}];
+ for(const heading of ['最低価格','価格帯','1,980円〜']){
+  assert.deepEqual(spatialPriceHints(items,[a,b,row(heading,0,20),row('3,980円',0,40),row('24,000円',200,40)]),
+   [{index:1,amount:24000,uncertain:true}],heading);
+  assert.deepEqual(spatialPriceHints(items,[a,b,row(heading,0,20),row('販売価格: 3,980円',0,40)]),
+   [{index:0,amount:3980,uncertain:true}],heading);
+ }
+});
