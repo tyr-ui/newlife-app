@@ -8,14 +8,14 @@ import {parseBulkScreenshot,previewBulk,bulkSignature,bulkChanges,BULK_LIMIT,pur
 import {extraFields} from './bulk-extra.js';
 import {extractPriceHints} from './screenshot-intake.js';
 import {offerBudget} from './offers.js';
-import {spatialPriceHints} from './ocr-spatial-price.js';
+import {hasParallelProductHeadings,spatialPriceHints} from './ocr-spatial-price.js';
 const labels={method:'受取方法',date:'配送日（YYYY-MM-DD）',location:'場所',condition:'受取条件',cost:'配送料（円）',topic:'生活情報の分類',amount:'金額（円）',stage:'手続きの分類',phase:'時期',assignee:'担当',due:'固定の期限（YYYY-MM-DD）',contact:'窓口',detail:'手続きメモ',area:'場所',answer:'採寸結果',unit:'単位（mm/cm/m）',when:'測る時期',impact:'搬入・設置の確認事項',name:'名前',category:'分類',phone:'電話番号',hours:'受付時間',reference:'参照',url:'URL',notes:'メモ（住所・メール・FAXなど）',manufacturer:'メーカー',product:'商品名・型番',store:'購入先',price:'候補価格（円）',shipping:'送料（円）',fees:'設置費（円）',discount:'値引き（円）',points:'獲得予定ポイント'};
 const keys={...extraFields,contacts:['name','category','phone','hours','reference','url','notes'],items:['name','category','manufacturer','product','store','price','shipping','fees','discount','points','notes']};
 const fieldLabel=(kind,key)=>kind==='guides'&&key==='detail'?'生活情報の詳細':kind==='items'&&key==='notes'?'購入候補の仕様・メモ':labels[key];
 const parseForMode=(text,mode)=>mode==='price'?{candidates:[],unassigned:text.split(/\r?\n/).filter(line=>line.trim())}:parseBulkScreenshot(text,mode);
 const hasLoosePrice=(text,mode)=>['auto','items','price'].includes(mode)&&extractPriceHints(text,{priceOnly:mode==='price'}).length>0;
 const loosePriceNotice='金額候補があります。元の画像・ページと照合して、使う金額を選んでください。';
-const candidatePriceHints=c=>c.kind==='items'&&(c.data.price==null||c.data.price==='')&&!c.priceOnly?extractPriceHints(c.evidence??''):[];
+const candidatePriceHints=c=>c.kind==='items'&&(c.data.price==null||c.data.price==='')&&!c.priceOnly&&!c.parallelLayout?extractPriceHints(c.evidence??''):[];
 const displayKind=kind=>({contacts:'連絡先',items:'購入候補',tasks:'手続き',measurements:'採寸',delivery:'配送',guides:'生活情報'}[kind]);
 
 export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto',itemCategories=[]}){
@@ -109,6 +109,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           if(session){const result=await session.recognize(files[i],controller.signal,report);text=result.text;layout=result.layout;}
           else text=await recognizeScreenshotImage(files[i],controller.signal,report,{
             priceOnly:readMode==='price',
+            sparseFirst:readMode==='items',
             onLayout:['auto','items'].includes(readMode)?lines=>{layout=lines}:undefined,
             countCandidates:readMode==='price'?undefined:value=>{try{return parseBulkScreenshot(value,readMode).candidates.length}catch{return -1}},
             needsPriceRetry:['auto','items'].includes(readMode)?value=>{
@@ -126,8 +127,13 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           if(priceForExisting&&!extractPriceHints(text,{priceOnly:true}).length){successes++;continue;}
           const joined=[nextRaw,text].filter(Boolean).join('\n\n');
           if(joined.length>20000||nextCandidates.length+result.candidates.length>BULK_LIMIT)throw Error('候補または認識テキストの上限です。先に登録・整理してください。');
-          const spatial=spatialPriceHints(result.candidates,layout);
-          const reviewed=result.candidates.map((c,index)=>({...c,layoutPriceHints:spatial.filter(h=>h.index===index)}));
+          // For clearly parallel product columns, linear text may put another
+          // product's price or fee in a candidate. Keep raw evidence, but ask
+          // the user to choose prices and enter costs instead of pre-filling.
+          const parallel=hasParallelProductHeadings(result.candidates,layout);
+          const reviewCandidates=parallel?result.candidates.map(c=>({...c,parallelLayout:true,data:{...c.data,price:null,shipping:null,fees:null,discount:null,points:null}})):result.candidates;
+          const spatial=spatialPriceHints(reviewCandidates,layout);
+          const reviewed=reviewCandidates.map((c,index)=>({...c,layoutPriceHints:spatial.filter(h=>h.index===index)}));
           if(priceForExisting){
             imageRetryHints=extractPriceHints(text,{priceOnly:true}).map(hint=>({...hint,uncertain:true}));
             extractedPrices+=imageRetryHints.length;
@@ -237,6 +243,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     <label>読み取り対象<select disabled={disabled} value={mode} onChange={e=>{if(!confirmReplacement())return;setMode(e.target.value);reset();setRawPending(Boolean(raw.trim()))}}>
       <option value="auto">自動判別（すべて）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option><option value="price">金額だけ（値札・価格部分）</option><option value="tasks">手続きのみ</option><option value="measurements">採寸のみ</option><option value="delivery">配送のみ</option><option value="guides">生活情報のみ</option>
     </select></label>
+    {mode==='items'&&<p className="muted">商品が横に並ぶ画像も読み取りやすい方式を使用します。価格は元の画像と照合してください。</p>}
     {mode==='price'&&<p className="muted">写真アプリで金額部分だけに切り取った画像が適しています。数字を優先して読み取るため、ポイントや数量も金額候補に混ざることがあります。原本と照合してください。</p>}
     <details open={!plan.length&&!priceHints.length} className="record">
       <summary>{plan.length||priceHints.length?'別の画像を追加・読み取り設定':'画像の選択・読み取り設定'}</summary>
@@ -270,6 +277,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         {p.kind==='items'&&(p.candidate.data.price==null||p.candidate.data.price==='')&&<p className="muted">価格未認識：商品内の金額候補または上の金額候補を選択するか、価格を直接入力してください。価格が不明でも候補として保存できます。</p>}
         {p.kind==='items'&&!p.candidate.priceOnly&&<fieldset className="editor-fields" disabled={disabled||!enabled||changed}>
           <legend>この商品の価格を確認</legend>
+          {p.candidate.parallelLayout&&<p className="muted">横並びの商品があるため価格・送料などは自動入力しません。位置から推定した金額か原本を確認して入力してください。</p>}
           {(p.candidate.data.price==null||p.candidate.data.price==='')&&p.candidate.layoutPriceHints?.length>0&&<><p className="muted">画像内の位置から推定した価格（原本と照合）</p><div className="row bulk-controls">{p.candidate.layoutPriceHints.map(h=><button key={h.amount} type="button" className="button secondary" onClick={()=>{edit(p.index,'price',h.amount);setNotice('位置から推定した価格を反映しました。原本と照合してください。')}}>{h.amount.toLocaleString('ja-JP')}円を使う（位置から推定）</button>)}</div></>}
           {candidatePriceHints(p.candidate).length>0&&<><p className="muted">この候補の認識文字にある金額です。セット・単品など原本と照合してください。</p><div className="row bulk-controls">{candidatePriceHints(p.candidate).map(h=><button key={h.amount} type="button" className="button secondary" onClick={()=>{edit(p.index,'price',h.amount);setNotice('選択した商品に金額を反映しました。')}}>{h.amount.toLocaleString('ja-JP')}円をこの商品に使う{h.uncertain?'（推定）':''}</button>)}</div></>}
           <label>価格を直接入力（円）<input inputMode="numeric" value={p.candidate.data.price??''} onChange={e=>edit(p.index,'price',e.target.value)}/></label>

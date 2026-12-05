@@ -1,5 +1,5 @@
 import {expect,test} from '@playwright/test';
-import {spatialPriceHints} from '../src/ocr-spatial-price.js';
+import {hasParallelProductHeadings,spatialPriceHints} from '../src/ocr-spatial-price.js';
 
 const line=(text,x0,x1,y0,y1)=>({text,bbox:{x0,x1,y0,y1}});
 const item=name=>({kind:'items',data:{name}});
@@ -24,4 +24,14 @@ test('未分類の明示見出しを飛び越えて価格を先の商品に結�
   expect(spatialPriceHints(candidates,[...headings,missed,unrelated,priceA,priceB])).toEqual(both.slice(1));
   const outside=line('製品名：架空エアコン',260,370,32,48);
   expect(spatialPriceHints(candidates,[...headings,outside,unrelated,priceA,priceB])).toEqual(both);
+});
+
+
+test('横並びの明示商品見出しのみを検出し、縦並び・不明・重複見出しには適用しない',()=>{
+ const side=[line('商品名：架空冷蔵庫',0,100,0,20),line('商品名：架空洗濯機',150,250,2,22)];
+ expect(hasParallelProductHeadings(candidates,side)).toBe(true);
+ expect(hasParallelProductHeadings(candidates,[side[0],line('商品名：架空洗濯機',0,100,120,140)])).toBe(false);
+ expect(hasParallelProductHeadings(candidates,[side[0],line('別の案内',150,250,2,22)])).toBe(false);
+ expect(hasParallelProductHeadings(candidates,[...side,side[0]])).toBe(false);
+ expect(hasParallelProductHeadings([...candidates,{kind:'contacts',data:{name:'窓口'}}],side)).toBe(false);
 });

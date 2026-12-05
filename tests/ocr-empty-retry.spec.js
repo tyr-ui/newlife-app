@@ -28,6 +28,9 @@ test('通常のOCRが空の場合は1回だけ再試行し、分類できなく�
       priceOnlyValid:await run(['','8.990'],{priceOnly:true}),
       priceOnlyFirst:await run(['1950','不要な2回目'],{priceOnly:true}),
       bothEmpty:await run(['','']),
+      sparseFirst:await run(['最初の認識結果','不要な2回目'],{sparseFirst:true}),
+      sparseRetry:await run(['','候補の文字'],{sparseFirst:true,countCandidates:text=>text?1:0}),
+      sparsePrice:await run(['1950'],{sparseFirst:true,priceOnly:true}),
     }
   },syntheticJapanesePng)
   expect(outcomes.single).toMatchObject({text:'架空の値札 12,000円',passes:2,modes:['11'],retry:['text-only']})
@@ -38,4 +41,7 @@ test('通常のOCRが空の場合は1回だけ再試行し、分類できなく�
   expect(outcomes.priceOnlyValid).toMatchObject({text:'8.990',passes:2,modes:['11','7'],retry:[]})
   expect(outcomes.priceOnlyFirst).toMatchObject({text:'1950',passes:1,modes:['11'],retry:[]})
   expect(outcomes.bothEmpty).toMatchObject({error:'文字が認識できませんでした。',passes:2,modes:['11'],retry:['kept']})
+  expect(outcomes.sparseFirst).toMatchObject({text:'最初の認識結果',passes:1,modes:['11'],retry:[]})
+  expect(outcomes.sparseRetry).toMatchObject({text:'候補の文字',passes:2,modes:['11','6'],retry:['used']})
+  expect(outcomes.sparsePrice).toMatchObject({text:'1950',passes:1,modes:['11'],retry:[]})
 })
