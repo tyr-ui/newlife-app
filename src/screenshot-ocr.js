@@ -130,7 +130,7 @@ export function plausiblePriceRetry(value){
     || /^(?:¥\s*\d{1,2}|\d{1,2}\s*円)$/.test(line)
 }
 
-export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, {countCandidates,needsPriceRetry,onRetry=()=>{},priceOnly=false,onLayout}={}) {
+export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, {countCandidates,needsPriceRetry,onRetry=()=>{},priceOnly=false,onLayout,sparseFirst=false}={}) {
   if (signal.aborted) throw Error('読み取りを中止しました。')
   onProgress('画像を準備しています…')
   const {input,resized}=await prepareScreenshotInput(file,signal)
@@ -152,6 +152,7 @@ export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, 
   try {
     worker = await bounded(initialization, signal, 60000)
     if (signal.aborted) throw Error('読み取りを中止しました。')
+    if(sparseFirst&&!priceOnly)await bounded(worker.setParameters({tessedit_pageseg_mode:'11'}),signal,5000)
     if(priceOnly){
       onProgress('金額に絞った認識を準備しています…')
       await bounded(worker.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:'0123456789０１２３４５６７８９,.，．¥￥円'}),signal,5000)
@@ -181,7 +182,7 @@ export async function recognizeScreenshotImage(file, signal, onProgress=()=>{}, 
       let alternative = '',alternativeData
       onProgress(missingPrice?'価格が未認識のため別の文字配置で再読み取りしています…':'別の文字配置で再読み取りしています…')
       try {
-        await bounded(worker.setParameters({tessedit_pageseg_mode:'11'}), signal, 5000)
+        await bounded(worker.setParameters({tessedit_pageseg_mode:sparseFirst?'6':'11'}), signal, 5000)
         const retry = await bounded(recognize(), signal, 35000)
         alternative = retry.data.text.trim()
         alternativeData=retry.data
