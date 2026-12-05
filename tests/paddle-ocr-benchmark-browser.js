@@ -100,7 +100,7 @@ function score(f,text,ms,layout){
  const digitTokens=text.normalize('NFKC').match(/\d[\d,.]*/g)?.map(s=>s.replace(/[,\.]/g,''))??[];
  return {id:f.id,ms,namesCorrect:f.names.every(n=>s.includes(n)),amountsCorrect:f.prices.every(p=>digitTokens.includes(String(p))),candidateAmountsCorrect:f.prices.every(p=>amounts.includes(p)),excludedAmountSuggested:(f.excluded??[]).some(p=>amounts.includes(p)),candidateCount:amounts.length,unexpectedAmounts:amounts.filter(p=>!f.prices.includes(p)).length,layoutCount:layout.length,pairs:pairScore(f,layout)};
 }
-export async function runBenchmark(onlyVersion){
+export async function runBenchmark(onlyVersion,loadPaddle){
  const cases=await fixtures(),engines=[];
  for(const version of ['Tesseract','PP-OCRv5','PP-OCRv6','PP-OCRv5-worker'].filter(v=>!onlyVersion||v===onlyVersion)){
   let engine;
@@ -108,7 +108,8 @@ export async function runBenchmark(onlyVersion){
   try{
    const start=performance.now();
    if(version!=='Tesseract'){
-    const {PaddleOCR}=await import('@paddleocr/paddleocr-js');
+    if(typeof loadPaddle!=='function')throw Error('Experimental SDK loader unavailable');
+    const {PaddleOCR}=await loadPaddle();
     engine=await PaddleOCR.create({lang:'japan',ocrVersion:version==='PP-OCRv5-worker'?'PP-OCRv5':version,worker:version==='PP-OCRv5-worker',ortOptions:{backend:'wasm',numThreads:1,wasmPaths:'/ort/'}});
     await engine.initialize();
    }
