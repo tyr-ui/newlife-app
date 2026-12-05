@@ -82,6 +82,28 @@ test('家事履歴は開いたときだけ20件ずつ表示し、編集破棄の
  await expect(dialog).toHaveCount(0);
  await expect(latestCard).toContainText('14日ごと');
  await expect(latestCard).toContainText('2027-01-01');
+ // The store already suppresses identical writes after a transaction read.
+ // Observe the actual transaction RPC for an edited save, then require that
+ // an unchanged save never starts that same RPC.
+ await latestCard.getByRole('button',{name:'編集',exact:true}).click();
+ await interval.fill('15');
+ const isTransactionRequest=request=>/\/(?:[^/?]*:)?(?:beginTransaction|batchGet|commit)(?:[/?]|$)/i.test(new URL(request.url()).pathname);
+ let transactionRequests=0;
+ const observe=request=>{if(isTransactionRequest(request))transactionRequests++};
+ page.on('request',observe);
+ try{
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(latestCard).toContainText('15日ごと');
+  expect(transactionRequests).toBeGreaterThan(0);
+  await latestCard.getByRole('button',{name:'編集',exact:true}).click();
+  await expect(interval).toHaveValue('15');
+  transactionRequests=0;
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  expect(transactionRequests).toBe(0);
+  await expect(latestCard).toContainText('15日ごと');
+ }finally{page.off('request',observe)}
  // The regular chore templates should behave like the consumable templates.
  const templates=page.locator('.chore-management details').filter({hasText:'家事テンプレートから追加'});
  await templates.getByText('家事テンプレートから追加',{exact:true}).click();
