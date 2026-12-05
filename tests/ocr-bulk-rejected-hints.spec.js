@@ -92,7 +92,9 @@ test('商品一括OCRで横並び商品の価格を別商品へ事前入力せ�
   await expect(left.getByRole('button',{name:'24,000円を使う（位置から推定）',exact:true})).toHaveCount(0);
   await expect(right.getByRole('button',{name:'12,000円を使う（位置から推定）',exact:true})).toHaveCount(0);
   await expect(dialog.getByRole('button',{name:'2,000円を使う（位置から推定）',exact:true})).toHaveCount(0);
-  expect(await page.evaluate(()=>window.ocrModes)).toEqual(['11']);
+  // The first product has no price in the linear text, so the existing
+  // missing-price retry runs once. The primary layout must remain authoritative.
+  expect(await page.evaluate(()=>window.ocrModes)).toEqual(['11','6']);
   await left.getByRole('button',{name:'12,000円を使う（位置から推定）',exact:true}).click();
   await expect(leftPrice).toHaveValue('12000');
   await expect(rightPrice).toHaveValue('');
