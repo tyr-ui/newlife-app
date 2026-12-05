@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import {expect,test} from '@playwright/test';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
-import {doc,setDoc,serverTimestamp} from 'firebase/firestore';
+import {doc,getDoc,setDoc,serverTimestamp} from 'firebase/firestore';
 import {groupPath,rowPath} from './fixtures.js';
 
 test('家事履歴は開いたときだけ20件ずつ表示し、編集破棄の取消で入力を保護する',async({page})=>{
@@ -82,6 +82,21 @@ test('家事履歴は開いたときだけ20件ずつ表示し、編集破棄の
  await expect(dialog).toHaveCount(0);
  await expect(latestCard).toContainText('14日ごと');
  await expect(latestCard).toContainText('2027-01-01');
+ // Saving an unchanged existing record must not create another revision.
+ const inspect=await initializeTestEnvironment({projectId:'demo-newlife',firestore});
+ try{
+  const persisted=()=>inspect.withSecurityRulesDisabled(async admin=>(await getDoc(doc(admin.firestore(),rowPath('chores~'+id)))).data());
+  const before=await persisted();
+  expect(before.revision).toBe(3);
+  await latestCard.getByRole('button',{name:'編集',exact:true}).click();
+  await expect(interval).toHaveValue('14');
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  const after=await persisted();
+  expect(after.revision).toBe(before.revision);
+  expect(after.json).toBe(before.json);
+  expect(after.updatedAt.isEqual(before.updatedAt)).toBe(true);
+ }finally{await inspect.cleanup()}
  // The regular chore templates should behave like the consumable templates.
  const templates=page.locator('.chore-management details').filter({hasText:'家事テンプレートから追加'});
  await templates.getByText('家事テンプレートから追加',{exact:true}).click();
