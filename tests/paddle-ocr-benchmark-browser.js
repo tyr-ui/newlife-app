@@ -100,14 +100,18 @@ function score(f,text,ms,layout){
  const digitTokens=text.normalize('NFKC').match(/\d[\d,.]*/g)?.map(s=>s.replace(/[,\.]/g,''))??[];
  return {id:f.id,ms,namesCorrect:f.names.every(n=>s.includes(n)),amountsCorrect:f.prices.every(p=>digitTokens.includes(String(p))),candidateAmountsCorrect:f.prices.every(p=>amounts.includes(p)),excludedAmountSuggested:(f.excluded??[]).some(p=>amounts.includes(p)),candidateCount:amounts.length,unexpectedAmounts:amounts.filter(p=>!f.prices.includes(p)).length,layoutCount:layout.length,pairs:pairScore(f,layout)};
 }
-export async function runBenchmark(onlyVersion,loadPaddle){
+export async function runBenchmark(onlyVersion,loadPaddle,loadSparse){
  const cases=await fixtures(),engines=[];
- for(const version of ['Tesseract','PP-OCRv5','PP-OCRv6','PP-OCRv5-worker'].filter(v=>!onlyVersion||v===onlyVersion)){
+ for(const version of (onlyVersion==='Tesseract-PSM11'?[onlyVersion]:['Tesseract','PP-OCRv5','PP-OCRv6','PP-OCRv5-worker'].filter(v=>!onlyVersion||v===onlyVersion))){
   let engine;
   const row={version,cases:[]};engines.push(row);
   try{
    const start=performance.now();
-   if(version!=='Tesseract'){
+   let recognize=recognizeScreenshotImage;
+   if(version==='Tesseract-PSM11'){
+    if(typeof loadSparse!=='function')throw Error('Sparse experiment loader unavailable');
+    recognize=(await loadSparse()).recognizeScreenshotImage;
+   }else if(version!=='Tesseract'){
     if(typeof loadPaddle!=='function')throw Error('Experimental SDK loader unavailable');
     const {PaddleOCR}=await loadPaddle();
     engine=await PaddleOCR.create({lang:'japan',ocrVersion:version==='PP-OCRv5-worker'?'PP-OCRv5':version,worker:version==='PP-OCRv5-worker',ortOptions:{backend:'wasm',numThreads:1,wasmPaths:'/ort/'}});
@@ -119,7 +123,7 @@ export async function runBenchmark(onlyVersion,loadPaddle){
     const file=new File([f.blob],f.id+'.png',{type:'image/png'});
     let text,layout=[];
     if(engine){const [r]=await engine.predict(file);text=r.items.map(l=>l.text).join('\n');layout=paddleLayout(r.items);}
-    else text=await recognizeScreenshotImage(file,new AbortController().signal,()=>{},{onLayout:l=>{layout=l}});
+    else text=await recognize(file,new AbortController().signal,()=>{},{onLayout:l=>{layout=l}});
     row.cases.push(score(f,text,Math.round(performance.now()-start),layout));
    }
   }catch(e){row.error=String(e?.message??e).slice(0,400)}
