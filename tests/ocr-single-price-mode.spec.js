@@ -62,6 +62,17 @@ test('個別OCRの金額モードで数字を推定値として提示し明示�
   await expect(apply).toBeEnabled();
   await apply.click();
   await expect(dialog.getByText('編集欄に反映しました。内容を確認して保存してください。')).toBeVisible();
+  // A zero with its currency is selectable, but not automatically applied.
+  await source.fill('0');
+  await expect(price).toHaveCount(0);
+  await source.fill('0円');
+  await expect(price.locator('option[value="0"]')).toHaveText('0円（推定）');
+  await expect(apply).toBeDisabled();
+  await price.selectOption('0');
+  await expect(apply).toBeDisabled();
+  await target.selectOption('new');
+  await apply.click();
+  await expect(dialog.getByText('編集欄に反映しました。内容を確認して保存してください。')).toBeVisible();
   // Pasted product text can switch to standard parsing without choosing another image.
   await source.fill('商品名: 架空のデスク A-901\n販売価格: 22000円');
   await expect(dialog.getByText('編集欄に反映しました。内容を確認して保存してください。')).toHaveCount(0);

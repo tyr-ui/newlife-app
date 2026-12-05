@@ -292,7 +292,7 @@ export function intakePatch(kind,values,parsed,id) {
     const offers=Array.isArray(values.offers)?values.offers:[];
     if(parsed.priceOnlyTarget!==undefined){
       const price=parsed.price;
-      if(!Number.isSafeInteger(price)||price<=0||price>1e9)return {};
+      if(!Number.isSafeInteger(price)||price<0||price>1e9)return {};
       if(parsed.priceOnlyTarget==='new'){
         const product=String(values.product||values.name||'').trim();
         if(!product||offers.length>=20)return {};
