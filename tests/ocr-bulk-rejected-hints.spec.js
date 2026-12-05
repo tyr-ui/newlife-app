@@ -29,6 +29,7 @@ test('一括で処理できなかった画像の再読み取り金額を候補�
   await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
+  await expect(dialog.getByLabel('読み取り対象')).toHaveValue('auto');
   const source=dialog.getByLabel('一括認識テキスト（貼り付け可）');
   const file=dialog.getByLabel('まとめて読み取る画像');
   const image={name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')};
@@ -79,7 +80,15 @@ test('商品一括OCRで横並び商品の価格を別商品へ事前入力せ�
   await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
-  await dialog.getByLabel('読み取り対象').selectOption('items');
+  await expect(dialog.getByLabel('読み取り対象')).toHaveValue('auto');
+  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true}).click();
+  await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+  const target=dialog.getByLabel('読み取り対象');
+  await expect(target).toHaveValue('items');
+  await target.selectOption('auto');
+  await expect(target).toHaveValue('auto');
+  await target.selectOption('items');
   await dialog.getByLabel('まとめて読み取る画像').setInputFiles({name:'parallel.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')});
   const left=dialog.locator('article.bulk-candidate').filter({hasText:'購入候補：架空冷蔵庫'});
   const right=dialog.locator('article.bulk-candidate').filter({hasText:'購入候補：架空洗濯機'});
