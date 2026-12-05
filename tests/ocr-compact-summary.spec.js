@@ -57,4 +57,12 @@ test('個別OCRの確認に必須項目と読み取れた項目だけを表示�
   await card.getByRole('button',{name:'19,800円をこの商品に使う',exact:true}).click();
   await expect(price).toHaveValue('19800');
   await expect(other.getByLabel('価格を直接入力（円）')).toHaveValue('');
+  await other.getByText('候補を修正・元の文字を確認',{exact:true}).click();
+  await other.getByLabel('名前',{exact:true}).fill('架空ベッド');
+  const renamed=bulk.locator('.bulk-candidate').filter({hasText:'購入候補：架空ベッド'});
+  await expect(linked).toHaveCount(0);
+  await expect(renamed.getByRole('button',{name:'8,200円をこの商品に使う',exact:true})).toHaveCount(0);
+  await expect(renamed.locator('.bulk-evidence')).toContainText('8,200円');
+  await expect(renamed.getByLabel('価格を直接入力（円）')).toHaveValue('');
+  await expect(price).toHaveValue('19800');
 });
