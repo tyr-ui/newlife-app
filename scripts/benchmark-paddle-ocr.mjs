@@ -5,12 +5,20 @@ import { resolve, join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from '@playwright/test';
 const root=resolve(process.argv[2]||'');
-const standardOnly=process.argv.includes('--standard');
-if(standardOnly&&process.argv.includes('--full'))throw Error('Choose one comparison mode');
+const layoutComparison=process.argv.includes('--layout');
+const standardOnly=process.argv.includes('--standard')||layoutComparison;
+if((standardOnly&&process.argv.includes('--full'))||(layoutComparison&&process.argv.includes('--standard')))throw Error('Choose one comparison mode');
 if(!process.argv[2]||!root.startsWith(resolve(process.env.RUNNER_TEMP||'/tmp')+'/'))throw Error('Use an isolated temporary directory');
 mkdirSync(join(root,'public'),{recursive:true});
 cpSync('public/ocr',join(root,'public/ocr'),{recursive:true});
 cpSync('src/screenshot-ocr.js',join(root,'screenshot-ocr.js'));
+if(layoutComparison){
+ // Isolated experiment: keep production code unchanged and vary only initial PSM.
+ const source=readFileSync('src/screenshot-ocr.js','utf8');
+ const anchor='    if(priceOnly){';
+ if(source.split(anchor).length!==2)throw Error('OCR layout experiment insertion point changed; review before comparing');
+ writeFileSync(join(root,'screenshot-ocr-sparse.js'),source.replace(anchor,"    await bounded(worker.setParameters({tessedit_pageseg_mode:'11'}),signal,5000)\n"+anchor));
+}
 cpSync('src/screenshot-intake.js',join(root,'screenshot-intake.js'));
 cpSync('src/ocr-spatial-price.js',join(root,'ocr-spatial-price.js'));
 cpSync('tests/ocr-fixture.js',join(root,'ocr-fixture.js'));
@@ -42,7 +50,7 @@ try{
  await server.listen();
  browser=await chromium.launch({headless:true});
  const result={caseCount:20,engines:[]};
- const versions=standardOnly?['Tesseract']:process.argv.includes('--full')?['Tesseract','PP-OCRv5','PP-OCRv6']:['PP-OCRv5','PP-OCRv5-worker'];
+ const versions=layoutComparison?['Tesseract','Tesseract-PSM11']:standardOnly?['Tesseract']:process.argv.includes('--full')?['Tesseract','PP-OCRv5','PP-OCRv6']:['PP-OCRv5','PP-OCRv5-worker'];
  for(const version of versions){
   // Separate browser contexts isolate storage and page/module state.
   const context=await browser.newContext();
@@ -53,7 +61,7 @@ try{
    await context.route('**/*',route=>['GET','HEAD'].includes(route.request().method())&&(!standardOnly||new URL(route.request().url()).origin==='http://127.0.0.1:4188')?route.continue():route.abort());
    page.on('requestfailed',r=>console.log('BENCHMARK_REQUEST_FAILED',new URL(r.url()).hostname,r.failure()?.errorText));
    await page.goto('http://127.0.0.1:4188/');
-   const measured=await page.evaluate(async version=>{const m=await import('/bench.js');return m.runBenchmark(version,()=>import('/paddle-sdk.js'))},version);
+   const measured=await page.evaluate(async version=>{const m=await import('/bench.js');return m.runBenchmark(version,()=>import('/paddle-sdk.js'),()=>import('/screenshot-ocr-sparse.js'))},version);
    if(measured.caseCount!==result.caseCount)throw Error('Unexpected fixture count');
    await Promise.all(pending);
    const total=assets.reduce((s,a)=>s+a.bodyBytes,0);
@@ -66,7 +74,7 @@ try{
  console.log('PADDLE_OCR_BENCHMARK '+JSON.stringify(result));
  if(result.engines.some(e=>e.error))throw Error('One or more benchmark engines failed; no production change approved.');
  if(result.engines.length!==versions.length||result.engines.some(e=>e.cases?.length!==result.caseCount))throw Error('Incomplete comparison');
- if(result.engines.some(e=>!e.cases[0].namesCorrect||!e.cases[0].amountsCorrect))throw Error('Baseline fixture regression');
+ if(result.engines.filter(e=>!layoutComparison||e.version==='Tesseract').some(e=>!e.cases[0].namesCorrect||!e.cases[0].amountsCorrect))throw Error('Baseline fixture regression');
  if(!standardOnly&&!process.argv.includes('--full')){
   const [direct,worker]=result.engines;
   for(let i=0;i<result.caseCount;i++){
