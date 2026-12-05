@@ -11,6 +11,19 @@ const monthlySuffix=new RegExp('(?:円|¥[\\d,.]+)(?:(?:\\(税込\\))?/月(?:額
 const monthHeading=new RegExp('^(?:'+monthWords+'):?$');
 const monthPrefix=new RegExp('^(?:'+monthWords+')(?=[:¥0-9]|$)');
 const compactPayment=s=>s.normalize('NFKC').replace(/[ \t]/g,'');
+// A shop's minimum, maximum, or price range is not the verified price of
+// the selected variant, even if one or both endpoints carry a currency sign.
+const priceBandHead=/^(?:最低価格|最高価格|最安値|最高値|価格帯|価格範囲)(?=[:¥0-9]|$)/;
+const priceBandTitle=/^(?:最低価格|最高価格|最安値|最高値|価格帯|価格範囲):?$/;
+const openRangeEnd=/(?:円|\d)(?:\(?税込\)?)?[~〜]$/;
+const rangeStart=/^[~〜][ \t]*(?:¥[ \t]*)?\d/;
+const rangeAmount=/^(?:¥)?\d[\d,.]*(?:円|\(?税込\)?|$)/;
+export function nonExactPriceContext(line,previous=''){
+ const current=compactPayment(line),prior=compactPayment(previous);
+ return priceBandHead.test(current)||rangeStart.test(current)||
+  rangeAmount.test(current)&&(priceBandTitle.test(prior)||openRangeEnd.test(prior));
+}
+
 export const recurringPaymentHeading=line=>monthHeading.test(compactPayment(line));
 const recurringPaymentLine=line=>{
   const text=compactPayment(line);
@@ -145,7 +158,7 @@ export function parseRetailProduct(raw){
   const cut=tail.findIndex(s=>/^(?:数量を選択|受取方法|お届け先|送料(?:について)?|商品説明|仕様・サイズ)(?:$|\s|[:：])/.test(s));
   const priceArea=cut<0?tail:tail.slice(0,cut);
   const prices=[...new Set(priceArea.flatMap((s,j)=>{
-   if(recurringPaymentContext(priceArea,j)||feeAmountContext(priceArea,j))return [];
+   if(recurringPaymentContext(priceArea,j)||feeAmountContext(priceArea,j)||nonExactPriceContext(s,priceArea[j-1]))return [];
    const before=normalizeAmountLine(priceArea[j-1]??'');
    const beforeLabel=normalizeAmountLine(priceArea[j-2]??'');
    // A standalone sale/gross label may introduce the next complete value.
@@ -167,7 +180,7 @@ export function parseRetailProduct(raw){
   // next to an explicit pt token in the identified store's product price area.
   // Conflicting amounts are never resolved by guessing.
   const uncertain=store==='ニトリ'?priceArea.flatMap((s,j)=>{
-   if(recurringPaymentContext(priceArea,j)||feeAmountContext(priceArea,j)||j>0&&nonProductLabel.test(priceArea[j-1]))return [];
+   if(recurringPaymentContext(priceArea,j)||feeAmountContext(priceArea,j)||nonExactPriceContext(s,priceArea[j-1])||j>0&&nonProductLabel.test(priceArea[j-1]))return [];
    const m=/^(\d{1,3}(?:,\d{3})+)\s*[。.] +(?:[a-zA-Z]{1,12}\s+)?(\d{1,6})\s*pt(?:\s*[〇○◯ⓘ①])?\s*$/i.exec(s);
    if(!m)return [];
    const price=Number(m[1].replaceAll(',','')),points=Number(m[2]);
@@ -285,6 +298,7 @@ export function parseScreenshot(kind,raw) {
     if(nonProductLabel.test(previous)&&!priceField.test(line)&&!priceOnly.test(line)&&!grossPriceLine.test(line))return [];
     const field=priceField.exec(line);
     const separate=priceOnly.test(line)&&i+1<amountLines.length;
+    if(nonExactPriceContext(line,previous)||separate&&nonExactPriceContext(amountLines[i+1],line))return [];
     const amount=(field?field[1]:separate?amountLines[i+1]:line).trim();
     const m=amountPattern.exec(amount);
     if(!m||(!field&&!separate&&!m[1]&&!m[2]&&!m[4]&&!/税込$|税込\)$/.test(amount)))return [];
@@ -353,7 +367,7 @@ export function extractPriceHints(raw,{priceOnly=false}={}){
  const found=new Map();
  for(let i=0;i<lines.length;i++){
   const line=lines[i],prev=lines[i-1]??'';
-  if(recurringPaymentContext(lines,i)||feeAmountContext(lines,i)||excluded.test(line)||netPriceLabel.test(prev)&&!grossPriceLine.test(line)||excluded.test(prev)&&/^[^\d:：]+[:：]?\s*$/.test(prev)&&!label.test(line)&&!grossPriceLine.test(line))continue;
+  if(recurringPaymentContext(lines,i)||feeAmountContext(lines,i)||nonExactPriceContext(line,prev)||excluded.test(line)||netPriceLabel.test(prev)&&!grossPriceLine.test(line)||excluded.test(prev)&&/^[^\d:：]+[:：]?\s*$/.test(prev)&&!label.test(line)&&!grossPriceLine.test(line))continue;
   // In digits-only mode, a trailing period after a complete grouped price
   // may be a misread currency glyph. Never infer it in general product text.
   const trailing=priceOnly&&/^(?:¥\s*)?(\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+)\.$/.exec(line);
@@ -377,6 +391,8 @@ export function extractPriceHints(raw,{priceOnly=false}={}){
    // The numeric matcher can restart after a detached minus or a Japanese
    // negative amount marker (△ / ▲). Never turn its magnitude into a price.
    if(/[-−‐‑‒–—△▲][ \t]*(?:¥[ \t]*)?$/.test(before))continue;
+   if(/[~〜][ \t]*(?:¥[ \t]*)?$/.test(before))continue;
+   if(/^[ \t]*(?:\(?税込\)?[ \t]*)?(?:[~〜]|から|以上|以下|未満|[-–—][ \t]*(?:¥[ \t]*)?\d)/.test(after))continue;
    // A missing thousands separator must not turn "¥18 490円" into two
    // believable prices (18 and 490). Abstain rather than joining the digits.
    if(/^\d{3}$/.test(number)&&!token.includes('¥')&&/(?<![\d.,])\d{1,3}[ \t]+$/.test(before))continue;
