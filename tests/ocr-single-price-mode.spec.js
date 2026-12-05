@@ -80,6 +80,9 @@ test('個別OCRの金額モードで数字を推定値として提示し明示�
   await expect(source).toHaveValue('19,990.');
   await expect(save).toBeEnabled();
   // A zero with its currency is selectable, but not automatically applied.
+  await source.fill('−500円\n¥18 490円\n12,345円');
+  await expect(price.locator('option[value="500"], option[value="18"], option[value="490"]')).toHaveCount(0);
+  await expect(price.locator('option[value="12345"]')).toBeAttached();
   await source.fill('0');
   await expect(price).toHaveCount(0);
   await source.fill('0円');

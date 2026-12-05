@@ -363,6 +363,13 @@ export function extractPriceHints(raw,{priceOnly=false}={}){
   for(const m of line.matchAll(pattern)){
    const token=m[0],number=m[1],start=m.index,end=start+token.length;
    const before=line.slice(0,start),after=line.slice(end);
+   // The numeric matcher can restart after a detached minus or a Japanese
+   // negative amount marker (△ / ▲). Never turn its magnitude into a price.
+   if(/[-−‐‑‒–—△▲][ \t]*(?:¥[ \t]*)?$/.test(before))continue;
+   // A missing thousands separator must not turn "¥18 490円" into two
+   // believable prices (18 and 490). Abstain rather than joining the digits.
+   if(/^\d{3}$/.test(number)&&!token.includes('¥')&&/(?<![\d.,])\d{1,3}[ \t]+$/.test(before))continue;
+   if(/^\d{1,3}$/.test(number)&&!token.includes('円')&&/^(?:[ \t]+\d{3})+[ \t]*(?:円|$|。)/.test(after))continue;
    if(/^\s*(?:pt|ポイント|%|mm|cm|kg|g|m\b|年|月|日|時|分|個|脚|台|点|倍|回)/i.test(after))continue;
    const marked=/¥|円/.test(token)||/^(?:円|\(税込\)円)$/.test(lines[i+1]??'')&&after.trim()==='';
    const labelled=label.test(before)||!before.trim()&&label.test(prev);

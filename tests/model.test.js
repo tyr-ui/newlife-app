@@ -1145,3 +1145,30 @@ test('個別OCRで原本確認した0円を未入力と区別し、既知価格�
  assert.equal(intakePatch('items',{name:'架空棚',offers:[]},{price:0,priceOnlyTarget:'new'},'dummy').offers[0].price,0);
  assert.deepEqual(intakePatch('items',values,{price:-1,priceOnlyTarget:'unknown'},'dummy'),{});
 });
+
+test('OCRの金額候補は負号を落として正の価格にしない',()=>{
+  for (const mode of [{}, {priceOnly:true}]) {
+    for (const input of ['−500円','- 500円','－500円','△500円','▲ 1,000円','− ¥500','¥ - 500円','販売価格: — 500円']) {
+      assert.deepEqual(extractPriceHints(input,mode),[],input);
+    }
+    const mixed='商品名: 架空ライト\n販売価格: 7,400円\n− 500円';
+    assert.deepEqual(extractPriceHints(mixed,mode).map(hint=>hint.amount),[7400]);
+    assert.deepEqual(extractPriceHints('候補: 2,000円、△500円',mode).map(hint=>hint.amount),[2000]);
+    assert.equal(parseScreenshot('items',mixed).price,7400);
+  }
+});
+
+test('OCRで桁の区切りが空白になった価格を一部の数字だけとして採用しない',()=>{
+  for (const mode of [{}, {priceOnly:true}]) {
+    for (const input of ['18 490円','¥18 490円','税込価格: 18 490円','18\t490円','1 234 567円','¥1 234 567円','¥18 490 円 (税込)','19 999 円 3点','−18 490円']) {
+      assert.deepEqual(extractPriceHints(input,mode),[],input);
+    }
+    for (const [input,amounts] of [
+      ['18 490円\n販売価格: 20,100円',[20100]],
+      ['2個 490円',[490]],
+      ['480円 520円',[480,520]],
+      ['18 ¥490',[490]],
+      ['¥18 490g',[18]],
+    ]) assert.deepEqual(extractPriceHints(input,mode).map(h=>h.amount),amounts,input);
+  }
+});
