@@ -189,6 +189,36 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('checkbox',{name:'架空の商品を選択',exact:true}).nth(0).check();
     await page.getByRole('checkbox',{name:'架空の商品を選択',exact:true}).nth(1).check();
     await page.getByLabel('移動先の分類',{exact:true}).selectOption('未分類');
+    // Hold and reject the synthetic emulator commit: the user must be able to retry
+    // the same selection after failure, without the filter-reset effect clearing it.
+    let releaseBulkCommit;
+    const bulkCommitGate=new Promise(resolve=>{releaseBulkCommit=resolve});
+    const bulkCommitPattern='**/documents:commit*';
+    await page.route(bulkCommitPattern,async route=>{
+      if(route.request().method()!=='POST'){await route.continue();return}
+      await bulkCommitGate;
+      await route.fulfill({status:403,json:{error:{code:403,status:'PERMISSION_DENIED',message:'synthetic denied commit'}}});
+    });
+    const bulkRegion=page.getByRole('region',{name:'分類の一括変更'});
+    try{
+      const requested=page.waitForRequest(req=>req.method()==='POST'&&req.url().includes('/documents:commit'),{timeout:10000});
+      page.once('dialog',prompt=>prompt.accept());
+      await page.getByRole('button',{name:'選択した2件の分類を変更'}).click();
+      await requested;
+      await expect(bulkRegion).toContainText('分類を変更中…');
+      for(const label of ['項目を検索','分類','状態','並び順'])await expect(page.getByLabel(label,{exact:true})).toBeDisabled();
+      await expect(page.getByRole('button',{name:'分類一覧を表示',exact:true})).toBeDisabled();
+      await expect(page.getByRole('button',{name:'次の20件',exact:true})).toBeDisabled();
+      await expect(bulkRegion).toContainText('2件選択中');
+    }finally{
+      releaseBulkCommit();
+      await page.unrouteAll({behavior:'wait'});
+    }
+    await expect(bulkRegion.getByRole('alert')).toBeVisible();
+    await expect(bulkRegion).toContainText('2件選択中');
+    await expect(page.locator('.record-list input:checked')).toHaveCount(2);
+    await expect(page.getByLabel('移動先の分類',{exact:true})).toHaveValue('未分類');
+    await expect(page.getByLabel('項目を検索',{exact:true})).toBeEnabled();
     page.once('dialog',prompt=>prompt.accept());
     await page.getByRole('button',{name:'選択した2件の分類を変更'}).click();
     await expect(page.getByRole('button',{name:'複数選択・分類変更'})).toBeEnabled();
