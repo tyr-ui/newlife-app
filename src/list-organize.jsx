@@ -2,26 +2,29 @@ import {useState} from 'react';
 import {categoryEntries,categoryKinds,changeCategoryLayout,administrativeGroups,livingCostTotals,livingCostEntries} from './list-organize.js';
 const yen=n=>new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
 export function CategoryManager({kind,rows,meta,enabled,save,afterSave}){
- const [from,setFrom]=useState(''),[to,setTo]=useState(''),[error,setError]=useState('');
+ const [from,setFrom]=useState(''),[to,setTo]=useState(''),[error,setError]=useState(''),[pending,setPending]=useState(false);
  if(!categoryKinds.includes(kind))return null;
  const entries=categoryEntries(kind,rows,meta);
  const source=entries.find(e=>e.name===from);
  const suggestions=kind==='tasks'?administrativeGroups(entries):[];
  async function apply(action){
+  if(!enabled||pending)return;
   setError('');
   try{
    const next=changeCategoryLayout(meta,kind,rows,action,from,to);
    if(action==='merge'&&!window.confirm('「'+from+'」を「'+to.trim()+'」へまとめます。元の項目・内容は削除しません。よろしいですか？'))return;
+   setPending(true);
    if(await save(next)){setFrom('');setTo('');afterSave()}
-  }catch(e){setError(e.message)}
+  }catch(e){setError(e.message)}finally{setPending(false)}
  }
  return <details className="data-card category-manager"><summary>分類を編集</summary>
  <p className="muted">分類名の追加・統合・空の分類の削除ができます。分類の統合は表示上のみで、元の項目と入力内容は残ります。</p>
  {suggestions.length>1&&<p className="muted">事務・行政手続きの統合候補：{suggestions.join(' ／ ')}。内容が異なる分類は無理に統合しないでください。</p>}
- <label>現在の分類<select value={from} onChange={e=>setFrom(e.target.value)}><option value="">選択してください</option>{entries.map(e=><option key={e.name} value={e.name}>{e.name}（{e.count}件）</option>)}</select></label>
- <label>新しい分類名・統合先<input maxLength={80} value={to} onChange={e=>setTo(e.target.value)} list="category-merge-targets"/></label>
+ <label>現在の分類<select value={from} disabled={pending} onChange={e=>setFrom(e.target.value)}><option value="">選択してください</option>{entries.map(e=><option key={e.name} value={e.name}>{e.name}（{e.count}件）</option>)}</select></label>
+ <label>新しい分類名・統合先<input maxLength={80} value={to} disabled={pending} onChange={e=>setTo(e.target.value)} list="category-merge-targets"/></label>
  <datalist id="category-merge-targets">{entries.filter(e=>e.name!=='未分類').map(e=><option key={e.name} value={e.name}/>)}</datalist>
- <div className="record-actions"><button className="button secondary" disabled={!enabled||!to.trim()} onClick={()=>void apply('add')}>分類を追加</button><button className="button secondary" disabled={!enabled||!source||from==='未分類'||!to.trim()} onClick={()=>void apply('merge')}>名称変更・統合</button><button className="button text-danger" disabled={!enabled||!source||source.count!==0} onClick={()=>void apply('delete')}>空の分類を削除</button></div>
+ <div className="record-actions"><button className="button secondary" disabled={pending||!enabled||!to.trim()} onClick={()=>void apply('add')}>分類を追加</button><button className="button secondary" disabled={pending||!enabled||!source||from==='未分類'||!to.trim()} onClick={()=>void apply('merge')}>名称変更・統合</button><button className="button text-danger" disabled={pending||!enabled||!source||source.count!==0} onClick={()=>void apply('delete')}>空の分類を削除</button></div>
+ {pending&&<p role="status" className="muted">分類を保存中…</p>}
  {error&&<p role="alert" className="alert">{error}</p>}
  </details>
 }
