@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {normalizeOrder,homeSections} from './layout-preferences.js';
-import { budget, budgetBreakdown, effectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, ownsItem, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus } from './model.js';
+import { budget, budgetBreakdown, effectiveDay, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, ownsItem, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus } from './model.js';
 import { itemStatuses, tables } from './schema.js';
 import { OfferComparison } from './offers.jsx';
 import { choreOverview, restockNeededRows } from './chores.js';
@@ -213,13 +213,13 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   const doneCount=canComplete?rows.filter(({data})=>listComplete(kind,data)).length:0;
   const query = normalizeSearch(search).trim();
   const terms = searchTerms(query);
-  const filtered = rows.filter(({ data }) =>
+  const matching = rows.filter(({ data }) =>
     (!group || group === categoryOf(data)) &&
     listMatchesStatus(kind,data,status) &&
     (!terms.length || matchesSearch(data,categoryOf(data),terms)),
-  ).sort((a, b) => {
+  );
+  const filtered = sort==='due' ? sortByEffectiveDay(matching,kind,meta) : matching.sort((a, b) => {
     if (sort === 'updated') return (b.updatedAt?.toMillis() ?? 0) - (a.updatedAt?.toMillis() ?? 0);
-    if (sort === 'due') return (effectiveDay(kind, a.data, meta) || '~').localeCompare(effectiveDay(kind, b.data, meta) || '~');
     if (sort === 'amount') return ((hasActual(b.data) ? b.data.actualPrice : b.data.estimatedPrice) || 0) - ((hasActual(a.data) ? a.data.actualPrice : a.data.estimatedPrice) || 0);
     if (sort === 'group') return ja.compare(categoryOf(a.data),categoryOf(b.data));
     return ja.compare(a.data[table.title] ?? '', b.data[table.title] ?? '');
