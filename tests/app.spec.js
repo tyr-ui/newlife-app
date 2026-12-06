@@ -220,6 +220,10 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button',{name:'分類一覧に戻る'}).click();
     await page.getByRole('button',{name:'家具 74件 ›'}).click();
     await expect(page.getByRole('searchbox')).toHaveAttribute('placeholder','家具内を検索');
+    await page.getByRole('button',{name:'買い物に追加'}).click();
+    await expect(page.getByRole('dialog').getByLabel('分類',{exact:true})).toHaveValue('家具');
+    await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByRole('searchbox').fill('架空');
     await page.getByRole('button',{name:'全分類で検索する',exact:true}).click();
     await expect(page.getByRole('searchbox')).toHaveValue('架空');
