@@ -1295,3 +1295,25 @@ test('金額OCRを繰り返しても正規化状態を次の読み取りに持�
   for(const [text,options,expected] of checks){assert.deepEqual(extractPriceHints(text,options).map(x=>x.amount),expected);}
  }
 });
+
+test('商品OCRで年額と年会費を販売価格から除き、別記の販売価格は残す',()=>{
+ const item='商品名：架空の家電\n型番：A-111\n';
+ const retail='架空の家電 (A-111)\n商品コード：1234567890\n';
+ const sale='\n販売価格：39,800円';
+ for(const annual of ['年 額 料 金：\n2,980円（税込）','年額利用料：2,980円（税込）','販売価格：2,980円（税込）／年','税込価格：2,980円（1年あたり）','年会費：\n税込価格：\n2,980円','毎年のお支払い：2,980円','年払い：2,980円']){
+  assert.equal(parseScreenshot('items',item+annual).price,null,annual);
+  assert.equal(parseScreenshot('items',retail+annual).price,null,annual);
+  assert.deepEqual(extractPriceHints(annual),[],annual);
+  assert.deepEqual(extractPriceHints(annual,{priceOnly:true}),[],annual);
+  assert.equal(parseBulkScreenshot(item+annual+sale,'items').candidates[0].data.price,39800,annual);
+  assert.deepEqual(extractPriceHints(annual+sale).map(x=>x.amount),[39800],annual);
+ }
+ assert.deepEqual(extractPriceHints('2,980円').map(x=>x.amount),[2980]);
+});
+
+test('座標OCRは年会費の近接金額に限って除外する',()=>{
+ const c=['架空洗濯機','架空冷蔵庫'].map(name=>({kind:'items',data:{name}}));
+ const l=(text,x,y)=>({text,bbox:{x0:x,x1:x+110,y0:y,y1:y+15}});
+ const layout=[l('商品名: 架空洗濯機',0,0),l('商品名: 架空冷蔵庫',150,0),l('年 会 費',0,30),l('税込価格：',0,47),l('2,980円',0,65),l('24,000円',150,65)];
+ assert.deepEqual(spatialPriceHints(c,layout),[{index:1,amount:24000,uncertain:true}]);
+});
