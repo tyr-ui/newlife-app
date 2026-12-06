@@ -362,6 +362,8 @@ export function intakePatch(kind,values,parsed,id) {
 }
 
 
+const hintLabelWords=['セット価格','販売価格','税込価格','商品価格','税込金額','送料','配送料','設置費','設置料','ポイント','値引','割引','クーポン','月々','分割','税抜','税別','本体価格','通常価格','参考価格','商品コード','商品番号','JAN','電話','TEL','FAX','郵便番号','寸法','サイズ','型番','合計','小計','支払総額','価格'];
+const spacedHintLabels=new RegExp(hintLabelWords.sort((a,b)=>b.length-a.length).map(word=>Array.from(word).join('[ \\t]*')).join('|'),'gi');
 // Money hints deliberately do not depend on successful product classification.
 // They are never a product price until explicitly chosen by the user.
 export function extractPriceHints(raw,{priceOnly=false}={}){
@@ -369,9 +371,7 @@ export function extractPriceHints(raw,{priceOnly=false}={}){
  // Tesseract sometimes inserts spaces between Japanese characters.
  // Normalize only a bounded vocabulary of price/exclusion labels; never
  // concatenate arbitrary digits or unrelated fields.
- const labelWords=['セット価格','販売価格','税込価格','商品価格','税込金額','送料','配送料','設置費','設置料','ポイント','値引','割引','クーポン','月々','分割','税抜','税別','本体価格','通常価格','参考価格','商品コード','商品番号','JAN','電話','TEL','FAX','郵便番号','寸法','サイズ','型番','合計','小計','支払総額','価格'];
- const spacedLabels=new RegExp(labelWords.sort((a,b)=>b.length-a.length).map(word=>Array.from(word).join('[ \\t]*')).join('|'),'gi');
- const lines=raw.normalize('NFKC').split(/\r?\n/).map(s=>s.trim().replace(spacedLabels,m=>m.replace(/[ \t]/g,''))).filter(Boolean);
+ const lines=raw.normalize('NFKC').split(/\r?\n/).map(s=>s.trim().replace(spacedHintLabels,m=>m.replace(/[ \t]/g,''))).filter(Boolean);
  const excluded=/(?:送料|配送料|設置費|設置料|ポイント|値引|割引|クーポン|月々|分割|税抜|税別|本体価格|通常価格|参考価格|商品コード|商品番号|JAN|電話|TEL|FAX|郵便番号|寸法|サイズ|型番|合計|小計|支払総額)/i;
  const label=/(?:セット価格|販売価格|税込価格|商品価格|価格|税込金額)\s*[:：]?\s*$/;
  const found=new Map();
