@@ -91,6 +91,7 @@ function Notebook({ user, logout, online }) {
   const [deleteRow, setDeleteRow] = useState(null);
   const [bulkOpen,setBulkOpen]=useState(false);
   const [bulkNotice,setBulkNotice]=useState('');
+  const [savedItem,setSavedItem]=useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -125,7 +126,7 @@ function Notebook({ user, logout, online }) {
   const settings = { timezone: 'Asia/Tokyo', ...meta?.data.settings };
   const stores = [...new Set([...defaultStores, ...visible.filter((row) => row.kind === 'items').map((row) => row.data.store).filter(Boolean)])].sort();
   const select = (next,filter='') => {
-    setError('');setBulkNotice('');
+    setError('');setBulkNotice('');setSavedItem(null);
     // An explicit home shortcut must show its promised set, not a hidden old search.
     if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter,page:0});
     if(next==='guides'&&filter==='guide-cost')patchList('guides',{search:'',group:'',status:filter,page:0});
@@ -139,7 +140,7 @@ function Notebook({ user, logout, online }) {
     else {setTab('other');setOther(next);}
 
   };
-  const edit = (kind, row, feedback = false, draft) => { setError(''); setEditor({ kind, row, feedback, draft }); };
+  const edit = (kind, row, feedback = false, draft) => { setError(''); setSavedItem(null); setEditor({ kind, row, feedback, draft }); };
   const closeEditor = () => { setEditor(null); setError(''); };
   const closeDelete = () => { setDeleteRow(null); setError(''); };
 
@@ -181,6 +182,7 @@ function Notebook({ user, logout, online }) {
   </main>;
 
   const kind = tab === 'other' ? other : tab;
+  const savedItemRow=savedItem?visible.find(row=>row.kind==='items'&&row.data.id===savedItem.id):null;
   const editorLatest=editor?.row?view.rows.find(row=>row.key===editor.row.key):null;
   const editorStale=Boolean(editor?.row&&!view.cached&&(!editorLatest||editorLatest.deleted||editorLatest.revision!==editor.row.revision));
   return <>
@@ -195,6 +197,7 @@ function Notebook({ user, logout, online }) {
       {!canWrite && <p className="offline-note" role="status">最後に同期した内容を表示しています。編集・保存は通信の再開後にできます。</p>}
       {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
       {bulkNotice&&<p role="status">{bulkNotice}</p>}
+      {kind==='items'&&savedItem&&<section className="data-card" aria-label="品目の登録結果"><p role="status">「{savedItem.name}」を共有ノートに登録しました。現在の絞り込み条件は保持しています。</p><div className="row"><button type="button" className="button secondary" disabled={!savedItemRow||busy} onClick={()=>edit('items',savedItemRow)}>登録した品目を確認</button><button type="button" className="button secondary" onClick={()=>setSavedItem(null)}>表示を閉じる</button></div></section>}
       {tab === 'other' && <OtherNav section={other} select={select} rows={visible} />}
       {['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>{setBulkNotice('');setBulkOpen(true)}}>画像からまとめて登録</button></div>}
       {tab === 'home' ? <Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
@@ -219,7 +222,7 @@ function Notebook({ user, logout, online }) {
     </div></nav>
     {bulkOpen&&<BulkScreenshot initialMode={kind==='items'?'items':'auto'} rows={view.rows} itemCategories={categoryEntries('items',visible,settings).map(e=>e.name)} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} close={message=>{setBulkOpen(false);if(message)setBulkNotice(message)}}/>}
     {editor && <Editor {...editor} stale={editorStale} categories={categoryKinds.includes(editor.kind)?categoryEntries(editor.kind,visible,settings).map(e=>e.name).filter(n=>n!=='未分類'):[]} measurements={visible.filter(row=>row.kind==='measurements')} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor}
-      save={async (record, revision) => { if (await save(record, revision)) closeEditor(); }} />}
+      save={async (record, revision) => { if (await save(record, revision)) {closeEditor();if(record.kind==='items'&&!editor.row&&kind==='items'){setSavedItem({id:record.data.id,name:record.data.name});window.scrollTo(0,0)}} }} />}
     {deleteRow && <Modal title="項目をゴミ箱へ移動" close={closeDelete} busy={busy}>
       <p>設定画面のゴミ箱から復元できます。</p>
       {error && <p className="alert" role="alert">{error}</p>}
