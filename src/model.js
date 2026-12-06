@@ -1,6 +1,6 @@
 import { fieldSpec, metaFields, tables } from './schema.js';
 import { validateOffers } from './offers.js';
-import {categoryNameForList} from './list-organize.js';
+import {categoryNameForList,costBasisOptions} from './list-organize.js';
 import {validateChore} from './chores.js';
 
 const encoder = new TextEncoder();
@@ -341,6 +341,10 @@ export function listDefaultStatus(kind) {
 }
 export function listMatchesStatus(kind,data,status) {
   if(!status)return true;
+  if(kind==='guides'){
+    const fixed=costBasisOptions.slice(0,4).includes(data.costBasis)||(!data.costBasis&&/生活費|固定費/.test(String(data.topic??'')));
+    return status==='guide-cost'?fixed:status==='guide-memo'?!fixed:false;
+  }
   if(kind==='items'){
     if(['consider','owned','skipped'].includes(status))return itemDisplayStatus(data)===status;
     return ['buy','receive','amount'].includes(status)&&purchaseIssues(data).includes(status);
