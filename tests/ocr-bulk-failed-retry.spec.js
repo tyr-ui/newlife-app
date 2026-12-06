@@ -5,9 +5,10 @@ import { doc, setDoc } from 'firebase/firestore';
 import { groupPath } from './fixtures.js';
 import { syntheticJapanesePng } from './ocr-fixture.js';
 
-test('画像の一部が失敗しても成功した候補を残し、失敗分だけを再試行する', async ({page})=>{
+for(const saveFirst of [false,true])test('失敗分だけ再試行する（先に登録='+saveFirst+'）', async ({page})=>{
   const quote=text=>JSON.stringify(text).replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
-  const first=quote('商品名: 架空の棚 FIRST-101\n型番: FIRST-101\n価格: 12,000円');
+  const firstName=saveFirst?'架空の棚 SAVE-101':'架空の棚 FIRST-101';
+  const first=quote('商品名: '+firstName+'\n型番: '+(saveFirst?'SAVE-101':'FIRST-101')+'\n価格: 12,000円');
   const second=quote('商品名: 架空の机 NEXT-202\n型番: NEXT-202\n価格: 22,000円');
   await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({
     contentType:'application/javascript; charset=utf-8',
@@ -22,7 +23,7 @@ test('画像の一部が失敗しても成功した候補を残し、失敗分�
   const popup=await opened;
   await popup.waitForURL(/\/emulator\/auth\/handler/);
   await popup.getByRole('button',{name:'Add new account'}).click();
-  await popup.locator('#email-input').fill('demo-ocr-bulk-failed-retry@example.invalid');
+  await popup.locator('#email-input').fill('demo-ocr-bulk-failed-retry-'+saveFirst+'@example.invalid');
   await popup.locator('#sign-in').click();
   await expect(page.getByText('共有ノートにアクセスできません。',{exact:false})).toBeVisible();
   await page.getByText('管理者に伝える登録用UID').click();
@@ -42,12 +43,23 @@ test('画像の一部が失敗しても成功した候補を残し、失敗分�
   await expect(dialog.getByRole('alert')).toContainText('OCR fixture failure');
   const cards=dialog.locator('article.bulk-candidate');
   await expect(cards).toHaveCount(1);
-  await expect(cards.first()).toContainText('架空の棚 FIRST-101');
-  const retry=dialog.getByRole('button',{name:'失敗した1枚を再試行',exact:true});
+  await expect(cards.first()).toContainText(firstName);
+  const retry=dialog.getByRole('button',{name:'読み取れなかった1枚を再試行',exact:true});
+  if(saveFirst){
+    await cards.first().getByRole('button',{name:'この候補を登録する',exact:true}).click();
+    await expect(cards).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(retry).toBeVisible();
+    await expect(dialog.getByText(/再試行待ちの画像が1枚あります/)).toBeVisible();
+    await expect(dialog.getByRole('button',{name:'残りの未登録内容を破棄して終了'})).toHaveCount(0);
+    page.once('dialog',d=>d.dismiss());
+    await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+    await expect(retry).toBeVisible();
+  }
   await retry.click();
-  await expect(cards).toHaveCount(2);
-  await expect(cards.first()).toContainText('架空の棚 FIRST-101');
-  await expect(cards.nth(1)).toContainText('架空の机 NEXT-202');
+  await expect(cards).toHaveCount(saveFirst?1:2);
+  if(!saveFirst)await expect(cards.first()).toContainText(firstName);
+  await expect(cards.last()).toContainText('架空の机 NEXT-202');
   await expect(retry).toHaveCount(0);
   expect(await page.evaluate(()=>window.mockOcrCalls)).toBe(3);
 });
