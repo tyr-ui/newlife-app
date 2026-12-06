@@ -128,6 +128,7 @@ function Notebook({ user, logout, online }) {
     setError('');setBulkNotice('');
     // An explicit home shortcut must show its promised set, not a hidden old search.
     if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter,page:0});
+    if(next==='guides'&&filter==='guide-cost')patchList('guides',{search:'',group:'',status:filter,page:0});
     if(next==='chores'&&['due','soon','restock'].includes(filter))patchList('chores',{filter});
     const target=next==='other'?'menu':next;
     if(target===screen){if(filter)window.scrollTo(0,0);return;}

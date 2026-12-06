@@ -17,7 +17,7 @@ const complete = (row, key) => key && row.data[key] === true;
 
 const pageSize=20;
 const broadStatusLabels={consider:'検討・手配中',owned:'所有・購入済み',skipped:'見送り・不要'};
-const listHelp={tasks:'期限・担当者のある実行作業（契約・届出・手配など）。',questions:'不明点や回答待ちを記録。ネット・防犯の確認もここから切り替えられます。',network:'通信環境・防犯設備の確認記録。一般の確認事項と同じ目的ですが、事業者・場所の専用欄があります。',measurements:'設置場所・搬入経路の寸法記録。',delivery:'配送予定・受取の記録。',contacts:'後から参照する連絡先。確認済みも通常表示します。'};
+const listHelp={guides:'入居後も参照する生活メモと、毎月・毎年の固定費の見積もりを管理します。期限のある作業は手続き、連絡先はその他、実際の支払履歴は家計簿へ。',tasks:'期限・担当者のある実行作業（契約・届出・手配など）。',questions:'不明点や回答待ちを記録。ネット・防犯の確認もここから切り替えられます。',network:'通信環境・防犯設備の確認記録。一般の確認事項と同じ目的ですが、事業者・場所の専用欄があります。',measurements:'設置場所・搬入経路の寸法記録。',delivery:'配送予定・受取の記録。',contacts:'後から参照する連絡先。確認済みも通常表示します。'};
 
 function offsetLabel(offset) {
   if (!Number.isInteger(offset)) return '';
@@ -251,6 +251,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   return <section>
     <div className="section-title list-title"><h2>{table.label}</h2><span className="muted">{filtered.length} / {rows.length} 件</span><button className="button primary" onClick={()=>add()} disabled={!enabled}>＋ {table.label}に追加</button></div>
     {listHelp[kind]&&<p className="muted">{listHelp[kind]}</p>}
+    {kind==='guides'&&status==='guide-cost'&&<LivingCostSummary rows={rows} edit={edit}/>}
     {kind==='items'&&<EssentialCheck rows={rows} enabled={enabled} add={add} edit={edit}/>}
     {canComplete&&<div className="list-counts"><button type="button" className="button secondary" aria-pressed={status==='open'} onClick={()=>setStatus('open')}>未完了・未確認 {rows.length-doneCount}件</button><button type="button" className="button secondary" aria-pressed={status==='done'} onClick={()=>setStatus('done')}>完了・確認済み {doneCount}件</button></div>}
     <div className="list-controls" aria-label="一覧の表示条件">
@@ -261,8 +262,9 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
         {group&&!groups.includes(group)&&<option value={group}>{group}（該当なし）</option>}
         {groups.map((value) => <option key={value}>{value}</option>)}
       </select>
-      <select aria-label="状態" value={status} onChange={(event) => setStatus(event.target.value)}>
-        <option value="">全状態</option>
+      <select aria-label={kind==='guides'?'用途':'状態'} value={status} onChange={(event) => setStatus(event.target.value)}>
+        <option value="">{kind==='guides'?'すべての用途':'全状態'}</option>
+        {kind==='guides'&&<><option value="guide-cost">固定費・区分確認</option><option value="guide-memo">生活メモ・集計対象外</option></>}
         {canComplete&&<><option value="open">未完了・未確認</option><option value="done">完了・確認済み</option></>}
         {kind==='items'&&<><option value="consider">検討・手配中</option><option value="owned">所有・購入済み</option><option value="skipped">見送り・不要</option><optgroup label="購入の確認（詳細）"><option value="buy">未購入</option><option value="receive">受取待ち</option><option value="amount">実額未入力</option></optgroup></>}
       </select>
@@ -296,8 +298,9 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     {(kind==='items'||purchaseReview||categoryKinds.includes(kind)||kind==='guides')&&<section className="list-support" aria-label="一覧の管理・確認">
       <h3>管理・確認</h3>
     {purchaseReview}
+    {kind==='guides'&&status!=='guide-cost'&&<LivingCostSummary rows={rows} edit={edit}/>}
     {categoryKinds.includes(kind)&&<CategoryManager kind={kind} rows={rows} meta={meta} enabled={enabled} save={saveCategoryLayout} afterSave={()=>patchView({group:'',page:0})}/>}
-    {kind==='guides'&&<LivingCostSummary rows={rows} edit={edit}/>}
+    
     </section>}
   </section>;
 }
