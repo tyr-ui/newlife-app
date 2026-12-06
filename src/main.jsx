@@ -126,19 +126,20 @@ function Notebook({ user, logout, online }) {
   const settings = { timezone: 'Asia/Tokyo', ...meta?.data.settings };
   const stores = [...new Set([...defaultStores, ...visible.filter((row) => row.kind === 'items').map((row) => row.data.store).filter(Boolean)])].sort();
   const select = (next,filter='') => {
+    if(busy)return false;
     setError('');setBulkNotice('');setSavedItem(null);
     // An explicit home shortcut must show its promised set, not a hidden old search.
     if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter,page:0});
     if(next==='guides'&&filter==='guide-cost')patchList('guides',{search:'',group:'',status:filter,page:0});
     if(next==='chores'&&['due','soon','restock'].includes(filter))patchList('chores',{filter});
     const target=next==='other'?'menu':next;
-    if(target===screen){if(filter)window.scrollTo(0,0);return;}
+    if(target===screen){if(filter)window.scrollTo(0,0);return true;}
     scrollPositions.current[screen]=window.scrollY;
     pendingScroll.current=filter?0:(scrollPositions.current[target]??0);
     if (next==='other') {setTab('other');setOther('menu');}
     else if (tabs.some(([key]) => key === next)) setTab(next);
     else {setTab('other');setOther(next);}
-
+    return true;
   };
   const edit = (kind, row, feedback = false, draft) => { setError(''); setSavedItem(null); setEditor({ kind, row, feedback, draft }); };
   const closeEditor = () => { setEditor(null); setError(''); };
@@ -190,7 +191,7 @@ function Notebook({ user, logout, online }) {
       <div className="brand"><img src="/icon-192.png" alt="" width="42" height="42" /><h1>{settings.title || '新生活ノート'}</h1></div>
       <div className="header-actions">
         <span className={canWrite ? 'sync synced' : 'sync'} role="status">{busy ? '保存中' : canWrite ? '同期済み' : online ? '再接続中' : 'オフライン'}</span>
-        <button className="settings-button" onClick={() => select('settings')} aria-label="設定・バックアップ">⚙</button>
+        <button className="settings-button" disabled={busy} onClick={() => select('settings')} aria-label="設定・バックアップ">⚙</button>
       </div>
     </div></header>
     <main className="content">
@@ -198,11 +199,10 @@ function Notebook({ user, logout, online }) {
       {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
       {bulkNotice&&<p role="status">{bulkNotice}</p>}
       {kind==='items'&&savedItem&&<section className="data-card" aria-label="品目の登録結果"><p role="status">「{savedItem.name}」を共有ノートに登録しました。現在の絞り込み条件は保持しています。</p><div className="row"><button type="button" className="button secondary" disabled={!savedItemRow||busy} onClick={()=>edit('items',savedItemRow)}>登録した品目を確認</button><button type="button" className="button secondary" onClick={()=>setSavedItem(null)}>表示を閉じる</button></div></section>}
-      {tab === 'other' && <OtherNav section={other} select={select} rows={visible} />}
+      {tab === 'other' && <OtherNav section={other} select={select} rows={visible} disabled={busy} />}
       {['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>{setBulkNotice('');setBulkOpen(true)}}>画像からまとめて登録</button></div>}
       {tab === 'home' ? <Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
-        select(next,filter);
-        if (row) edit(next, row);
+        if(select(next,filter)&&row)edit(next,row);
       }} /> : kind === 'menu' ? null : kind === 'settings'
         ? <><LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/><Settings online={canWrite && !busy} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
           restore={(row) => save({ ...row, deleted: false }, row.revision)} /></>
@@ -216,7 +216,7 @@ function Notebook({ user, logout, online }) {
             change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
     </main>
     <nav className="bottom-nav" aria-label="主な画面"><div>
-      {layout.tabs.map(id=>tabs.find(([key])=>key===id)).map(([key, icon, label]) => <button key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => select(key)}>
+      {layout.tabs.map(id=>tabs.find(([key])=>key===id)).map(([key, icon, label]) => <button key={key} aria-current={tab === key ? 'page' : undefined} disabled={busy} onClick={() => select(key)}>
         <span aria-hidden="true">{icon}</span>{label}
       </button>)}
     </div></nav>
