@@ -17,6 +17,7 @@ const complete = (row, key) => key && row.data[key] === true;
 
 const pageSize=20;
 const broadStatusLabels={consider:'検討・手配中',owned:'所有・購入済み',skipped:'見送り・不要'};
+const purchaseIssueLabels={buy:'未購入',receive:'受取待ち',amount:'実額未入力'};
 const listHelp={guides:'入居後も参照する生活メモと、毎月・毎年の固定費の見積もりを管理します。期限のある作業は手続き、連絡先はその他、実際の支払履歴は家計簿へ。',tasks:'期限・担当者のある実行作業（契約・届出・手配など）。',questions:'不明点や回答待ちを記録。ネット・防犯の確認もここから切り替えられます。',network:'通信環境・防犯設備の確認記録。一般の確認事項と同じ目的ですが、事業者・場所の専用欄があります。',measurements:'設置場所・搬入経路の寸法記録。',delivery:'配送予定・受取の記録。',contacts:'後から参照する連絡先。確認済みも通常表示します。'};
 
 function offsetLabel(offset) {
@@ -64,6 +65,7 @@ export function Home({ visible, meta, open, settings, order }) {
   const tasks = visible.filter((row) => row.kind === 'tasks');
   const measurements = visible.filter((row) => row.kind === 'measurements');
   const sums = budget(items);
+  const missingEstimate = missingEstimateCount(items);
   const purchase= purchaseOverview(visible);
   const today = todayIn(meta.timezone);
   const chores = choreOverview(visible,today);
@@ -71,8 +73,7 @@ export function Home({ visible, meta, open, settings, order }) {
   const hasMove = validDay(meta.moveInDate);
   const days = hasMove ? (Date.parse(meta.moveInDate) - Date.parse(today)) / 86_400_000 : null;
   const upcoming = visible.filter(({ kind, data }) =>
-    (kind === 'tasks' && data.completed !== true) ||
-    (kind === 'delivery' && !['受取済み', '受取済', '受取', '受領済み'].includes(data.status)),
+    (kind === 'tasks' || kind === 'delivery') && !listComplete(kind,data),
   ).map((row) => ({ ...row, day: effectiveDay(row.kind, row.data, meta) }))
     .filter((row) => row.day).sort((a, b) => a.day.localeCompare(b.day)).slice(0, 5);
   const sections={
@@ -102,13 +103,13 @@ export function Home({ visible, meta, open, settings, order }) {
           <div><span>実額</span><strong>{yen(sums.actual)}</strong></div>
           <div><span>残りの仮予算</span><strong>{yen(sums.pending)}</strong></div>
         </div>
-        {missingEstimateCount(items)>0&&<p className="muted" role="status">実額・仮予算が未入力の購入対象が {missingEstimateCount(items)} 件あります。表示中の支出見込みには金額が含まれていません。予算の内訳から確認できます。</p>}
+        {missingEstimate>0&&<p className="muted" role="status">実額・仮予算が未入力の購入対象が {missingEstimate} 件あります。表示中の支出見込みには金額が含まれていません。予算の内訳から確認できます。</p>}
         {sums.missingActual > 0 && <p className="muted">注文・購入済みで実額未入力の品目が {sums.missingActual} 件あります。</p>}
         <BudgetDetails visible={visible} open={open} meta={meta}/>
       </section>,
     purchase: <section key="purchase" className="section">
         <h2>買い物の確認</h2>
-        <div className="progress-grid">{[['buy','未購入'],['receive','受取待ち'],['amount','実額未入力']].map(([key,label])=><button className="progress-card" key={key} aria-label={`${label} ${purchase[key].length} 件`} onClick={()=>open('items',undefined,key)}><span>{label}</span><strong>{purchase[key].length}<small> 件</small></strong></button>)}</div>
+        <div className="progress-grid">{Object.entries(purchaseIssueLabels).map(([key,label])=><button className="progress-card" key={key} aria-label={`${label} ${purchase[key].length} 件`} onClick={()=>open('items',undefined,key)}><span>{label}</span><strong>{purchase[key].length}<small> 件</small></strong></button>)}</div>
         <p className="muted">登録済みの購入対象を確認します。受取待ちと実額未入力は重なる場合があります。</p>
       </section>,
     progress: <section key="progress" className="section">
@@ -116,8 +117,8 @@ export function Home({ visible, meta, open, settings, order }) {
         <div className="progress-grid">
           {[
             ['items', '所有品', items.filter(ownsItem).length, items.length],
-            ['tasks', '手続き', tasks.filter((row) => complete(row, 'completed')).length, tasks.length],
-            ['measurements', '採寸', measurements.filter((row) => complete(row, 'checked')).length, measurements.length],
+            ['tasks', '手続き', tasks.filter(({data}) => listComplete('tasks',data)).length, tasks.length],
+            ['measurements', '採寸', measurements.filter(({data}) => listComplete('measurements',data)).length, measurements.length],
           ].map(([kind, name, done, total]) => (
             <button className="progress-card" key={kind} onClick={() => open(kind)}>
               <span>{name}</span><strong>{done} <small>/ {total} 件</small></strong>
@@ -142,6 +143,9 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category })
   const table = tables[kind];
   const label = data[table.title] || '無題';
   const href = safeUrl(data.url);
+  const issues = kind==='items' ? purchaseIssues(data) : [];
+  const comparisonUrl = kind==='items' ? itemComparisonUrl(data) : '';
+  const completed = complete(row,table.completion);
   const picker = kind === 'items' && data.status && !itemStatuses.includes(data.status)
     ? [data.status, ...itemStatuses] : itemStatuses;
   const summary = {
@@ -164,7 +168,7 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category })
       </div>}
     </div>
     {kind==='items'&&!includesPurchase(data)&&Array.isArray(data.offers)&&data.offers.length>0&&<p className="muted">購入対象外・予算集計に含まれません</p>}
-    {kind === 'items' && purchaseIssues(data).length>0 && <p className="muted">確認：{purchaseIssues(data).map(key=>({buy:'未購入',receive:'受取待ち',amount:'実額未入力'})[key]).join(' ・ ')}</p>}
+    {issues.length>0 && <p className="muted">確認：{issues.map(key=>purchaseIssueLabels[key]).join(' ・ ')}</p>}
     {kind === 'items' && data.notes && detailed && <p className="record-note">{data.notes}</p>}
     {kind === 'items' && <OfferComparison offers={data.offers}/>}
     <div className="record-actions">
@@ -175,14 +179,14 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category })
         {picker.map((option) => <option key={option}>{option}</option>)}
       </select>}
       {kind !== 'items' && data.status && <span className="tag">{data.status}</span>}
-      {table.completion && <button className={complete(row, table.completion) ? 'button completed' : 'button secondary'}
+      {table.completion && <button className={completed ? 'button completed' : 'button secondary'}
         aria-label={`${label}の${table.completion === 'checked' ? '確認' : '完了'}を切り替え`}
-        aria-pressed={Boolean(complete(row, table.completion))} disabled={!enabled}
-        onClick={() => change(row, { [table.completion]: !complete(row, table.completion) })}>
-        {complete(row, table.completion) ? '✓ ' : ''}{table.completion === 'checked' ? (complete(row,table.completion)?'確認済み':'未確認') : (complete(row,table.completion)?'完了済み':'未完了')}
+        aria-pressed={Boolean(completed)} disabled={!enabled}
+        onClick={() => change(row, { [table.completion]: !completed })}>
+        {completed ? '✓ ' : ''}{table.completion === 'checked' ? (completed?'確認済み':'未確認') : (completed?'完了済み':'未完了')}
       </button>}
       {kind === 'items' && <span className="tag">{broadStatusLabels[itemDisplayStatus(data)]}</span>}
-      {kind==='items'&&itemComparisonUrl(data)&&<a className="button secondary" href={itemComparisonUrl(data)} target="_blank" rel="noopener noreferrer">価格.comで比較</a>}
+      {comparisonUrl&&<a className="button secondary" href={comparisonUrl} target="_blank" rel="noopener noreferrer">価格.comで比較</a>}
       {href && <a className="button secondary" href={href} target="_blank" rel="noopener noreferrer">{kind==='items'?'登録済み商品ページ':'リンク'}</a>}
       <details className="record-more"><summary>詳細・操作</summary>{kind==='items'&&!detailed&&data.notes&&<p className="record-note">{data.notes}</p>}<button className="button text-danger" disabled={!enabled} onClick={() => onDelete(row)}>削除</button></details>
     </div>
