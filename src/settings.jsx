@@ -13,13 +13,13 @@ const otherGroups = [
   ['アプリ管理',['feedback','settings']],
 ];
 const otherLabels = { feedback: 'アプリ改善要望', floorplan: '間取り', settings: '設定・バックアップ' };
-export function OtherNav({ section, select, rows=[] }) {
+export function OtherNav({ section, select, rows=[], disabled=false }) {
   const pending=kind=>rows.filter(row=>row.kind===kind&&!(kind==='questions'&&row.data.to===feedbackMarker)&&!listComplete(kind,row.data)).length;
   const pendingFeedback=rows.filter(row=>row.kind==='questions'&&row.data.to===feedbackMarker&&!row.data.checked).length;
-  if(section!=='menu')return <><nav className="subnav" aria-label="その他の項目"><button onClick={()=>select('other')}>‹ その他の一覧</button></nav>{['questions','network'].includes(section)&&<nav className="list-counts" aria-label="確認事項の種類"><button className="button secondary" aria-current={section==='questions'?'page':undefined} onClick={()=>select('questions')}>一般の確認 ({pending('questions')})</button><button className="button secondary" aria-current={section==='network'?'page':undefined} onClick={()=>select('network')}>ネット・防犯 ({pending('network')})</button></nav>}</>;
+  if(section!=='menu')return <><nav className="subnav" aria-label="その他の項目"><button disabled={disabled} onClick={()=>select('other')}>‹ その他の一覧</button></nav>{['questions','network'].includes(section)&&<nav className="list-counts" aria-label="確認事項の種類"><button disabled={disabled} className="button secondary" aria-current={section==='questions'?'page':undefined} onClick={()=>select('questions')}>一般の確認 ({pending('questions')})</button><button disabled={disabled} className="button secondary" aria-current={section==='network'?'page':undefined} onClick={()=>select('network')}>ネット・防犯 ({pending('network')})</button></nav>}</>;
   return <nav className="other-menu" aria-label="その他の項目">
     <h2>その他</h2>
-    {otherGroups.map(([label,kinds])=><section key={label} className="data-card"><h3>{label}</h3>{kinds.map(kind=>{const title=otherLabels[kind]??tables[kind].label;const count=kind==='questions'?pending('questions')+pending('network'):kind==='feedback'?pendingFeedback:['tasks','measurements','delivery'].includes(kind)?pending(kind):null;return <button key={kind} className="button secondary" aria-label={title} onClick={()=>select(kind)}><span>{title}{kind==='questions'&&<small className="menu-description">一般・ネット防犯</small>}{kind==='tasks'&&<small className="menu-description">期限・担当のある作業</small>}</span><span>{count!==null?count+'件 未完了 ':''}›</span></button>})}</section>)}
+    {otherGroups.map(([label,kinds])=><section key={label} className="data-card"><h3>{label}</h3>{kinds.map(kind=>{const title=otherLabels[kind]??tables[kind].label;const count=kind==='questions'?pending('questions')+pending('network'):kind==='feedback'?pendingFeedback:['tasks','measurements','delivery'].includes(kind)?pending(kind):null;return <button disabled={disabled} key={kind} className="button secondary" aria-label={title} onClick={()=>select(kind)}><span>{title}{kind==='questions'&&<small className="menu-description">一般・ネット防犯</small>}{kind==='tasks'&&<small className="menu-description">期限・担当のある作業</small>}</span><span>{count!==null?count+'件 未完了 ':''}›</span></button>})}</section>)}
   </nav>;
 }
 
