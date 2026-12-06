@@ -162,7 +162,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           else{setCandidates([...nextCandidates]);setUnassigned([...nextUnassigned]);setSelected([]);}
           if(imageUsedRetry)retried.push((i+1)+'枚目');
           if(imageRetryHints.length)setRetryPrices(old=>[...new Map([...old,...imageRetryHints].map(h=>[h.amount,h])).values()].slice(0,12));
-        }catch(e){if(!controller.signal.aborted){failures.push((i+1)+'枚目（'+stage+'）：'+e.message);failedFiles.push(files[i]);}if(session){if(!controller.signal.aborted){failedFiles.push(...files.slice(i+1));failures.push('高精度読み取りを停止しました。残りの画像は未処理です。通常読み取りに切り替えて再試行できます。');}break;}}
+        }catch(e){if(controller.signal.aborted)break;failures.push((i+1)+'枚目（'+stage+'）：'+e.message);failedFiles.push(files[i]);if(session){failedFiles.push(...files.slice(i+1));failures.push('高精度読み取りを停止しました。残りの画像は未処理です。通常読み取りに切り替えて再試行できます。');break;}}
       }
       if(running.current===controller){
         // Retry a single extra price image if it failed or yielded no amount.
