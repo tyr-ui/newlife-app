@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Modal } from './editor.jsx';
 import { errorMessage } from './firebase.js';
 import { backupFiles, checkImageDecodes, IMAGE_BYTES, IMPORT_BYTES, parseImport, recordKey } from './model.js';
@@ -27,6 +27,8 @@ export function Floorplan({ store, canWrite, save }) {
   const [value, setValue] = useState('');
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
+  const mounted=useRef(false);
+  useLayoutEffect(()=>{mounted.current=true;return ()=>{mounted.current=false}},[]);
   useEffect(() => store.subscribeImage(
     (row, cached) => setState((previous) => cached && previous.loading ? previous : { row, loading: false, cached, error: '' }),
     (issue) => setState({ row: null, loading: false, cached: true, error: errorMessage(issue) }),
@@ -56,12 +58,14 @@ export function Floorplan({ store, canWrite, save }) {
         reader.onerror = () => reject(new Error('画像ファイルを読めません。'));
         reader.readAsDataURL(file);
       });
+      if(!mounted.current)return;
       await checkImageDecodes(data);
+      if(!mounted.current)return;
       if (!await save({ kind: 'floorplan', data: { value: data } }, state.row?.revision ?? 0)) return;
     } catch (issue) {
-      setError(errorMessage(issue));
+      if(mounted.current)setError(errorMessage(issue));
     } finally {
-      setReading(false);
+      if(mounted.current)setReading(false);
     }
   }
 
@@ -75,6 +79,7 @@ export function Floorplan({ store, canWrite, save }) {
     <div className="data-card">
       <label>間取り画像を追加・差し替え<input type="file" accept="image/png,image/jpeg,image/webp" onChange={choose} disabled={!enabled} /></label>
       <p className="muted">PNG・JPEG・WebP、450 KiBまで。共有相手も画像を閲覧・保存できます。</p>
+      {reading&&<p role="status">画像を確認中です。保存開始前に別画面へ移動すると、差し替えを中止します。</p>}
       {image && <button className="button text-danger" type="button" disabled={!enabled} onClick={async () => {
         if (window.confirm('間取り画像を削除しますか？ 必要なら先にJSONを保存してください。')) {
           await save({ kind: 'floorplan', data: { value: '' } }, state.row.revision);
