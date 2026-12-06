@@ -908,9 +908,40 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(partner.getByRole('dialog')).toHaveCount(0);
     await expect(partner.getByLabel('生活固定費の集計')).toContainText('12,345');
     await partner.getByText('分類を編集',{exact:true}).click();
-    await partner.getByLabel('新しい分類名・統合先').fill('架空新分類');
-    await partner.getByRole('button',{name:'分類を追加',exact:true}).click();
+    const categoryNameInput=partner.getByLabel('新しい分類名・統合先');
+    const categorySource=partner.getByLabel('現在の分類');
+    const categoryAdd=partner.getByRole('button',{name:'分類を追加',exact:true});
+    await categoryNameInput.fill('架空新分類');
+    // Hold only the emulator commit, not the UI or read path, to exercise a pending save.
+    let releaseCategoryCommit;
+    const categoryCommitGate=new Promise(resolve=>{releaseCategoryCommit=resolve});
+    const commitPattern='**/documents:commit*';
+    await partner.route(commitPattern,async route=>{
+      if(route.request().method()==='POST')await categoryCommitGate;
+      await route.continue();
+    });
+    try{
+      const requested=partner.waitForRequest(req=>req.method()==='POST'&&req.url().includes('/documents:commit'),{timeout:10000});
+      await categoryAdd.click();
+      await requested;
+      await expect(categoryNameInput).toBeDisabled();
+      await expect(categorySource).toBeDisabled();
+      await expect(categoryAdd).toBeDisabled();
+      await expect(categoryNameInput).toHaveValue('架空新分類');
+    }finally{
+      releaseCategoryCommit();
+      await partner.unroute(commitPattern);
+    }
     await expect(partner.getByLabel('分類',{exact:true})).toContainText('架空新分類');
+    await expect(categoryNameInput).toBeEnabled();
+    await expect(categoryNameInput).toHaveValue('');
+    // Validation failure must leave the attempted name available for correction.
+    await categoryNameInput.fill('架空新分類');
+    await categoryAdd.click();
+    await expect(partner.locator('.category-manager').getByRole('alert')).toContainText('同じ分類名');
+    await expect(categoryNameInput).toHaveValue('架空新分類');
+    await expect(categoryNameInput).toBeEnabled();
+    await categoryNameInput.fill('');
     await partner.getByLabel('現在の分類').selectOption('架空新分類');
     await partner.getByRole('button',{name:'空の分類を削除'}).click();
     await expect(partner.getByLabel('分類',{exact:true})).not.toContainText('架空新分類');
