@@ -927,8 +927,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(syntheticExpense).toContainText('￥12,345/年');
     await expect(livingCosts.getByText('確定分：年 ￥12,345',{exact:true})).toBeVisible();
     await expect(livingCosts.getByText('￥1,029',{exact:true})).toBeVisible();
-    // The home shortcut keeps fixed costs selected but must not bury the switch to living notes.
-    await livingCosts.getByRole('button',{name:'固定費を確認',exact:true}).click();
+    // Editing from the home breakdown has already opened the fixed-cost list.
     const purpose=partner.getByLabel('用途',{exact:true});
     await expect(purpose).toHaveValue('guide-cost');
     await expect(livingCosts).toContainText('￥1,029');
