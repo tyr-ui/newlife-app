@@ -147,4 +147,19 @@ test('家事履歴は開いたときだけ20件ずつ表示し、編集破棄の
  const supply=page.locator('article').filter({has:page.getByRole('heading',{name:'架空の消耗品',exact:true})});
  await supply.getByRole('button',{name:'買い足しが必要',exact:true}).click();await expect(notice).toContainText('買い足しの印を付けました');
  await filter.selectOption('restock');await supply.getByRole('button',{name:'買い足しの印を解除',exact:true}).click();await expect(supply).toHaveCount(0);await expect(notice).toContainText('「架空の消耗品」の買い足しの印を解除しました。');
+ await filter.selectOption('all');
+ await supply.getByRole('button',{name:'今日の残量確認を記録',exact:true}).click();
+ await expect(supply.getByRole('button',{name:'今日は残量確認済み',exact:true})).toBeDisabled();
+ await expect(dueCard.getByRole('button',{name:'今日は完了済み',exact:true})).toBeDisabled();
+ await supply.getByRole('button',{name:'編集',exact:true}).click();
+ await dialog.getByLabel('有効',{exact:true}).uncheck();
+ await save.click();
+ await expect(dialog).toHaveCount(0);
+ const consumables=page.locator('.chore-management details').filter({hasText:'消耗品の残量確認を追加'});
+ await consumables.locator('summary').click();
+ const stopped=consumables.locator('.row').filter({hasText:'架空の消耗品'});
+ await stopped.getByRole('button',{name:'停止中の項目を確認',exact:true}).click();
+ await expect(title).toHaveValue('架空の消耗品');
+ await expect(dialog.getByLabel('有効',{exact:true})).not.toBeChecked();
+
 });
