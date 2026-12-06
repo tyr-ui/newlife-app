@@ -24,7 +24,7 @@ export function OtherNav({ section, select, rows=[] }) {
 
 export function Floorplan({ store, canWrite, save }) {
   const [state, setState] = useState({ loading: true, cached: true, row: null, error: '' });
-  const [value, setValue] = useState('');
+  const [decoded, setDecoded] = useState(null);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
   const mounted=useRef(false);
@@ -36,10 +36,9 @@ export function Floorplan({ store, canWrite, save }) {
   const image = state.row?.data.value;
   useEffect(() => {
     let active = true;
-    setValue('');
     checkImageDecodes(image).then(
-      () => { if (active) setValue(image || ''); },
-      () => { if (active) setError('保存済みの間取り画像を表示できません。'); },
+      () => { if (active) setDecoded({image,error:''}); },
+      () => { if (active) setDecoded({image,error:'保存済みの間取り画像を表示できません。'}); },
     );
     return () => { active = false; };
   }, [image]);
@@ -70,12 +69,15 @@ export function Floorplan({ store, canWrite, save }) {
   }
 
   const enabled = canWrite && !state.cached && !reading;
+  const decoding=Boolean(image)&&(!decoded||decoded.image!==image);
+  const displayError=decoded?.image===image?decoded?.error:'';
   return <section className="section">
     <h2>間取り</h2>
-    {state.loading ? <p className="empty">読み込み中…</p> : !state.error && value
-      ? <img className="floorplan" src={value} alt="共有の間取り図" />
-      : !state.error && <p className="empty">間取り画像がありません。</p>}
-    {(state.error || error) && <p className="alert" role="alert">{state.error || error}</p>}
+    {!state.error&&(state.loading||decoding ? <p className="empty" role="status">間取り画像を読み込み中…</p> : displayError ? null : image
+      ? <img className="floorplan" src={image} alt="共有の間取り図" />
+      : <p className="empty">間取り画像がありません。</p>)}
+    {(state.error || displayError) && <p className="alert" role="alert">{state.error || displayError}</p>}
+    {error && <p className="alert" role="alert">{error}</p>}
     <div className="data-card">
       <label>間取り画像を追加・差し替え<input type="file" accept="image/png,image/jpeg,image/webp" onChange={choose} disabled={!enabled} /></label>
       <p className="muted">PNG・JPEG・WebP、450 KiBまで。共有相手も画像を閲覧・保存できます。</p>
