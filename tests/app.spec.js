@@ -598,7 +598,26 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await dialog.getByRole('button',{name:/変更前の対象品目をバックアップ/}).click();
     const previous=JSON.parse(await readFile(await (await reviewBackup).path(),'utf8'));
     expect(previous.data.items).toEqual([eligibleItem]);
-    await dialog.getByRole('button',{name:'選択した提案を反映'}).click();
+    let releaseReviewCommit;
+    const reviewCommitGate=new Promise(resolve=>{releaseReviewCommit=resolve});
+    const reviewCommitPattern='**/documents:commit*';
+    await page.route(reviewCommitPattern,async route=>{
+      if(route.request().method()==='POST')await reviewCommitGate;
+      await route.continue();
+    });
+    try{
+      const requested=page.waitForRequest(req=>req.method()==='POST'&&req.url().includes('/documents:commit'),{timeout:10000});
+      await dialog.getByRole('button',{name:'選択した提案を反映'}).click();
+      await requested;
+      await expect(dialog.getByRole('button',{name:'更新可能な既存品目を選択'})).toBeDisabled();
+      await expect(dialog.getByRole('button',{name:'選択解除',exact:true})).toBeDisabled();
+      await expect(dialog.getByRole('checkbox').first()).toBeChecked();
+      await expect(dialog.getByRole('button',{name:'バックアップ開始済み'})).toBeDisabled();
+      await expect(dialog).toContainText('選択 1件');
+    }finally{
+      releaseReviewCommit();
+      await page.unrouteAll({behavior:'wait'});
+    }
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText('1件の購入計画を更新しました。')).toBeVisible();
     await partner.getByRole('searchbox').fill('見直し後の架空候補');
