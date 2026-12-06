@@ -18,7 +18,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
   const [priceTarget,setPriceTarget]=useState('');
   const pendingText=Boolean(raw.trim()&&raw!==appliedRaw);
   const pendingChoice=Boolean(raw.trim()&&raw===appliedRaw&&(chosenPrice!==''||priceTarget!==''));
-  useEffect(()=>{onPending?.(busy||pendingText||pendingChoice)},[busy,pendingText,pendingChoice,onPending]);
+  useEffect(()=>{onPending?.(busy||pendingText||pendingChoice||Boolean(retryImage))},[busy,pendingText,pendingChoice,retryImage,onPending]);
   const [message,setMessage]=useState('');
   const running=useRef(null),resultHeading=useRef(null),revealResults=useRef(false);
   useEffect(()=>{if(!busy&&revealResults.current){revealResults.current=false;resultHeading.current?.scrollIntoView({block:'start'});}},[busy,raw]);
@@ -33,8 +33,9 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
   async function read(file){
     if(!file||disabled||running.current)return;
     if((pendingText||pendingChoice)&&!window.confirm(pendingText?'未反映の認識テキストを新しい画像の読み取り結果に置き換えますか？':'選んだ金額・反映先を取り消して、新しい画像を読み取りますか？'))return;
-    setRetryImage(null);
+    if(!pendingText&&!pendingChoice&&retryImage&&file!==retryImage&&!window.confirm('再試行待ちの画像を破棄して、新しい画像を読み取りますか？'))return;
     try{checkScreenshotImage(file)}catch(error){setMessage(error.message);return}
+    setRetryImage(null);
     const controller=new AbortController();
     running.current=controller;
     setProgress('');setBusy(true);setMessage('');
@@ -99,6 +100,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
       if(!window.confirm('未反映の認識テキストを破棄しますか？ 編集欄の入力済み情報は残ります。'))return;
       setRaw('');setAppliedRaw('');setRetryImage(null);setRetryHints([]);setNumericRecognition(false);setChosenPrice('');setPriceTarget('');setMessage('認識テキストを破棄しました。編集欄の内容は保持しています。');
     }}>未反映の認識テキストを破棄</button>}
+    {retryImage&&!busy&&<button type="button" className="button secondary" disabled={disabled} onClick={()=>{setRetryImage(null);setMessage('再試行待ちの画像を破棄しました。認識テキスト・編集欄の内容は保持しています。')}}>再試行待ちの画像を破棄</button>}
     {message&&<p role="status">{message}</p>}
     <label>認識テキスト（手入力・貼り付けも可）<textarea rows="5" maxLength={20000} value={raw} disabled={busy||disabled} onChange={e=>{setRaw(e.target.value);setRetryHints([]);setChosenPrice('');setMessage('')}}/></label>
     <p className="muted">{kind==='contacts'?'既存の連絡先情報は上書きしません。':'価格は購入候補にのみ追加し、仮予算や実額には反映しません。既存品目に候補を追記できます。'}保存ボタンを押すまで共有されません。</p>
