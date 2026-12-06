@@ -253,7 +253,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         setRetryPrices(remainingRetry);setUnassigned(remainingUnassigned);
         setCandidates(remaining);setSelected([]);setBaseRows(previous=>savedBulkBaseline(previous,changes));
         setRawPending(remaining.length>0||remainingUnassigned.length>0);
-        setNotice(message+(remaining.length?'残り'+remaining.length+'件は候補に保持しました。続けて確認・登録できます。':'未登録の内容が残っています。確認するか、不要なら終了してください。')+(failedBatchImages.length?' 再試行待ちの画像が'+failedBatchImages.length+'枚あります。':''));
+        setNotice(message+(remaining.length?'残り'+remaining.length+'件は候補に保持しました。続けて確認・登録できます。':'未登録の文字・金額が残っています。確認するか、不要なら終了してください。')+(failedBatchImages.length?' 再試行待ちの画像が'+failedBatchImages.length+'枚あります。':''));
       }
     }catch(e){setError(e.message)}finally{locked.current=false;setSaving(false)}
   }
@@ -279,7 +279,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     {failedBatchImages.length>0&&!reading&&<button type="button" className="button secondary" disabled={disabled||!enabled} onClick={()=>void read(failedBatchImages)}>読み取れなかった{failedBatchImages.length}枚を再試行</button>}
     {reading&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
     {notice&&<p role="status">{notice}</p>}
-    {notice&&plan.length===0&&failedBatchImages.length===0&&!reading&&notice.includes('共有ノートに反映しました。')&&<button type="button" className="button primary" disabled={disabled} onClick={()=>close(notice.split('未登録の内容')[0])}>残りの未登録内容を破棄して終了</button>}
+    {notice&&plan.length===0&&failedBatchImages.length===0&&!reading&&notice.includes('共有ノートに反映しました。')&&<button type="button" className="button primary" disabled={disabled} onClick={()=>close(notice.split('未登録の文字・金額')[0])}>残りの未登録内容を破棄して終了</button>}
     {error&&<p role="alert" className="alert">{error}</p>}
     {(priceHints.length>0||plan.length>0)&&<h3 ref={resultHeading} className="ocr-result-heading" tabIndex={-1}>2. 読み取り結果を確認</h3>}
     {priceHints.length>0&&<section className="record" aria-label="読み取れた金額">
