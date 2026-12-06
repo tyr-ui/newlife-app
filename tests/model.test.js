@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { parseScreenshot,intakePatch,extractPriceHints } from '../src/screenshot-intake.js';
 import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
 import { checkScreenshotImage, ocrImageSize, screenshotImageType } from '../src/screenshot-ocr.js';
-import { hasEstimate, missingEstimateCount, canAdoptOfferBudget, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
+import { hasEstimate, missingEstimateCount, canAdoptOfferBudget, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, sortByEffectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
 import {normalizeLayout,moveItem,defaultTabs,homeSections} from '../src/layout-preferences.js';
 import { suggestedPurchaseCategory, formatPurchaseHandoff } from '../src/purchase-transfer.js';
@@ -1316,4 +1316,20 @@ test('座標OCRは年会費の近接金額に限って除外する',()=>{
  const l=(text,x,y)=>({text,bbox:{x0:x,x1:x+110,y0:y,y1:y+15}});
  const layout=[l('商品名: 架空洗濯機',0,0),l('商品名: 架空冷蔵庫',150,0),l('年 会 費',0,30),l('税込価格：',0,47),l('2,980円',0,65),l('24,000円',150,65)];
  assert.deepEqual(spatialPriceHints(c,layout),[{index:1,amount:24000,uncertain:true}]);
+});
+
+test('期限順の事前キー算出は旧比較式と同順で、未確定日・同日・不正日・入力順を保護する',()=>{
+ for(const kind of ['tasks','delivery']){
+  const field=kind==='delivery'?'date':'due';
+  const rows=Array.from({length:240},(_,i)=>({key:'synthetic-'+i,kind,data:{[field]:i%7===0?'2027-01-15':i%13===0?'2027-02-30':'',dueOffsetDays:i%11===0?null:((i*137)%89)-44}}));
+  const before=JSON.stringify(rows);
+  for(const meta of [{moveInConfirmed:true,moveInDate:'2027-01-15'},{moveInConfirmed:false,moveInDate:'2027-01-15'},{moveInConfirmed:true,moveInDate:'2027-02-30'},{moveInConfirmed:true,moveInDate:'2028-02-29'}]){
+   const expected=[...rows].sort((a,b)=>(effectiveDay(kind,a.data,meta)||'~').localeCompare(effectiveDay(kind,b.data,meta)||'~'));
+   const actual=sortByEffectiveDay(rows,kind,meta);
+   assert.deepEqual(actual.map(r=>r.key),expected.map(r=>r.key));
+   actual.forEach((r,i)=>assert.equal(r,expected[i]));
+   assert.equal(JSON.stringify(rows),before);
+  }
+  assert.deepEqual(sortByEffectiveDay([],kind,{}),[]);
+ }
 });
