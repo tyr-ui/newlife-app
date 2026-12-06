@@ -1283,3 +1283,15 @@ test('座標OCRは還元見出しの後でも別の明示販売価格を残す',
  assert.deepEqual(spatialPriceHints(c,[...base,l('販売価格：39,800円',0,47)]),expected);
  assert.deepEqual(spatialPriceHints(c,[...base,l('販売価格：',0,47),l('39,800円',0,65)]),expected);
 });
+
+test('金額OCRを繰り返しても正規化状態を次の読み取りに持ち越さない',()=>{
+ const checks=[
+  ['販 売 価 格：\n12340',{},[12340]],
+  ['配 送 料：9,000円',{},[]],
+  ['12,800.',{priceOnly:true},[12800]],
+  ['12,800.',{},[]],
+ ];
+ for(let round=0;round<4;round++){
+  for(const [text,options,expected] of checks){assert.deepEqual(extractPriceHints(text,options).map(x=>x.amount),expected);}
+ }
+});
