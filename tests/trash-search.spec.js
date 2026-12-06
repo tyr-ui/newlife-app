@@ -38,6 +38,11 @@ test('ゴミ箱の表示対象すべてから絞り込み、元の20件に戻せ
   await search.fill('abc99');
   await expect(page.getByText(/ＡＢＣ９９/)).toBeVisible();
   await expect(page.getByRole('button',{name:'復元',exact:true})).toHaveCount(1);
+  await search.fill('abc99　買い物　廃棄品');
+  await expect(page.getByText(/ＡＢＣ９９/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'復元',exact:true})).toHaveCount(1);
+  await search.fill('abc99　手続き');
+  await expect(page.getByRole('button',{name:'復元',exact:true})).toHaveCount(0);
   await search.fill('存在しない削除品');
   await expect(page.getByText('検索条件に一致する項目はありません。')).toBeVisible();
   await page.getByRole('button',{name:/ゴミ箱（\d+件）を閉じる/}).click();

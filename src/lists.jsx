@@ -8,7 +8,7 @@ import { EssentialCheck } from './essentials.jsx';
 import { itemComparisonUrl } from './comparison-links.js';
 import {categoryNameForList,categoryEntries,categoryKinds} from './list-organize.js';
 import {CategoryManager,LivingCostSummary} from './list-organize.jsx';
-import {createListSearchMatcher} from './list-search.js';
+import {createListSearchMatcher,normalizeSearch,searchTerms} from './list-search.js';
 
 const amount = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 });
 export const yen = (value) => amount.format(value);
@@ -207,8 +207,8 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   const groups=entries.map(e=>e.name);
   const canComplete=kind!=='items'&&(Boolean(table.completion)||kind==='delivery');
   const doneCount=canComplete?rows.filter(({data})=>listComplete(kind,data)).length:0;
-  const query = search.normalize('NFKC').trim().toLocaleLowerCase('ja');
-  const terms = query.split(/\s+/).filter(Boolean);
+  const query = normalizeSearch(search).trim();
+  const terms = searchTerms(query);
   const filtered = rows.filter(({ data }) =>
     (!group || group === categoryOf(data)) &&
     listMatchesStatus(kind,data,status) &&
