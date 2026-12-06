@@ -893,9 +893,21 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await partner.getByLabel('現在の分類').selectOption('架空新分類');
     await partner.getByRole('button',{name:'空の分類を削除'}).click();
     await expect(partner.getByLabel('分類',{exact:true})).not.toContainText('架空新分類');
-    await partner.getByRole('searchbox').fill('');
+    // An explicit fixed-cost shortcut must reset a stale memo filter and search.
+    await partner.getByLabel('用途',{exact:true}).selectOption('guide-memo');
+    await expect(partner.locator('.record-list').getByRole('button',{name:'架空OCR生活情報',exact:true})).toHaveCount(0);
+    await partner.getByRole('searchbox').fill('存在しない架空メモ');
     await choose(partner,'ホーム');
     await expect(partner.getByLabel('生活固定費の集計')).toContainText('12,345');
+    await partner.getByRole('button',{name:'固定費を確認',exact:true}).click();
+    await expect(partner.getByLabel('用途',{exact:true})).toHaveValue('guide-cost');
+    await expect(partner.getByRole('searchbox')).toHaveValue('');
+    await expect(partner.getByLabel('生活固定費の集計')).toHaveCount(1);
+    await expect(partner.locator('.record-list').getByRole('button',{name:'架空OCR生活情報',exact:true})).toBeVisible();
+    // Direct editing from the home breakdown must select the same fixed-cost view.
+    await partner.getByLabel('用途',{exact:true}).selectOption('guide-memo');
+    await partner.getByRole('searchbox').fill('存在しない架空メモ');
+    await choose(partner,'ホーム');
     await partner.getByText('固定費の内訳・年間合計',{exact:true}).click();
     const livingCosts=partner.getByLabel('生活固定費の集計');
     const costDetails=livingCosts.locator('details').filter({hasText:'固定費の内訳・年間合計'});
@@ -904,6 +916,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(livingCosts.getByRole('heading',{name:'月ごとに支払う費用'})).toBeVisible();
     await expect(syntheticExpense).toContainText('￥12,345/月');
     await syntheticExpense.click();
+    await expect(partner.getByLabel('用途',{exact:true})).toHaveValue('guide-cost');
+    await expect(partner.getByRole('searchbox')).toHaveValue('');
     await expect(partner.getByRole('dialog').getByLabel('固定費の集計区分')).toHaveValue('月額固定費（確定）');
     await partner.getByRole('dialog').getByLabel('固定費の集計区分').selectOption('年額固定費（確定）');
     await partner.getByRole('dialog').getByRole('button',{name:'保存',exact:true}).click();
