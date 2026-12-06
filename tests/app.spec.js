@@ -987,6 +987,25 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await choose(page,'その他');
     await page.getByRole('button',{name:'間取り',exact:true}).click();
     await expect(page.getByAltText('共有の間取り図')).toHaveAttribute('src',originalFloorplan);
+    await choose(page,'ホーム');
+    await page.evaluate(original=>{
+      const decode=HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode=function(){
+        if(this.src===original)return Promise.reject(new Error('mock decode failure'));
+        return decode.call(this);
+      };
+    },originalFloorplan);
+    await choose(page,'その他');
+    await page.getByRole('button',{name:'間取り',exact:true}).click();
+    const displayFailure=page.getByText('保存済みの間取り画像を表示できません。',{exact:true});
+    await expect(displayFailure).toBeVisible();
+    await expect(page.getByText('間取り画像がありません。',{exact:true})).toHaveCount(0);
+    await choose(partner,'その他');
+    await partner.getByRole('button',{name:'間取り',exact:true}).click();
+    await expect(partner.getByAltText('共有の間取り図')).toBeVisible();
+    await partner.getByLabel('間取り画像を追加・差し替え').setInputFiles({name:'recovery-floorplan.png',mimeType:'image/png',buffer:Buffer.from(delayedImage,'base64')});
+    await expect(page.getByAltText('共有の間取り図')).toHaveAttribute('src','data:image/png;base64,'+delayedImage);
+    await expect(displayFailure).toHaveCount(0);
     await choose(page, '手続き');
     await page.getByRole('searchbox').fill('架空の手続き');
     await expect(page.getByText('2028/02/29', { exact: false }).first()).toBeVisible();
