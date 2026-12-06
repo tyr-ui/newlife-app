@@ -104,10 +104,11 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     // Keep typed but not yet analyzed text as well, rather than discarding it.
     if(rawPending&&!candidates.length&&!unassigned.length&&raw.trim())nextUnassigned.push(raw);
     const failures=[],failedFiles=[],unclassified=[],retried=[];
-    let successes=0,extractedPrices=0,session;
+    let successes=0,extractedPrices=0,session,nextIndex=0;
     try{
       if(paddleEnabled&&engine==='paddle'&&readMode!=='price')session=openPaddleSession();
-      for(let i=0;i<files.length;i++){
+      for(;nextIndex<files.length;nextIndex++){
+        const i=nextIndex;
         if(controller.signal.aborted)break;
         const prefix=(i+1)+'/'+files.length+'枚目：';
         let stage='画像の準備・文字認識';
@@ -166,7 +167,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       if(running.current===controller){
         // Retry a single extra price image if it failed or yielded no amount.
         // Retry only failed images, without re-running successful images or changing their drafts.
-        if(!priceForExisting&&!controller.signal.aborted)setFailedBatchImages(failedFiles);
+        if(!priceForExisting)setFailedBatchImages(controller.signal.aborted?[...failedFiles,...files.slice(nextIndex)]:failedFiles);
         if(priceForExisting&&files.length===1&&!extractedPrices)setRetryPriceImage(files[0]);
         if(successes&&priceForExisting)setNotice(extractedPrices?loosePriceNotice+' 選ぶまでは商品に反映しません。':'金額を判別できませんでした。商品候補は保持しています。');
         else if(successes&&readMode==='price')setNotice(successes+'枚の数字を読み取りました。金額候補があれば原本と照合してください。金額が表示されなければ価格部分だけに切り取った画像をお試しください。');
