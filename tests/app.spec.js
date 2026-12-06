@@ -206,6 +206,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       await page.getByRole('button',{name:'選択した2件の分類を変更'}).click();
       await requested;
       await expect(bulkRegion).toContainText('分類を変更中…');
+      const mainNav=page.getByRole('navigation',{name:'主な画面'});
+      for(const button of await mainNav.getByRole('button').all())await expect(button).toBeDisabled();
+      await expect(page.getByRole('button',{name:'設定・バックアップ',exact:true})).toBeDisabled();
       for(const label of ['項目を検索','分類','状態','並び順'])await expect(page.getByLabel(label,{exact:true})).toBeDisabled();
       await expect(page.getByRole('button',{name:'分類一覧を表示',exact:true})).toBeDisabled();
       await expect(page.getByRole('button',{name:'次の20件',exact:true})).toBeDisabled();
@@ -215,6 +218,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       await page.unrouteAll({behavior:'wait'});
     }
     await expect(bulkRegion.getByRole('alert')).toBeVisible();
+    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ホーム',exact:true})).toBeEnabled();
+    await expect(page.getByRole('button',{name:'設定・バックアップ',exact:true})).toBeEnabled();
     await expect(bulkRegion).toContainText('2件選択中');
     await expect(page.locator('.record-list input:checked')).toHaveCount(2);
     await expect(page.getByLabel('移動先の分類',{exact:true})).toHaveValue('未分類');
