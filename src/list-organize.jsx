@@ -33,7 +33,7 @@ export function LivingCostSummary({rows,open,edit}){
   const annual=items.filter(({row})=>row.data.costBasis.startsWith('年額'));
   return <>{monthly.length>0&&<><h4>月ごとに支払う費用</h4>{entryList(monthly,'/月')}</>}{annual.length>0&&<><h4>年ごとに支払う費用</h4>{entryList(annual,'/年')}</>}</>;
  };
- return <section className="section living-costs" aria-label="生活固定費の集計"><div className="section-title"><h2>毎月の生活固定費</h2>{open&&<button className="button secondary" onClick={()=>open('guides')}>生活情報を見る</button>}</div>
+ return <section className="section living-costs" aria-label="生活固定費の集計"><div className="section-title"><h2>毎月の生活固定費</h2>{open&&<button className="button secondary" onClick={()=>open('guides',undefined,'guide-cost')}>固定費を確認</button>}</div>
  <div className="living-cost-grid"><div><span>確定分（月換算）</span><strong>{c.confirmedCount?yen(c.confirmedMonthly):'未登録'}</strong><small>{c.confirmedCount}件</small></div><div><span>見込み分（月換算）</span><strong>{c.estimatedCount?yen(c.estimatedMonthly):'未登録'}</strong><small>{c.estimatedCount}件</small></div></div>
  <p className="muted">このノートの生活情報だけを集計しています。年払いの費用は12で割って月換算します。確定と見込みは合算しません。実際の支払履歴は家計簿で管理します。</p>
  {edit&&<details className="data-card"><summary>固定費の内訳・年間合計</summary>{entries.confirmed.length>0&&<><h3>確定分：年 {yen(c.confirmedAnnual)}</h3>{breakdown(entries.confirmed)}</>}{entries.estimated.length>0&&<><h3>見込み分：年 {yen(c.estimatedAnnual)}</h3>{breakdown(entries.estimated)}</>}{!c.confirmedCount&&!c.estimatedCount&&<p className="empty">集計対象の固定費がありません。</p>}<p className="muted">内訳は登録時の金額と支払周期です。</p></details>}
