@@ -40,7 +40,12 @@ test('一括で処理できなかった画像の再読み取り金額を候補�
   await expect(dialog.getByRole('alert')).toContainText('候補または認識テキストの上限です。');
   await expect(source).toHaveValue(prior);
   await expect(hint).toHaveCount(0);
+  await expect(dialog.getByRole('button',{name:'読み取れなかった1枚を再試行',exact:true})).toBeVisible();
+  // Explicitly approve discarding the retry image while replacing the oversized draft.
+  page.once('dialog',d=>d.accept());
   await source.fill('');
+  await expect(source).toHaveValue('');
+  await expect(dialog.getByRole('button',{name:'読み取れなかった1枚を再試行',exact:true})).toHaveCount(0);
   await file.setInputFiles(image);
   await expect(dialog.getByText('購入候補：架空の照明')).toBeVisible();
   await expect(hint).toBeVisible();
