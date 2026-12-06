@@ -1242,3 +1242,11 @@ test('一括部分保存の照合基準には保存した項目だけを反映�
   assert.notEqual(bulkSignature(previewBulk(candidate,baseline)),bulkSignature(previewBulk(candidate,live)));
   assert.equal(original[1].revision,1);
 });
+
+
+test('生活情報の用途絞り込みは固定費・旧区分未設定・生活メモを欠落なく分離する',()=>{
+ const rows=[{topic:'契約',costBasis:'月額固定費（確定）',amount:0},{topic:'保険',costBasis:'年額固定費（見込み）',amount:null},{topic:'生活費',costBasis:''},{topic:'固定費',costBasis:'集計対象外'},{topic:'ごみ出し',detail:'曜日を確認'},{topic:'その他',costBasis:'旧区分'}];
+ assert.deepEqual(rows.filter(d=>listMatchesStatus('guides',d,'guide-cost')),rows.slice(0,3));
+ assert.deepEqual(rows.filter(d=>listMatchesStatus('guides',d,'guide-memo')),rows.slice(3));
+ assert.equal(rows.filter(d=>listMatchesStatus('guides',d,listDefaultStatus('guides'))).length,rows.length);
+});
