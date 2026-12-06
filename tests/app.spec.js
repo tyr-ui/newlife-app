@@ -955,6 +955,38 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await choose(page,'その他');
     await page.getByRole('button', { name: '間取り', exact: true }).click();
     await expect(page.getByAltText('共有の間取り図')).toBeVisible();
+    const originalFloorplan=await page.getByAltText('共有の間取り図').getAttribute('src');
+    const delayedImage=await page.evaluate(()=>{
+      const canvas=document.createElement('canvas');canvas.width=2;canvas.height=2;
+      const ctx=canvas.getContext('2d');ctx.fillStyle='red';ctx.fillRect(0,0,2,2);
+      const data=canvas.toDataURL('image/png');
+      const read=FileReader.prototype.readAsDataURL;
+      FileReader.prototype.readAsDataURL=function(file){
+        if(file.name==='delayed-floorplan.png'){
+          const onload=this.onload;
+          this.onload=event=>{window.releaseFloorplanRead=()=>{onload.call(this,event)}};
+        }
+        return read.call(this,file);
+      };
+      const decode=HTMLImageElement.prototype.decode;
+      window.delayedFloorplanDecodeCount=0;
+      HTMLImageElement.prototype.decode=function(){
+        if(this.src===data)window.delayedFloorplanDecodeCount++;
+        return decode.call(this);
+      };
+      return data.split(',')[1];
+    });
+    await page.getByLabel('間取り画像を追加・差し替え').setInputFiles({name:'delayed-floorplan.png',mimeType:'image/png',buffer:Buffer.from(delayedImage,'base64')});
+    await page.waitForFunction(()=>typeof window.releaseFloorplanRead==='function');
+    await expect(page.getByText('画像を確認中です。保存開始前に別画面へ移動すると、差し替えを中止します。')).toBeVisible();
+    await choose(page,'ホーム');
+    const decodeCount=await page.evaluate(async()=>{
+      window.releaseFloorplanRead();await Promise.resolve();return window.delayedFloorplanDecodeCount;
+    });
+    expect(decodeCount).toBe(0);
+    await choose(page,'その他');
+    await page.getByRole('button',{name:'間取り',exact:true}).click();
+    await expect(page.getByAltText('共有の間取り図')).toHaveAttribute('src',originalFloorplan);
     await choose(page, '手続き');
     await page.getByRole('searchbox').fill('架空の手続き');
     await expect(page.getByText('2028/02/29', { exact: false }).first()).toBeVisible();
