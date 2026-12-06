@@ -5,6 +5,7 @@ import { backupFiles, checkImageDecodes, IMAGE_BYTES, IMPORT_BYTES, parseImport,
 import { tables } from './schema.js';
 import { listComplete } from './model.js';
 import { feedbackMarker } from './offers.js';
+import { normalizeSearch, searchTerms } from './list-search.js';
 
 const otherGroups = [
   ['引っ越し・入居準備',['tasks','measurements','delivery','questions','floorplan']],
@@ -116,11 +117,14 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
   const [trashLimit,setTrashLimit]=useState(20);
   const [trashSearch,setTrashSearch]=useState('');
   const trash = rows.filter((row) => row.deleted);
-  const trashKey=value=>String(value??'').normalize('NFKC').trim().toLowerCase();
-  const trashQuery=trashOpen?trashKey(trashSearch):'';
+  const trashTerms=trashOpen?searchTerms(normalizeSearch(trashSearch)):[];
   const changedAt=row=>row.updatedAt?.toMillis?.()??0;
-  const visibleTrash=trashOpen?trash.filter(row=>!trashQuery||trashKey(tables[row.kind].label+' '+(row.data[tables[row.kind].title]||'無題')).includes(trashQuery))
-    .sort((a,b)=>changedAt(b)-changedAt(a)):[];
+  const visibleTrash=trashOpen?trash.filter(row=>{
+    if(!trashTerms.length)return true;
+    const table=tables[row.kind];
+    const text=normalizeSearch(table.label+' '+(row.data[table.title]||'無題'));
+    return trashTerms.every(term=>text.includes(term));
+  }).sort((a,b)=>changedAt(b)-changedAt(a)):[];
 
   async function prepare(event) {
     const file = event.target.files[0];
