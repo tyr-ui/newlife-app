@@ -122,4 +122,23 @@ test('家事履歴は開いたときだけ20件ずつ表示し、編集破棄の
  await expect(dialog.getByLabel('有効',{exact:true})).not.toBeChecked();
  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
  await expect(page.getByRole('heading',{name:'洗濯槽の洗浄',exact:true})).toHaveCount(1);
+ // A successful action may remove its row from the current filtered list.
+ await page.getByRole('button',{name:'＋ 家事を追加',exact:true}).click();
+ await title.fill('架空の期限確認家事');
+ const due=await dialog.getByLabel('次回予定日').inputValue();
+ const next=new Date(Date.parse(due+'T00:00:00Z')+7*86400000).toISOString().slice(0,10);
+ await save.click();await expect(dialog).toHaveCount(0);
+ const dueCard=page.locator('article').filter({has:page.getByRole('heading',{name:'架空の期限確認家事',exact:true})});
+ const filter=page.getByLabel('表示する家事');
+ await filter.selectOption('due');
+ await dueCard.getByRole('button',{name:'今日の完了を記録',exact:true}).click();
+ await expect(dueCard).toHaveCount(0);
+ const notice=page.getByTestId('chore-action-notice');
+ await expect(notice).toContainText('「架空の期限確認家事」の完了を記録しました。次回予定：'+next);
+ await filter.selectOption('all');await expect(dueCard).toContainText(next);
+ await page.getByRole('button',{name:'＋ 家事を追加',exact:true}).click();
+ await title.fill('架空の消耗品');await dialog.getByLabel('分類',{exact:true}).fill('消耗品');await save.click();await expect(dialog).toHaveCount(0);
+ const supply=page.locator('article').filter({has:page.getByRole('heading',{name:'架空の消耗品',exact:true})});
+ await supply.getByRole('button',{name:'買い足しが必要',exact:true}).click();await expect(notice).toContainText('買い足しの印を付けました');
+ await filter.selectOption('restock');await supply.getByRole('button',{name:'買い足しの印を解除',exact:true}).click();await expect(supply).toHaveCount(0);await expect(notice).toContainText('「架空の消耗品」の買い足しの印を解除しました。');
 });
