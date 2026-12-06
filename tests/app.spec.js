@@ -273,6 +273,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('buy');
     await expect(page.getByLabel('並び順')).toHaveValue('amount');
     await page.getByLabel('状態',{exact:true}).selectOption('');
+    await page.getByRole('searchbox').fill('一致しない架空の検索条件');
     await page.getByRole('button', { name: '買い物に追加' }).click();
     await dialog.getByLabel('商品名').fill('追加の照明');
     await dialog.getByText('採寸と商品寸法を照合',{exact:true}).click();
@@ -324,6 +325,15 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await dialog.getByLabel('実額（品目合計・円）').fill('0');
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('searchbox')).toHaveValue('一致しない架空の検索条件');
+    const savedItem=page.getByRole('region',{name:'品目の登録結果'});
+    await expect(savedItem.getByRole('status')).toContainText('「追加の照明」を共有ノートに登録しました');
+    await expect(page.getByRole('button',{name:'追加の照明',exact:true})).toHaveCount(0);
+    await savedItem.getByRole('button',{name:'登録した品目を確認'}).click();
+    await expect(dialog.getByLabel('商品名')).toHaveValue('追加の照明');
+    await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('searchbox')).toHaveValue('一致しない架空の検索条件');
     await page.getByRole('searchbox').fill('追加');
     await page.getByLabel('分類', { exact: true }).selectOption('');
     await expect(page.getByRole('button', { name: '追加の照明', exact: true })).toBeVisible();
