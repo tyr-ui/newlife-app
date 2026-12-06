@@ -25,11 +25,17 @@ test('家事履歴は開いたときだけ20件ずつ表示し、編集破棄の
    const db=admin.firestore();
    await setDoc(doc(db,groupPath),{memberUids:[uid,'demo-unused-chore-history-uid']});
    await setDoc(doc(db,rowPath('chores~'+id)),{kind:'chores',json:JSON.stringify(data),deleted:false,revision:1,updatedBy:uid,updatedAt:serverTimestamp()});
+   const fullHistory=Array.from({length:365},(_,n)=>{const day=new Date(Date.UTC(2025,0,1+n)).toISOString().slice(0,10);return [day,day,uid]});
+   await setDoc(doc(db,rowPath('chores~chore-full-history')),{kind:'chores',json:JSON.stringify({...data,id:'chore-full-history',title:'架空の履歴上限家事',history:fullHistory}),deleted:false,revision:1,updatedBy:uid,updatedAt:serverTimestamp()});
   });
  }finally{await fixture.cleanup()}
  await page.getByRole('button',{name:'アクセスを再確認'}).click();
  await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'家事',exact:true}).click();
+ const fullCard=page.locator('article').filter({has:page.getByRole('heading',{name:'架空の履歴上限家事',exact:true})});
+ await expect(fullCard.getByRole('button',{name:'履歴上限に到達',exact:true})).toBeDisabled();
+ await expect(fullCard.getByText('完了履歴が365件に達しました。履歴を残すため、この項目を停止し、新しい項目を追加してください。',{exact:true})).toBeVisible();
+ await expect(fullCard.locator('.chore-history-entry')).toHaveCount(0);
  const card=page.locator('article').filter({has:page.getByRole('heading',{name:'架空の履歴確認家事'})});
  const history=card.locator('.chore-history'),entries=history.locator('.chore-history-entry');
  await expect(entries).toHaveCount(0);
