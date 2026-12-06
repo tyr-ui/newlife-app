@@ -115,6 +115,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [initialSignature] = useState(() => JSON.stringify(values));
   const [ocrPending,setOcrPending] = useState(false);
   const [handoffPending,setHandoffPending] = useState(false);
+  const [handoffCopying,setHandoffCopying] = useState(false);
   const [expanded,setExpanded] = useState({ product:false, delivery:false });
   const productSection = useRef(null);
   const offerHeading = useRef(null);
@@ -151,7 +152,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   };
   const submit = async (event) => {
     event.preventDefault();
-    if(stale||busy||!online||ocrPending)return;
+    if(stale||busy||!online||ocrPending||handoffCopying)return;
     // Viewing an existing item should not make another member's draft stale.
     if(row&&!dirty){requestClose();return;}
     if(handoffPending&&!window.confirm('家計簿連携用の未コピー入力があります。品目を保存して連携用の入力を破棄しますか？'))return;
@@ -196,7 +197,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     }, row?.revision ?? 0);
   };
   return (
-    <Modal title={feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : `${tables[kind].label}に追加`} close={requestClose} busy={busy}>
+    <Modal title={feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : `${tables[kind].label}に追加`} close={requestClose} busy={busy||handoffCopying}>
       <form onSubmit={submit} onInvalidCapture={revealInvalid}>
         {dirty&&<p className="muted" role="status">未保存の入力があります。</p>}
         {stale&&<p className="alert" role="alert">別の編集が先に保存されました。入力内容は保持しています。必要な内容を控え、閉じて最新の項目を開き直してください。</p>}
@@ -241,12 +242,12 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {kind==='guides'&&<p className="muted">生活費は契約額・実際の固定費、仮試算は見込みとして区分を選んでください。月額・年額を区別します。集計区分を指定しない旧データは自動集計しません。</p>}
         {kind==='items'&&<p className="muted">仮予算・実額は数量分の合計を入力してください。今回の購入対象で実額を保存すると予算集計に反映されます。空欄は未入力、明示した0円は実額0円です。購入状況や完了チェックだけでは実額になりません。</p>}
         {kind==='items'&&<DimensionCheck rows={measurements}/>}
-        {kind==='items'&&row&&<PurchaseHandoff item={initial} dirty={stale||Object.keys(changed).length>0} onPending={setHandoffPending}/>}
+        {kind==='items'&&row&&<PurchaseHandoff item={initial} dirty={stale||Object.keys(changed).length>0} onPending={setHandoffPending} onCopying={setHandoffCopying}/>}
         {row?.updatedAt && <p className="muted">更新 {row.updatedAt.toDate().toLocaleString('ja-JP')}・{row.updatedBy === actor ? '自分' : '共有相手'}</p>}
         {(validation || error) && <p className="alert" role="alert">{validation || error}</p>}
         {!online && <p className="muted">通信が戻ると保存できます。</p>}
         {ocrPending&&<p className="muted" role="status">画像の読み取り中、または未反映の文字・金額の選択があります。取り込みを完了するか、未反映の内容を取り消してから保存してください。</p>}
-        <div className="dialog-foot"><button className="button primary" disabled={busy || !online || stale || ocrPending}>{busy ? '保存中…' : '保存'}</button></div>
+        <div className="dialog-foot"><button className="button primary" disabled={busy || !online || stale || ocrPending || handoffCopying}>{busy ? '保存中…' : '保存'}</button></div>
       </form>
     </Modal>
   );
