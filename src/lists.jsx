@@ -251,7 +251,6 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   return <section>
     <div className="section-title list-title"><h2>{table.label}</h2><span className="muted">{filtered.length} / {rows.length} 件</span><button className="button primary" onClick={()=>add()} disabled={!enabled}>＋ {table.label}に追加</button></div>
     {listHelp[kind]&&<p className="muted">{listHelp[kind]}</p>}
-    {kind==='guides'&&status==='guide-cost'&&<LivingCostSummary rows={rows} edit={edit}/>}
     {kind==='items'&&<EssentialCheck rows={rows} enabled={enabled} add={add} edit={edit}/>}
     {canComplete&&<div className="list-counts"><button type="button" className="button secondary" aria-pressed={status==='open'} onClick={()=>setStatus('open')}>未完了・未確認 {rows.length-doneCount}件</button><button type="button" className="button secondary" aria-pressed={status==='done'} onClick={()=>setStatus('done')}>完了・確認済み {doneCount}件</button></div>}
     <div className="list-controls" aria-label="一覧の表示条件">
@@ -281,6 +280,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     {canChooseLayout&&<button type="button" className="button secondary" aria-pressed={layout==='flat'} onClick={()=>patchView({layout:layout==='flat'?'auto':'flat',page:0})}>{layout==='flat'?'分類一覧を表示':'全分類の項目を表示'}</button>}
     {group&&<button className="button secondary" onClick={()=>patchView({group:'',layout:'auto',page:0})}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button>}
     </div>
+    {kind==='guides'&&status==='guide-cost'&&<LivingCostSummary rows={rows} edit={edit}/>}
     {!categoryView&&bulkControls}
     {kind==='items'&&selecting&&<section className="record" aria-label="分類の一括変更">
       <p className="muted">現在のページから選択します。分類以外の情報は変更しません。</p>
