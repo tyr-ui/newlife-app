@@ -430,9 +430,16 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByText('架空の改善要望',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'対応済みにする'}).click();
     await expect(partner.getByText('対応済み（1件）',{exact:true})).toBeVisible();
-    await expect(partner.getByText('架空の改善要望',{exact:true})).toBeHidden();
+    const completedFeedback=partner.locator('.completed-feedback');
+    await expect(completedFeedback.locator('article')).toHaveCount(0);
+    await expect(partner.getByText('架空の改善要望',{exact:true})).toHaveCount(0);
     await partner.getByText('対応済み（1件）',{exact:true}).click();
+    await expect(completedFeedback.locator('article')).toHaveCount(1);
     await expect(partner.getByText('対応済み・最終編集：共有相手',{exact:true})).toBeVisible();
+    await partner.getByText('対応済み（1件）',{exact:true}).click();
+    await expect(completedFeedback.locator('article')).toHaveCount(0);
+    await partner.getByText('対応済み（1件）',{exact:true}).click();
+    await expect(completedFeedback.getByRole('button',{name:'未対応に戻す',exact:true})).toBeVisible();
     await choose(page,'家事');
     await page.getByRole('button',{name:'＋ 家事を追加',exact:true}).click();
     await dialog.getByLabel('家事名').fill('架空の定期家事');
