@@ -1250,3 +1250,36 @@ test('生活情報の用途絞り込みは固定費・旧区分未設定・生�
  assert.deepEqual(rows.filter(d=>listMatchesStatus('guides',d,'guide-memo')),rows.slice(3));
  assert.equal(rows.filter(d=>listMatchesStatus('guides',d,listDefaultStatus('guides'))).length,rows.length);
 });
+
+test('商品OCRで明示した還元額・下取り額を販売価格にせず、別の販売価格を残す',()=>{
+ const item='商品名：架空冷蔵庫\n型番：ACX-101\n';
+ const retail='架空冷蔵庫 (ACX-101)\n商品コード：1234567890\n';
+ const sale='\n販売価格：39,800円';
+ for(const promotion of ['キャッシュバック：5,000円','キ ャ ッ シ ュ バ ッ ク\n5,000円（税込）','下取り金額\n税込：\n5,000円','還元額：5,000円','5,000円 キャッシュバック']){
+  assert.equal(parseScreenshot('items',item+promotion).price,null,promotion);
+  assert.equal(parseScreenshot('items',retail+promotion).price,null,promotion);
+  assert.deepEqual(extractPriceHints(promotion),[],promotion);
+  assert.deepEqual(extractPriceHints(promotion,{priceOnly:true}),[],promotion);
+  assert.equal(parseScreenshot('items',item+promotion+sale).price,39800,promotion);
+  assert.equal(parseScreenshot('items',retail+promotion+sale).price,39800,promotion);
+  assert.equal(parseBulkScreenshot(item+promotion+sale,'items').candidates[0].data.price,39800,promotion);
+  assert.deepEqual(extractPriceHints(promotion+sale).map(x=>x.amount),[39800],promotion);
+ }
+ assert.deepEqual(extractPriceHints('5,000円').map(x=>x.amount),[5000]);
+});
+
+test('座標OCRでは還元の直後の額だけを購入価格から除外する',()=>{
+ const c=['架空洗濯機','架空冷蔵庫'].map(name=>({kind:'items',data:{name}}));
+ const l=(text,x,y)=>({text,bbox:{x0:x,x1:x+110,y0:y,y1:y+15}});
+ const rows=[l('商品名：架空洗濯機',0,0),l('商品名：架空冷蔵庫',150,0),l('キ ャ ッ シ ュ バ ッ ク',0,30),l('税込：',0,47),l('5,000円',0,65),l('24,000円',150,65)];
+ assert.deepEqual(spatialPriceHints(c,rows),[{index:1,amount:24000,uncertain:true}]);
+});
+
+test('座標OCRは還元見出しの後でも別の明示販売価格を残す',()=>{
+ const c=['架空洗濯機','架空冷蔵庫'].map(name=>({kind:'items',data:{name}}));
+ const l=(text,x,y)=>({text,bbox:{x0:x,x1:x+110,y0:y,y1:y+15}});
+ const base=[l('商品名：架空洗濯機',0,0),l('商品名：架空冷蔵庫',150,0),l('キャッシュバック',0,30)];
+ const expected=[{index:0,amount:39800,uncertain:true}];
+ assert.deepEqual(spatialPriceHints(c,[...base,l('販売価格：39,800円',0,47)]),expected);
+ assert.deepEqual(spatialPriceHints(c,[...base,l('販売価格：',0,47),l('39,800円',0,65)]),expected);
+});

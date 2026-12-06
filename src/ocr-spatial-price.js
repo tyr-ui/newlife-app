@@ -1,4 +1,4 @@
-import {extractPriceHints,nonExactPriceContext,paymentFeeHeading,recurringPaymentHeading} from './screenshot-intake.js';
+import {extractPriceHints,nonExactPriceContext,paymentFeeHeading,promotionHeading,recurringPaymentHeading} from './screenshot-intake.js';
 
 // Suggestions only: no automatic assignment. The caller supplies lines from
 // one image and the product candidates parsed from that same image.
@@ -9,11 +9,12 @@ const overlap=(a,b)=>Math.max(0,Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0));
 const sameColumn=(a,b)=>overlap(a,b)>=Math.min(a.x1-a.x0,b.x1-b.x0)*0.6;
 const excluded=/(送料|配送料|設置|手数料|ポイント|値引|割引|クーポン|月々|分割|税抜|税別|本体価格|通常価格|参考価格|商品コード|型番|品番|サイズ|寸法|合計|小計)/i;
 // Japanese OCR may insert spaces into labels such as 送 料 or ポ イ ン ト.
-const isExcluded=s=>excluded.test(norm(s))||recurringPaymentHeading(s);
+const isExcluded=s=>excluded.test(norm(s))||recurringPaymentHeading(s)||promotionHeading(s);
 const netContextLabel=s=>/^(?:税抜(?:き)?(?:価格|金額)?|税別(?:価格|金額)?|本体価格):?$/.test(norm(s));
 const separatePriceLabel=s=>/^(?:税込価格|税込金額|販売価格|商品価格|セット価格|価格):?$/.test(norm(s));
 const feeTaxCaption=s=>/^税込:?$/.test(norm(s));
 const separateGrossLabel=s=>/^(?:税込価格|税込金額):?$/.test(norm(s));
+const explicitSaleLabel=s=>/^(?:販売価格|商品価格|セット価格)(?=[:¥\d]|$)/.test(norm(s));
 const explicitGross=s=>/^(?:税込価格|税込金額)(?=[:¥\d])/.test(norm(s));
 const productHeading=s=>/^(?:商品名|製品名|品名|商品タイトル)(?::|$)/.test(norm(s));
 // Reading order is not an ownership signal when explicit product headings are side by side.
@@ -57,14 +58,15 @@ export function spatialPriceHints(candidates,lines){
   if(preceding&&b.y0-preceding.bbox.y1<=2*h&&nonExactPriceContext(text,preceding.text))continue;
   // An isolated price heading can sit between a fee heading and a bare amount.
   // Keep using explicit gross amounts after tax-exclusive labels only.
-  if(preceding&&prior&&(separatePriceLabel(preceding.text)&&isExcluded(prior.text)||feeTaxCaption(preceding.text)&&paymentFeeHeading(prior.text))
+  if(preceding&&prior&&(separatePriceLabel(preceding.text)&&isExcluded(prior.text)||feeTaxCaption(preceding.text)&&(paymentFeeHeading(prior.text)||promotionHeading(prior.text)))
     &&b.y0-preceding.bbox.y1<=2*h&&preceding.bbox.y0>=prior.bbox.y1
     &&preceding.bbox.y0-prior.bbox.y1<=2*h
-    &&!(netContextLabel(prior.text)&&separateGrossLabel(preceding.text)))continue;
+    &&!(netContextLabel(prior.text)&&separateGrossLabel(preceding.text))
+    &&!(promotionHeading(prior.text)&&explicitSaleLabel(preceding.text)))continue;
   if(preceding&&isExcluded(preceding.text)&&b.y0-preceding.bbox.y1<=2*h){
    // An explicitly marked gross amount may follow a separate net-price label.
    // Never exempt other nearby excluded context (shipping, points, etc.).
-   if(!netContextLabel(preceding.text)||!explicitGross(text))continue;
+   if(!(netContextLabel(preceding.text)&&explicitGross(text))&&!(promotionHeading(preceding.text)&&explicitSaleLabel(text)))continue;
   }
   // An explicit heading missed by classification still begins another product.
   // Never jump over it to associate a later amount with the earlier anchor.
