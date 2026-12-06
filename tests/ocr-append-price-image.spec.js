@@ -6,7 +6,7 @@ import { groupPath } from './fixtures.js';
 import { syntheticJapanesePng } from './ocr-fixture.js';
 
 test('一括OCRの確認中に金額用の画像だけを追加で読める', async ({page})=>{
-  await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:'let priceAttempts=0;window.numericModes=[];window.Tesseract={createWorker:async()=>{let mode="";return {setParameters:async p=>{mode=p.tessedit_pageseg_mode;},recognize:async()=>{window.numericModes.push(mode);const n=++priceAttempts;if(n===1)throw Error("架空の一時エラー");return {data:{text:n<=4?"12.5":n===5?"22350":"19800"}}},terminate:async()=>{}}}};'}));
+  await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:'let priceAttempts=0;window.numericModes=[];window.Tesseract={createWorker:async()=>{let mode="";return {setParameters:async p=>{mode=p.tessedit_pageseg_mode;},recognize:async()=>{window.numericModes.push(mode);const n=++priceAttempts;if(n===1||window.failNextPrice){window.failNextPrice=false;throw Error("架空の一時エラー");}return {data:{text:n<=4?"12.5":n===5?"22350":"19800"}}},terminate:async()=>{}}}};'}));
   await page.goto('/');
   const opened=page.waitForEvent('popup');
   await page.getByRole('button',{name:'Googleでログイン'}).click();
@@ -39,6 +39,10 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   await expect(dialog.getByRole('alert')).toContainText('架空の一時エラー');
   await expect(checked).toBeChecked();
   const retry=dialog.getByRole('button',{name:'同じ金額画像で再試行',exact:true});
+  page.once('dialog',prompt=>prompt.dismiss());
+  await source.setInputFiles({name:'replacement.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')});
+  await expect(retry).toBeVisible();
+  expect(await page.evaluate(()=>window.numericModes)).toEqual(['11']);
   await retry.click();
   await expect(dialog.getByText('金額を判別できませんでした。商品候補は保持しています。',{exact:true})).toBeVisible();
   await expect(retry).toBeVisible();
@@ -151,4 +155,21 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   await expect(editor.getByText('未保存の入力があります。',{exact:true})).toHaveCount(0);
   await editor.getByRole('button',{name:'閉じる',exact:true}).click();
   await expect(editor).toHaveCount(0);
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+  await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+  await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空の追加棚 PRICE-777\n型番: PRICE-777');
+  await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+  await page.evaluate(()=>{window.failNextPrice=true});
+  await source.setInputFiles({name:'failed-price.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')});
+  await expect(retry).toBeVisible();
+  await card.getByRole('button',{name:'この候補を登録する',exact:true}).click();
+  await expect(card).toHaveCount(0);
+  await expect(retry).toBeVisible();
+  await expect(dialog.getByText(/再試行待ちの金額画像があります/)).toBeVisible();
+  page.once('dialog',prompt=>prompt.dismiss());
+  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(retry).toBeVisible();
+  await retry.click();
+  await expect(dialog.getByRole('button',{name:'19,800円を使う（数字から推定）',exact:true})).toBeVisible();
+  await expect(retry).toHaveCount(0);
 });
