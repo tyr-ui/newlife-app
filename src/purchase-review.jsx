@@ -35,7 +35,7 @@ export function PurchaseReview({rows,enabled,busy,saveBatch}){
     {!plan&&error&&<p role="alert" className="alert">{error}</p>}
     {plan&&<Modal title="購入計画の変更を確認" busy={busy} close={close}>
       <p>{eligible.length}件が更新候補、{preview.length-eligible.length}件は保護・除外。初期状態のままでも口頭などで確定したものは選ばないでください。</p>
-      <div className="row"><button className="button secondary" onClick={()=>select(eligible.filter(p=>!p.addition).map(p=>p.id))}>更新可能な既存品目を選択</button><button className="button secondary" onClick={()=>select([])}>選択解除</button></div>
+      <div className="row"><button className="button secondary" disabled={busy} onClick={()=>select(eligible.filter(p=>!p.addition).map(p=>p.id))}>更新可能な既存品目を選択</button><button className="button secondary" disabled={busy} onClick={()=>select([])}>選択解除</button></div>
       <p className="muted">選択 {picked.length}件 ／ 仮予算差額 {yen(picked.filter(p=>p.row).reduce((sum,p)=>sum+p.next.estimatedPrice-(p.row.data.estimatedPrice??0),0))}。追加候補は購入対象外で登録します。</p>
       {preview.map(p=><article className="record" key={p.id}>
         <label className="check-field"><input type="checkbox" checked={ids.includes(p.id)&&Boolean(p.change)} disabled={!p.change||busy} onChange={e=>select(e.target.checked?[...ids,p.id]:ids.filter(id=>id!==p.id))}/><strong>{p.name}{p.addition?'（新規検討候補）':''}</strong></label>
