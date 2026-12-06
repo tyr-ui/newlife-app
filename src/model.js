@@ -300,6 +300,12 @@ export function effectiveDay(kind, data, meta) {
   return validDay(shifted) ? shifted : '';
 }
 
+// Compute the sort key once per filtered row. Equal dates keep input order.
+export function sortByEffectiveDay(rows,kind,meta) {
+  return rows.map(row=>({row,day:effectiveDay(kind,row.data,meta)||'~'}))
+    .sort((a,b)=>a.day.localeCompare(b.day)).map(({row})=>row);
+}
+
 export function todayIn(timezone) {
   try {
     const parts = new Intl.DateTimeFormat('en-CA', {
