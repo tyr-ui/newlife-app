@@ -5,7 +5,8 @@ import { doc, setDoc } from 'firebase/firestore';
 import { groupPath } from './fixtures.js';
 import { syntheticJapanesePng } from './ocr-fixture.js';
 
-for(const saveFirst of [false,true])test('失敗分だけ再試行する（先に登録='+saveFirst+'）', async ({page})=>{
+for(const scenario of ['failure','save-first','cancel'])test('未処理分だけ再試行する（'+scenario+'）', async ({page})=>{
+  const saveFirst=scenario==='save-first',cancel=scenario==='cancel';
   const quote=text=>JSON.stringify(text).replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
   const firstName=saveFirst?'架空の棚 SAVE-101':'架空の棚 FIRST-101';
   const first=quote('商品名: '+firstName+'\n型番: '+(saveFirst?'SAVE-101':'FIRST-101')+'\n価格: 12,000円');
@@ -13,7 +14,7 @@ for(const saveFirst of [false,true])test('失敗分だけ再試行する（先�
   await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({
     contentType:'application/javascript; charset=utf-8',
     body:`window.mockOcrCalls=0;window.Tesseract={createWorker:async()=>({setParameters:async()=>{},recognize:async()=>{
-      const n=++window.mockOcrCalls;if(n===2)throw Error('OCR fixture failure');
+      const n=++window.mockOcrCalls;if(n===2){if(${cancel})return new Promise(()=>{});throw Error('OCR fixture failure');}
       return {data:{text:n===1?${first}:${second}}};
     },terminate:async()=>{}})};`,
   }));
@@ -23,7 +24,7 @@ for(const saveFirst of [false,true])test('失敗分だけ再試行する（先�
   const popup=await opened;
   await popup.waitForURL(/\/emulator\/auth\/handler/);
   await popup.getByRole('button',{name:'Add new account'}).click();
-  await popup.locator('#email-input').fill('demo-ocr-bulk-failed-retry-'+saveFirst+'@example.invalid');
+  await popup.locator('#email-input').fill('demo-ocr-bulk-failed-retry-'+scenario+'@example.invalid');
   await popup.locator('#sign-in').click();
   await expect(page.getByText('共有ノートにアクセスできません。',{exact:false})).toBeVisible();
   await page.getByText('管理者に伝える登録用UID').click();
@@ -40,7 +41,11 @@ for(const saveFirst of [false,true])test('失敗分だけ再試行する（先�
   const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
   const images=['first.png','second.png'].map(name=>({name,mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')}));
   await dialog.getByLabel('まとめて読み取る画像',{exact:true}).setInputFiles(images);
-  await expect(dialog.getByRole('alert')).toContainText('OCR fixture failure');
+  if(cancel){
+    await expect.poll(()=>page.evaluate(()=>window.mockOcrCalls)).toBe(2);
+    await dialog.getByRole('button',{name:'読み取りを中止',exact:true}).click();
+    await expect(dialog.getByRole('alert')).toContainText('読み取りを中止しました');
+  }else await expect(dialog.getByRole('alert')).toContainText('OCR fixture failure');
   const cards=dialog.locator('article.bulk-candidate');
   await expect(cards).toHaveCount(1);
   await expect(cards.first()).toContainText(firstName);
