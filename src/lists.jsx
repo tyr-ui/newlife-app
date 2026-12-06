@@ -132,7 +132,7 @@ export function Home({ visible, meta, open, settings, order }) {
         {restock.length>0&&<div><p>買い足しが必要な消耗品 {restock.length} 件</p><ul className="upcoming">{restock.slice(0,5).map(row=><li key={row.key}><button onClick={()=>open('chores',undefined,'restock')}>{row.data.title}</button></li>)}</ul>{restock.length>5&&<p className="muted">ほか {restock.length-5} 件</p>}</div>}
         {chores.due.length>0?<><p className="muted">期限超過を含む7日先までの予定：{chores.due.length} 件</p><ul className="upcoming">{chores.due.slice(0,5).map(row=><li key={row.key}><button onClick={()=>open('chores',undefined,'soon')}><span>{row.data.title}</span><time dateTime={row.data.nextDue} className={row.data.nextDue<today?'overdue':''}>{row.data.nextDue.replaceAll('-','/')}</time></button></li>)}</ul>{chores.due.length>5&&<p className="muted">ほか {chores.due.length-5} 件。定期家事の一覧で確認できます。</p>}</>:<p className="empty">期限超過・7日先までの有効な家事はありません。</p>}
       </section>,
-    living: <LivingCostSummary key="living" rows={visible} open={open} edit={row=>open('guides',row)}/>,
+    living: <LivingCostSummary key="living" rows={visible} open={open} edit={row=>open('guides',row,'guide-cost')}/>,
   };
   return <>{normalizeOrder(order,homeSections).map(key=>sections[key])}</>;
 }
