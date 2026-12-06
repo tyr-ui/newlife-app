@@ -930,7 +930,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       await expect(categoryNameInput).toHaveValue('架空新分類');
     }finally{
       releaseCategoryCommit();
-      await partner.unroute(commitPattern);
+      // Wait for the route handler to finish before removing interception.
+      await partner.unrouteAll({behavior:'wait'});
     }
     await expect(partner.getByLabel('分類',{exact:true})).toContainText('架空新分類');
     await expect(categoryNameInput).toBeEnabled();
