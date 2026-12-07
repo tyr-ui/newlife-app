@@ -793,8 +793,16 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
     await bulk.getByText('別のページの文字を追加',{exact:true}).click();
     const extraBulkText=bulk.getByLabel('追加するページの文字');
+    const checkedGas=bulk.getByRole('checkbox',{name:'連絡先：架空一括ガス窓口',exact:true});
+    await checkedGas.check();
+    await extraBulkText.fill('分類できない架空の案内です');
+    await bulk.getByRole('button',{name:'候補に追加する',exact:true}).click();
+    await expect(bulk.getByText(/候補を追加できませんでした/)).toBeVisible();
+    await expect(checkedGas).toBeChecked();
+    await expect(bulk.getByRole('button',{name:'選択した 1 件を登録'})).toBeEnabled();
     await extraBulkText.fill('会社名: 架空追加ページ窓口\nTEL: 03-2222-3333');
     await bulk.getByRole('button',{name:'候補に追加する',exact:true}).click();
+    await expect(checkedGas).not.toBeChecked();
     await expect(bulk.getByRole('heading',{name:'3件の候補（登録可能 3件）'})).toBeVisible();
     await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
     await expect(bulk.getByRole('checkbox',{name:'連絡先：架空追加ページ窓口',exact:true})).toBeVisible();
@@ -802,8 +810,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
     await bulk.getByRole('button',{name:'選択した 3 件を登録'}).click();
     await expect(bulk.getByText('3件を共有ノートに反映しました。',{exact:false})).toBeVisible();
-    await expect(bulk.getByText('自動分類できなかったテキスト（1行）',{exact:true})).toBeVisible();
-    await bulk.getByText('自動分類できなかったテキスト（1行）',{exact:true}).click();
+    await expect(bulk.getByText('自動分類できなかったテキスト（2行）',{exact:true})).toBeVisible();
+    await bulk.getByText('自動分類できなかったテキスト（2行）',{exact:true}).click();
     await expect(bulk.locator('pre.bulk-evidence')).toContainText('未分類の架空案内');
     page.once('dialog',prompt=>prompt.dismiss());
     await bulk.getByRole('button',{name:'閉じる'}).click();
@@ -892,6 +900,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       'window.Tesseract={createWorker:async()=>({recognize:async(file)=>{if(file.name==="bad.png")throw Error("架空の読取失敗");if(file.name==="unclassified.png")return {data:{text:"架空の説明文だけ"}};return {data:{text:"商品名: ダイニングテーブル3点セット\\n型番: OM004-2H\\n税込価格: 18490円"}}},terminate:async()=>{}})};'
     }));
     const imageBytes=Buffer.from(syntheticJapanesePng,'base64');
+    const alreadyReviewed=bulk.locator('.bulk-candidate').first().getByRole('checkbox').first();
+    await alreadyReviewed.check();
+    await bulk.getByLabel('まとめて読み取る画像').setInputFiles(
+      {name:'unclassified.png',mimeType:'image/png',buffer:imageBytes}
+    );
+    await expect(bulk.getByText(/1枚の読み取り結果を追加しました。1件の候補/)).toBeVisible();
+    await expect(alreadyReviewed).toBeChecked();
     await bulk.getByLabel('まとめて読み取る画像').setInputFiles([
       {name:'table.png',mimeType:'image/png',buffer:imageBytes},
       {name:'bad.png',mimeType:'image/png',buffer:imageBytes},
@@ -900,6 +915,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(bulk.getByText('2枚の読み取り結果を追加しました。2件の候補を確認してください。 3枚目は文字を認識しましたが、自動分類できませんでした。認識テキストをご確認ください。',{exact:true})).toBeVisible();
     await expect(bulk.getByRole('alert')).toContainText('2枚目（画像の文字を読み取っています）：架空の読取失敗');
     await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
+    await expect(alreadyReviewed).not.toBeChecked();
     await expect(bulk.getByText('候補価格（円）：19990',{exact:true})).toBeVisible();
     await expect(bulk.getByText('候補価格（円）：18490',{exact:true})).toBeVisible();
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();

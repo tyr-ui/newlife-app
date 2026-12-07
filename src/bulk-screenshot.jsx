@@ -85,9 +85,10 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         throw Error('候補または認識テキストの上限です。先に登録・整理してください。');
       if(!candidates.length)setBaseRows(latest.current);
       setRaw(joined);setRawPending(true);setExtraText('');
-      setCandidates([...candidates,...result.candidates]);setUnassigned([...unassigned,...result.unassigned]);
-      // New candidates can change the duplicate checks; require a new selection.
-      setSelected([]);setError('');
+      setUnassigned([...unassigned,...result.unassigned]);
+      // Only new candidates change the duplicate checks and require a new selection.
+      if(result.candidates.length){setCandidates([...candidates,...result.candidates]);setSelected([]);}
+      setError('');
       setNotice(result.candidates.length
         ? result.candidates.length+'件の候補を追加しました。修正した既存の候補は保持しています。'
         : hasLoosePrice(text,mode)?loosePriceNotice:'候補を追加できませんでした。自動分類できなかったテキストをご確認ください。');
@@ -160,7 +161,10 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           // Price-only attachments add hints, not candidates or registration changes.
           // Keep existing checks until a price is actually applied; choose its destination anew.
           if(priceForExisting)setPriceDestination('');
-          else{setCandidates([...nextCandidates]);setUnassigned([...nextUnassigned]);setSelected([]);}
+          else{
+            setUnassigned([...nextUnassigned]);
+            if(reviewed.length){setCandidates([...nextCandidates]);setSelected([]);}
+          }
           if(imageUsedRetry)retried.push((i+1)+'枚目');
           if(imageRetryHints.length)setRetryPrices(old=>[...new Map([...old,...imageRetryHints].map(h=>[h.amount,h])).values()].slice(0,12));
         }catch(e){if(controller.signal.aborted)break;failures.push((i+1)+'枚目（'+stage+'）：'+e.message);failedFiles.push(files[i]);if(session){failedFiles.push(...files.slice(i+1));failures.push('高精度読み取りを停止しました。残りの画像は未処理です。通常読み取りに切り替えて再試行できます。');break;}}
