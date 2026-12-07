@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {normalizeOrder,homeSections} from './layout-preferences.js';
 import { budget, budgetBreakdown, effectiveDay, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, ownsItem, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus } from './model.js';
 import { itemStatuses, tables } from './schema.js';
@@ -206,28 +206,32 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   const setStatus=status=>patchView({status,page:0});
   const setSort=sort=>patchView({sort,page:0});
   const table = tables[kind];
-  const categoryOf=categoryNameForList(kind,meta);
-  const entries=categoryEntries(kind,rows,meta);
-  const groups=entries.map(e=>e.name);
+  const categoryOf=useMemo(()=>categoryNameForList(kind,meta),[kind,meta]);
+  const entries=useMemo(()=>categoryEntries(kind,rows,meta),[kind,rows,meta]);
+  const groups=useMemo(()=>entries.map(e=>e.name),[entries]);
   const canComplete=kind!=='items'&&(Boolean(table.completion)||kind==='delivery');
-  const doneCount=canComplete?rows.filter(({data})=>listComplete(kind,data)).length:0;
+  const doneCount=useMemo(()=>canComplete?rows.filter(({data})=>listComplete(kind,data)).length:0,[canComplete,rows,kind]);
   const query = normalizeSearch(search).trim();
-  const terms = searchTerms(query);
-  const matching = rows.filter(({ data }) =>
-    (!group || group === categoryOf(data)) &&
-    listMatchesStatus(kind,data,status) &&
-    (!terms.length || matchesSearch(data,categoryOf(data),terms)),
-  );
-  const filtered = sort==='due' ? sortByEffectiveDay(matching,kind,meta) : matching.sort((a, b) => {
-    if (sort === 'updated') return (b.updatedAt?.toMillis() ?? 0) - (a.updatedAt?.toMillis() ?? 0);
-    if (sort === 'amount') return ((hasActual(b.data) ? b.data.actualPrice : b.data.estimatedPrice) || 0) - ((hasActual(a.data) ? a.data.actualPrice : a.data.estimatedPrice) || 0);
-    if (sort === 'group') return ja.compare(categoryOf(a.data),categoryOf(b.data));
-    return ja.compare(a.data[table.title] ?? '', b.data[table.title] ?? '');
-  });
-  const byGroup=new Map();
-  for(const row of filtered){const name=categoryOf(row.data);byGroup.set(name,(byGroup.get(name)||0)+1)}
+  // Changes to selection, page, or save state must not repeat filtering and sorting.
+  const filtered=useMemo(()=>{
+    const terms=searchTerms(query);
+    const matching=rows.filter(({data})=>
+      (!group||group===categoryOf(data))&&listMatchesStatus(kind,data,status)&&
+      (!terms.length||matchesSearch(data,categoryOf(data),terms)));
+    return sort==='due'?sortByEffectiveDay(matching,kind,meta):matching.sort((a,b)=>{
+      if(sort==='updated')return (b.updatedAt?.toMillis()??0)-(a.updatedAt?.toMillis()??0);
+      if(sort==='amount')return ((hasActual(b.data)?b.data.actualPrice:b.data.estimatedPrice)||0)-((hasActual(a.data)?a.data.actualPrice:a.data.estimatedPrice)||0);
+      if(sort==='group')return ja.compare(categoryOf(a.data),categoryOf(b.data));
+      return ja.compare(a.data[table.title]??'',b.data[table.title]??'');
+    });
+  },[rows,kind,meta,categoryOf,group,status,query,sort,matchesSearch,table.title]);
   const showEmpty=categoryKinds.includes(kind)&&entries.some(e=>e.count===0);
-  if(showEmpty&&!query&&!group)for(const e of entries)if(e.count===0)byGroup.set(e.name,0);
+  const byGroup=useMemo(()=>{
+    const counts=new Map();
+    for(const row of filtered){const name=categoryOf(row.data);counts.set(name,(counts.get(name)||0)+1)}
+    if(showEmpty&&!query&&!group)for(const e of entries)if(e.count===0)counts.set(e.name,0);
+    return counts;
+  },[filtered,categoryOf,showEmpty,query,group,entries]);
   const canChooseLayout=!query&&!group&&(filtered.length>pageSize||showEmpty)&&!['buy','receive','amount'].includes(status);
   const categoryView=canChooseLayout&&layout!=='flat'&&!selecting;
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
