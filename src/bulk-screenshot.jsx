@@ -212,7 +212,15 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     setSelected([]);setNotice('');setError('');
   }
   function toggleDifference(index,key,apply){setCandidates(old=>old.map((c,i)=>i!==index?c:{...c,keepFields:apply?(c.keepFields??[]).filter(k=>k!==key):[...new Set([...(c.keepFields??[]),key])]}));setSelected([]);setError('');setNotice('')}
-  function add(kind){if(candidates.length>=BULK_LIMIT)return;if(!candidates.length)setBaseRows(latest.current);setCandidates(old=>[...old,{kind,data:{},evidence:''}]);setSelected([]);setNotice('');setError('')}
+  function add(kind){
+    if(candidates.length>=BULK_LIMIT)return;
+    if(!candidates.length){
+      setBaseRows(latest.current);
+      // Manual entry must not mark pasted, not-yet-analyzed text as processed.
+      if(rawPending&&!unassigned.length&&raw.trim())setUnassigned([raw]);
+    }
+    setCandidates(old=>[...old,{kind,data:{},evidence:''}]);setSelected([]);setNotice('');setError('');
+  }
   function addPrice(hint){
     if(disabled||!enabled||priceTargetRequired)return;
     if(!addingStandalonePrice){

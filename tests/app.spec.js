@@ -845,6 +845,22 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await bulk.getByRole('button',{name:'選択した 2 件を登録'}).click();
     await expect(bulk).toHaveCount(0);
     await expect(page.getByText('2件を共有ノートに反映しました。',{exact:true})).toBeVisible();
+    // A manual candidate must not consume the original, unparsed pasted text.
+    await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('未抽出の架空メモ');
+    await bulk.getByText('候補を手動で追加',{exact:true}).click();
+    await bulk.getByRole('button',{name:'連絡先候補を手動追加',exact:true}).click();
+    const manualCandidate=bulk.locator('.bulk-candidate');
+    await manualCandidate.getByText('候補を修正・元の文字を確認',{exact:true}).click();
+    await manualCandidate.getByLabel('名前',{exact:true}).fill('架空手動追加窓口');
+    await manualCandidate.getByLabel('電話番号',{exact:true}).fill('03-1234-5678');
+    await manualCandidate.getByRole('button',{name:'この候補を登録する',exact:true}).click();
+    await expect(bulk.getByText('1件を共有ノートに反映しました。',{exact:false})).toBeVisible();
+    await bulk.getByText('自動分類できなかったテキスト（1行）',{exact:true}).click();
+    await expect(bulk.locator('pre.bulk-evidence')).toContainText('未抽出の架空メモ');
+    await bulk.getByRole('button',{name:'残りの未登録内容を破棄して終了',exact:true}).click();
+    await expect(bulk).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'架空手動追加窓口',exact:true})).toBeVisible();
     await page.getByRole('button',{name:'架空一括管理会社',exact:true}).click();
     await expect(dialog.getByLabel('受付時間')).toHaveValue('10:00-16:00');
     await expect(dialog.getByLabel('メモ')).toHaveValue('備考:既存メモとして保持');
