@@ -25,12 +25,14 @@ export function Feedback({rows, enabled, edit, add, change, actor}) {
     }finally{setChanging(false)}
   }
   // Only offer undo against the exact revision just saved by this user.
-  const undoRow=result&&rows.find(r=>r.key===result.key&&r.revision===result.revision&&r.updatedBy===actor&&Boolean(r.data.checked)===result.checked);
+  const resultRow=result&&rows.find(r=>r.key===result.key);
+  const undoRow=resultRow&&resultRow.revision===result.revision&&resultRow.updatedBy===actor&&Boolean(resultRow.data.checked)===result.checked?resultRow:null;
+  const resultSuperseded=result&&(!resultRow||resultRow.revision>result.revision);
   return <section className="section">
     <h2>アプリ改善要望</h2>
     <p className="muted">2人の要望を共有します。ここで登録してもAIへ自動送信・実装はされません。未対応の要望を確認し、個人情報や鍵を含めず開発者へ渡してください。</p>
     <button className="button primary" disabled={!enabled} onClick={add}>＋ 改善要望を追加</button>
-    {result&&<div className="data-card feedback-result"><p role="status">「{result.title}」を{result.checked?'対応済み':'未対応'}にしました。</p>{undoRow&&<button type="button" className="button secondary" disabled={!enabled||changing} onClick={()=>void changeStatus(undoRow,{checked:!result.checked})}>直前の変更を元に戻す</button>}</div>}
+    {result&&<div className="data-card feedback-result"><p role="status">「{result.title}」を{result.checked?'対応済み':'未対応'}にしました。</p>{resultSuperseded&&<p className="muted">その後、項目が更新されたため、取り消しはできません。現在の一覧を確認してください。</p>}<div className="record-actions">{undoRow&&<button type="button" className="button secondary" disabled={!enabled||changing} onClick={()=>void changeStatus(undoRow,{checked:!result.checked})}>直前の変更を元に戻す</button>}<button type="button" className="button secondary" onClick={()=>setResult(null)}>通知を閉じる</button></div></div>}
     <h3 className="feedback-heading">未対応 {pending.length}件</h3>
     {pending.length===0&&<p className="empty">{rows.length===0?'まだ改善要望はありません。':'未対応の要望はありません。'}</p>}
     {pending.map(r=><FeedbackCard key={r.key} row={r} enabled={enabled&&!changing} edit={edit} change={changeStatus} actor={actor}/>)}

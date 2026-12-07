@@ -482,6 +482,17 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(completedFeedback.locator('article')).toHaveCount(0);
     await partner.getByText('対応済み（1件）',{exact:true}).click();
     await expect(completedFeedback.getByRole('button',{name:'未対応に戻す',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'直前の変更を元に戻す',exact:true})).toBeEnabled();
+    await completedFeedback.getByRole('button',{name:'編集',exact:true}).click();
+    await partnerDialog.getByLabel('対応メモ',{exact:true}).fill('共有相手の架空の対応メモ');
+    await partnerDialog.getByRole('button',{name:'保存',exact:true}).click();
+    await expect(partnerDialog).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'直前の変更を元に戻す',exact:true})).toHaveCount(0);
+    await expect(page.getByText('その後、項目が更新されたため、取り消しはできません。現在の一覧を確認してください。',{exact:true})).toBeVisible();
+    await page.getByText('対応済み（1件）',{exact:true}).click();
+    await expect(page.getByText('対応メモ：共有相手の架空の対応メモ',{exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'通知を閉じる',exact:true}).click();
+    await expect(page.locator('.feedback-result')).toHaveCount(0);
     await choose(page,'家事');
     await page.getByRole('button',{name:'＋ 家事を追加',exact:true}).click();
     await dialog.getByLabel('家事名').fill('架空の定期家事');
