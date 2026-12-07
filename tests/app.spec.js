@@ -558,6 +558,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await dialog.getByLabel('家事名').fill('架空の定期家事');
     await dialog.getByRole('button',{name:'保存',exact:true}).click();
     await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId('chore-action-notice')).toContainText('「架空の定期家事」を追加しました。次回予定：');
     await choose(partner,'ホーム');
     await expect(partner.getByText('期限超過 0 件 ／ 今日が期限 1 件',{exact:true})).toBeVisible();
     await expect(partner.getByRole('button',{name:/架空の定期家事/})).toBeVisible();

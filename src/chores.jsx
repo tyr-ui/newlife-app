@@ -24,7 +24,19 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  function open(row,template){setError('');setNotice('');const values=row?{...row.data}:{...blank(today),...template,id:crypto.randomUUID()};values.interval=String(values.interval);setEditing({row,values,original:JSON.stringify(values)})}
  const requestClose=useUnsavedClose(Boolean(editing&&JSON.stringify(editing.values)!==editing.original),()=>{setEditing(null);setError('')});
  const set=(k,v)=>setEditing(e=>({...e,values:{...e.values,[k]:v}}));
- async function submit(e){e.preventDefault();if(!enabled||busy||!editing||stale)return;if(editing.row&&JSON.stringify(editing.values)===editing.original){setEditing(null);setError('');return}try{const data={...editing.values,title:editing.values.title.trim(),interval:Number(editing.values.interval)};if(data.category!==consumableCategory)delete data.restockNeeded;validateChore(data);if(await save({kind:'chores',data},editing.row?.revision??0))setEditing(null)}catch(issue){setError(issue.message)}}
+ async function submit(e){
+  e.preventDefault();if(!enabled||busy||!editing||stale)return;
+  if(editing.row&&JSON.stringify(editing.values)===editing.original){setEditing(null);setError('');return}
+  try{
+   const data={...editing.values,title:editing.values.title.trim(),interval:Number(editing.values.interval)};
+   if(data.category!==consumableCategory)delete data.restockNeeded;
+   validateChore(data);
+   if(await save({kind:'chores',data},editing.row?.revision??0)){
+    setNotice('「'+data.title+'」を'+(editing.row?'更新':'追加')+'しました。次回予定：'+data.nextDue+'。');
+    setEditing(null);
+   }
+  }catch(issue){setError(issue.message)}
+ }
  async function done(row){setError('');setNotice('');try{const data=completeChore(row.data,today,actor);if(await save({...row,data},row.revision))setNotice('「'+data.title+'」の'+(data.category===consumableCategory?'残量確認':'完了')+'を記録しました。次回予定：'+data.nextDue+'。')}catch(issue){setError(issue.message)}}
  async function restock(row){setError('');setNotice('');try{const data=setRestockNeeded(row.data,!row.data.restockNeeded);if(await save({...row,data},row.revision))setNotice('「'+data.title+'」の買い足しの印を'+(data.restockNeeded?'付けました。':'解除しました。'))}catch(issue){setError(issue.message)}}
  const needed=new Set(restockNeededRows(rows).map(row=>row.key));
