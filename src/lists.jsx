@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {normalizeOrder,homeSections} from './layout-preferences.js';
-import { budget, budgetBreakdown, effectiveDay, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, ownsItem, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus } from './model.js';
+import { budget, budgetBreakdown, effectiveDay, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus } from './model.js';
 import { itemStatuses, tables } from './schema.js';
 import { OfferComparison } from './offers.jsx';
 import { choreOverview, restockNeededRows } from './chores.js';
@@ -119,16 +119,17 @@ export function Home({ visible, meta, open, settings, order }) {
         <h2>準備の進み具合</h2>
         <div className="progress-grid">
           {[
-            ['items', '所有品', items.filter(ownsItem).length, items.length],
-            ['tasks', '手続き', tasks.filter(({data}) => listComplete('tasks',data)).length, tasks.length],
-            ['measurements', '採寸', measurements.filter(({data}) => listComplete('measurements',data)).length, measurements.length],
-          ].map(([kind, name, done, total]) => (
-            <button className="progress-card" key={kind} onClick={() => open(kind)}>
+            ['items', '所有・購入済み', items.filter(data=>listMatchesStatus('items',data,'owned')).length, items.length,'owned'],
+            ['tasks', '手続き完了', tasks.filter(({data}) => listMatchesStatus('tasks',data,'done')).length, tasks.length,'done'],
+            ['measurements', '採寸確認済み', measurements.filter(({data}) => listMatchesStatus('measurements',data,'done')).length, measurements.length,'done'],
+          ].map(([kind, name, done, total, filter]) => (
+            <button className="progress-card" key={kind} aria-label={`${name} ${done} / ${total} 件の一覧を表示`} onClick={() => open(kind,undefined,filter)}>
               <span>{name}</span><strong>{done} <small>/ {total} 件</small></strong>
               <progress value={done} max={total || 1} aria-label={`${name} ${done} / ${total} 件`} />
             </button>
           ))}
         </div>
+        <p className="muted">登録全件に対する件数です（見送り・不要も総件数に含みます）。タップすると該当する項目を表示します。</p>
       </section>,
     chores: <section key="chores" className="section">
         <div className="section-title"><h2>定期家事・メンテナンス</h2><button className="button secondary" onClick={()=>open('chores')}>定期家事を開く</button></div>
