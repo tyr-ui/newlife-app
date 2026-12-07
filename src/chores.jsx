@@ -27,6 +27,7 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  async function submit(e){
   e.preventDefault();if(!enabled||busy||!editing||stale)return;
   if(editing.row&&JSON.stringify(editing.values)===editing.original){setEditing(null);setError('');return}
+  setError('');
   try{
    const data={...editing.values,title:editing.values.title.trim(),interval:Number(editing.values.interval)};
    if(data.category!==consumableCategory)delete data.restockNeeded;
@@ -34,7 +35,7 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
    if(await save({kind:'chores',data},editing.row?.revision??0)){
     setNotice('「'+data.title+'」を'+(editing.row?'更新':'追加')+'しました。次回予定：'+data.nextDue+'。');
     setEditing(null);
-   }
+   }else setError('家事を保存できませんでした。入力は保持しています。同期状態を確認して、もう一度お試しください。');
   }catch(issue){setError(issue.message)}
  }
  async function done(row){setError('');setNotice('');try{const data=completeChore(row.data,today,actor);if(await save({...row,data},row.revision))setNotice('「'+data.title+'」の'+(data.category===consumableCategory?'残量確認':'完了')+'を記録しました。次回予定：'+data.nextDue+'。')}catch(issue){setError(issue.message)}}
