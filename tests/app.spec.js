@@ -75,7 +75,23 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(dialog).toContainText('74 件');
     await expect(dialog).toContainText('48 件');
     await expect(dialog).toContainText('36 件');
-    await dialog.getByRole('button', { name: '共有ノートに取り込む' }).click();
+    let releaseImport;
+    const importGate=new Promise(resolve=>{releaseImport=resolve});
+    const importPattern='**/documents:commit*';
+    await page.route(importPattern,async route=>{
+      if(route.request().method()==='POST')await importGate;
+      await route.continue();
+    });
+    try{
+      const requested=page.waitForRequest(req=>req.method()==='POST'&&req.url().includes('/documents:commit'),{timeout:10000});
+      await dialog.getByRole('button', { name: '共有ノートに取り込む' }).click();
+      await requested;
+      await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button').first()).toBeDisabled();
+      await expect(dialog.getByRole('button',{name:'閉じる',exact:true})).toBeDisabled();
+    }finally{
+      releaseImport();
+      await page.unrouteAll({behavior:'wait'});
+    }
     await expect(page.getByText('共有ノートに取り込みました。')).toBeVisible({ timeout: 30_000 });
     await expect(partner.getByText('エミュレーターのノート')).toBeVisible();
     await expect(partner.getByText('￥666,000', { exact: true }).first()).toBeVisible();
@@ -684,8 +700,29 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button', { name: /ゴミ箱（\d+件）を開く/ }).click();
     const trashSearch=page.getByRole('searchbox',{name:'ゴミ箱内を検索'});
     await trashSearch.fill('照明');
-    await page.getByRole('button', { name: '復元', exact: true }).click();
+    let releaseRestore;
+    const restoreGate=new Promise(resolve=>{releaseRestore=resolve});
+    const restorePattern='**/documents:commit*';
+    await page.route(restorePattern,async route=>{
+      if(route.request().method()==='POST')await restoreGate;
+      await route.continue();
+    });
+    try{
+      const requested=page.waitForRequest(req=>req.method()==='POST'&&req.url().includes('/documents:commit'),{timeout:10000});
+      await page.getByRole('button', { name: '復元', exact: true }).click();
+      await requested;
+      await expect(page.getByRole('button',{name:'ログアウト',exact:true})).toBeDisabled();
+      await expect(page.getByRole('button',{name:'入居日・ノート名を編集',exact:true})).toBeDisabled();
+      await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button').first()).toBeDisabled();
+      await expect(page.getByLabel('保存したJSONの形式を確認')).toBeDisabled();
+      expect(await page.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented})).toBe(true);
+    }finally{
+      releaseRestore();
+      await page.unrouteAll({behavior:'wait'});
+    }
     await expect(page.getByText('「追加の照明」を復元しました。',{exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'ログアウト',exact:true})).toBeEnabled();
+    expect(await page.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented})).toBe(false);
     await expect(page.getByRole('button', { name: '復元', exact: true })).toHaveCount(0);
     await expect(partner.getByRole('button', { name: '追加の照明', exact: true })).toBeVisible();
     const saveEvent = page.waitForEvent('download');

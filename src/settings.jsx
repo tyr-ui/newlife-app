@@ -105,7 +105,7 @@ function downloadFile(contents, index, total) {
   }
 }
 
-export function Settings({ online, store, rows, editMeta, restore, logout, actor }) {
+export function Settings({ online, busy, saveBatch, store, rows, editMeta, restore, logout, actor }) {
   const [working, setWorking] = useState(false);
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState('');
@@ -212,7 +212,7 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
     setWorking(true);
     setError('');
     try {
-      await store.save(preview.changes);
+      await saveBatch(preview.changes);
       setPreview(null);
       setNotice('共有ノートに取り込みました。');
     } catch (issue) {
@@ -226,7 +226,7 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
     <h2>設定・バックアップ</h2>
     <div className="data-card">
       <h3>共有ノート</h3>
-      <button className="button secondary" onClick={editMeta}>入居日・ノート名を編集</button>
+      <button className="button secondary" disabled={working||busy} onClick={editMeta}>入居日・ノート名を編集</button>
     </div>
     <div className="data-card">
       <h3>JSONの取り込み・保存</h3>
@@ -237,7 +237,7 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
       {files.map((contents, index) => <button key={index} className="button secondary" onClick={() => downloadFile(contents, index, files.length)}>
         バックアップ {index + 1} / {files.length} を保存
       </button>)}
-      <label>保存したJSONの形式を確認<input type="file" accept=".json,application/json" disabled={working} onChange={verifyBackup} /></label>
+      <label>保存したJSONの形式を確認<input type="file" accept=".json,application/json" disabled={working||busy} onChange={verifyBackup} /></label>
       <p className="muted">端末内で1ファイルずつ形式と画像を確認します。共有データは読み書きしません。分割ファイルの全体の完全性・作成元・実際の復元成功は保証しません。</p>
       {backupCheck?.message && <p role="status">{backupCheck.message}</p>}
       {backupCheck?.error && <p className="alert" role="alert">{backupCheck.error}</p>}
@@ -263,7 +263,7 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
       <h3>アカウント</h3>
       <button className="button secondary" onClick={() => setShowUid(!showUid)} aria-expanded={showUid}>登録用UID</button>
       {showUid && <p className="uid">{actor}</p>}
-      <button className="button secondary" onClick={logout} disabled={working}>ログアウト</button>
+      <button className="button secondary" onClick={logout} disabled={working||busy||trashRestore?.pending}>ログアウト</button>
     </div>
     {preview && <Modal title="取り込む内容を確認" busy={working} close={() => { setPreview(null); setError(''); }}>
       <p>同じIDの項目を置き換え、新しいIDを追加します。JSONに含まれない既存項目は保持します。</p>
