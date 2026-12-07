@@ -90,7 +90,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       await expect(dialog.getByRole('button',{name:'閉じる',exact:true})).toBeDisabled();
     }finally{
       releaseImport();
-      await page.unroute(importPattern);
+      await page.unrouteAll({behavior:'wait'});
     }
     await expect(page.getByText('共有ノートに取り込みました。')).toBeVisible({ timeout: 30_000 });
     await expect(partner.getByText('エミュレーターのノート')).toBeVisible();
@@ -718,7 +718,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       expect(await page.evaluate(()=>{const e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented})).toBe(true);
     }finally{
       releaseRestore();
-      await page.unroute(restorePattern);
+      await page.unrouteAll({behavior:'wait'});
     }
     await expect(page.getByText('「追加の照明」を復元しました。',{exact:true})).toBeVisible();
     await expect(page.getByRole('button',{name:'ログアウト',exact:true})).toBeEnabled();
