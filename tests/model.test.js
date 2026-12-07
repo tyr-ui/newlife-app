@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {preparationRows,filterPreparation,preparationPatch} from '../src/preparation.js';
+import {preparationRows,filterPreparation,preparationPatch,preparationStage} from '../src/preparation.js';
 import {paddleResult,createPaddleSession} from '../src/paddle-ocr-adapter.js';
 import {spatialPriceHints} from '../src/ocr-spatial-price.js';
 import { test } from 'node:test';
@@ -1358,4 +1358,20 @@ test('準備チェックリストは既存5種類を統合しゴミ箱・改善�
   assert.deepEqual(preparationPatch('measurements',rows[1].data),{checked:false});
   assert.equal(preparationPatch('delivery',rows[2].data),null);
   assert.equal(JSON.stringify(rows),before);
+});
+
+test('準備の時期は明示された時期と確定した入居日からのみ分類する',()=>{
+  const meta={moveInDate:'2028-03-01',moveInConfirmed:true};
+  const row=(kind,data)=>({kind,data});
+  assert.equal(preparationStage(row('measurements',{when:'購入前'}),meta),'purchase');
+  assert.equal(preparationStage(row('tasks',{phase:'入居後'}),meta,'2028-02-28'),'after');
+  assert.equal(preparationStage(row('tasks',{phase:'予定を確認してから'}),meta,'2028-02-28'),'unknown');
+  assert.equal(preparationStage(row('delivery',{}),meta,'2028-02-28'),'before');
+  assert.equal(preparationStage(row('delivery',{}),meta,'2028-03-01'),'day');
+  assert.equal(preparationStage(row('delivery',{}),meta,'2028-03-02'),'after');
+  assert.equal(preparationStage(row('delivery',{}),{...meta,moveInConfirmed:false},'2028-03-01'),'unknown');
+  assert.equal(preparationStage(row('network',{area:'玄関'}),meta),'unknown');
+  const entries=preparationRows([{kind:'tasks',data:{title:'電気',phase:'入居前'}},{kind:'measurements',data:{title:'幅',when:'購入前'}},{kind:'questions',data:{title:'確認'}}],meta);
+  assert.deepEqual(filterPreparation(entries,{stage:'purchase'}).map(e=>e.row.data.title),['幅']);
+  assert.deepEqual(filterPreparation(entries,{stage:'unknown'}).map(e=>e.row.data.title),['確認']);
 });
