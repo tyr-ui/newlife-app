@@ -121,10 +121,14 @@ function Notebook({ user, logout, online }) {
   }, [store, reload]);
 
   const canWrite = online && view.ready && !view.cached;
-  const meta = view.rows.find((row) => row.kind === 'meta');
-  const visible = view.rows.filter((row) => !row.deleted);
-  const settings = { timezone: 'Asia/Tokyo', ...meta?.data.settings };
-  const stores = [...new Set([...defaultStores, ...visible.filter((row) => row.kind === 'items').map((row) => row.data.store).filter(Boolean)])].sort();
+  // Snapshot rows are immutable and reused for metadata-only events.
+  const meta = useMemo(()=>view.rows.find(row=>row.kind==='meta'),[view.rows]);
+  const visible = useMemo(()=>view.rows.filter(row=>!row.deleted),[view.rows]);
+  const settings = useMemo(()=>({timezone:'Asia/Tokyo',...meta?.data.settings}),[meta]);
+  const kind = tab === 'other' ? other : tab;
+  const listRows = useMemo(()=>visible.filter(row=>row.kind===kind&&!(kind==='questions'&&row.data.to===feedbackMarker)),[visible,kind]);
+  const editorOpen=Boolean(editor);
+  const stores=useMemo(()=>editorOpen?[...new Set([...defaultStores,...visible.filter(row=>row.kind==='items').map(row=>row.data.store).filter(Boolean)])].sort():[],[visible,editorOpen]);
   const select = (next,filter='') => {
     if(busy)return false;
     setError('');setBulkNotice('');setSavedItem(null);
@@ -182,7 +186,6 @@ function Notebook({ user, logout, online }) {
     </div>
   </main>;
 
-  const kind = tab === 'other' ? other : tab;
   const savedItemRow=savedItem?visible.find(row=>row.kind==='items'&&row.data.id===savedItem.id):null;
   const editorLatest=editor?.row?view.rows.find(row=>row.key===editor.row.key):null;
   const editorStale=Boolean(editor?.row&&!view.cached&&(!editorLatest||editorLatest.deleted||editorLatest.revision!==editor.row.revision));
@@ -210,7 +213,7 @@ function Notebook({ user, logout, online }) {
           : kind === 'chores' ? <Chores filter={listViews.chores?.filter??'all'} setFilter={filter=>patchList('chores',{filter})} rows={visible.filter(row=>row.kind==='chores')} today={todayIn(settings.timezone)} actor={uid} enabled={canWrite&&!busy} busy={busy} save={save} remove={row=>{setError('');setDeleteRow(row)}}/>
           : kind === 'feedback' ? <Feedback rows={visible.filter(row=>row.kind==='questions' && row.data.to===feedbackMarker)} enabled={canWrite && !busy} actor={uid}
             edit={row=>edit('questions',row,true)} add={()=>edit('questions',undefined,true)} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)}/>
-          : <List key={kind} saveBatch={saveBatch} saveCategoryLayout={next=>save({kind:'meta',data:{settings:{...meta?.data.settings,[categoryLayoutKey]:next[categoryLayoutKey]},extras:meta?.data.extras??{}}},meta?.revision??0)} purchaseReview={kind==='items'?<PurchaseReview rows={view.rows} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch}/>:null} view={listViews[kind]??{}} patchView={patch=>patchList(kind,patch)} kind={kind} rows={visible.filter((row) => row.kind === kind && !(kind === 'questions' && row.data.to === feedbackMarker))} meta={settings} enabled={canWrite && !busy}
+          : <List key={kind} saveBatch={saveBatch} saveCategoryLayout={next=>save({kind:'meta',data:{settings:{...meta?.data.settings,[categoryLayoutKey]:next[categoryLayoutKey]},extras:meta?.data.extras??{}}},meta?.revision??0)} purchaseReview={kind==='items'?<PurchaseReview rows={view.rows} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch}/>:null} view={listViews[kind]??{}} patchView={patch=>patchList(kind,patch)} kind={kind} rows={listRows} meta={settings} enabled={canWrite && !busy}
             edit={(row) => edit(kind, row)} add={(draft) => edit(kind, undefined, false, draft)}
             onDelete={(row) => { setError(''); setDeleteRow(row); }}
             change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
