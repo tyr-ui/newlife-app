@@ -37,6 +37,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const [priceDestination,setPriceDestination]=useState('');
   const [retryPriceImage,setRetryPriceImage]=useState(null);
   const [failedBatchImages,setFailedBatchImages]=useState([]);
+  const failedBatchError=useRef('');
   useEffect(()=>setPriceDestination(''),[candidates]);
   const dirty=reading||rawPending||candidates.length>0||retryPrices.length>0||Boolean(retryPriceImage)||failedBatchImages.length>0||Boolean(extraText.trim());
   const requestClose=useUnsavedClose(dirty,close);
@@ -177,7 +178,11 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         if(successes&&priceForExisting)setNotice(extractedPrices?loosePriceNotice+' 選ぶまでは商品に反映しません。':'金額を判別できませんでした。商品候補は保持しています。');
         else if(successes&&readMode==='price')setNotice(successes+'枚の数字を読み取りました。金額候補があれば原本と照合してください。金額が表示されなければ価格部分だけに切り取った画像をお試しください。');
         else if(successes)setNotice(successes+'枚の読み取り結果を追加しました。'+nextCandidates.length+'件の候補を確認してください。'+(retried.length?' '+retried.join('・')+'は別の読み取り方式で候補を抽出しました。':'')+(unclassified.length?' '+unclassified.join('・')+'は文字を認識しましたが、自動分類できませんでした。認識テキストをご確認ください。':''));
-        if(failures.length||controller.signal.aborted)setError([...failures,...(controller.signal.aborted?['読み取りを中止しました。処理済みの候補は保持しています。']:[])].join(' / '));
+        if(failures.length||controller.signal.aborted){
+          const detail=[...failures,...(controller.signal.aborted?['読み取りを中止しました。処理済みの候補は保持しています。']:[])].join(' / ');
+          if(!priceForExisting)failedBatchError.current=detail;
+          setError(detail);
+        }
       }
     }finally{session?.close();if(running.current===controller){running.current=null;setReading(false)}}
   }
@@ -293,7 +298,15 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     </details>
     {['auto','items'].includes(mode)&&priceDestinations.length>0&&<label>金額部分だけの追加画像（商品候補は保持）<input type="file" accept={screenshotImageAccept} disabled={disabled||!enabled} onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void read(files,'price')}}/></label>}
     {retryPriceImage&&['auto','items'].includes(mode)&&!reading&&<div className="row bulk-controls"><button type="button" className="button secondary" disabled={disabled||!enabled} onClick={()=>void read([retryPriceImage],'price')}>同じ金額画像で再試行</button><button type="button" className="button secondary" disabled={disabled} onClick={()=>setRetryPriceImage(null)}>再試行待ちの金額画像を破棄</button></div>}
-    {failedBatchImages.length>0&&!reading&&<button type="button" className="button secondary" disabled={disabled||!enabled} onClick={()=>void read(failedBatchImages)}>読み取れなかった{failedBatchImages.length}枚を再試行</button>}
+    {failedBatchImages.length>0&&!reading&&<div className="row bulk-controls">
+      <button type="button" className="button secondary" disabled={disabled||!enabled} onClick={()=>void read(failedBatchImages)}>読み取れなかった{failedBatchImages.length}枚を再試行</button>
+      <button type="button" className="button secondary" disabled={disabled} onClick={()=>{
+        if(!window.confirm('再試行待ちの'+failedBatchImages.length+'枚を破棄しますか？ 読み取り済みの候補・文字・金額は保持します。'))return;
+        setFailedBatchImages([]);
+        if(error===failedBatchError.current)setError('');
+        failedBatchError.current='';
+      }}>再試行待ちの{failedBatchImages.length}枚を破棄</button>
+    </div>}
     {reading&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
     {notice&&<p role="status">{notice}</p>}
     {notice&&plan.length===0&&failedBatchImages.length===0&&!retryPriceImage&&!reading&&notice.includes('共有ノートに反映しました。')&&<button type="button" className="button primary" disabled={disabled} onClick={()=>close(notice.split('未登録の文字・金額')[0])}>残りの未登録内容を破棄して終了</button>}
