@@ -12,7 +12,8 @@ import {hasParallelProductHeadings,spatialPriceHints} from './ocr-spatial-price.
 const labels={method:'受取方法',date:'配送日（YYYY-MM-DD）',location:'場所',condition:'受取条件',cost:'配送料（円）',topic:'生活情報の分類',amount:'金額（円）',stage:'手続きの分類',phase:'時期',assignee:'担当',due:'固定の期限（YYYY-MM-DD）',contact:'窓口',detail:'手続きメモ',area:'場所',answer:'採寸結果',unit:'単位（mm/cm/m）',when:'測る時期',impact:'搬入・設置の確認事項',name:'名前',category:'分類',phone:'電話番号',hours:'受付時間',reference:'参照',url:'URL',notes:'メモ（住所・メール・FAXなど）',manufacturer:'メーカー',product:'商品名・型番',store:'購入先',price:'候補価格（円）',shipping:'送料（円）',fees:'設置費（円）',discount:'値引き（円）',points:'獲得予定ポイント'};
 const keys={...extraFields,contacts:['name','category','phone','hours','reference','url','notes'],items:['name','category','manufacturer','product','store','price','shipping','fees','discount','points','notes']};
 const fieldLabel=(kind,key)=>kind==='guides'&&key==='detail'?'生活情報の詳細':kind==='items'&&key==='notes'?'購入候補の仕様・メモ':labels[key];
-const parseForMode=(text,mode)=>mode==='price'?{candidates:[],unassigned:text.split(/\r?\n/).filter(line=>line.trim())}:parseBulkScreenshot(text,mode);
+const nonemptyLines=text=>text.split(/\r?\n/).filter(line=>line.trim());
+const parseForMode=(text,mode)=>mode==='price'?{candidates:[],unassigned:nonemptyLines(text)}:parseBulkScreenshot(text,mode);
 const hasLoosePrice=(text,mode)=>['auto','items','price'].includes(mode)&&extractPriceHints(text,{priceOnly:mode==='price'}).length>0;
 const loosePriceNotice='金額候補があります。元の画像・ページと照合して、使う金額を選んでください。';
 const candidatePriceHints=c=>c.kind==='items'&&(c.data.price==null||c.data.price==='')&&!c.priceOnly&&!c.parallelLayout&&!c.priceEvidenceDetached?extractPriceHints(c.evidence??''):[];
@@ -105,7 +106,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     const controller=new AbortController();running.current=controller;setProgress('');setReading(true);setError('');setNotice('');
     let nextRaw=rawPending?raw:'',nextCandidates=[...candidates],nextUnassigned=[...unassigned];
     // Keep typed but not yet analyzed text as well, rather than discarding it.
-    if(rawPending&&!candidates.length&&!unassigned.length&&raw.trim())nextUnassigned.push(raw);
+    if(rawPending&&!candidates.length&&!unassigned.length)nextUnassigned.push(...nonemptyLines(raw));
     const failures=[],failedFiles=[],unclassified=[],retried=[];
     let successes=0,extractedPrices=0,session,nextIndex=0;
     try{
@@ -218,7 +219,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   }
   function toggleDifference(index,key,apply){setCandidates(old=>old.map((c,i)=>i!==index?c:{...c,keepFields:apply?(c.keepFields??[]).filter(k=>k!==key):[...new Set([...(c.keepFields??[]),key])]}));setSelected([]);setError('');setNotice('')}
   function preserveUnparsedText(){
-    if(!candidates.length&&rawPending&&!unassigned.length&&raw.trim())setUnassigned(raw.split(/\r?\n/).filter(line=>line.trim()));
+    if(!candidates.length&&rawPending&&!unassigned.length&&raw.trim())setUnassigned(nonemptyLines(raw));
   }
   function add(kind){
     if(candidates.length>=BULK_LIMIT)return;
