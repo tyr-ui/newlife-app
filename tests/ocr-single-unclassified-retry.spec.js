@@ -65,9 +65,19 @@ test('個別OCRで文字は読めても候補がない場合は別の配置を�
   await expect(priceRetry).toBeVisible();
   expect(await page.evaluate(()=>window.ocrReads)).toBe(2);
   await setMock(['商品名: 架空の別棚 XYZ-456\n税込価格: 13000円']);
-  page.once('dialog',dialog=>dialog.accept());
+  const retryDialogs=[];
+  const onRetryDialog=async prompt=>{retryDialogs.push(prompt.message());await prompt.dismiss()};
+  page.on('dialog',onRetryDialog);
+  await source.fill('商品名: 架空の価格不明棚\n私が追記したメモ');
+  await priceRetry.click();
+  expect(retryDialogs).toHaveLength(1);
+  await expect(source).toHaveValue(/私が追記したメモ/);
+  expect(await page.evaluate(()=>window.ocrReads)).toBe(0);
+  await source.fill('商品名: 架空の価格不明棚');
   await priceRetry.click();
   await expect(source).toHaveValue(/架空の別棚 XYZ-456/);
+  expect(retryDialogs).toHaveLength(1);
+  page.off('dialog',onRetryDialog);
   await expect(priceRetry).toHaveCount(0);
   // A failed new image does not replace the draft; a retry needs no file chooser.
   await setMock([]);
@@ -95,7 +105,6 @@ test('個別OCRで文字は読めても候補がない場合は別の配置を�
   await expect(retry).toBeVisible();
   expect(await page.evaluate(()=>window.ocrReads)).toBe(2);
   await setMock(['商品名: 架空の確定棚 ZZZ-123\n税込価格: 16000円']);
-  page.once('dialog',dialog=>dialog.accept());
   await retry.click();
   await expect(source).toHaveValue(/架空の確定棚 ZZZ-123/);
   await expect(retry).toHaveCount(0);
