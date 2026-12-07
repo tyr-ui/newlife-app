@@ -1,0 +1,50 @@
+import {useMemo,useState} from 'react';
+import {preparationKinds,preparationRows,filterPreparation,preparationPatch} from './preparation.js';
+import {tables} from './schema.js';
+import {todayIn} from './model.js';
+
+const pageSize=20;
+export function Preparation({rows,meta,view,patchView,open,edit,change,enabled,busy}){
+  const {kind='',status='open',search='',page=0}=view??{};
+  const [notice,setNotice]=useState('');
+  const entries=useMemo(()=>preparationRows(rows,meta),[rows,meta]);
+  const filtered=useMemo(()=>filterPreparation(entries,{kind,status,search}),[entries,kind,status,search]);
+  const remaining=entries.filter(e=>!e.done).length;
+  const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
+  const current=Math.min(Math.max(0,page),pages-1);
+  const today=todayIn(meta.timezone);
+  const filter=next=>{setNotice('');patchView({...next,page:0})};
+  async function toggle(entry){
+    if(!enabled||busy)return;
+    const {row}=entry,patch=preparationPatch(row.kind,row.data);
+    if(!patch)return;
+    setNotice('');
+    if(await change(row,patch))setNotice('「'+(row.data[tables[row.kind].title]||'無題')+'」を'+(entry.done?'未完了・未確認':'完了・確認済み')+'に更新しました。');
+  }
+  return <section className="section" aria-label="引っ越し準備チェックリスト">
+    <h2>引っ越し準備チェックリスト</h2>
+    <p>手続き・採寸・配送・確認事項をまとめて確認できます。元の項目と同じデータを表示し、二重登録はしません。</p>
+    <p role="status">未完了・未確認 {remaining}件 ／ 完了・確認済み {entries.length-remaining}件</p>
+    <progress value={entries.length-remaining} max={entries.length||1} aria-label="引っ越し準備の進捗"/>
+    <div className="list-counts">{[['open','残りの準備'],['done','完了・確認済み'],['','すべて']].map(([key,label])=><button key={key} type="button" className="button secondary" aria-pressed={status===key} onClick={()=>filter({status:key})}>{label}</button>)}</div>
+    <div className="filters">
+      <input type="search" aria-label="準備項目を検索" value={search} placeholder="項目名・場所・担当など" onChange={e=>filter({search:e.target.value})}/>
+      <select aria-label="準備の種類" value={kind} onChange={e=>filter({kind:e.target.value})}><option value="">すべての種類</option>{preparationKinds.map(k=><option key={k} value={k}>{tables[k].label}</option>)}</select>
+    </div>
+    {notice&&<p role="status">{notice}</p>}
+    <p className="muted">{filtered.length}件 ／ 期限が確定した項目を先に表示。日付未設定・入居日未確定の場合は推測しません。</p>
+    {!filtered.length&&<p className="empty">表示条件に一致する準備項目はありません。</p>}
+    {filtered.slice(current*pageSize,(current+1)*pageSize).map(entry=>{
+      const {row,done,day}=entry,{kind:k,data}=row,table=tables[k],name=data[table.title]||'無題';
+      const context=[data[table.group],data.assignee,data.phase||data.when,k==='measurements'&&data.answer?[data.answer,data.unit].filter(Boolean).join(' '):'',k==='delivery'?data.status:'',data.carryIn].filter(Boolean).join(' ・ ');
+      return <article className="record" key={row.key}>
+        <p className="record-category">{table.label}{day?' ／ '+day.replaceAll('-','/')+(!done&&day<today?'（期限超過）':''):''}</p>
+        <h3><button className="text-button" disabled={busy} onClick={()=>edit(row)}>{name}</button></h3>
+        {context&&<p className="record-summary">{context}</p>}
+        <div className="record-actions">{k==='delivery'?<button type="button" className="button secondary" disabled={busy} onClick={()=>edit(row)}>{done?'受取済み・詳細':'配送・受取状況を確認'}</button>:<button type="button" className={done?'button completed':'button secondary'} aria-label={name+'の準備チェック'} aria-pressed={done} disabled={!enabled||busy} onClick={()=>void toggle(entry)}>{done?'✓ '+(k==='tasks'?'完了済み':'確認済み'):k==='tasks'?'完了にする':'確認済みにする'}</button>}</div>
+      </article>
+    })}
+    {pages>1&&<div className="row"><button type="button" className="button secondary" disabled={current===0} onClick={()=>patchView({page:current-1})}>前の20件</button><span>{current+1} / {pages}</span><button type="button" className="button secondary" disabled={current+1>=pages} onClick={()=>patchView({page:current+1})}>次の20件</button></div>}
+    <details className="data-card"><summary>種類別の管理・項目追加</summary><p className="muted">採寸値や配送条件の入力、追加・削除は元の管理画面を利用します。</p><div className="record-actions">{preparationKinds.map(k=><button type="button" className="button secondary" key={k} disabled={busy} onClick={()=>open(k)}>{tables[k].label}を管理</button>)}<button type="button" className="button secondary" disabled={busy} onClick={()=>open('floorplan')}>間取りを見る</button></div></details>
+  </section>
+}

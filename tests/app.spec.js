@@ -95,6 +95,25 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByText('共有ノートに取り込みました。')).toBeVisible({ timeout: 30_000 });
     await expect(partner.getByText('エミュレーターのノート')).toBeVisible();
     await expect(partner.getByText('￥666,000', { exact: true }).first()).toBeVisible();
+    await choose(page,'ホーム');
+    await page.getByRole('button',{name:'引っ越し準備チェックリストを開く'}).click();
+    const preparation=page.getByRole('region',{name:'引っ越し準備チェックリスト'});
+    await expect(preparation.getByText('未完了・未確認 81件 ／ 完了・確認済み 52件',{exact:true})).toBeVisible();
+    await preparation.getByLabel('準備の種類').selectOption('tasks');
+    await preparation.getByLabel('準備項目を検索').fill('架空の手続き');
+    await preparation.getByRole('button',{name:'架空の手続きの準備チェック'}).first().click();
+    await expect(preparation.getByText('未完了・未確認 80件 ／ 完了・確認済み 53件',{exact:true})).toBeVisible();
+    await preparation.getByRole('button',{name:'完了・確認済み',exact:true}).click();
+    await expect(preparation.getByRole('button',{name:'架空の手続きの準備チェック'})).toHaveCount(1);
+    await preparation.getByRole('button',{name:'架空の手続きの準備チェック'}).click();
+    await expect(preparation.getByText('未完了・未確認 81件 ／ 完了・確認済み 52件',{exact:true})).toBeVisible();
+    await preparation.getByRole('button',{name:'残りの準備',exact:true}).click();
+    await preparation.getByLabel('準備の種類').selectOption('delivery');
+    await preparation.getByLabel('準備項目を検索').fill('');
+    await preparation.getByRole('button',{name:'配送・受取状況を確認'}).first().click();
+    await expect(dialog.getByLabel('配送品')).toHaveValue('架空の配送');
+    await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+
 
     await choose(page, 'ホーム');
     await settings(page);

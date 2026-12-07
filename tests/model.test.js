@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {preparationRows,filterPreparation,preparationPatch} from '../src/preparation.js';
 import {paddleResult,createPaddleSession} from '../src/paddle-ocr-adapter.js';
 import {spatialPriceHints} from '../src/ocr-spatial-price.js';
 import { test } from 'node:test';
@@ -1332,4 +1333,29 @@ test('期限順の事前キー算出は旧比較式と同順で、未確定日�
   }
   assert.deepEqual(sortByEffectiveDay([],kind,{}),[]);
  }
+});
+
+test('準備チェックリストは既存5種類を統合しゴミ箱・改善要望を除外し確定期限だけ並べる',()=>{
+  const rows=[
+    {key:'a',kind:'tasks',data:{title:'電気',dueOffsetDays:-1,completed:false}},
+    {key:'b',kind:'measurements',data:{title:'冷蔵庫',checked:true}},
+    {key:'c',kind:'delivery',data:{target:'ベッド',date:'2028-03-01',status:'手配済み'}},
+    {key:'d',kind:'questions',data:{title:'電気の容量',checked:false}},
+    {key:'e',kind:'network',data:{title:'回線',checked:false}},
+    {key:'f',kind:'questions',data:{title:'改善',to:feedbackMarker}},
+    {key:'g',kind:'tasks',deleted:true,data:{title:'削除'}},
+    {key:'h',kind:'items',data:{name:'電気'}},
+  ];
+  const before=JSON.stringify(rows);
+  const entries=preparationRows(rows,{moveInDate:'2028-03-01',moveInConfirmed:true});
+  assert.deepEqual(entries.map(e=>e.row.key),['a','c','b','d','e']);
+  assert.deepEqual(entries.map(e=>e.day),['2028-02-29','2028-03-01','','','']);
+  assert.equal(preparationRows(rows,{moveInDate:'2028-03-01',moveInConfirmed:false}).find(e=>e.row.key==='a').day,'');
+  assert.deepEqual(filterPreparation(entries,{search:'電気'}).map(e=>e.row.key),['a','d']);
+  assert.deepEqual(filterPreparation(entries,{status:'done'}).map(e=>e.row.key),['b']);
+  assert.deepEqual(filterPreparation(entries,{kind:'delivery'}).map(e=>e.row.key),['c']);
+  assert.deepEqual(preparationPatch('tasks',rows[0].data),{completed:true});
+  assert.deepEqual(preparationPatch('measurements',rows[1].data),{checked:false});
+  assert.equal(preparationPatch('delivery',rows[2].data),null);
+  assert.equal(JSON.stringify(rows),before);
 });

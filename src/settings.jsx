@@ -8,11 +8,11 @@ import { feedbackMarker } from './offers.js';
 import { normalizeSearch, searchTerms } from './list-search.js';
 
 const otherGroups = [
-  ['引っ越し・入居準備',['tasks','measurements','delivery','questions','floorplan']],
+  ['引っ越し・入居準備',['preparation','tasks','measurements','delivery','questions','floorplan']],
   ['住まいの管理',['contacts']],
   ['アプリ管理',['feedback','settings']],
 ];
-const otherLabels = { feedback: 'アプリ改善要望', floorplan: '間取り', settings: '設定・バックアップ' };
+const otherLabels = { preparation: '引っ越し準備チェックリスト', feedback: 'アプリ改善要望', floorplan: '間取り', settings: '設定・バックアップ' };
 export function OtherNav({ section, select, rows=[], disabled=false }) {
   const pending=kind=>rows.filter(row=>row.kind===kind&&!(kind==='questions'&&row.data.to===feedbackMarker)&&!listComplete(kind,row.data)).length;
   const pendingFeedback=rows.filter(row=>row.kind==='questions'&&row.data.to===feedbackMarker&&!row.data.checked).length;
