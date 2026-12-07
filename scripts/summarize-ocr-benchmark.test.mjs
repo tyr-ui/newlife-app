@@ -30,3 +30,11 @@ test('different fixture sets, duplicate records and invalid timings are rejected
  assert.throws(()=>summarizeBenchmark({caseCount:2,engines:[{version:'x',cases:[row('a',10),row('a',20)]}]}),/duplicate/)
  assert.throws(()=>summarizeBenchmark({caseCount:1,engines:[{version:'x',cases:[row('a',-1)]}]}),/Invalid/)
 })
+
+test('complete engine comparisons require the same expected pair counts per fixture',()=>{
+ const comparison=cases=>summarizeBenchmark({...baseline,engines:[...baseline.engines,{version:'other',cases}]})
+ const [first,second,third]=baseline.engines[0].cases
+ assert.equal(comparison([third,second,first]).complete,true)
+ assert.throws(()=>comparison([first,{...second,pairs:{...second.pairs,expected:3}},third]),/Different expected pair counts/)
+ assert.throws(()=>comparison([first,{...second,pairs:null},third]),/Different expected pair counts/)
+})
