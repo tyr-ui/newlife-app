@@ -862,6 +862,20 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await bulk.getByRole('button',{name:'残りの未登録内容を破棄して終了',exact:true}).click();
     await expect(bulk).toHaveCount(0);
     await expect(page.getByRole('button',{name:'架空手動追加窓口',exact:true})).toBeVisible();
+    // Choosing one price directly from pasted text must retain the other prices.
+    await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+    await bulk.getByRole('combobox',{name:/^読み取り対象/}).selectOption('price');
+    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('12900円\n28900円');
+    await bulk.getByRole('button',{name:/^12,900円を使う/}).click();
+    const priceDraft=bulk.locator('.bulk-candidate');
+    await priceDraft.getByLabel('品目名（新規の場合）',{exact:true}).fill('架空金額保持商品');
+    await expect(priceDraft.getByLabel('確認した金額（円）')).toHaveValue('12900');
+    await priceDraft.getByRole('button',{name:'この候補を登録する',exact:true}).click();
+    await expect(bulk.getByText('1件を共有ノートに反映しました。',{exact:false})).toBeVisible();
+    await expect(bulk.getByRole('button',{name:/^28,900円を使う/})).toBeVisible();
+    await expect(bulk.getByRole('button',{name:/^12,900円を使う/})).toHaveCount(0);
+    await bulk.getByRole('button',{name:'残りの未登録内容を破棄して終了',exact:true}).click();
+    await expect(bulk).toHaveCount(0);
     await page.getByRole('button',{name:'架空一括管理会社',exact:true}).click();
     await expect(dialog.getByLabel('受付時間')).toHaveValue('10:00-16:00');
     await expect(dialog.getByLabel('メモ')).toHaveValue('備考:既存メモとして保持');
