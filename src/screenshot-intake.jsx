@@ -17,12 +17,13 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
   const [chosenPrice,setChosenPrice]=useState('');
   const [priceTarget,setPriceTarget]=useState('');
   const pendingText=Boolean(raw.trim()&&raw!==appliedRaw);
-  const pendingChoice=Boolean(raw.trim()&&raw===appliedRaw&&(chosenPrice!==''||priceTarget!==''));
+  const hasPriceSelection=chosenPrice!==''||priceTarget!=='';
+  const pendingChoice=Boolean(raw.trim()&&raw===appliedRaw&&hasPriceSelection);
   useEffect(()=>{onPending?.(busy||pendingText||pendingChoice||Boolean(retryImage))},[busy,pendingText,pendingChoice,retryImage,onPending]);
   const [message,setMessage]=useState('');
   const [imageError,setImageError]=useState('');
   const imageErrorId=useId();
-  const running=useRef(null),resultHeading=useRef(null),revealResults=useRef(false);
+  const running=useRef(null),resultHeading=useRef(null),revealResults=useRef(false),retryRaw=useRef(null);
   useEffect(()=>{if(!busy&&revealResults.current){revealResults.current=false;resultHeading.current?.scrollIntoView({block:'start'});}},[busy,raw]);
   useEffect(()=>()=>{running.current?.abort();running.current=null},[]);
   function countRecognized(value,justPrice=false){
@@ -34,11 +35,15 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
   }
   async function read(file){
     if(!file||disabled||running.current)return;
-    if((pendingText||pendingChoice)&&!window.confirm(pendingText?'未反映の認識テキストを新しい画像の読み取り結果に置き換えますか？':'選んだ金額・反映先を取り消して、新しい画像を読み取りますか？'))return;
-    if(!pendingText&&!pendingChoice&&retryImage&&file!==retryImage&&!window.confirm('再試行待ちの画像を破棄して、新しい画像を読み取りますか？'))return;
+    // The explicit retry may replace only the unedited result of that same image without a second prompt.
+    const unchangedRetry=file===retryImage&&retryRaw.current===raw;
+    const confirmText=pendingText&&!unchangedRetry;
+    if((confirmText||hasPriceSelection)&&!window.confirm(confirmText?'未反映の認識テキストを新しい画像の読み取り結果に置き換えますか？':'選んだ金額・反映先を取り消して、新しい画像を読み取りますか？'))return;
+    if(!confirmText&&!hasPriceSelection&&retryImage&&file!==retryImage&&!window.confirm('再試行待ちの画像を破棄して、新しい画像を読み取りますか？'))return;
     try{checkScreenshotImage(file)}catch(error){setImageError(error.message);return}
     setImageError('');
     setRetryImage(null);
+    if(file!==retryImage)retryRaw.current=null;
     const controller=new AbortController();
     running.current=controller;
     setProgress('');setBusy(true);setMessage('');
@@ -56,11 +61,12 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
         onRetry:(_,value)=>{if(value)alternate=extractPriceHints(value)}
       });
       if(running.current===controller&&!controller.signal.aborted){
+        retryRaw.current=null;
         revealResults.current=true;setRaw(text);setNumericRecognition(justPrice);setRetryHints(alternate);setChosenPrice('');setPriceTarget('');setAppliedRaw('');
         if(!countRecognized(text,justPrice)&&!alternate.length){
-          setRetryImage(file);setMessage(justPrice?'金額候補を特定できませんでした。同じ画像で再試行するか、認識テキストを修正してください。':'登録できる項目を特定できませんでした。同じ画像で再試行するか、認識テキストを修正してください。');
+          retryRaw.current=text;setRetryImage(file);setMessage(justPrice?'金額候補を特定できませんでした。同じ画像で再試行するか、認識テキストを修正してください。':'登録できる項目を特定できませんでした。同じ画像で再試行するか、認識テキストを修正してください。');
         }else if(kind==='items'&&!justPrice&&parseScreenshot(kind,text).price==null&&!extractPriceHints(text).length&&!alternate.length){
-          setRetryImage(file);setMessage('商品情報は読み取れましたが、金額を特定できませんでした。同じ画像で再試行するか、金額を手入力してください。');
+          retryRaw.current=text;setRetryImage(file);setMessage('商品情報は読み取れましたが、金額を特定できませんでした。同じ画像で再試行するか、金額を手入力してください。');
         }
       }
     }catch(error){if(running.current===controller){setRetryImage(file);setImageError(error.message)}}
