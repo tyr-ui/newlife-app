@@ -1183,6 +1183,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByAltText('共有の間取り図')).toHaveAttribute('src','data:image/png;base64,'+delayedImage);
     await expect(displayFailure).toHaveCount(0);
     await choose(page, '手続き');
+    // The home completion shortcut intentionally retains its filter on ordinary navigation.
+    await expect(page.getByLabel('状態',{exact:true})).toHaveValue('done');
+    await page.getByLabel('状態',{exact:true}).selectOption('open');
     await page.getByRole('searchbox').fill('架空の手続き');
     await expect(page.getByText('2028/02/29', { exact: false }).first()).toBeVisible();
     await page.getByRole('button', { name: /を編集$/ }).first().click();
