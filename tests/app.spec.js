@@ -317,11 +317,17 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('open');
     await expect(page.getByLabel('並び順')).toHaveValue('due');
     await expect(page.locator('.record-list')).toBeVisible();
+    await page.getByLabel('状態',{exact:true}).selectOption('done');
+    await page.getByRole('button',{name:'初期表示（未完了）に戻す',exact:true}).click();
+    await expect(page.getByLabel('状態',{exact:true})).toHaveValue('open');
     await choose(page,'ホーム');
     await upcomingSection.getByRole('button',{name:'未受取の配送一覧',exact:true}).click();
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('open');
     await expect(page.getByLabel('並び順')).toHaveValue('due');
     await expect(page.getByRole('searchbox')).toHaveValue('');
+    await page.getByLabel('状態',{exact:true}).selectOption('done');
+    await page.getByRole('button',{name:'初期表示（未受取）に戻す',exact:true}).click();
+    await expect(page.getByLabel('状態',{exact:true})).toHaveValue('open');
     await choose(page,'買い物');
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('buy');
     await page.getByRole('searchbox').fill('一致しない購入品');
