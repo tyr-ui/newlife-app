@@ -116,6 +116,7 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
   const [trashOpen,setTrashOpen]=useState(false);
   const [trashLimit,setTrashLimit]=useState(20);
   const [trashSearch,setTrashSearch]=useState('');
+  const [trashRestore,setTrashRestore]=useState(null);
   const trash = rows.filter((row) => row.deleted);
   const trashTerms=trashOpen?searchTerms(normalizeSearch(trashSearch)):[];
   const changedAt=row=>row.updatedAt?.toMillis?.()??0;
@@ -125,6 +126,18 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
     const text=normalizeSearch(table.label+' '+(row.data[table.title]||'無題'));
     return trashTerms.every(term=>text.includes(term));
   }).sort((a,b)=>changedAt(b)-changedAt(a)):[];
+
+  async function restoreFromTrash(row) {
+    if(!online||working||trashRestore?.pending)return;
+    const name=row.data[tables[row.kind].title]||'無題';
+    setTrashRestore({pending:true,text:'「'+name+'」を復元中です。'});
+    try {
+      if(!await restore(row))throw Error('同期を確認して、もう一度お試しください。');
+      setTrashRestore({text:'「'+name+'」を復元しました。'});
+    } catch(issue) {
+      setTrashRestore({failed:true,text:'「'+name+'」を復元できませんでした。'+errorMessage(issue)});
+    }
+  }
 
   async function prepare(event) {
     const file = event.target.files[0];
@@ -232,6 +245,7 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
     </div>
     <div className="data-card">
       <h3><button type="button" className="button secondary" aria-expanded={trashOpen} onClick={()=>{setTrashOpen(v=>!v);setTrashLimit(20);setTrashSearch('')}}>ゴミ箱（{trash.length}件）{trashOpen?'を閉じる':'を開く'}</button></h3>
+      {trashOpen&&trashRestore&&<p role={trashRestore.failed?'alert':'status'} className={trashRestore.failed?'alert':undefined}>{trashRestore.text}</p>}
       {trashOpen&&(trash.length === 0 ? <p className="muted">削除した項目はありません。</p> : <>
         <label>ゴミ箱内を検索<input type="search" value={trashSearch} onChange={e=>{setTrashSearch(e.target.value);setTrashLimit(20)}} placeholder="項目名・種類"/></label>
         <p className="muted">更新日時の新しい順に表示します。</p>
@@ -239,7 +253,7 @@ export function Settings({ online, store, rows, editMeta, restore, logout, actor
         {!!visibleTrash.length&&<ul className="trash">
           {visibleTrash.slice(0,trashLimit).map((row) => <li key={row.key}>
             <span>{tables[row.kind].label} ・ {row.data[tables[row.kind].title] || '無題'}</span>
-            <button className="button secondary" disabled={!online} onClick={() => restore(row)}>復元</button>
+            <button className="button secondary" disabled={!online||working||trashRestore?.pending} onClick={() => void restoreFromTrash(row)}>復元</button>
           </li>)}
         </ul>}
         {trashLimit<visibleTrash.length&&<button type="button" className="button secondary" onClick={()=>setTrashLimit(v=>v+20)}>さらに{Math.min(20,visibleTrash.length-trashLimit)}件表示</button>}

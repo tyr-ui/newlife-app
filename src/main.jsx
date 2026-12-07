@@ -210,7 +210,7 @@ function Notebook({ user, logout, online }) {
         if(select(next,filter)&&row)edit(next,row);
       }} /> : kind === 'menu' ? null : kind === 'settings'
         ? <><LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/><Settings online={canWrite && !busy} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
-          restore={(row) => save({ ...row, deleted: false }, row.revision)} /></>
+          restore={(row) => saveBatch([{record:{...row,deleted:false},revision:row.revision}])} /></>
         : kind === 'floorplan' ? <Floorplan store={store} canWrite={canWrite && !busy} save={save} />
           : kind === 'chores' ? <Chores filter={listViews.chores?.filter??'all'} setFilter={filter=>patchList('chores',{filter})} rows={visible.filter(row=>row.kind==='chores')} today={todayIn(settings.timezone)} actor={uid} enabled={canWrite&&!busy} busy={busy} save={save} remove={row=>{setError('');setDeleteRow(row)}}/>
           : kind === 'feedback' ? <Feedback rows={visible.filter(row=>row.kind==='questions' && row.data.to===feedbackMarker)} enabled={canWrite && !busy} actor={uid}
