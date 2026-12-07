@@ -682,7 +682,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button', { name: /ゴミ箱（\d+件）を閉じる/ }).click();
     await expect(page.getByRole('button', { name: '復元', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: /ゴミ箱（\d+件）を開く/ }).click();
+    const trashSearch=page.getByRole('searchbox',{name:'ゴミ箱内を検索'});
+    await trashSearch.fill('照明');
     await page.getByRole('button', { name: '復元', exact: true }).click();
+    await expect(page.getByText('「追加の照明」を復元しました。',{exact:true})).toBeVisible();
+    await expect(page.getByRole('button', { name: '復元', exact: true })).toHaveCount(0);
     await expect(partner.getByRole('button', { name: '追加の照明', exact: true })).toBeVisible();
     const saveEvent = page.waitForEvent('download');
     await page.getByRole('button', { name: 'バックアップを保存' }).click();
