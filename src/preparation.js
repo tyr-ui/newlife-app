@@ -7,7 +7,7 @@ export const preparationKinds=['tasks','measurements','delivery','questions','ne
 export function preparationRows(rows,meta={}){
   return rows.filter(row=>!row.deleted&&preparationKinds.includes(row.kind)&&!(row.kind==='questions'&&row.data.to===feedbackMarker))
     .map(row=>({row,done:listComplete(row.kind,row.data),day:['tasks','delivery'].includes(row.kind)?effectiveDay(row.kind,row.data,meta):''}))
-    .sort((a,b)=>(a.day||'~').localeCompare(b.day||'~')||preparationKinds.indexOf(a.row.kind)-preparationKinds.indexOf(b.row.kind));
+    .sort((a,b)=>Number(!a.day)-Number(!b.day)||a.day.localeCompare(b.day)||preparationKinds.indexOf(a.row.kind)-preparationKinds.indexOf(b.row.kind));
 }
 export function filterPreparation(entries,{kind='',status='open',search=''}={}){
   const terms=searchTerms(normalizeSearch(search));
