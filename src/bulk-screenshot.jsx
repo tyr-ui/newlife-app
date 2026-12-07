@@ -212,12 +212,15 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     setSelected([]);setNotice('');setError('');
   }
   function toggleDifference(index,key,apply){setCandidates(old=>old.map((c,i)=>i!==index?c:{...c,keepFields:apply?(c.keepFields??[]).filter(k=>k!==key):[...new Set([...(c.keepFields??[]),key])]}));setSelected([]);setError('');setNotice('')}
+  function preserveUnparsedText(){
+    if(!candidates.length&&rawPending&&!unassigned.length&&raw.trim())setUnassigned(raw.split(/\r?\n/).filter(line=>line.trim()));
+  }
   function add(kind){
     if(candidates.length>=BULK_LIMIT)return;
     if(!candidates.length){
       setBaseRows(latest.current);
       // Manual entry must not mark pasted, not-yet-analyzed text as processed.
-      if(rawPending&&!unassigned.length&&raw.trim())setUnassigned([raw]);
+      preserveUnparsedText();
     }
     setCandidates(old=>[...old,{kind,data:{},evidence:''}]);setSelected([]);setNotice('');setError('');
   }
@@ -232,7 +235,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     }
     if(candidates.length>=BULK_LIMIT)return;
     setCandidates(old=>[...old,{kind:'items',priceOnly:true,appliedLoosePrice:hint.amount,data:{name:'',product:'',price:hint.amount,notes:'画像・テキストから取得した金額（要確認）'},evidence:hint.token}]);
-    if(!candidates.length)setBaseRows(latest.current);
+    if(!candidates.length){setBaseRows(latest.current);preserveUnparsedText();}
     setSelected([]);setNotice('金額を購入候補に入力しました。品目を選択または入力し、実際の金額を確認してください。');setError('');
   }
   function refresh(){setBaseRows(latest.current);setSelected([]);setError('');setNotice('最新データと照合しました。候補を選び直してください。')}
