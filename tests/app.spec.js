@@ -130,6 +130,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('button',{name:'架空の商品の予算を編集',exact:true,includeHidden:true})).toHaveCount(0);
     await page.getByRole('button',{name:'未購入 74 件'}).click();
     const checklist=page.locator('.essential-check').filter({has:page.locator('summary').filter({hasText:'生活必需品の登録確認'})});
+    await expect(page.locator('.list-support').locator('.essential-check').filter({has:page.locator('summary').filter({hasText:'生活必需品の登録確認'})})).toHaveCount(1);
     await expect(checklist).toContainText('未登録候補');
     await expect(checklist).toContainText('登録済み候補 0');
     await expect(checklist).not.toHaveAttribute('open','');
@@ -152,6 +153,22 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(20);
     await page.getByLabel('状態',{exact:true}).selectOption('');
     await expect(page.getByLabel('分類一覧',{exact:true})).toBeVisible();
+    // Compare the same viewport and records with the collapsed checklist in its
+    // former location, then restore the DOM before React handles further events.
+    const firstScreen=await page.evaluate(()=>{
+      const category=document.querySelector('.purchase-category-overview');
+      const check=[...document.querySelectorAll('.essential-check')].find(el=>el.querySelector(':scope > summary')?.textContent.includes('生活必需品の登録確認'));
+      const controls=document.querySelector('.list-controls');
+      if(!category||!check||!controls||check.open)throw Error('expected collapsed checklist and category overview');
+      const parent=check.parentNode,next=check.nextSibling;
+      const current=category.getBoundingClientRect().top+window.scrollY;
+      let old;
+      try{controls.before(check);old=category.getBoundingClientRect().top+window.scrollY;}
+      finally{parent.insertBefore(check,next);}
+      return {current,old,viewport:innerHeight,delta:old-current};
+    });
+    expect(firstScreen.delta).toBeGreaterThanOrEqual(40);
+    console.log('SHOPPING_FIRST_SCREEN '+JSON.stringify(firstScreen));
     const categoryBulk=page.getByRole('button',{name:'複数選択・分類変更',exact:true});
     await categoryBulk.evaluate(el=>el.scrollIntoView({block:'center'}));
     expect(await page.evaluate(()=>window.scrollY)).toBeGreaterThan(0);
