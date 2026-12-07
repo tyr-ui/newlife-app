@@ -93,6 +93,13 @@ function Notebook({ user, logout, online }) {
   const [bulkNotice,setBulkNotice]=useState('');
   const [savedItem,setSavedItem]=useState(null);
   const [busy, setBusy] = useState(false);
+  const writing=useRef(false);
+  useEffect(()=>{
+    if(!busy)return;
+    const warn=event=>{event.preventDefault();event.returnValue=''};
+    window.addEventListener('beforeunload',warn);
+    return ()=>window.removeEventListener('beforeunload',warn);
+  },[busy]);
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
@@ -130,7 +137,7 @@ function Notebook({ user, logout, online }) {
   const editorOpen=Boolean(editor);
   const stores=useMemo(()=>editorOpen?[...new Set([...defaultStores,...visible.filter(row=>row.kind==='items').map(row=>row.data.store).filter(Boolean)])].sort():[],[visible,editorOpen]);
   const select = (next,filter='') => {
-    if(busy)return false;
+    if(busy||writing.current)return false;
     setError('');setBulkNotice('');setSavedItem(null);
     // An explicit home shortcut must show its promised set, not a hidden old search.
     if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter,page:0});
@@ -152,8 +159,8 @@ function Notebook({ user, logout, online }) {
   const closeDelete = () => { setDeleteRow(null); setError(''); };
 
   async function save(record, revision) {
-    if (!canWrite || busy) return false;
-    setBusy(true);
+    if (!canWrite || busy || writing.current) return false;
+    writing.current=true;setBusy(true);
     setError('');
     try {
       await store.save([{ record, revision }]);
@@ -162,16 +169,16 @@ function Notebook({ user, logout, online }) {
       setError(errorMessage(issue));
       return false;
     } finally {
-      setBusy(false);
+      writing.current=false;setBusy(false);
     }
   }
 
   async function saveBatch(changes) {
-    if(!canWrite||busy)throw Error('同期完了後にもう一度操作してください。');
-    setBusy(true);setError('');
+    if(!canWrite||busy||writing.current)throw Error('同期完了後にもう一度操作してください。');
+    writing.current=true;setBusy(true);setError('');
     try{await store.save(changes);return true}
     catch(issue){throw Error(errorMessage(issue))}
-    finally{setBusy(false)}
+    finally{writing.current=false;setBusy(false)}
   }
   if (!view.ready) return <main className="gate">
     <img src="/icon-192.png" alt="" width="70" height="70" />
@@ -209,7 +216,7 @@ function Notebook({ user, logout, online }) {
       {tab === 'home' ? <Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
         if(select(next,filter)&&row)edit(next,row);
       }} /> : kind === 'menu' ? null : kind === 'settings'
-        ? <><LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/><Settings online={canWrite && !busy} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
+        ? <><LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/><Settings online={canWrite && !busy} busy={busy} saveBatch={saveBatch} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
           restore={(row) => saveBatch([{record:{...row,deleted:false},revision:row.revision}])} /></>
         : kind === 'floorplan' ? <Floorplan store={store} canWrite={canWrite && !busy} save={save} />
           : kind === 'chores' ? <Chores filter={listViews.chores?.filter??'all'} setFilter={filter=>patchList('chores',{filter})} rows={visible.filter(row=>row.kind==='chores')} today={todayIn(settings.timezone)} actor={uid} enabled={canWrite&&!busy} busy={busy} save={save} remove={row=>{setError('');setDeleteRow(row)}}/>
