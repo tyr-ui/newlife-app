@@ -324,6 +324,26 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('searchbox')).toHaveValue('');
     await choose(page,'買い物');
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('buy');
+    await page.getByRole('searchbox').fill('一致しない購入品');
+    await choose(page,'採寸');
+    await page.getByRole('searchbox').fill('一致しない採寸');
+    await page.getByLabel('状態',{exact:true}).selectOption('open');
+    for(const [name,filter] of [['所有・購入済み','owned'],['手続き完了','done'],['採寸確認済み','done']]){
+      await choose(page,'ホーム');
+      const card=page.locator('.progress-card').filter({hasText:name});
+      const label=await card.getAttribute('aria-label');
+      const counts=label.split(' 件')[0].split(' ').slice(1);
+      expect(counts).toHaveLength(3);
+      await card.click();
+      await expect(page.getByRole('searchbox')).toHaveValue('');
+      await expect(page.getByLabel('分類',{exact:true})).toHaveValue('');
+      await expect(page.getByLabel('状態',{exact:true})).toHaveValue(filter);
+      await expect(page.locator('.list-title .muted')).toHaveText(counts[0]+' / '+counts[2]+' 件');
+    }
+    await choose(page,'買い物');
+    await page.getByRole('searchbox').fill('架空');
+    await page.getByLabel('分類',{exact:true}).selectOption('家具');
+    await page.getByLabel('状態',{exact:true}).selectOption('buy');
     await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'手続き',exact:true})).toHaveCount(0);
     await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'生活情報',exact:true})).toBeVisible();
     await page.getByRole('button',{name:'詳細表示にする',exact:true}).click();
@@ -1163,6 +1183,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByAltText('共有の間取り図')).toHaveAttribute('src','data:image/png;base64,'+delayedImage);
     await expect(displayFailure).toHaveCount(0);
     await choose(page, '手続き');
+    // The home completion shortcut intentionally retains its filter on ordinary navigation.
+    await expect(page.getByLabel('状態',{exact:true})).toHaveValue('done');
+    await page.getByLabel('状態',{exact:true}).selectOption('open');
     await page.getByRole('searchbox').fill('架空の手続き');
     await expect(page.getByText('2028/02/29', { exact: false }).first()).toBeVisible();
     await page.getByRole('button', { name: /を編集$/ }).first().click();
