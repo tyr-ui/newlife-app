@@ -284,6 +284,10 @@ details.purchase-edit-section { display: block; }
 .list-pagination {display:flex;align-items:center;justify-content:space-between;gap:.4rem;margin:1rem 0;}
 .menu-description {display:block;font-weight:400;font-size:.78rem;margin-top:.2rem;}
 .feedback-heading {margin:1rem 0 .5rem;}
+.feedback-state strong {display:inline-block;padding:.15rem .45rem;border-radius:6px;color:var(--green);background:var(--green-soft);}
+.feedback-state .feedback-pending {color:#714411;background:#fff1d7;}
+.feedback-result {margin-top:.65rem;}
+.feedback-result p {overflow-wrap:anywhere;}
 .completed-feedback {margin-top:.8rem;}
 
 /* Neutral, quiet mobile notebook: hierarchy rather than uniformly tinted cards. */

@@ -464,6 +464,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button',{name:'アプリ改善要望',exact:true}).click();
     await expect(page.getByText('架空の改善要望',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'対応済みにする'}).click();
+    await expect(page.getByText('「架空の改善要望」を対応済みにしました。',{exact:true})).toBeVisible();
+    await expect(partner.getByText('対応済み（1件）',{exact:true})).toBeVisible();
+    await expect(partner.getByText('「架空の改善要望」を対応済みにしました。',{exact:true})).toHaveCount(0);
+    await page.getByRole('button',{name:'直前の変更を元に戻す',exact:true}).click();
+    await expect(page.getByText('「架空の改善要望」を未対応にしました。',{exact:true})).toBeVisible();
+    await expect(partner.getByText('未対応 1件',{exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'対応済みにする'}).click();
     await expect(partner.getByText('対応済み（1件）',{exact:true})).toBeVisible();
     const completedFeedback=partner.locator('.completed-feedback');
     await expect(completedFeedback.locator('article')).toHaveCount(0);
