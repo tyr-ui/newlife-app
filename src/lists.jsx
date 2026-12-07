@@ -89,6 +89,7 @@ export function Home({ visible, meta, open, settings, order }) {
       </section>,
     upcoming: <section key="upcoming" className="section">
         <h2>期限のある予定</h2>
+        <button type="button" className="button primary" onClick={()=>open('preparation')}>引っ越し準備チェックリストを開く</button>
         {upcoming.length ? <ul className="upcoming">
           {upcoming.slice(0,5).map((row) => <li key={row.key}><button onClick={() => open(row.kind, row)}>
             <span>{row.data[tables[row.kind].title] || '無題'}</span>

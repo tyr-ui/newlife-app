@@ -9,6 +9,7 @@ import { createStore } from './store.js';
 import { Feedback } from './feedback.jsx';
 import { feedbackMarker } from './offers.js';
 import {Chores} from './chores.jsx';
+import {Preparation} from './preparation.jsx';
 import {PurchaseReview} from './purchase-review.jsx';
 import {BulkScreenshot} from './bulk-screenshot.jsx';
 import {todayIn} from './model.js';
@@ -218,6 +219,7 @@ function Notebook({ user, logout, online }) {
       }} /> : kind === 'menu' ? null : kind === 'settings'
         ? <><LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/><Settings online={canWrite && !busy} busy={busy} saveBatch={saveBatch} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
           restore={(row) => saveBatch([{record:{...row,deleted:false},revision:row.revision}])} /></>
+        : kind === 'preparation' ? <Preparation rows={visible} meta={settings} view={listViews.preparation} patchView={patch=>patchList('preparation',patch)} open={select} edit={row=>edit(row.kind,row)} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)} enabled={canWrite&&!busy} busy={busy}/>
         : kind === 'floorplan' ? <Floorplan store={store} canWrite={canWrite && !busy} save={save} />
           : kind === 'chores' ? <Chores filter={listViews.chores?.filter??'all'} setFilter={filter=>patchList('chores',{filter})} rows={visible.filter(row=>row.kind==='chores')} today={todayIn(settings.timezone)} actor={uid} enabled={canWrite&&!busy} busy={busy} save={save} remove={row=>{setError('');setDeleteRow(row)}}/>
           : kind === 'feedback' ? <Feedback rows={visible.filter(row=>row.kind==='questions' && row.data.to===feedbackMarker)} enabled={canWrite && !busy} actor={uid}
