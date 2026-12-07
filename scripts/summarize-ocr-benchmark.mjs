@@ -33,8 +33,14 @@ export function summarizeBenchmark(result){
   if(cases.length>result.caseCount)throw Error('Unexpected fixture count')
   const complete=!engine.error&&cases.length===result.caseCount
   if(complete){
-   if(reference&&[...ids].some(id=>!reference.has(id)))throw Error('Different fixture sets: comparison rejected')
-   reference??=ids
+   const expectedPairs=new Map(cases.map(c=>[c.id,c.pairs?.expected??null]))
+   if(reference){
+    for(const [id,expected] of expectedPairs){
+     if(!reference.has(id))throw Error('Different fixture sets: comparison rejected')
+     if(reference.get(id)!==expected)throw Error('Different expected pair counts: comparison rejected')
+    }
+   }
+   reference??=expectedPairs
   }
   const times=cases.map(c=>c.ms).sort((a,b)=>a-b)
   const pairs=cases.flatMap(c=>c.pairs?[c.pairs]:[])
