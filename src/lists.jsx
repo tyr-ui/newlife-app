@@ -75,7 +75,7 @@ export function Home({ visible, meta, open, settings, order }) {
   const upcoming = visible.filter(({ kind, data }) =>
     (kind === 'tasks' || kind === 'delivery') && !listComplete(kind,data),
   ).map((row) => ({ ...row, day: effectiveDay(row.kind, row.data, meta) }))
-    .filter((row) => row.day).sort((a, b) => a.day.localeCompare(b.day)).slice(0, 5);
+    .filter((row) => row.day).sort((a, b) => a.day.localeCompare(b.day));
   const sections={
     move: <section key="move" className="move-card">
         <div>
@@ -90,11 +90,14 @@ export function Home({ visible, meta, open, settings, order }) {
     upcoming: <section key="upcoming" className="section">
         <h2>期限のある予定</h2>
         {upcoming.length ? <ul className="upcoming">
-          {upcoming.map((row) => <li key={row.key}><button onClick={() => open(row.kind, row)}>
+          {upcoming.slice(0,5).map((row) => <li key={row.key}><button onClick={() => open(row.kind, row)}>
             <span>{row.data[tables[row.kind].title] || '無題'}</span>
             <time dateTime={row.day} className={row.day < today ? 'overdue' : ''}>{row.day.replaceAll('-', '/')}</time>
           </button></li>)}
         </ul> : <p className="empty">期限が設定された未完了の予定がありません。</p>}
+        {upcoming.length>5&&<p className="muted">期限のある未完了の予定 {upcoming.length}件のうち、先頭5件を表示しています。</p>}
+        <div className="record-actions"><button type="button" className="button secondary" onClick={()=>open('tasks',undefined,'upcoming-open')}>未完了の手続き一覧</button><button type="button" className="button secondary" onClick={()=>open('delivery',undefined,'upcoming-open')}>未受取の配送一覧</button></div>
+        <p className="muted">一覧は期限順です。期限未設定の項目も含みます。</p>
       </section>,
     budget: <section key="budget" className="section">
         <div className="section-title"><h2>買い物予算</h2><button className="button secondary" onClick={() => open('items')}>買い物を見る</button></div>
