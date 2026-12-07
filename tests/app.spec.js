@@ -928,7 +928,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
 
     // Mock only OCR text; file selection, decoding, review and save remain real.
     await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:
-      'window.Tesseract={createWorker:async()=>({recognize:async(file)=>{if(file.name==="bad.png")throw Error("架空の読取失敗");if(file.name==="unclassified.png")return {data:{text:"架空の説明文だけ"}};return {data:{text:"商品名: ダイニングテーブル3点セット\\n型番: OM004-2H\\n税込価格: 18490円"}}},terminate:async()=>{}})};'
+      'window.Tesseract={createWorker:async()=>({setParameters:async()=>{},recognize:async(file)=>{if(file.name==="price-with-paste.png")return {data:{text:"35900円"}};if(file.name==="bad.png")throw Error("架空の読取失敗");if(file.name==="unclassified.png")return {data:{text:"架空の説明文だけ"}};return {data:{text:"商品名: ダイニングテーブル3点セット\\n型番: OM004-2H\\n税込価格: 18490円"}}},terminate:async()=>{}})};'
     }));
     const imageBytes=Buffer.from(syntheticJapanesePng,'base64');
     const alreadyReviewed=bulk.locator('.bulk-candidate').first().getByRole('checkbox').first();
@@ -966,9 +966,26 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(alreadyReviewed).toBeChecked();
     await bulk.getByRole('button',{name:'選択した 2 件を登録'}).click();
     await expect(bulk.getByText('1件を共有ノートに反映しました。（2候補をまとめて反映）',{exact:false})).toBeVisible();
-    await page.unroute('**/ocr/tesseract.min.js');
     page.once('dialog',prompt=>prompt.accept());
     await bulk.getByRole('button',{name:'閉じる'}).click();
+    await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+    // Adding an image before extracting pasted prices must not make a saved amount reappear.
+    await bulk.getByRole('combobox',{name:/^読み取り対象/}).selectOption('price');
+    await bulk.getByLabel('一括認識テキスト（貼り付け可）').fill('12900円\n28900円');
+    await bulk.getByLabel('まとめて読み取る画像').setInputFiles(
+      {name:'price-with-paste.png',mimeType:'image/png',buffer:imageBytes}
+    );
+    await expect(bulk.getByRole('button',{name:/^35,900円を使う/})).toBeVisible();
+    await bulk.getByRole('button',{name:/^12,900円を使う/}).click();
+    await bulk.getByLabel('品目名（新規の場合）').fill('架空の画像併用テスト品目');
+    await bulk.getByRole('button',{name:'この候補を登録する',exact:true}).click();
+    await expect(bulk.getByText('1件を共有ノートに反映しました。',{exact:false})).toBeVisible();
+    await expect(bulk.getByRole('button',{name:/^12,900円を使う/})).toHaveCount(0);
+    await expect(bulk.getByRole('button',{name:/^28,900円を使う/})).toBeVisible();
+    await expect(bulk.getByRole('button',{name:/^35,900円を使う/})).toBeVisible();
+    await bulk.getByRole('button',{name:'残りの未登録内容を破棄して終了',exact:true}).click();
+    await expect(bulk).toHaveCount(0);
+    await page.unroute('**/ocr/tesseract.min.js');
     await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
     // Optional OCR: mock only the separately distributed SDK entry.
     let paddleRequests=0;
