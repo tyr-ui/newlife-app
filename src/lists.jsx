@@ -204,7 +204,11 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   const scrollAfterCategoryAction=useRef(false);
   useLayoutEffect(()=>{if(scrollAfterCategoryAction.current){scrollAfterCategoryAction.current=false;window.scrollTo(0,0)}});
   const [matchesSearch]=useState(createListSearchMatcher);
-  const {detailed=false,search='',group='',status=listDefaultStatus(kind),sort=kind==='tasks'||kind==='delivery'?'due':'updated',page=0,layout='auto'}=view;
+  const initialStatus=listDefaultStatus(kind);
+  const resetFilterLabel=initialStatus!=='open'?'絞り込みを解除'
+    :kind==='tasks'?'初期表示（未完了）に戻す'
+    :kind==='delivery'?'初期表示（未受取）に戻す':'初期表示（未確認）に戻す';
+  const {detailed=false,search='',group='',status=initialStatus,sort=kind==='tasks'||kind==='delivery'?'due':'updated',page=0,layout='auto'}=view;
   const setSearch=search=>patchView({search,page:0});
   const setGroup=group=>patchView({group,page:0});
   const setStatus=status=>patchView({status,page:0});
@@ -287,7 +291,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
       </select>
     </div>
     <button className="button secondary display-toggle" aria-pressed={detailed} onClick={()=>patchView({detailed:!detailed})}>{detailed?'コンパクト表示にする':'詳細表示にする'}</button>
-    {(search||group||status!==listDefaultStatus(kind))&&<button className="button secondary" disabled={moving} onClick={()=>patchView({search:'',group:'',status:listDefaultStatus(kind),page:0})}>絞り込みを解除</button>}
+    {(search||group||status!==initialStatus)&&<button className="button secondary" disabled={moving} onClick={()=>patchView({search:'',group:'',status:initialStatus,page:0})}>{resetFilterLabel}</button>}
     {canChooseLayout&&<button type="button" className="button secondary" aria-pressed={layout==='flat'} disabled={moving} onClick={()=>patchView({layout:layout==='flat'?'auto':'flat',page:0})}>{layout==='flat'?'分類一覧を表示':'全分類の項目を表示'}</button>}
     {group&&<button className="button secondary" disabled={moving} onClick={()=>patchView({group:'',layout:'auto',page:0})}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button>}
     </div>
