@@ -60,6 +60,16 @@ const promotionAmountContext=(lines,i)=>{
  return promotionAmount.test(current)||!explicitSale.test(current)&&(
   promotionHeading(previous)||feeTaxHeading.test(previous)&&promotionHeading(lines[i-2]??''));
 };
+// A manufacturer's suggested price is not the price charged by the shop.
+const suggestedRetailLabel='(?:メーカー)?希望小売価格(?:\\(税込\\))?';
+const suggestedRetailField=new RegExp('^'+suggestedRetailLabel+'(?=[:¥0-9]|$)');
+const suggestedRetailCaption=new RegExp('^'+suggestedRetailLabel+':?$');
+export const suggestedRetailHeading=line=>suggestedRetailCaption.test(compactPayment(line));
+const suggestedRetailContext=(lines,i)=>{
+ const current=compactPayment(lines[i]),previous=compactPayment(lines[i-1]??'');
+ return suggestedRetailField.test(current)||!explicitSale.test(current)&&(
+  suggestedRetailHeading(previous)||feeTaxHeading.test(previous)&&suggestedRetailHeading(lines[i-2]??''));
+};
 const grossPriceLine=/^(?:税込価格|税込金額)(?=\s|:|¥|\d|$)|税込\s*\)?$/;
 const nonProductLabel=/^(?:送料|配送料|設置費|設置料|設置手数料|値引き|値引額|ポイント|獲得ポイント|獲得予定ポイント|税抜価格|税抜き価格|税抜金額|税抜き|税抜|税別価格|税別金額|税別|本体価格|月々|分割|通常価格|参考価格|クーポン|割引|合計|小計|支払総額|税込合計|商品コード|商品番号|JANコード|型番|品番|型式|モデル|電話番号|電話|TEL|FAX|郵便番号|サイズ|寸法|備考|メモ)(?:\s*[:：]?\s*)$/i;
 // Normalize only known labels at the start of an amount line. Product names,
@@ -168,7 +178,7 @@ export function parseRetailProduct(raw){
   const cut=tail.findIndex(s=>/^(?:数量を選択|受取方法|お届け先|送料(?:について)?|商品説明|仕様・サイズ)(?:$|\s|[:：])/.test(s));
   const priceArea=cut<0?tail:tail.slice(0,cut);
   const prices=[...new Set(priceArea.flatMap((s,j)=>{
-   if(recurringPaymentContext(priceArea,j)||feeAmountContext(priceArea,j)||promotionAmountContext(priceArea,j)||nonExactPriceContext(s,priceArea[j-1]))return [];
+   if(recurringPaymentContext(priceArea,j)||feeAmountContext(priceArea,j)||promotionAmountContext(priceArea,j)||suggestedRetailContext(priceArea,j)||nonExactPriceContext(s,priceArea[j-1]))return [];
    const before=normalizeAmountLine(priceArea[j-1]??'');
    const beforeLabel=normalizeAmountLine(priceArea[j-2]??'');
    // A standalone sale/gross label may introduce the next complete value.
@@ -190,7 +200,7 @@ export function parseRetailProduct(raw){
   // next to an explicit pt token in the identified store's product price area.
   // Conflicting amounts are never resolved by guessing.
   const uncertain=store==='ニトリ'?priceArea.flatMap((s,j)=>{
-   if(recurringPaymentContext(priceArea,j)||feeAmountContext(priceArea,j)||promotionAmountContext(priceArea,j)||nonExactPriceContext(s,priceArea[j-1])||j>0&&nonProductLabel.test(priceArea[j-1]))return [];
+   if(recurringPaymentContext(priceArea,j)||feeAmountContext(priceArea,j)||promotionAmountContext(priceArea,j)||suggestedRetailContext(priceArea,j)||nonExactPriceContext(s,priceArea[j-1])||j>0&&nonProductLabel.test(priceArea[j-1]))return [];
    const m=/^(\d{1,3}(?:,\d{3})+)\s*[。.] +(?:[a-zA-Z]{1,12}\s+)?(\d{1,6})\s*pt(?:\s*[〇○◯ⓘ①])?\s*$/i.exec(s);
    if(!m)return [];
    const price=Number(m[1].replaceAll(',','')),points=Number(m[2]);
@@ -302,7 +312,7 @@ export function parseScreenshot(kind,raw) {
   const amountPattern=/^(?:(税込)\s*)?(¥\s*)?(\d+|\d{1,3}(?:,\d{3})+)\s*(円)?(?:\s*\(?税込\)?)?$/;
   const amountLines=lines.map(normalizeAmountLine);
   const priceCandidates=[...new Set(amountLines.flatMap((line,i)=>{
-    if(recurringPaymentContext(amountLines,i)||feeAmountContext(amountLines,i)||promotionAmountContext(amountLines,i)||/送料|ポイント|割引|値引|クーポン|税抜|税別|本体価格|月々|分割|通常価格|参考価格/.test(line))return [];
+    if(recurringPaymentContext(amountLines,i)||feeAmountContext(amountLines,i)||promotionAmountContext(amountLines,i)||suggestedRetailContext(amountLines,i)||/送料|ポイント|割引|値引|クーポン|税抜|税別|本体価格|月々|分割|通常価格|参考価格/.test(line))return [];
     const previous=amountLines[i-1]??'';
     if(netPriceLabel.test(previous)&&!grossPriceLine.test(line))return [];
     if(nonProductLabel.test(previous)&&!priceField.test(line)&&!priceOnly.test(line)&&!grossPriceLine.test(line))return [];
@@ -377,7 +387,7 @@ export function extractPriceHints(raw,{priceOnly=false}={}){
  const found=new Map();
  for(let i=0;i<lines.length;i++){
   const line=lines[i],prev=lines[i-1]??'';
-  if(recurringPaymentContext(lines,i)||feeAmountContext(lines,i)||promotionAmountContext(lines,i)||nonExactPriceContext(line,prev)||excluded.test(line)||netPriceLabel.test(prev)&&!grossPriceLine.test(line)||excluded.test(prev)&&/^[^\d:：]+[:：]?\s*$/.test(prev)&&!label.test(line)&&!grossPriceLine.test(line))continue;
+  if(recurringPaymentContext(lines,i)||feeAmountContext(lines,i)||promotionAmountContext(lines,i)||suggestedRetailContext(lines,i)||nonExactPriceContext(line,prev)||excluded.test(line)||netPriceLabel.test(prev)&&!grossPriceLine.test(line)||excluded.test(prev)&&/^[^\d:：]+[:：]?\s*$/.test(prev)&&!label.test(line)&&!grossPriceLine.test(line))continue;
   // In digits-only mode, a trailing period after a complete grouped price
   // may be a misread currency glyph. Never infer it in general product text.
   const trailing=priceOnly&&/^(?:¥\s*)?(\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+)\.$/.exec(line);
