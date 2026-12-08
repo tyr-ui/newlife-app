@@ -1,25 +1,31 @@
-import {useState} from 'react';
-import { costFields, offerTextFields, offerTotal, offerBudget, offerAfterPoints, summarizeOffers, MAX_OFFERS } from './offers.js';
+import {useId, useState} from 'react';
+import { costFields, offerTextFields, offerTotal, offerDiscountError, offerBudget, offerAfterPoints, summarizeOffers, MAX_OFFERS } from './offers.js';
 import { safeUrl } from './model.js';
 import { comparisonUrl } from './comparison-links.js';
 const yen = n => new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
 const knownPrice = offer => Number.isSafeInteger(offer.price) && offer.price >= 0 && offer.price <= 1_000_000_000;
 export function OfferEditor({ value, set, adoptBudget, reviewTarget }) {
+  const editorId = useId();
   const offers = Array.isArray(value) ? value : [];
   const update = (id, key, v) => set(offers.map(o => o.id === id ? {...o,[key]:v} : o));
   return <fieldset className="offer-editor"><legend ref={reviewTarget} tabIndex={-1}>メーカー・購入先の比較</legend>
     <p className="muted">価格は必要数量分の税込合計。送料・手数料・値引きがない場合は0、分からない場合は空欄。推奨は2人で選んだ候補の印です。</p>
-    {offers.map((o,i) => <div className="offer-card" key={o.id}>
+    {offers.map((o,i) => {
+      const total = offerTotal(o), budget = offerBudget(o);
+      const discountError = offerDiscountError(o,total);
+      const errorId = editorId + '-discount-' + i;
+      return <div className="offer-card" key={o.id}>
       <h3>候補 {i+1}</h3>
       {offerTextFields.map(([key,label]) => <label key={key}>{label}{key === 'notes'
         ? <textarea rows="2" value={o[key] ?? ''} onChange={e=>update(o.id,key,e.target.value)} />
         : <input type={key === 'date'?'date':'text'} required={key === 'product'} value={o[key] ?? ''} onChange={e=>update(o.id,key,e.target.value)} />}</label>)}
-      <div className="offer-costs">{[...costFields,['points','獲得予定ポイント（円相当）']].map(([key,label])=><label key={key}>{label}<input type="number" min="0" max="1000000000" step="1" inputMode="numeric" value={o[key] ?? ''} onChange={e=>update(o.id,key,e.target.value === '' ? null : Number(e.target.value))}/></label>)}</div>
-      <p>支払見込：{offerTotal(o) === null ? '未確定' : yen(offerTotal(o))}</p>
-      {adoptBudget&&offerBudget(o)!==null&&<><button type="button" className="button secondary" onClick={()=>adoptBudget(offerBudget(o))}>{yen(offerBudget(o).amount)}を仮予算に採用</button>{!offerBudget(o).complete&&<p className="muted">未確認の送料・手数料・値引きは含まない暫定額です。</p>}</>}
+      <div className="offer-costs">{[...costFields,['points','獲得予定ポイント（円相当）']].map(([key,label])=><label key={key}>{label}<input type="number" min="0" max="1000000000" step="1" inputMode="numeric" aria-invalid={key === 'discount' && discountError ? true : undefined} aria-describedby={key === 'discount' && discountError ? errorId : undefined} value={o[key] ?? ''} onChange={e=>update(o.id,key,e.target.value === '' ? null : Number(e.target.value))}/></label>)}</div>
+      {discountError&&<p className="alert" id={errorId}>{discountError}</p>}
+      <p>支払見込：{total === null ? '未確定' : yen(total)}</p>
+      {adoptBudget&&budget!==null&&<><button type="button" className="button secondary" onClick={()=>adoptBudget(budget)}>{yen(budget.amount)}を仮予算に採用</button>{!budget.complete&&<p className="muted">未確認の送料・手数料・値引きは含まない暫定額です。</p>}</>}
       <label className="check-field"><input type="checkbox" checked={o.recommended === true} onChange={e=>update(o.id,'recommended',e.target.checked)} />推奨候補にする</label>
       <button type="button" className="button text-danger" onClick={()=>set(offers.filter(v=>v.id!==o.id))}>この候補を削除</button>
-    </div>)}
+    </div>})}
     <button type="button" className="button secondary" disabled={offers.length>=MAX_OFFERS} onClick={()=>set([...offers,{id:crypto.randomUUID(),product:''}])}>＋ 購入候補を追加</button>
   </fieldset>;
 }
