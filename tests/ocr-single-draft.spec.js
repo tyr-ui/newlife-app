@@ -82,7 +82,7 @@ test('個別OCRは未反映の文字を守り、改行された受付時間を�
   await dialog.getByRole('button',{name:'空欄へ取り込む',exact:true}).click();
   await expect(dialog.getByLabel('URL',{exact:true})).toHaveValue('https://example.invalid/contact');
   await expect(dialog.getByLabel('参照',{exact:true})).toHaveValue('契約書');
-  await expect(dialog.getByLabel('メモ',{exact:true})).toHaveValue(/住所：架空市1-2[\s\S]*メール：demo@example.invalid[\s\S]*FAX：03-1111-2222/);
+  await expect(dialog.locator('fieldset.editor-fields label').filter({hasText:/^メモ/}).locator('textarea')).toHaveValue(/住所：架空市1-2[\s\S]*メール：demo@example.invalid[\s\S]*FAX：03-1111-2222/);
   await expect(dialog.getByLabel('連絡先名',{exact:true})).toHaveValue('入力済みの架空窓口');
   await expect(dialog.getByLabel('電話番号',{exact:true})).toHaveValue('0120-123-456');
 });
