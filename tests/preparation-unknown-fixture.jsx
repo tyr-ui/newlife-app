@@ -12,6 +12,9 @@ const rows=[
 const meta={timezone:'Asia/Tokyo',moveInDate:'2028-03-01',moveInConfirmed:false};
 function Fixture(){
   const [view,setView]=useState({});
-  return <main className="content"><Preparation rows={rows} meta={meta} view={view} patchView={patch=>setView(old=>({...old,...patch}))} enabled={false}/></main>;
+  const [records,setRecords]=useState(rows),[attempts,setAttempts]=useState(0);
+  const interactive=new URLSearchParams(location.search).has('retry');
+  async function change(row,patch){setAttempts(n=>n+1);if(attempts===0)return false;setRecords(old=>old.map(r=>r.key===row.key?{...r,data:{...r.data,...patch}}:r));return true;}
+  return <main className="content"><Preparation rows={records} meta={meta} view={view} patchView={patch=>setView(old=>({...old,...patch}))} enabled={interactive} change={change}/></main>;
 }
 createRoot(document.getElementById('root')).render(<Fixture/>);

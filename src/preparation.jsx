@@ -7,6 +7,7 @@ const pageSize=20;
 export function Preparation({rows,meta,view,patchView,open,add,edit,remove,change,enabled,busy}){
   const {kind='',status='open',search='',stage='',area='',duplicates=false,page=0}=view??{};
   const [notice,setNotice]=useState('');
+  const [failedKey,setFailedKey]=useState(null);
   const resultsSummary=useRef(null);
   const focusResults=useRef(false);
   useEffect(()=>{
@@ -29,13 +30,14 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const current=Math.min(Math.max(0,page),pages-1);
   const today=todayIn(meta.timezone);
-  const filter=next=>{setNotice('');patchView({...next,page:0})};
+  const filter=next=>{setNotice('');setFailedKey(null);patchView({...next,page:0})};
   async function toggle(entry){
     if(!enabled||busy)return;
     const {row}=entry,patch=preparationPatch(row.kind,row.data);
     if(!patch)return;
-    setNotice('');
+    setNotice('');setFailedKey(null);
     if(await change(row,patch))setNotice('「'+(row.data[tables[row.kind].title]||'無題')+'」を'+(entry.done?'未完了・未確認':'完了・確認済み')+'に更新しました。');
+    else setFailedKey(row.key);
   }
   return <section className="section" aria-label="引っ越し準備チェックリスト">
     <h2>引っ越し準備チェックリスト</h2>
@@ -65,6 +67,7 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
         <h3><button className="text-button" disabled={busy} onClick={()=>edit(row)}>{name}</button></h3>
         {context&&<p className="record-summary">{context}</p>}
         {duplicates&&<><p className="muted">同名候補 {candidateSizes.get(row.key)}件（本人確認が必要） ／ {done?'完了・確認済み':'未完了・未確認'}</p><div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>edit(row)}>内容を確認</button><button type="button" className="button text-danger" disabled={!enabled||busy} onClick={()=>remove(row)}>ゴミ箱へ移動</button></div></>}
+        {failedKey===row.key&&<p className="alert" role="alert">この項目を更新できませんでした。最新の状態と通信を確認し、もう一度操作してください。</p>}
         <div className="record-actions">{k==='delivery'?<button type="button" className="button secondary" disabled={busy} onClick={()=>edit(row)}>{done?'受取済み・詳細':'配送・受取状況を確認'}</button>:<button type="button" className={done?'button completed':'button secondary'} aria-label={name+'の準備チェック'} aria-pressed={done} disabled={!enabled||busy} onClick={()=>void toggle(entry)}>{done?'✓ '+(k==='tasks'?'完了済み':'確認済み'):k==='tasks'?'完了にする':'確認済みにする'}</button>}</div>
       </article>
     })}
