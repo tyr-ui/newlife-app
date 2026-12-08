@@ -1,5 +1,6 @@
 import {hasActual,ownsItem,includesPurchase,pack,recordKey} from './model.js';
 import {validateOffers} from './offers.js';
+import {parseReplacementPlan,replacementPreview,replacementBatchSize} from './purchase-plan-replacement.js';
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const same=(a,b)=>a===b||((object(a)&&object(b))&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&same(a[k],b[k])))||(Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>same(v,b[i])));
 const fields=['product','store','estimatedPrice','offers'];
@@ -12,6 +13,7 @@ const validatePlan=next=>{
 export function parsePurchaseReview(raw){
   if(typeof raw!=='string'||new TextEncoder().encode(raw).length>1_000_000)throw Error('提案JSONは1 MBまでです。');
   let root;try{root=JSON.parse(raw)}catch{throw Error('提案JSONの形式を確認してください。')}
+  if(root?.format==='newlife-purchase-review-v2')return parseReplacementPlan(root);
   if(!object(root)||root.format!=='newlife-purchase-review-v1'||!Array.isArray(root.items)||root.items.length>100||!Array.isArray(root.additions)||root.additions.length>10)throw Error('購入見直し提案の形式を確認してください。');
   const ids=new Set();
   for(const p of root.items){
@@ -27,6 +29,7 @@ export function parsePurchaseReview(raw){
 const normalized=s=>String(s??'').normalize('NFKC').replace(/\s/g,'').toLowerCase();
 const safeStatus=new Set(['','未検討','検討中','比較中','寸法待ち']);
 export function purchaseReviewPreview(rows,plan){
+  if(plan.format==='newlife-purchase-review-v2')return replacementPreview(rows,plan);
   const current=new Map(rows.filter(r=>r.kind==='items').map(r=>[r.data.id,r]));
   const proposals=plan.items.map(p=>{
     const row=current.get(p.expected.id);
@@ -51,5 +54,6 @@ export function purchaseReviewPreview(rows,plan){
 export function selectedPurchaseChanges(preview,ids){
   const selected=preview.filter(p=>ids.includes(p.id));
   if(selected.length!==ids.length||new Set(ids).size!==ids.length||selected.some(p=>!p.change))throw Error('変更対象が一致しません。最新の内容で確認し直してください。');
+  if(selected.some(p=>p.intent))replacementBatchSize(preview,ids);
   return selected.map(p=>p.change);
 }
