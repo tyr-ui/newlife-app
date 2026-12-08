@@ -66,8 +66,9 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     }
     return [...merged.values()].sort((a,b)=>Number(a.uncertain)-Number(b.uncertain)).slice(0,12);
   },[mode,rawPending,raw,candidates.length,unassigned,retryPrices]);
-  const currentPlan=useMemo(()=>previewBulk(candidates,rows),[candidates,rows]);
-  const changed=bulkSignature(plan)!==bulkSignature(currentPlan);
+  // Metadata-only updates keep the same immutable snapshot; reuse its preview.
+  const currentPlan=useMemo(()=>rows===baseRows?plan:previewBulk(candidates,rows),[candidates,baseRows,rows,plan]);
+  const changed=currentPlan!==plan&&bulkSignature(plan)!==bulkSignature(currentPlan);
   const reset=()=>{setFailedBatchImages([]);setRetryPriceImage(null);setRetryPrices([]);setCandidates([]);setSelected([]);setUnassigned([]);setError('');setSaveIssue('');setNotice('')};
   const confirmReplacement=()=>!(candidates.length||unassigned.length||retryPrices.length||retryPriceImage||failedBatchImages.length)||window.confirm('未登録の候補・金額・文字・再試行待ちの画像と修正内容を破棄して置き換えますか？');
   function analyze(text=raw,kind=mode,confirmed=false){

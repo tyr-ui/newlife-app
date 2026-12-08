@@ -3,8 +3,11 @@ import {BulkScreenshot} from '../src/bulk-screenshot.jsx';
 import '../src/style.css';
 let attempt=0;
 const shouldFail=new URLSearchParams(location.search).get('save')==='fail-then-retry';
-createRoot(document.getElementById('root')).render(<BulkScreenshot rows={[]} enabled busy={false} close={()=>{}} saveBatch={async()=>{
+const root=createRoot(document.getElementById('root'));
+function render(rows=[]){root.render(<BulkScreenshot rows={rows} enabled busy={false} close={()=>{}} saveBatch={async()=>{
  if(!shouldFail)return false;
  if(++attempt===1)throw Error('同期状態を確認してください。');
  return attempt===3;
-}}/>);
+}}/>);}
+window.fixtureSetBulkRows=render;
+render();
