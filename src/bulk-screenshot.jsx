@@ -77,6 +77,22 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       if(!result.candidates.length)setNotice(hasLoosePrice(text,kind)?loosePriceNotice:kind==='price'?'金額を判別できませんでした。価格部分だけの画像でお試しください。':'自動で分類できる候補がありません。認識テキストを整えるか、候補を手動追加してください。');
     }catch(e){setError(e.message)}
   }
+  // Appending cannot move earlier indices. Preserve a check only if its exact
+  // action, target revision and patch still agree with both comparison views.
+  function retainAfterAppend(nextCandidates){
+    if(!selected.length)return '';
+    const next=previewBulk(nextCandidates,baseRows);
+    const live=baseRows===latest.current?next:previewBulk(nextCandidates,latest.current);
+    const kept=selected.filter(index=>{
+      const before=plan[index],after=next[index],current=live[index];
+      if(!before||before.blocked||!after||after.blocked||!current||current.blocked)return false;
+      const signature=bulkSignature([before]);
+      return signature===bulkSignature([after])&&signature===bulkSignature([current]);
+    });
+    if(kept.length===selected.length)return '';
+    setSelected(kept);
+    return ' 内容の確認が必要になった候補'+(selected.length-kept.length)+'件の選択を解除しました。';
+  }
   function appendText(){
     const text=extraText.trim();
     if(!text||busy||saving||reading||locked.current)return;
@@ -88,11 +104,14 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       if(!candidates.length)setBaseRows(latest.current);
       setRaw(joined);setRawPending(true);setExtraText('');
       setUnassigned([...unassigned,...result.unassigned]);
-      // Only new candidates change the duplicate checks and require a new selection.
-      if(result.candidates.length){setCandidates([...candidates,...result.candidates]);setSelected([]);}
+      let selectionNotice='';
+      if(result.candidates.length){
+        const next=[...candidates,...result.candidates];
+        selectionNotice=retainAfterAppend(next);setCandidates(next);
+      }
       setError('');
       setNotice(result.candidates.length
-        ? result.candidates.length+'件の候補を追加しました。修正した既存の候補は保持しています。'
+        ? result.candidates.length + '件の候補を追加しました。修正した既存の候補は保持しています。'+selectionNotice
         : hasLoosePrice(text,mode)?loosePriceNotice:'候補を追加できませんでした。自動分類できなかったテキストをご確認ください。');
     }catch(e){setError(e.message)}
   }
@@ -169,20 +188,21 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           if(priceForExisting)setPriceDestination('');
           else{
             setUnassigned([...nextUnassigned]);
-            if(reviewed.length){setCandidates([...nextCandidates]);setSelected([]);}
+            if(reviewed.length)setCandidates([...nextCandidates]);
           }
           if(imageUsedRetry)retried.push((i+1)+'枚目');
           if(imageRetryHints.length)setRetryPrices(old=>[...new Map([...old,...imageRetryHints].map(h=>[h.amount,h])).values()].slice(0,12));
         }catch(e){if(controller.signal.aborted)break;failures.push((i+1)+'枚目（'+stage+'）：'+e.message);failedFiles.push(files[i]);if(session){failedFiles.push(...files.slice(i+1));failures.push('高精度読み取りを停止しました。残りの画像は未処理です。通常読み取りに切り替えて再試行できます。');break;}}
       }
       if(running.current===controller){
+        const selectionNotice=nextCandidates.length>candidates.length?retainAfterAppend(nextCandidates):'';
         // Retry a single extra price image if it failed or yielded no amount.
         // Retry only failed images, without re-running successful images or changing their drafts.
         if(!priceForExisting)setFailedBatchImages(controller.signal.aborted?[...failedFiles,...files.slice(nextIndex)]:failedFiles);
         if(priceForExisting&&files.length===1&&!extractedPrices)setRetryPriceImage(files[0]);
         if(successes&&priceForExisting)setNotice(extractedPrices?loosePriceNotice+' 選ぶまでは商品に反映しません。':'金額を判別できませんでした。商品候補は保持しています。');
         else if(successes&&readMode==='price')setNotice(successes+'枚の数字を読み取りました。金額候補があれば原本と照合してください。金額が表示されなければ価格部分だけに切り取った画像をお試しください。');
-        else if(successes)setNotice(successes+'枚の読み取り結果を追加しました。'+nextCandidates.length+'件の候補を確認してください。'+(retried.length?' '+retried.join('・')+'は別の読み取り方式で候補を抽出しました。':'')+(unclassified.length?' '+unclassified.join('・')+'は文字を認識しましたが、自動分類できませんでした。認識テキストをご確認ください。':''));
+        else if(successes)setNotice(successes+'枚の読み取り結果を追加しました。'+nextCandidates.length+'件の候補を確認してください。'+(retried.length?' '+retried.join('・')+'は別の読み取り方式で候補を抽出しました。':'')+(unclassified.length?' '+unclassified.join('・')+'は文字を認識しましたが、自動分類できませんでした。認識テキストをご確認ください。':'')+selectionNotice);
         if(failures.length||controller.signal.aborted){
           const detail=[...failures,...(controller.signal.aborted?['読み取りを中止しました。処理済みの候補は保持しています。']:[])].join(' / ');
           if(!priceForExisting)failedBatchError.current=detail;

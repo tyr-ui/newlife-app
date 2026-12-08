@@ -1,0 +1,47 @@
+import {expect,test} from '@playwright/test';
+import {syntheticJapanesePng} from './ocr-fixture.js';
+
+const first='会社名: 架空設備\nTEL: 03-0000-1000';
+const second='会社名: 架空清掃\nTEL: 03-0000-2000';
+const third='会社名: 架空電気\nTEL: 03-0000-3000';
+async function openFixture(page){
+ await page.goto('/tests/ocr-bulk-append-selection-fixture.html');
+ const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
+ await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill(first+'\n'+second);
+ await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+ const a=dialog.getByRole('checkbox',{name:'連絡先：架空設備'});
+ const b=dialog.getByRole('checkbox',{name:'連絡先：架空清掃'});
+ await a.check();
+ await b.check();
+ return {dialog,a,b};
+}
+test('別のページを追加しても選択済みは残り、重複した候補だけ選択を外す',async({page})=>{
+ const {dialog,a,b}=await openFixture(page);
+ await dialog.getByText('別のページの文字を追加',{exact:true}).click();
+ const source=dialog.getByLabel('追加するページの文字');
+ const append=dialog.getByRole('button',{name:'候補に追加する'});
+ await source.fill(third);
+ await append.click();
+ await expect(a).toBeChecked({timeout:1500});
+ await expect(b).toBeChecked();
+ await expect(dialog.getByRole('checkbox',{name:'連絡先：架空電気'})).not.toBeChecked();
+ await source.fill('会社名: 架空別窓口\nTEL: 03-0000-1000');
+ await append.click();
+ await expect(a).toBeDisabled();
+ await expect(a).not.toBeChecked();
+ await expect(b).toBeChecked();
+ await expect(dialog.getByRole('button',{name:'選択した 1 件を登録',exact:true})).toBeEnabled();
+ await expect(dialog.getByText(/内容の確認が必要になった候補/)).toBeVisible();
+});
+test('別の画像を認識しても、変更のない選択済み候補は残す',async({page})=>{
+ const encoded=JSON.stringify(third).replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+ await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:
+  `window.Tesseract={createWorker:async()=>({setParameters:async()=>{},recognize:async()=>({data:{text:${encoded}}}),terminate:async()=>{}})};`
+ }));
+ const {dialog,a,b}=await openFixture(page);
+ await dialog.getByText('別の画像を追加・読み取り設定',{exact:true}).click();
+ await dialog.getByLabel('まとめて読み取る画像').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')});
+ await expect(dialog.getByRole('checkbox',{name:'連絡先：架空電気'})).toBeVisible();
+ await expect(a).toBeChecked({timeout:1500});
+ await expect(b).toBeChecked();
+});
