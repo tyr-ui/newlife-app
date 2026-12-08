@@ -1387,8 +1387,26 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await context.setOffline(false);
     await synced(page);
 
+    const reconnectReloadStarted=performance.now();
     await page.reload();
-    await synced(page);
+    const reconnectReloadFinished=performance.now();
+    try {
+      await synced(page);
+      console.log('RECONNECT_RELOAD_EVIDENCE '+JSON.stringify({result:'synced',reloadMs:Math.round(reconnectReloadFinished-reconnectReloadStarted),syncAfterReloadMs:Math.round(performance.now()-reconnectReloadFinished)}));
+    } catch(issue) {
+      // Keep the existing 5-second success condition. Observe only a bounded
+      // synthetic state and whether recovery eventually occurs before reporting failure.
+      const state=await page.evaluate(()=>{
+        const known=['ログインを確認中…','共有ノートを確認中…','再接続中','オフライン','同期済み','保存中'];
+        const statuses=[...document.querySelectorAll('[role="status"]')].map(e=>e.textContent.trim());
+        const gate=document.querySelector('main.gate');
+        return {online:navigator.onLine,gate:Boolean(gate),navigation:Boolean(document.querySelector('nav.bottom-nav')),statuses:known.filter(s=>statuses.includes(s)),alertCount:document.querySelectorAll('[role="alert"]').length,retryVisible:Boolean(gate&&[...gate.querySelectorAll('button')].some(b=>b.textContent.trim()==='アクセスを再確認'))};
+      }).catch(()=>({unavailable:true}));
+      const atFailureMs=Math.round(performance.now()-reconnectReloadFinished);
+      const recovered=await page.getByText('同期済み',{exact:true}).waitFor({state:'visible',timeout:8000}).then(()=>true).catch(()=>false);
+      console.log('RECONNECT_RELOAD_EVIDENCE '+JSON.stringify({result:'failed',reloadMs:Math.round(reconnectReloadFinished-reconnectReloadStarted),atFailureMs,...state,recovered,observationMs:Math.round(performance.now()-reconnectReloadFinished)}));
+      throw issue;
+    }
     await settings(page);
     await page.getByRole('button', { name: 'ログアウト' }).click();
     await expect(page.getByRole('button', { name: 'Googleでログイン' })).toBeVisible();
