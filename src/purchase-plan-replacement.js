@@ -43,7 +43,7 @@ export function replacementPreview(rows,plan){
   if(!row&&exact.length)return block('ゴミ箱に同名品目があります。復元の要否を確認してください。');
   if(row&&protect(row.data))return block('所有・持参・購入済み・実額・購入履歴等を保護');
   if(!row&&all.some(r=>r.data.id===p.id))return block('同じIDの別品目が存在します。');
-  if(!row&&active.some(r=>resembles(names,key(r.data.name))))return block('名称の似た品目があります。既存品目を確認してください。');
+  if(!row){const similar=active.filter(r=>!claimed.has(r.key)&&resembles(names,key(r.data.name)));if(similar.length)return block('名称の似た既存品目：'+similar.slice(0,5).map(r=>r.data.name).join('、')+'。既存品目を確認してください。')}
   if(!row&&(p.existingOnly||p.intent==='skip'))return block('見送り対象の既存品目なし');
   if(p.guardDelivery&&(rows.some(r=>r.kind==='delivery'&&!r.deleted&&Number(r.data.cost)>0)||active.some(r=>r.key!==row?.key&&Array.isArray(r.data.offers)&&r.data.offers.some(o=>Number(o.shipping)>0||Number(o.fees)>0))))return block('既存の配送・設置費があるため、二重計上の有無を確認してください。');
   const data=row?{...row.data}:{id:p.id,name:p.name,category:p.category,actualPrice:null,actualPriceRecorded:false,completed:false,owned:false};
@@ -61,7 +61,7 @@ export function replacementPreview(rows,plan){
   data.status=p.intent==='skip'?'見送り':p.intent==='owned'?'所有':'検討中';
   data.purchasePlanned=p.intent==='planned';if(p.intent==='owned')data.owned=true;
   if(row&&JSON.stringify(data)===JSON.stringify(row.data))return block('変更なし');
-  const record={kind:'items',data};pack(record);
+  const record={kind:'items',data};try{pack(record)}catch(e){return block('保存形式の確認が必要：'+e.message)}
   return {...proposed,next:data,change:{record,revision:row?.revision??0},beforeBudget:plannedPrice(row?.data),afterBudget:plannedPrice(data)};
  });
 }
