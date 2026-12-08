@@ -75,3 +75,27 @@ test('登録に失敗しても小画面の登録ボタン付近で理由が分�
  await expect(candidate).toHaveCount(0);
  await expect(dialog.locator('article.bulk-candidate')).toContainText('架空清掃');
 });
+
+test('関連情報が変わったら登録を止め、照合後に最新の反映先を表示する',async({page})=>{
+ await page.goto('/tests/ocr-bulk-append-selection-fixture.html');
+ const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
+ const source=dialog.getByLabel('一括認識テキスト（貼り付け可）');
+ await source.fill([first,second,third].join('\n'));
+ await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+ const selected=dialog.getByRole('checkbox',{name:'連絡先：架空設備'});
+ await selected.check();
+ const save=dialog.getByRole('button',{name:'選択した 1 件を登録',exact:true});
+ await expect(save).toBeEnabled();
+ const changed=dialog.getByText('同期中に関連情報が更新されました。最新データと照合してください。',{exact:true});
+ await expect(changed).toHaveCount(0);
+ await page.evaluate(()=>window.fixtureSetBulkRows([{kind:'contacts',key:'contacts~other',revision:1,data:{id:'other',name:'無関係な架空窓口',phone:'03-0000-1999'}}]));
+ await expect(save).toBeEnabled();
+ await expect(changed).toHaveCount(0);
+ await page.evaluate(()=>window.fixtureSetBulkRows([{kind:'contacts',key:'contacts~peer',revision:2,data:{id:'peer',name:'架空設備',phone:'03-0000-1999'}}]));
+ await expect(changed).toBeVisible();
+ await expect(save).toBeDisabled();
+ await dialog.getByRole('button',{name:'最新データと照合',exact:true}).click();
+ await expect(changed).toHaveCount(0);
+ await expect(selected).not.toBeChecked();
+ await expect(dialog.getByText('現在：03-0000-1999',{exact:true})).toBeVisible();
+});
