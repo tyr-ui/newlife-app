@@ -1,5 +1,6 @@
 import { pack, recordKey, safeUrl, canAdoptOfferBudget, includesPurchase } from './model.js';
 import {offerBudget} from './offers.js';
+import {contactExtraFields} from './contact-ocr-fields.js';
 import { parseScreenshot, parseRetailProduct, intakePatch, offerCostKeys } from './screenshot-intake.js';
 import {extraKinds,extraFields,extraData,validateExtra,extraPatch,newExtra} from './bulk-extra.js';
 
@@ -55,19 +56,7 @@ function contactData(name, lines) {
   const phone=unique(lines.filter(phoneLine).flatMap(numbers)).join(' / ');
   const explicitHours=valuesOf(lines,'受付時間|営業時間|対応時間');
   const hours=unique([...explicitHours,...(explicitHours.length?[]:lines.filter(line=>/^(?:平日|土日祝?|毎日)?\s*\d{1,2}:\d{2}\s*[-~〜～–ー]\s*\d{1,2}:\d{2}(?:\s*\(.*\))?$/.test(line)))]).join(' / ');
-  const category=valuesOf(lines,'分類').join(' / ');
-  const reference=valuesOf(lines,'参照').join(' / ');
-  const urls=unique(lines.flatMap(line=>line.match(/https?:\/\/[^\s、。<>「」]+/gi)||[]).map(s=>s.replace(/[)\]、。]+$/,'')).map(safeUrl));
-  const notes=[];
-  for(const [label,pattern] of [['住所','住所|所在地'],['メール','メールアドレス|メール|E-mail|Email'],['FAX','FAX|ファックス'],['定休日','定休日'],['担当者','担当者'],['備考','備考']]){
-    const vals=valuesOf(lines,pattern);
-    if(vals.length)notes.push(label+'：'+vals.join(' / '));
-  }
-  // Recognize unlabelled email addresses without copying the entire source.
-  const emails=unique(lines.flatMap(line=>line.match(/[\w.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+\.[A-Za-z]{2,}/g)||[]));
-  if(emails.length&&!notes.some(s=>s.startsWith('メール：')))notes.push('メール：'+emails.join(' / '));
-  if(urls.length>1)notes.push('URL候補：'+urls.join(' / '));
-  return {name,phone,hours,category,reference,url:urls.length===1?urls[0]:'',notes:notes.join('\n')};
+  return {name,phone,hours,...contactExtraFields(lines,valuesOf)};
 }
 
 // Split only on recognizable entity boundaries. Ambiguous lines remain available
