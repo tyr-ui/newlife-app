@@ -4,7 +4,7 @@ import {tables} from './schema.js';
 import {todayIn} from './model.js';
 
 const pageSize=20;
-export function Preparation({rows,meta,view,patchView,open,add,edit,change,enabled,busy}){
+export function Preparation({rows,meta,view,patchView,open,add,edit,remove,change,enabled,busy}){
   const {kind='',status='open',search='',stage='',area='',duplicates=false,page=0}=view??{};
   const [notice,setNotice]=useState('');
   const [addKind,setAddKind]=useState('tasks');
@@ -40,7 +40,7 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,change,enabl
     <div className="filters"><select aria-label="準備の時期" value={stage} onChange={e=>filter({stage:e.target.value})}><option value="">すべての時期</option>{preparationStages.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select><button type="button" className="button secondary" onClick={()=>filter({kind:'',status:'open',search:'',stage:'',area:'',duplicates:false})}>絞り込みをリセット</button></div>
     <div className="filters"><select aria-label="準備の場所" value={area} onChange={e=>filter({area:e.target.value})}><option value="">すべての場所</option><option value="unset">場所未設定・対象外</option>{areas.map(name=><option key={name} value={'place:'+name}>{name}</option>)}{area.startsWith('place:')&&!areas.includes(area.slice(6))&&<option value={area}>{area.slice(6)}（該当なし）</option>}</select></div>
     <button type="button" className="button secondary" aria-pressed={duplicates} onClick={()=>filter({kind:'',status:duplicates?'open':'',search:'',stage:'',area:'',duplicates:!duplicates})}>{duplicates?'同名候補の表示を解除':'同名の重複候補を確認（'+groups.length+'組・'+candidateEntries.length+'件）'}</button>
-    {duplicates&&<p className="muted">名称が一致する候補のみをまとめています。場所・期限・確認内容が違う場合は別項目です。自動削除・統合はしません。項目を開いて詳細を確認してください。</p>}
+    {duplicates&&<p className="muted">名称が一致する候補のみをまとめています。場所・期限・確認内容が違う場合は別項目です。自動削除・統合はしません。詳細を確認して、不要と判断した項目だけゴミ箱へ移動できます。</p>}
     <details className="data-card"><summary>＋ 準備項目を追加</summary><div className="filters"><select aria-label="追加する準備の種類" value={addKind} onChange={e=>setAddKind(e.target.value)}>{preparationKinds.map(k=><option key={k} value={k}>{tables[k].label}</option>)}</select><button type="button" className="button primary" disabled={!enabled||busy} onClick={()=>add(addKind)}>追加する</button></div></details>
     <details className="data-card"><summary>不足しやすい準備項目から追加</summary><p className="muted">必要な項目だけ選び、内容を確認して保存してください。同名・代表的な別名で登録済みの候補は追加できません。名称が違う既存項目は検索で確認してください。</p>{suggestions.map(s=><div key={s.id} className="row"><div><strong>{s.data.title}</strong><p className="muted">{tables[s.kind].label} ／ {s.data.phase||s.data.when}</p></div><button type="button" className="button secondary" disabled={!enabled||busy||s.registered} aria-label={s.data.title+'を追加候補として開く'} onClick={()=>add(s.kind,s.data)}>{s.registered?'登録候補あり':'内容を確認'}</button></div>)}</details>
     {notice&&<p role="status">{notice}</p>}
@@ -53,7 +53,7 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,change,enabl
         <p className="record-category">{table.label} ／ {preparationStages.find(([key])=>key===entry.stage)?.[1]}{day?' ／ '+day.replaceAll('-','/')+(!done&&day<today?'（期限超過）':''):''}</p>
         <h3><button className="text-button" disabled={busy} onClick={()=>edit(row)}>{name}</button></h3>
         {context&&<p className="record-summary">{context}</p>}
-        {duplicates&&<p className="muted">同名候補 {candidateSizes.get(row.key)}件（本人確認が必要） ／ {done?'完了・確認済み':'未完了・未確認'}</p>}
+        {duplicates&&<><p className="muted">同名候補 {candidateSizes.get(row.key)}件（本人確認が必要） ／ {done?'完了・確認済み':'未完了・未確認'}</p><div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>edit(row)}>内容を確認</button><button type="button" className="button text-danger" disabled={!enabled||busy} onClick={()=>remove(row)}>ゴミ箱へ移動</button></div></>}
         <div className="record-actions">{k==='delivery'?<button type="button" className="button secondary" disabled={busy} onClick={()=>edit(row)}>{done?'受取済み・詳細':'配送・受取状況を確認'}</button>:<button type="button" className={done?'button completed':'button secondary'} aria-label={name+'の準備チェック'} aria-pressed={done} disabled={!enabled||busy} onClick={()=>void toggle(entry)}>{done?'✓ '+(k==='tasks'?'完了済み':'確認済み'):k==='tasks'?'完了にする':'確認済みにする'}</button>}</div>
       </article>
     })}

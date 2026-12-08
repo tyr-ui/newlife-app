@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Editor, Modal } from './editor.jsx';
 import { emulator, errorMessage, setupFirebase } from './firebase.js';
 import { Home, List } from './lists.jsx';
-import { defaultStores } from './schema.js';
+import { defaultStores, tables } from './schema.js';
 import { Floorplan, OtherNav, Settings } from './settings.jsx';
 import { createStore } from './store.js';
 import { Feedback } from './feedback.jsx';
@@ -220,7 +220,7 @@ function Notebook({ user, logout, online }) {
       }} /> : kind === 'menu' ? null : kind === 'settings'
         ? <><LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/><Settings online={canWrite && !busy} busy={busy} saveBatch={saveBatch} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
           restore={(row) => saveBatch([{record:{...row,deleted:false},revision:row.revision}])} /></>
-        : kind === 'preparation' ? <Preparation rows={visible} meta={settings} view={listViews.preparation} patchView={patch=>patchList('preparation',patch)} open={select} add={(kind,draft)=>edit(kind,undefined,false,draft)} edit={row=>edit(row.kind,row)} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)} enabled={canWrite&&!busy} busy={busy}/>
+        : kind === 'preparation' ? <Preparation rows={visible} meta={settings} view={listViews.preparation} patchView={patch=>patchList('preparation',patch)} open={select} add={(kind,draft)=>edit(kind,undefined,false,draft)} edit={row=>edit(row.kind,row)} remove={row=>{setError('');setDeleteRow(row)}} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)} enabled={canWrite&&!busy} busy={busy}/>
         : kind === 'floorplan' ? <Floorplan store={store} canWrite={canWrite && !busy} save={save} />
           : kind === 'chores' ? <Chores filter={listViews.chores?.filter??'all'} setFilter={filter=>patchList('chores',{filter})} rows={visible.filter(row=>row.kind==='chores')} today={todayIn(settings.timezone)} actor={uid} enabled={canWrite&&!busy} busy={busy} save={save} remove={row=>{setError('');setDeleteRow(row)}}/>
           : kind === 'feedback' ? <Feedback rows={visible.filter(row=>row.kind==='questions' && row.data.to===feedbackMarker)} enabled={canWrite && !busy} actor={uid}
@@ -239,6 +239,7 @@ function Notebook({ user, logout, online }) {
     {editor && <Editor {...editor} stale={editorStale} categories={categoryKinds.includes(editor.kind)?categoryEntries(editor.kind,visible,settings).map(e=>e.name).filter(n=>n!=='未分類'):[]} measurements={visible.filter(row=>row.kind==='measurements')} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor}
       save={async (record, revision) => { if (await save(record, revision)) {closeEditor();if(record.kind==='items'&&!editor.row&&kind==='items'){setSavedItem({id:record.data.id,name:record.data.name});window.scrollTo(0,0)}} }} />}
     {deleteRow && <Modal title="項目をゴミ箱へ移動" close={closeDelete} busy={busy}>
+      <p>「{deleteRow.data[tables[deleteRow.kind].title]||'無題'}」（{tables[deleteRow.kind].label}）をゴミ箱へ移動します。</p>
       <p>設定画面のゴミ箱から復元できます。</p>
       {error && <p className="alert" role="alert">{error}</p>}
       <div className="dialog-foot"><button className="button text-danger" disabled={busy || !canWrite} onClick={async () => {

@@ -102,6 +102,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await preparation.getByRole('button',{name:/同名の重複候補を確認/}).click();
     await expect(preparation.getByText('名称が一致する候補のみをまとめています。',{exact:false})).toBeVisible();
     await expect(preparation.getByText(/同名候補 [0-9]+件（本人確認が必要）/).first()).toBeVisible();
+    const firstCandidate=preparation.locator('article.record').first();
+    const firstCandidateName=await firstCandidate.locator('h3').innerText();
+    await firstCandidate.getByRole('button',{name:'ゴミ箱へ移動',exact:true}).click();
+    await expect(dialog.getByText('「'+firstCandidateName+'」',{exact:false})).toBeVisible();
+    await expect(dialog.getByText('設定画面のゴミ箱から復元できます。')).toBeVisible();
+    await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+    await expect(preparation.getByText('未完了・未確認 81件 ／ 完了・確認済み 52件',{exact:true})).toBeVisible();
     await preparation.getByRole('button',{name:'同名候補の表示を解除',exact:true}).click();
     await expect(preparation.getByText('未完了・未確認 81件 ／ 完了・確認済み 52件',{exact:true})).toBeVisible();
     await preparation.getByLabel('準備の時期').selectOption('before');
