@@ -1,5 +1,5 @@
 import {useMemo,useState} from 'react';
-import {preparationKinds,preparationStages,preparationAreas,preparationDuplicateNames,preparationRows,filterPreparation,preparationPatch} from './preparation.js';
+import {preparationKinds,preparationStages,preparationAreas,preparationDuplicateNames,preparationSuggestions,preparationRows,filterPreparation,preparationPatch} from './preparation.js';
 import {tables} from './schema.js';
 import {todayIn} from './model.js';
 
@@ -9,6 +9,7 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,change,enabl
   const [notice,setNotice]=useState('');
   const [addKind,setAddKind]=useState('tasks');
   const entries=useMemo(()=>preparationRows(rows,meta),[rows,meta]);
+  const suggestions=useMemo(()=>preparationSuggestions(entries),[entries]);
   const areas=useMemo(()=>preparationAreas(entries),[entries]);
   const groups=useMemo(()=>preparationDuplicateNames(entries),[entries]);
   const candidateEntries=useMemo(()=>groups.flat(),[groups]);
@@ -41,6 +42,7 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,change,enabl
     <button type="button" className="button secondary" aria-pressed={duplicates} onClick={()=>filter({kind:'',status:duplicates?'open':'',search:'',stage:'',area:'',duplicates:!duplicates})}>{duplicates?'同名候補の表示を解除':'同名の重複候補を確認（'+groups.length+'組・'+candidateEntries.length+'件）'}</button>
     {duplicates&&<p className="muted">名称が一致する候補のみをまとめています。場所・期限・確認内容が違う場合は別項目です。自動削除・統合はしません。項目を開いて詳細を確認してください。</p>}
     <details className="data-card"><summary>＋ 準備項目を追加</summary><div className="filters"><select aria-label="追加する準備の種類" value={addKind} onChange={e=>setAddKind(e.target.value)}>{preparationKinds.map(k=><option key={k} value={k}>{tables[k].label}</option>)}</select><button type="button" className="button primary" disabled={!enabled||busy} onClick={()=>add(addKind)}>追加する</button></div></details>
+    <details className="data-card"><summary>不足しやすい準備項目から追加</summary><p className="muted">必要な項目だけ選び、内容を確認して保存してください。同名・代表的な別名で登録済みの候補は追加できません。名称が違う既存項目は検索で確認してください。</p>{suggestions.map(s=><div key={s.id} className="row"><div><strong>{s.data.title}</strong><p className="muted">{tables[s.kind].label} ／ {s.data.phase||s.data.when}</p></div><button type="button" className="button secondary" disabled={!enabled||busy||s.registered} aria-label={s.data.title+'を追加候補として開く'} onClick={()=>add(s.kind,s.data)}>{s.registered?'登録候補あり':'内容を確認'}</button></div>)}</details>
     {notice&&<p role="status">{notice}</p>}
     <p className="muted">{filtered.length}件 ／ 期限が確定した項目を先に表示。時期は登録内容・確定日付に基づき、判断できないものは時期未整理にします。</p>
     {!filtered.length&&<p className="empty">表示条件に一致する準備項目はありません。</p>}
