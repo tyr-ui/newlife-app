@@ -99,6 +99,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button',{name:'引っ越し準備チェックリストを開く'}).click();
     const preparation=page.getByRole('region',{name:'引っ越し準備チェックリスト'});
     await expect(preparation.getByText('未完了・未確認 81件 ／ 完了・確認済み 52件',{exact:true})).toBeVisible();
+    await preparation.getByRole('button',{name:/同名の重複候補を確認/}).click();
+    await expect(preparation.getByText('名称が一致する候補のみをまとめています。',{exact:false})).toBeVisible();
+    await expect(preparation.getByText(/同名候補 [0-9]+件（本人確認が必要）/).first()).toBeVisible();
+    await preparation.getByRole('button',{name:'同名候補の表示を解除',exact:true}).click();
+    await expect(preparation.getByText('未完了・未確認 81件 ／ 完了・確認済み 52件',{exact:true})).toBeVisible();
     await preparation.getByLabel('準備の時期').selectOption('before');
     await expect(preparation.getByRole('button',{name:'架空の手続きの準備チェック'}).first()).toBeVisible();
     await preparation.getByLabel('準備の時期').selectOption('purchase');

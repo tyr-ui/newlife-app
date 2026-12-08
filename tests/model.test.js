@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {preparationRows,filterPreparation,preparationPatch,preparationStage,preparationAreas} from '../src/preparation.js';
+import {preparationRows,filterPreparation,preparationPatch,preparationStage,preparationAreas,preparationDuplicateNames} from '../src/preparation.js';
 import {paddleResult,createPaddleSession} from '../src/paddle-ocr-adapter.js';
 import {spatialPriceHints} from '../src/ocr-spatial-price.js';
 import { test } from 'node:test';
@@ -1394,4 +1394,23 @@ test('準備の場所は既存の明示欄から取得し、同じ場所の異�
   assert.deepEqual(filterPreparation(entries,{area:'place:unset'}).map(e=>e.row.key),['z']);
   assert.equal(filterPreparation(entries,{area:'place:不存在'}).length,0);
   assert.equal(JSON.stringify(rows),before);
+});
+
+test('同名の準備候補は種類と完了状態を横断し、元データを変更しない',()=>{
+ const rows=[
+  {key:'a',kind:'tasks',data:{title:'  ＷｉＦｉ  確認 ',completed:true}},
+  {key:'b',kind:'network',data:{title:'wifi 確認',area:'玄関'}},
+  {key:'c',kind:'questions',data:{title:'wifi 確認',to:'管理会社'}},
+  {key:'d',kind:'tasks',data:{title:'wifi 確認（別件）'}},
+  {key:'e',kind:'tasks',data:{title:'wifi 確認'},deleted:true},
+  {key:'f',kind:'questions',data:{title:'wifi 確認',to:feedbackMarker}},
+  {key:'g',kind:'tasks',data:{title:' '}},
+  {key:'h',kind:'network',data:{title:''}},
+ ];
+ const before=JSON.stringify(rows),entries=preparationRows(rows),groups=preparationDuplicateNames(entries);
+ assert.equal(groups.length,1);
+ assert.deepEqual(new Set(groups[0].map(e=>e.row.key)),new Set(['a','b','c']));
+ assert.ok(groups[0].some(e=>e.done));assert.ok(groups[0].some(e=>!e.done));
+ assert.equal(JSON.stringify(rows),before);
+ assert.deepEqual(preparationDuplicateNames([]),[]);
 });

@@ -32,6 +32,19 @@ export function preparationRows(rows,meta={}){
     .map(entry=>({...entry,stage:preparationStage(entry.row,meta,entry.day),area:preparationArea(entry.row)}))
     .sort((a,b)=>Number(!a.day)-Number(!b.day)||a.day.localeCompare(b.day)||preparationKinds.indexOf(a.row.kind)-preparationKinds.indexOf(b.row.kind));
 }
+// Same-name candidates are only an inspection aid; different rooms, dates,
+ // kinds, or completion states may be intentional. No writes or merging.
+export function preparationDuplicateNames(entries){
+  const groups=new Map();
+  for(const entry of entries){
+    const raw=entry.row.data[tables[entry.row.kind].title];
+    const key=typeof raw==='string'?raw.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase():'';
+    if(!key)continue;
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(entry);
+  }
+  return [...groups.values()].filter(group=>group.length>1);
+}
 export function filterPreparation(entries,{kind='',status='open',search='',stage='',area=''}={}){
   const terms=searchTerms(normalizeSearch(search));
   return entries.filter(({row,done,stage:rowStage,area:rowArea})=>{
