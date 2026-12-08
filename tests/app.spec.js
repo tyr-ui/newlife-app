@@ -908,7 +908,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(bulk.getByRole('button',{name:'選択した 1 件を登録'})).toBeEnabled();
     await extraBulkText.fill('会社名: 架空追加ページ窓口\nTEL: 03-2222-3333');
     await bulk.getByRole('button',{name:'候補に追加する',exact:true}).click();
-    await expect(checkedGas).not.toBeChecked();
+    await expect(checkedGas).toBeChecked();
+    await expect(bulk.getByRole('checkbox',{name:'連絡先：架空追加ページ窓口',exact:true})).not.toBeChecked();
     await expect(bulk.getByRole('heading',{name:'3件の候補（登録可能 3件）'})).toBeVisible();
     await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
     await expect(bulk.getByRole('checkbox',{name:'連絡先：架空追加ページ窓口',exact:true})).toBeVisible();
@@ -1051,7 +1052,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(bulk.getByText('2枚の読み取り結果を追加しました。2件の候補を確認してください。 3枚目は文字を認識しましたが、自動分類できませんでした。認識テキストをご確認ください。',{exact:true})).toBeVisible();
     await expect(bulk.getByRole('alert')).toContainText('2枚目（画像の文字を読み取っています）：架空の読取失敗');
     await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
-    await expect(alreadyReviewed).not.toBeChecked();
+    await expect(alreadyReviewed).toBeChecked();
+    await expect(bulk.locator('.bulk-candidate').nth(1).getByRole('checkbox').first()).not.toBeChecked();
     await expect(bulk.getByText('候補価格（円）：19990',{exact:true})).toBeVisible();
     await expect(bulk.getByText('候補価格（円）：18490',{exact:true})).toBeVisible();
     await bulk.getByRole('button',{name:'登録可能な候補をすべて選択'}).click();
