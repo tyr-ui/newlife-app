@@ -89,7 +89,7 @@ export function Home({ visible, meta, open, settings, order }) {
       </section>,
     upcoming: <section key="upcoming" className="section">
         <h2>期限のある予定</h2>
-        <button type="button" className="button primary" onClick={()=>open('preparation')}>引っ越し準備チェックリストを開く</button>
+        <button type="button" className="button primary" onClick={()=>open('preparation',undefined,'all-open')}>引っ越し準備チェックリストを開く</button>
         {upcoming.length ? <ul className="upcoming">
           {upcoming.slice(0,5).map((row) => <li key={row.key}><button onClick={() => open(row.kind, row)}>
             <span>{row.data[tables[row.kind].title] || '無題'}</span>
@@ -97,8 +97,7 @@ export function Home({ visible, meta, open, settings, order }) {
           </button></li>)}
         </ul> : <p className="empty">期限が設定された未完了の予定がありません。</p>}
         {upcoming.length>5&&<p className="muted">期限のある未完了の予定 {upcoming.length}件のうち、先頭5件を表示しています。</p>}
-        <div className="record-actions"><button type="button" className="button secondary" onClick={()=>open('tasks',undefined,'upcoming-open')}>未完了の手続き一覧</button><button type="button" className="button secondary" onClick={()=>open('delivery',undefined,'upcoming-open')}>未受取の配送一覧</button></div>
-        <p className="muted">一覧は期限順です。期限未設定の項目も含みます。</p>
+        <p className="muted">期限未設定の項目や採寸・確認事項は、準備チェックリストから確認できます。</p>
       </section>,
     budget: <section key="budget" className="section">
         <div className="section-title"><h2>買い物予算</h2><button className="button secondary" onClick={() => open('items')}>買い物を見る</button></div>
@@ -292,7 +291,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
       </select>
     </div>
     <button className="button secondary display-toggle" aria-pressed={detailed} onClick={()=>patchView({detailed:!detailed})}>{detailed?'コンパクト表示にする':'詳細表示にする'}</button>
-    {(search||group||status!==initialStatus)&&<button className="button secondary" disabled={moving} onClick={()=>patchView({search:'',group:'',status:initialStatus,page:0})}>{resetFilterLabel}</button>}
+    {(search||group||status!==initialStatus||(['tasks','delivery'].includes(kind)&&sort!=='due'))&&<button className="button secondary" disabled={moving} onClick={()=>patchView({search:'',group:'',status:initialStatus,page:0,...(['tasks','delivery'].includes(kind)?{sort:'due',layout:'flat'}:{})})}>{resetFilterLabel}</button>}
     {canChooseLayout&&<button type="button" className="button secondary" aria-pressed={layout==='flat'} disabled={moving} onClick={()=>patchView({layout:layout==='flat'?'auto':'flat',page:0})}>{layout==='flat'?'分類一覧を表示':'全分類の項目を表示'}</button>}
     {group&&<button className="button secondary" disabled={moving} onClick={()=>patchView({group:'',layout:'auto',page:0})}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button>}
     </div>

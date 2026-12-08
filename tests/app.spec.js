@@ -22,7 +22,7 @@ async function signIn(page, name, existing = false) {
   }
 }
 
-const choose = async (page, name) => { const nav=page.getByRole('navigation', { name: '主な画面' }); if(['手続き','採寸','配送'].includes(name)){await nav.getByRole('button',{name:'その他',exact:true}).click();await page.getByRole('navigation',{name:'その他の項目'}).getByRole('button',{name,exact:true}).click();}else await nav.getByRole('button',{name,exact:true}).click(); };
+const choose = async (page, name) => { const nav=page.getByRole('navigation', { name: '主な画面' }); if(['手続き','採寸','配送'].includes(name)){await nav.getByRole('button',{name:'その他',exact:true}).click();await page.getByRole('navigation',{name:'その他の項目'}).getByRole('button',{name:'引っ越し準備チェックリスト',exact:true}).click();await page.getByText('種類別の詳細管理',{exact:true}).click();await page.getByRole('button',{name:name+'を管理',exact:true}).click();}else await nav.getByRole('button',{name,exact:true}).click(); };
 const settings = (page) => page.getByRole('button', { name: '設定・バックアップ', exact: true }).first().click();
 const synced = (page) => expect(page.getByText('同期済み', { exact: true })).toBeVisible();
 
@@ -99,7 +99,17 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button',{name:'引っ越し準備チェックリストを開く'}).click();
     const preparation=page.getByRole('region',{name:'引っ越し準備チェックリスト'});
     await expect(preparation.getByText('未完了・未確認 81件 ／ 完了・確認済み 52件',{exact:true})).toBeVisible();
-    await preparation.getByLabel('準備の種類').selectOption('tasks');
+    await preparation.getByLabel('準備の時期').selectOption('before');
+    await expect(preparation.getByRole('button',{name:'架空の手続きの準備チェック'}).first()).toBeVisible();
+    await preparation.getByLabel('準備の時期').selectOption('purchase');
+    await expect(preparation.getByText('表示条件に一致する準備項目はありません。')).toBeVisible();
+    await preparation.getByRole('button',{name:'絞り込みをリセット',exact:true}).click();
+    await preparation.getByText('＋ 準備項目を追加',{exact:true}).click();
+    await preparation.getByLabel('追加する準備の種類').selectOption('measurements');
+    await preparation.getByRole('button',{name:'追加する',exact:true}).click();
+    await expect(dialog.getByLabel('採寸箇所')).toBeVisible();
+    await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+    await preparation.getByLabel('準備の種類',{exact:true}).selectOption('tasks');
     await preparation.getByLabel('準備項目を検索').fill('架空の手続き');
     await preparation.getByRole('button',{name:'架空の手続きの準備チェック'}).first().click();
     await expect(preparation.getByText('未完了・未確認 80件 ／ 完了・確認済み 53件',{exact:true})).toBeVisible();
@@ -108,7 +118,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await preparation.getByRole('button',{name:'架空の手続きの準備チェック'}).click();
     await expect(preparation.getByText('未完了・未確認 81件 ／ 完了・確認済み 52件',{exact:true})).toBeVisible();
     await preparation.getByRole('button',{name:'残りの準備',exact:true}).click();
-    await preparation.getByLabel('準備の種類').selectOption('delivery');
+    await preparation.getByLabel('準備の種類',{exact:true}).selectOption('delivery');
     await preparation.getByLabel('準備項目を検索').fill('');
     await preparation.getByRole('button',{name:'配送・受取状況を確認'}).first().click();
     await expect(dialog.getByLabel('配送品')).toHaveValue('架空の配送');
@@ -346,7 +356,16 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     const upcomingSection=page.getByRole('heading',{name:'期限のある予定',exact:true}).locator('..');
     await expect(upcomingSection.locator('ul.upcoming > li')).toHaveCount(5);
     await expect(upcomingSection.getByText(/期限のある未完了の予定 [0-9]+件のうち、先頭5件/)).toBeVisible();
-    await upcomingSection.getByRole('button',{name:'未完了の手続き一覧',exact:true}).click();
+    await upcomingSection.getByRole('button',{name:'引っ越し準備チェックリストを開く',exact:true}).click();
+    const consolidated=page.getByRole('region',{name:'引っ越し準備チェックリスト'});
+    await expect(consolidated.getByLabel('準備項目を検索')).toHaveValue('');
+    await expect(consolidated.getByLabel('準備の種類',{exact:true})).toHaveValue('');
+    await expect(consolidated.getByLabel('準備の時期')).toHaveValue('');
+    await consolidated.getByText('種類別の詳細管理',{exact:true}).click();
+    await consolidated.getByRole('button',{name:'手続きを管理',exact:true}).click();
+    // Ordinary navigation preserves the user's saved sort. An explicit reset restores the deadline list.
+    await expect(page.getByLabel('並び順')).toHaveValue('title');
+    await page.getByRole('button',{name:'初期表示（未完了）に戻す',exact:true}).click();
     await expect(page.getByRole('searchbox')).toHaveValue('');
     await expect(page.getByLabel('分類',{exact:true})).toHaveValue('');
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('open');
@@ -356,7 +375,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button',{name:'初期表示（未完了）に戻す',exact:true}).click();
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('open');
     await choose(page,'ホーム');
-    await upcomingSection.getByRole('button',{name:'未受取の配送一覧',exact:true}).click();
+    await upcomingSection.getByRole('button',{name:'引っ越し準備チェックリストを開く',exact:true}).click();
+    await consolidated.getByText('種類別の詳細管理',{exact:true}).click();
+    await consolidated.getByRole('button',{name:'配送を管理',exact:true}).click();
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('open');
     await expect(page.getByLabel('並び順')).toHaveValue('due');
     await expect(page.getByRole('searchbox')).toHaveValue('');
