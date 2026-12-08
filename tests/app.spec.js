@@ -363,6 +363,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(consolidated.getByLabel('準備の時期')).toHaveValue('');
     await consolidated.getByText('種類別の詳細管理',{exact:true}).click();
     await consolidated.getByRole('button',{name:'手続きを管理',exact:true}).click();
+    // Ordinary navigation preserves the user's saved sort. An explicit reset restores the deadline list.
+    await expect(page.getByLabel('並び順')).toHaveValue('title');
     await page.getByRole('button',{name:'初期表示（未完了）に戻す',exact:true}).click();
     await expect(page.getByRole('searchbox')).toHaveValue('');
     await expect(page.getByLabel('分類',{exact:true})).toHaveValue('');
