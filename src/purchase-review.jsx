@@ -13,7 +13,8 @@ export function PurchaseReview({rows,enabled,busy,saveBatch}){
   const eligible=preview.filter(p=>p.change);
   const picked=preview.filter(p=>ids.includes(p.id)&&p.change);
   const signature=JSON.stringify(picked.map(p=>[p.id,p.change.revision]));
-  const valid=ids.length>0&&picked.length===ids.length;
+  const blockedCount=ids.length-picked.length;
+  const valid=picked.length>0&&blockedCount===0;
   const select=next=>{setIds(next);setBackup('');setError('')};
   async function load(event){
     const file=event.target.files?.[0];event.target.value='';if(!file)return;
@@ -25,7 +26,12 @@ export function PurchaseReview({rows,enabled,busy,saveBatch}){
   function saveBackup(){try{const previous=picked.filter(p=>p.row).map(p=>p.row);if(previous.length)backupFiles(previous).forEach(download);setBackup(signature);setError('')}catch(e){setError(e.message)}}
   async function apply(){
     if(!enabled||busy||!valid||backup!==signature)return;
-    try{const changes=selectedPurchaseChanges(preview,ids);if(await saveBatch(changes)){setNotice(changes.length+'件の購入計画を更新しました。');close()}}
+    setError('');
+    try{
+      const changes=selectedPurchaseChanges(preview,ids);
+      if(await saveBatch(changes)){setNotice(changes.length+'件の購入計画を更新しました。');close()}
+      else setError('購入計画を反映できませんでした。通信や最新の項目を確認してから、もう一度お試しください。');
+    }
     catch(e){setError(e.message)}
   }
   return <details className="essential-check"><summary>購入候補・仮予算の見直し</summary>
@@ -37,6 +43,7 @@ export function PurchaseReview({rows,enabled,busy,saveBatch}){
       <p>{eligible.length}件が更新候補、{preview.length-eligible.length}件は保護・除外。初期状態のままでも口頭などで確定したものは選ばないでください。</p>
       <div className="row"><button className="button secondary" disabled={busy} onClick={()=>select(eligible.filter(p=>!p.addition).map(p=>p.id))}>更新可能な既存品目を選択</button><button className="button secondary" disabled={busy} onClick={()=>select([])}>選択解除</button></div>
       <p className="muted">選択 {picked.length}件 ／ 仮予算差額 {yen(picked.filter(p=>p.row).reduce((sum,p)=>sum+p.next.estimatedPrice-(p.row.data.estimatedPrice??0),0))}。追加候補は購入対象外で登録します。</p>
+      {blockedCount>0&&<div className="record"><p role="status">変更できなくなった選択が{blockedCount}件あります。対象外になった選択だけ解除して、残りの内容を確認できます。</p><button type="button" className="button secondary" disabled={busy} onClick={()=>select(picked.map(p=>p.id))}>変更できなくなった選択だけ解除</button></div>}
       {preview.map(p=><article className="record" key={p.id}>
         <label className="check-field"><input type="checkbox" checked={ids.includes(p.id)&&Boolean(p.change)} disabled={!p.change||busy} onChange={e=>select(e.target.checked?[...ids,p.id]:ids.filter(id=>id!==p.id))}/><strong>{p.name}{p.addition?'（新規検討候補）':''}</strong></label>
         {p.blocked?<p className="muted">{p.blocked}</p>:<><p>{p.reason}</p><p>仮予算：{p.row?yen(p.row.data.estimatedPrice)+' → ':''}{yen(p.next.estimatedPrice)}</p>
