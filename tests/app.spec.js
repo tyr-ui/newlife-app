@@ -908,7 +908,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(bulk.getByRole('button',{name:'選択した 1 件を登録'})).toBeEnabled();
     await extraBulkText.fill('会社名: 架空追加ページ窓口\nTEL: 03-2222-3333');
     await bulk.getByRole('button',{name:'候補に追加する',exact:true}).click();
-    await expect(checkedGas).not.toBeChecked();
+    await expect(checkedGas).toBeChecked();
+    await expect(bulk.getByRole('checkbox',{name:'連絡先：架空追加ページ窓口',exact:true})).not.toBeChecked();
     await expect(bulk.getByRole('heading',{name:'3件の候補（登録可能 3件）'})).toBeVisible();
     await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
     await expect(bulk.getByRole('checkbox',{name:'連絡先：架空追加ページ窓口',exact:true})).toBeVisible();
