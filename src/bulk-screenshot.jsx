@@ -1,6 +1,6 @@
 import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import {CategorySelect,Modal,useUnsavedClose} from './editor.jsx';
-import {recognizeScreenshotImage,screenshotImageAccept} from './screenshot-ocr.js';
+import {checkScreenshotImage,recognizeScreenshotImage,screenshotImageAccept} from './screenshot-ocr.js';
 import {openPaddleSession,paddleEnabled} from './paddle-ocr-loader.js';
 import {OcrEngineChoice} from './ocr-engine-choice.jsx';
 import {OcrPasteGuide} from './ocr-paste-guide.jsx';
@@ -99,6 +99,10 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   async function read(files,readMode=mode){
     if(!files.length||!enabled||running.current||locked.current)return;
     if(files.length>5){setError('一度に選ぶ画像は5枚までです。');return;}
+    // If no selected file can be processed, keep the old retry queue and draft.
+    // Mixed batches retain the existing per-image success/failure behavior.
+    const rejected=files.flatMap((file,i)=>{try{checkScreenshotImage(file);return []}catch(error){return [(i+1)+'枚目：'+error.message]}});
+    if(rejected.length===files.length){setError(rejected.join(' / '));return;}
     const priceForExisting=readMode==='price'&&mode!=='price';
     if(!priceForExisting&&failedBatchImages.length&&files!==failedBatchImages&&!window.confirm('再試行待ちの画像を破棄して、新しい画像を読み取りますか？'))return;
     if(priceForExisting&&retryPriceImage&&files[0]!==retryPriceImage&&!window.confirm('再試行待ちの金額画像を破棄して、新しい金額画像を読み取りますか？'))return;
