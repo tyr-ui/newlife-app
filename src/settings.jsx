@@ -118,6 +118,8 @@ export function Settings({ online, busy, saveBatch, store, rows, editMeta, resto
   const [trashLimit,setTrashLimit]=useState(20);
   const [trashSearch,setTrashSearch]=useState('');
   const [trashRestore,setTrashRestore]=useState(null);
+  const mounted=useRef(false);
+  useLayoutEffect(()=>{mounted.current=true;return ()=>{mounted.current=false}},[]);
   const trash = rows.filter((row) => row.deleted);
   const trashTerms=trashOpen?searchTerms(normalizeSearch(trashSearch)):[];
   const changedAt=row=>row.updatedAt?.toMillis?.()??0;
@@ -149,9 +151,15 @@ export function Settings({ online, busy, saveBatch, store, rows, editMeta, resto
     setNotice('');
     try {
       if (file.size > IMPORT_BYTES) throw new Error('JSONは5 MBまでです。');
-      const records = parseImport(await file.text());
+      const text = await file.text();
+      if(!mounted.current)return;
+      const records = parseImport(text);
       await checkImageDecodes(records.find((record) => record.kind === 'floorplan')?.data.value);
-      const current = new Map((await store.readAll()).map((row) => [row.key, row]));
+      // Leaving Settings abandons this preview. Don't start an unnecessary shared read.
+      if(!mounted.current)return;
+      const rows = await store.readAll();
+      if(!mounted.current)return;
+      const current = new Map(rows.map((row) => [row.key, row]));
       const changes = records.map((record) => {
         const existing = current.get(recordKey(record.kind, record.data.id));
         return { record, revision: existing?.revision ?? 0 };
@@ -164,9 +172,9 @@ export function Settings({ online, busy, saveBatch, store, rows, editMeta, resto
         hasFloorplan: records.some((record) => record.kind === 'floorplan'),
       });
     } catch (issue) {
-      setError(errorMessage(issue));
+      if(mounted.current)setError(errorMessage(issue));
     } finally {
-      setWorking(false);
+      if(mounted.current)setWorking(false);
     }
   }
 
