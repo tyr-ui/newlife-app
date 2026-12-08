@@ -285,12 +285,12 @@ export function parseScreenshot(kind,raw) {
     return unique.length===1?unique[0]:'';
   };
   if(kind==='contacts'){
-    const phone=singleContactPhone(lines);
-    const name=find('連絡先名|会社名|店舗名|窓口|名称')||bounded(lines.find(line=>/(株式会社|有限会社|管理会社|管理センター|サービスセンター)/.test(line)&&!/電話|TEL|受付|https?:/i.test(line)));
-    const result={name,phone,hours:find('受付時間|営業時間|対応時間',isSeparatedHours)};
-    // Supplement only an identifiable single contact. Multiple explicit
-    // entity headings must be processed via the bulk intake instead.
+    const explicitName=find('連絡先名|会社名|店舗名|窓口|名称');
     const headings=lines.filter(line=>/^(?:連絡先名|会社名|店舗名|窓口|名称)(?:\s*[:：]|\s+|$)/i.test(line));
+    // Never join a fallback name to phone/hours from a different explicit contact.
+    if(headings.length>1&&!explicitName)return {requiresBulk:true};
+    const name=explicitName||bounded(lines.find(line=>/(株式会社|有限会社|管理会社|管理センター|サービスセンター)/.test(line)&&!/電話|TEL|受付|https?:/i.test(line)));
+    const result={name,phone:singleContactPhone(lines),hours:find('受付時間|営業時間|対応時間',isSeparatedHours)};
     if(!name||headings.length>1)return result;
     const labels='分類|参照|URL|ホームページ|住所|所在地|メールアドレス|メール|E-mail|Email|FAX番号|FAX|ファックス|定休日|担当者|備考';
     const prefix=new RegExp('^(?:'+labels.split('|').sort((a,b)=>b.length-a.length).map(label=>Array.from(label).join('[ \\t]*')).join('|')+')(?=\\s*[:：]|\\s|$)','i');
@@ -349,6 +349,7 @@ export function parseScreenshot(kind,raw) {
 export function intakePatch(kind,values,parsed,id) {
   const patch={};
   if(kind==='contacts'){
+    if(parsed.requiresBulk)return patch;
     for(const key of ['name','phone','hours','category','reference','url','notes'])if(!String(values[key]??'').trim()&&parsed[key])patch[key]=parsed[key];
   }else if(kind==='items'){
     if(!String(values.name??'').trim()&&parsed.name)patch.name=parsed.name;

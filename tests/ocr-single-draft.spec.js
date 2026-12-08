@@ -71,6 +71,10 @@ test('個別OCRは未反映の文字を守り、改行された受付時間を�
   await page.getByRole('button',{name:/連絡先に追加$/}).click();
   await dialog.getByLabel('連絡先名',{exact:true}).fill('入力済みの架空窓口');
   await dialog.getByText('スクリーンショットから読み取る',{exact:true}).click();
+  await source.fill('会社名: 株式会社 架空窓口A\n会社名: 架空窓口B\nTEL: 0120-123-456');
+  await expect(dialog.getByRole('button',{name:'空欄へ取り込む',exact:true})).toBeDisabled();
+  await expect(dialog.getByText(/一括読み取りを使うか/)).toBeVisible();
+  await expect(dialog.getByLabel('電話番号',{exact:true})).toHaveValue('');
   await source.fill('会社名: 架空の別表記\n受 付 時 間 ：\n平日：９：００〜１７：３０\nＴ Ｅ Ｌ ：0120-123-456');
   await expect(dialog.getByText('受付時間：平日:9:00〜17:30',{exact:true})).toBeVisible();
   await dialog.getByRole('button',{name:'空欄へ取り込む',exact:true}).click();
@@ -92,7 +96,11 @@ test('個別連絡先は複数窓口・不正URLを混同せず、既存メモ�
  const parsed=parseScreenshot('contacts','会社名: 架空管理会社\n住所: 架空市1-2\nメール: demo@example.invalid\nFAX: 03-1111-2222\nURL: https://example.invalid/contact');
  expect(parsed.phone).toBe('');expect(parsed.url).toBe('https://example.invalid/contact');expect(parsed.notes).toContain('FAX：03-1111-2222');
  expect(intakePatch('contacts',{notes:'保存済み',url:'https://example.invalid/old'},parsed,'fixture')).toEqual({name:'架空管理会社'});
- expect(parseScreenshot('contacts','会社名: 架空A\n住所: 架空市\n会社名: 架空B\nメール: demo@example.invalid').notes).toBeUndefined();
+ const multiple=parseScreenshot('contacts','会社名: 株式会社 架空A\n住所: 架空市\n会社名: 架空B\nTEL: 0120-123-456');
+ expect(multiple).toEqual({requiresBulk:true});
+ expect(intakePatch('contacts',{},multiple,'fixture')).toEqual({});
+ const repeated=parseScreenshot('contacts','会社名: 架空A\n連絡先名: 架空A\nTEL: 0120-123-456');
+ expect(repeated).toMatchObject({name:'架空A',phone:'0120-123-456'});
  const unsafe=parseScreenshot('contacts','会社名: 架空A\nURL: https://user:pass@example.invalid/');
  expect(unsafe.url).toBeUndefined();
  expect(unsafe.notes).toBeUndefined();
