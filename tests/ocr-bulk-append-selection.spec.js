@@ -45,3 +45,33 @@ test('別の画像を認識しても、変更のない選択済み候補は残�
  await expect(a).toBeChecked({timeout:1500});
  await expect(b).toBeChecked();
 });
+
+test('登録に失敗しても小画面の登録ボタン付近で理由が分かり、入力と選択を残す',async({page})=>{
+ await page.goto('/tests/ocr-bulk-append-selection-fixture.html?save=fail-then-retry');
+ const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
+ await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill(first+'\n'+second);
+ await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+ const candidate=dialog.locator('article.bulk-candidate').filter({hasText:'架空設備'});
+ await candidate.getByText('候補を修正・元の文字を確認').click();
+ const phone=candidate.getByLabel('電話番号',{exact:true});
+ await phone.fill('03-0000-1010');
+ const selected=dialog.getByRole('checkbox',{name:'連絡先：架空設備'});
+ await selected.check();
+ const footer=dialog.getByLabel('登録操作');
+ const save=footer.getByRole('button',{name:'選択した 1 件を登録'});
+ await candidate.getByRole('button',{name:'この候補を登録する',exact:true}).click();
+ const issue=footer.getByRole('alert');
+ await expect(issue).toContainText('同期状態を確認してください',{timeout:2000});
+ await expect(issue).toBeInViewport();
+ await expect(selected).toBeChecked();
+ await expect(phone).toHaveValue('03-0000-1010');
+ await expect(save).toBeEnabled();
+ await save.click();
+ await expect(issue).toContainText('登録を確認できませんでした');
+ await expect(selected).toBeChecked();
+ await expect(phone).toHaveValue('03-0000-1010');
+ await save.click();
+ await expect(issue).toHaveCount(0);
+ await expect(candidate).toHaveCount(0);
+ await expect(dialog.locator('article.bulk-candidate')).toContainText('架空清掃');
+});

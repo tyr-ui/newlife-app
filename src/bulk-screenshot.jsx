@@ -21,6 +21,7 @@ const displayKind=kind=>({contacts:'連絡先',items:'購入候補',tasks:'手�
 
 export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto',itemCategories=[]}){
   const [raw,setRaw]=useState(''),[mode,setMode]=useState(initialMode),[candidates,setCandidates]=useState([]),[unassigned,setUnassigned]=useState([]),[baseRows,setBaseRows]=useState(rows),[selected,setSelected]=useState([]),[reading,setReading]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
+  const [saveIssue,setSaveIssue]=useState('');
   const [engine,setEngine]=useState('standard');
   const [rawPending,setRawPending]=useState(false);
   const [extraText,setExtraText]=useState('');
@@ -67,7 +68,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   },[mode,rawPending,raw,candidates.length,unassigned,retryPrices]);
   const currentPlan=useMemo(()=>previewBulk(candidates,rows),[candidates,rows]);
   const changed=bulkSignature(plan)!==bulkSignature(currentPlan);
-  const reset=()=>{setFailedBatchImages([]);setRetryPriceImage(null);setRetryPrices([]);setCandidates([]);setSelected([]);setUnassigned([]);setError('');setNotice('')};
+  const reset=()=>{setFailedBatchImages([]);setRetryPriceImage(null);setRetryPrices([]);setCandidates([]);setSelected([]);setUnassigned([]);setError('');setSaveIssue('');setNotice('')};
   const confirmReplacement=()=>!(candidates.length||unassigned.length||retryPrices.length||retryPriceImage||failedBatchImages.length)||window.confirm('未登録の候補・金額・文字・再試行待ちの画像と修正内容を破棄して置き換えますか？');
   function analyze(text=raw,kind=mode,confirmed=false){
     try{
@@ -268,41 +269,40 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     if(!candidates.length){setBaseRows(latest.current);preserveUnparsedText();}
     setSelected([]);setNotice('金額を購入候補に入力しました。品目を選択または入力し、実際の金額を確認してください。');setError('');
   }
-  function refresh(){setBaseRows(latest.current);setSelected([]);setError('');setNotice('最新データと照合しました。候補を選び直してください。')}
+  function refresh(){setBaseRows(latest.current);setSelected([]);setError('');setSaveIssue('');setNotice('最新データと照合しました。候補を選び直してください。')}
   async function apply(indices=selected){
     if(!enabled||busy||reading||saving||locked.current||!indices.length||changed)return;
-    locked.current=true;setSaving(true);setError('');setNotice('');
+    locked.current=true;setSaving(true);setError('');setSaveIssue('');setNotice('');
     try{
       if(bulkSignature(plan)!==bulkSignature(previewBulk(candidates,latest.current)))throw Error('登録済み情報が変わりました。最新データで照合し直してください。');
       const changes=await bulkChanges(plan,indices);
       if(!available.current||bulkSignature(plan)!==bulkSignature(previewBulk(candidates,latest.current)))throw Error('同期状態または登録済み情報が変わりました。照合し直してください。');
-      if(await saveBatch(changes)){
-        // Keep all unselected candidates, including manual corrections and blocked rows.
-        const remaining=candidates.filter((_,i)=>!indices.includes(i));
-        // Retire explicitly used retry amounts only after saving; unreviewed hints stay available.
-        const used=new Set(indices.map(i=>candidates[i]?.appliedLoosePrice).filter(value=>value!=null));
-        const remainingRetry=retryPrices.filter(hint=>!used.has(hint.amount));
-        // A standalone amount (including recognized separator noise) explicitly used for a saved candidate is no longer a draft.
-        // Keep other text (including ambiguous/multiple amounts) for review.
-        const remainingUnassigned=unassigned.filter(line=>{
-          const plain=line.normalize('NFKC').trim();
-          if(!/^(?:¥\s*)?(?:\d{1,9}|\d{1,3}(?:(?:,\.|\.,|,,|\.\.|,|\.)\d{3})+)(?:\s*円|[.。])?$/.test(plain))return true;
-          const hints=extractPriceHints(line,{priceOnly:true});
-          return hints.length!==1||!used.has(hints[0].amount);
-        });
-        const message=changes.length+'件を共有ノートに反映しました。'+(changes.length<indices.length?'（'+indices.length+'候補をまとめて反映）':'');
-        const pending=remaining.length>0||remainingUnassigned.length>0||remainingRetry.length>0||Boolean(retryPriceImage)||failedBatchImages.length>0||Boolean(extraText.trim());
-        if(!pending){
-          // A confirmed save closes directly, without consulting the old dirty render.
-          close(message);
-          return;
-        }
-        setRetryPrices(remainingRetry);setUnassigned(remainingUnassigned);
-        setCandidates(remaining);setSelected([]);setBaseRows(previous=>savedBulkBaseline(previous,changes));
-        setRawPending(remaining.length>0||remainingUnassigned.length>0);
-        setNotice(message+(remaining.length?'残り'+remaining.length+'件は候補に保持しました。続けて確認・登録できます。':'未登録の文字・金額が残っています。確認するか、不要なら終了してください。')+(failedBatchImages.length?' 再試行待ちの画像が'+failedBatchImages.length+'枚あります。':'')+(retryPriceImage?' 再試行待ちの金額画像があります。':''));
+      if(!await saveBatch(changes))throw Error('登録を確認できませんでした。候補は保持しています。');
+      // Keep all unselected candidates, including manual corrections and blocked rows.
+      const remaining=candidates.filter((_,i)=>!indices.includes(i));
+      // Retire explicitly used retry amounts only after saving; unreviewed hints stay available.
+      const used=new Set(indices.map(i=>candidates[i]?.appliedLoosePrice).filter(value=>value!=null));
+      const remainingRetry=retryPrices.filter(hint=>!used.has(hint.amount));
+      // A standalone amount (including recognized separator noise) explicitly used for a saved candidate is no longer a draft.
+      // Keep other text (including ambiguous/multiple amounts) for review.
+      const remainingUnassigned=unassigned.filter(line=>{
+        const plain=line.normalize('NFKC').trim();
+        if(!/^(?:¥\s*)?(?:\d{1,9}|\d{1,3}(?:(?:,\.|\.,|,,|\.\.|,|\.)\d{3})+)(?:\s*円|[.。])?$/.test(plain))return true;
+        const hints=extractPriceHints(line,{priceOnly:true});
+        return hints.length!==1||!used.has(hints[0].amount);
+      });
+      const message=changes.length+'件を共有ノートに反映しました。'+(changes.length<indices.length?'（'+indices.length+'候補をまとめて反映）':'');
+      const pending=remaining.length>0||remainingUnassigned.length>0||remainingRetry.length>0||Boolean(retryPriceImage)||failedBatchImages.length>0||Boolean(extraText.trim());
+      if(!pending){
+        // A confirmed save closes directly, without consulting the old dirty render.
+        close(message);
+        return;
       }
-    }catch(e){setError(e.message)}finally{locked.current=false;setSaving(false)}
+      setRetryPrices(remainingRetry);setUnassigned(remainingUnassigned);
+      setCandidates(remaining);setSelected([]);setBaseRows(previous=>savedBulkBaseline(previous,changes));
+      setRawPending(remaining.length>0||remainingUnassigned.length>0);
+      setNotice(message+(remaining.length?'残り'+remaining.length+'件は候補に保持しました。続けて確認・登録できます。':'未登録の文字・金額が残っています。確認するか、不要なら終了してください。')+(failedBatchImages.length?' 再試行待ちの画像が'+failedBatchImages.length+'枚あります。':'')+(retryPriceImage?' 再試行待ちの金額画像があります。':''));
+    }catch(e){setSaveIssue(e?.message||'登録を確認できませんでした。候補は保持しています。')}finally{locked.current=false;setSaving(false)}
   }
   const disabled=busy||saving||reading;
   const priceDestinations=candidates.map((c,i)=>({c,i})).filter(({c})=>c.kind==='items'&&!c.priceOnly&&c.data.name&&(c.data.price==null||c.data.price===''));
@@ -433,6 +433,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     </div>
     </details>
     {plan.length>0&&<div className="dialog-foot" aria-label="登録操作">
+      {saveIssue&&<p role="alert" className="alert">{saveIssue}</p>}
       <p role="status" className="muted">{changed?'最新データと照合してください。':selected.length?(priceHints.length>0&&priceDestinations.some(({i})=>selected.includes(i))?'選択中の候補に未反映の金額があります。':selected.length+'件を共有ノートに登録します。'):eligible.length?'登録する候補にチェックを入れてください。':'登録先や入力内容を確認してください。'}</p>
       <button ref={registerButton} type="button" className="button primary" disabled={disabled||!enabled||changed||!selected.length} onClick={()=>void apply()}>{saving?'登録中…':`選択した ${selected.length} 件を登録`}</button>
     </div>}
