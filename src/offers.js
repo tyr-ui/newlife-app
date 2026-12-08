@@ -26,6 +26,11 @@ export function summarizeOffers(offers) {
     .map(entry => ({ ...entry, difference: entry.total === null ? null : entry.total - minimum }));
   return { ordered, minimum, completeCount: totals.length, incompleteCount: entries.length - totals.length };
 }
+// Only report a contradiction when all cash amounts are known.
+export function offerDiscountError(offer, total = offerTotal(offer)) {
+  return total === null && costFields.every(([key]) => money(offer[key]))
+    ? '値引き額が支払額を超えています。' : '';
+}
 export function validateOffers(offers) {
   if (!Array.isArray(offers) || offers.length > MAX_OFFERS) throw new Error('購入候補は20件までです。');
   const ids = new Set();
@@ -44,7 +49,8 @@ export function validateOffers(offers) {
       let url; try { url = new URL(o.url); } catch { throw new Error('候補URLを確認してください。'); }
       if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('候補URLはhttpまたはhttpsにしてください。');
     }
-    if (costFields.every(([key]) => money(o[key])) && offerTotal(o) === null) throw new Error('値引き額が支払額を超えています。');
+    const discountError = offerDiscountError(o);
+    if (discountError) throw new Error(discountError);
   }
 }
 export const feedbackMarker = 'アプリ改善要望';
