@@ -1,6 +1,6 @@
 import { pack, recordKey, safeUrl, canAdoptOfferBudget, includesPurchase } from './model.js';
 import {offerBudget} from './offers.js';
-import {contactExtraFields} from './contact-ocr-fields.js';
+import {contactExtraFields,faxLabels} from './contact-ocr-fields.js';
 import { parseScreenshot, parseRetailProduct, intakePatch, offerCostKeys } from './screenshot-intake.js';
 import {extraKinds,extraFields,extraData,validateExtra,extraPatch,newExtra} from './bulk-extra.js';
 
@@ -20,7 +20,8 @@ const taskStart = /^(手続き名)(?:\s*[:：]\s*|\s+)(.+)$/i;
 const measurementStart = /^(採寸箇所)(?:\s*[:：]\s*|\s+)(.+)$/i;
 const deliveryStart = /^(配送品)(?:\s*[:：]\s*|\s+)(.+)$/i;
 const guideStart = /^(生活情報名)(?:\s*[:：]\s*|\s+)(.+)$/i;
-const labels = '配送品|生活情報名|配送日|日付|受取方法|受取条件|配送料|詳細|金額|手続き名|採寸箇所|固定の期限|期限|分類|時期|担当|窓口|場所|採寸結果|単位|測る時期|搬入・設置の確認事項|メモ|連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名|商品タイトル|電話番号|電話|TEL|フリーダイヤル|FAX|受付時間|営業時間|対応時間|メールアドレス|メール|E-mail|Email|住所|所在地|定休日|担当者|備考|分類|参照|URL|ホームページ|メーカー|製造元|ブランド|型番|品番|型式|モデル|販売店|店舗名|ショップ|販売元|税込価格|販売価格|商品価格|税込金額|価格|送料|設置費|設置料|設置手数料|値引き|値引額|獲得ポイント|獲得予定ポイント|ポイント';
+const nonPhoneNumberLabels=faxLabels+'|郵便番号|お客様番号|契約番号|受付番号|管理番号';
+const labels = nonPhoneNumberLabels+'|配送品|生活情報名|配送日|日付|受取方法|受取条件|配送料|詳細|金額|手続き名|採寸箇所|固定の期限|期限|分類|時期|担当|窓口|場所|採寸結果|単位|測る時期|搬入・設置の確認事項|メモ|連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名|商品タイトル|電話番号|電話|TEL|フリーダイヤル|受付時間|営業時間|対応時間|メールアドレス|メール|E-mail|Email|住所|所在地|定休日|担当者|備考|分類|参照|URL|ホームページ|メーカー|製造元|ブランド|型番|品番|型式|モデル|販売店|店舗名|ショップ|販売元|税込価格|販売価格|商品価格|税込金額|価格|送料|設置費|設置料|設置手数料|値引き|値引額|獲得ポイント|獲得予定ポイント|ポイント';
 const labelLine = new RegExp('^(?:'+labels+')(?:\\s*[:：]|\\s+|$)','i');
 const labelOnly = new RegExp('^(?:'+labels+')\\s*[:：]?$','i');
 const inlineLabel = new RegExp('\\s+(?=(?:'+labels+')\\s*[:：])','gi');
@@ -30,13 +31,17 @@ const valuesOf = (lines, label) => unique(lines.flatMap(line=>{
 }));
 const nameLike = line => line.length<=150 && /[^\d\s:：\-\/]/.test(line) && !labelLine.test(line)
   && !/https?:\/\/|@|〒|円|[¥￥]|\d{1,2}[:：]\d{2}|^\d{3}-\d{4}$|^(連絡先一覧|連絡先|お問い合わせ|各種窓口|緊急連絡先|電話番号一覧|商品一覧|一覧|連絡先リスト)$/.test(line);
-const phoneLine = line => !/^(FAX|ファックス|住所|所在地|郵便番号|メール|E-mail|Email|URL|ホームページ|価格|税込価格|型番|品番|商品名|製品名|品名|商品タイトル)(?:\s|[:：]|$)/i.test(line) && numbers(line).length>0;
+const nonPhoneLine=new RegExp('^(?:'+nonPhoneNumberLabels+'|住所|所在地|メールアドレス|メール|E-mail|Email|URL|ホームページ|備考|メモ|価格|税込価格|型番|品番|商品名|製品名|品名|商品タイトル)(?:\\s|[:：(]|$)','i');
+const phoneLine = line => !nonPhoneLine.test(line) && numbers(line).length>0;
+const inlineNumberField=new RegExp('(?<=\\d)\\s+(?=(?:'+nonPhoneNumberLabels+')[ \t]+(?:\\+?\\d))','gi');
+
 function splitLines(raw) {
   const spacedLabels=new RegExp('(?:'+labels.split('|').sort((a,b)=>b.length-a.length).map(label=>Array.from(label).join('[ ]?')).join('|')+')(?=\\s*[:：])','gi');
   const lines=raw.normalize('NFKC').split(/\r?\n/).flatMap(line=>line.trim()
+    .replace(/((?:F[ \t]*A[ \t]*X|ファックス)(?:[ \t]*番[ \t]*号)?)\s*\(代表\)(?=\s*[:：]|\s*$)/gi,'$1')
     .replace(spacedLabels,match=>match.replaceAll(' ',''))
     .replace(/(?<=\d)[ \t]*[-‐‑‒–—−][ \t]*(?=\d)/g,'-')
-    .split(inlineLabel)).map(s=>s.trim()).filter(Boolean);
+    .split(inlineLabel).flatMap(part=>part.split(inlineNumberField))).map(s=>s.trim()).filter(Boolean);
   const joined=[];
   for(let i=0;i<lines.length;i++){
     if(labelOnly.test(lines[i])&&lines[i+1]&&!labelLine.test(lines[i+1])&&(!/^(連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口|商品名|製品名|品名|商品タイトル|手続き名|採寸箇所|配送品|生活情報名)\s*[:：]?$/i.test(lines[i])||!phoneLine(lines[i+1])))joined.push(lines[i].replace(/[:：]$/,'')+': '+lines[++i]);
