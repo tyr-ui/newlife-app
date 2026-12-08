@@ -29,8 +29,24 @@ jobs:
       - name: Report known vulnerabilities including development tooling
         run: npm audit --audit-level=none
       - run: npm run test:rules
-      - run: npm exec -- playwright install --with-deps chromium
+      - name: Install locked Chromium and its system dependencies
         timeout-minutes: 8
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Bound mirror stalls on older runner images, as in runner-images' apt config.
+          # Do not change package sources, signing, or the required dependency list.
+          config=/etc/apt/apt.conf.d/zz-verify-pwa-playwright
+          [[ ! -e "$config" ]]
+          trap 'sudo -n rm -f -- "$config"' EXIT
+          sudo -n install -m 0644 /dev/stdin "$config" <<'APT'
+          Acquire::Retries "1";
+          Acquire::http::Timeout "15";
+          Acquire::https::Timeout "15";
+          Acquire::Languages "none";
+          APT
+          apt-config shell retries Acquire::Retries httpTimeout Acquire::http::Timeout httpsTimeout Acquire::https::Timeout
+          npm exec -- playwright install --with-deps chromium
       # test:ui builds and prepares pinned OCR assets before starting browser tests.
       - run: npm run test:ui
       # Only an explicitly captured synthetic test image, never traces or production data.
