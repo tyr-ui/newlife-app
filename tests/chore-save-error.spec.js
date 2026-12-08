@@ -16,3 +16,22 @@ test('家事の共有保存が失敗したら開いた編集画面に案内を�
  await expect(page.getByTestId('chore-action-notice')).toContainText('「架空の家事」を追加しました');
  await expect(page.getByRole('heading',{name:'架空の家事'})).toBeVisible();
 });
+
+for(const [name,verb,label] of [
+ ['今日の残量確認を記録','残量確認を記録できませんでした','今日は残量確認済み'],
+ ['買い足しが必要','買い足しの印を更新できませんでした','買い足しの印を解除'],
+]){
+ test('失敗した「'+name+'」は対象カードで分かり、再操作できる',async({page})=>{
+  await page.goto('/tests/chore-save-error-fixture.html');
+  const row=page.getByRole('article').filter({has:page.getByRole('heading',{name:'架空の消耗品',exact:true})});
+  const action=row.getByRole('button',{name,exact:true});
+  await action.click();
+  await expect(row.getByRole('alert')).toContainText(verb,{timeout:2000});
+  await expect(action).toBeEnabled();
+  await expect(page.getByTestId('chore-action-notice')).toHaveCount(0);
+  await action.click();
+  await expect(row.getByRole('alert')).toHaveCount(0);
+  await expect(row.getByRole('button',{name:label,exact:true})).toBeVisible();
+  await expect(page.getByTestId('chore-action-notice')).toBeVisible();
+ });
+}
