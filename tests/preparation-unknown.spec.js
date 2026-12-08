@@ -29,3 +29,19 @@ test('時期の絞り込みが空なら、条件を保ったまま時期未整�
   await expect(page.getByText('表示条件に一致する準備項目はありません。')).toBeVisible();
   await expect(shortcut).toHaveCount(0);
 });
+
+test('準備の更新失敗を対象の操作欄に表示し、再操作で解消する',async({page})=>{
+  await page.goto('/tests/preparation-unknown-fixture.html?retry');
+  const card=page.getByRole('article').filter({has:page.getByRole('heading',{name:'玄関の通路幅',exact:true})});
+  const button=card.getByRole('button',{name:'玄関の通路幅の準備チェック'});
+  await button.click();
+  await expect(card.getByRole('alert')).toContainText('この項目を更新できませんでした');
+  await expect(button).toHaveAttribute('aria-pressed','false');
+  await expect(page.getByRole('article').filter({has:page.getByRole('heading',{name:'居室の通路幅',exact:true})}).getByRole('alert')).toHaveCount(0);
+  await button.click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole('status').filter({hasText:'「玄関の通路幅」を完了・確認済みに更新しました。'})).toBeVisible();
+  await page.getByRole('button',{name:'完了・確認済み',exact:true}).click();
+  await expect(card.getByRole('alert')).toHaveCount(0);
+  await expect(button).toHaveAttribute('aria-pressed','true');
+});
