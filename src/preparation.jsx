@@ -30,6 +30,17 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const current=Math.min(Math.max(0,page),pages-1);
   const today=todayIn(meta.timezone);
+  const focusPage=useRef(false);
+  useEffect(()=>{
+    if(!focusPage.current)return;
+    focusPage.current=false;
+    resultsSummary.current?.focus();
+    resultsSummary.current?.scrollIntoView({block:'center'});
+  },[page]);
+  function movePage(next){
+    focusPage.current=true;
+    patchView({page:next});
+  }
   const filter=next=>{setNotice('');setFailedKey(null);patchView({...next,page:0})};
   async function toggle(entry){
     if(!enabled||busy)return;
@@ -57,6 +68,7 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
     <details className="data-card"><summary>不足しやすい準備項目から追加</summary><p className="muted">必要な項目だけ選び、内容を確認して保存してください。同名・代表的な別名で登録済みの候補は追加できません。名称が違う既存項目は検索で確認してください。</p>{suggestions.map(s=><div key={s.id} className="row"><div><strong>{s.data.title}</strong><p className="muted">{tables[s.kind].label} ／ {s.data.phase||s.data.when}</p></div><button type="button" className="button secondary" disabled={!enabled||busy||s.registered} aria-label={s.data.title+'を追加候補として開く'} onClick={()=>add(s.kind,s.data)}>{s.registered?'登録候補あり':'内容を確認'}</button></div>)}</details>
     {notice&&<p role="status">{notice}</p>}
     <p className="muted" ref={resultsSummary} tabIndex={-1}>{filtered.length}件 ／ 期限が確定した項目を先に表示。時期は登録内容・確定日付に基づき、判断できないものは時期未整理にします。</p>
+    {pages>1&&<p className="muted" aria-live="polite">{filtered.length}件中 {current*pageSize+1}〜{Math.min((current+1)*pageSize,filtered.length)}件を表示</p>}
     {!filtered.length&&<p className="empty">表示条件に一致する準備項目はありません。</p>}
     {unknownCount>0&&<button type="button" className="button secondary" onClick={()=>{focusResults.current=true;filter({stage:'unknown'});}}>時期未整理の{unknownCount}件を見る</button>}
     {filtered.slice(current*pageSize,(current+1)*pageSize).map(entry=>{
@@ -71,7 +83,7 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
         <div className="record-actions">{k==='delivery'?<button type="button" className="button secondary" disabled={busy} onClick={()=>edit(row)}>{done?'受取済み・詳細':'配送・受取状況を確認'}</button>:<button type="button" className={done?'button completed':'button secondary'} aria-label={name+'の準備チェック'} aria-pressed={done} disabled={!enabled||busy} onClick={()=>void toggle(entry)}>{done?'✓ '+(k==='tasks'?'完了済み':'確認済み'):k==='tasks'?'完了にする':'確認済みにする'}</button>}</div>
       </article>
     })}
-    {pages>1&&<div className="row"><button type="button" className="button secondary" disabled={current===0} onClick={()=>patchView({page:current-1})}>前の20件</button><span>{current+1} / {pages}</span><button type="button" className="button secondary" disabled={current+1>=pages} onClick={()=>patchView({page:current+1})}>次の20件</button></div>}
+    {pages>1&&<div className="row"><button type="button" className="button secondary" disabled={current===0} onClick={()=>movePage(current-1)}>前の20件</button><span>{current+1} / {pages}</span><button type="button" className="button secondary" disabled={current+1>=pages} onClick={()=>movePage(current+1)}>次の20件</button></div>}
     <details className="data-card"><summary>種類別の詳細管理</summary><p className="muted">詳細の一覧表示や削除は種類別の管理画面を利用します。</p><div className="record-actions">{preparationKinds.map(k=><button type="button" className="button secondary" key={k} disabled={busy} onClick={()=>open(k)}>{tables[k].label}を管理</button>)}<button type="button" className="button secondary" disabled={busy} onClick={()=>open('floorplan')}>間取りを見る</button></div></details>
   </section>
 }
