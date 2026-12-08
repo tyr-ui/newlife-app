@@ -286,17 +286,22 @@ export function parseScreenshot(kind,raw) {
     return unique.length===1?unique[0]:'';
   };
   if(kind==='contacts'){
-    const explicitName=find('連絡先名|会社名|店舗名|窓口|名称');
-    const headings=lines.filter(line=>/^(?:連絡先名|会社名|店舗名|窓口|名称)(?:\s*[:：]|\s+|$)/i.test(line));
-    // Never join a fallback name to phone/hours from a different explicit contact.
-    if(headings.length>1&&!explicitName)return {requiresBulk:true};
+    const nameLabels='連絡先名|会社名|店舗名|窓口|名称';
+    const labels='分類|参照|URL|ホームページ|住所|所在地|メールアドレス|メール|E-mail|Email|FAX番号|FAX|ファックス|定休日|担当者|備考';
+    const fieldHeading=new RegExp('^(?:'+labels+'|'+nameLabels+'|電話番号|電話|TEL|フリーダイヤル|受付時間|営業時間|対応時間)(?:\\s*[:：]|\\s|$)','i');
+    const followingName=line=>!fieldHeading.test(line)&&!/[：:@]/.test(line)&&!isSeparatedHours(line)&&!singleContactPhone([line]);
+    const explicitName=find(nameLabels,followingName);
+    const nameHeading=new RegExp('^(?:'+nameLabels+')(?:\\s*[:：]|\\s+|$)','i');
+    const bareNameHeading=new RegExp('^(?:'+nameLabels+')\\s*[:：]?$','i');
+    const headings=lines.map((line,i)=>({line,next:lines[i+1]})).filter(({line})=>nameHeading.test(line));
+    // An unread name still marks a contact boundary. Only accept repeated
+    // headings when each resolves to the same explicit name.
+    if(headings.length>1&&(!explicitName||headings.some(({line,next})=>bareNameHeading.test(line)&&(!next||!followingName(next)))))return {requiresBulk:true};
     const name=explicitName||bounded(lines.find(line=>/(株式会社|有限会社|管理会社|管理センター|サービスセンター)/.test(line)&&!/電話|TEL|受付|https?:/i.test(line)));
     const result={name,phone:singleContactPhone(lines),hours:find('受付時間|営業時間|対応時間',isSeparatedHours)};
     if(!name||headings.length>1)return result;
-    const labels='分類|参照|URL|ホームページ|住所|所在地|メールアドレス|メール|E-mail|Email|FAX番号|FAX|ファックス|定休日|担当者|備考';
     const prefix=new RegExp('^(?:'+labels.split('|').sort((a,b)=>b.length-a.length).map(label=>Array.from(label).join('[ \\t]*')).join('|')+')(?=\\s*[:：]|\\s|$)','i');
     const normalized=lines.map(line=>line.replace(prefix,label=>label.replace(/[ \t]/g,'')).replace(/^FAX番号(?=\s*[:：]|\s|$)/i,'FAX'));
-    const fieldHeading=new RegExp('^(?:'+labels+'|連絡先名|会社名|店舗名|窓口|名称|電話番号|電話|TEL|フリーダイヤル|受付時間|営業時間|対応時間)(?:\\s*[:：]|\\s|$)','i');
     const valuesOf=(rows,label)=>{
       const inline=new RegExp('^(?:'+label+')(?:\\s*[:：]\\s*|\\s+)(.+)$','i'),only=new RegExp('^(?:'+label+')\\s*[:：]?$','i');
       const values=rows.flatMap((line,i)=>{const m=inline.exec(line);if(m)return [m[1].trim()];if(only.test(line)&&rows[i+1]&&!fieldHeading.test(rows[i+1]))return [rows[i+1]];return []});

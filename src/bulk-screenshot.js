@@ -13,6 +13,8 @@ const phoneKey = value => {const s=norm(value);return s.startsWith('+81')?'0'+s.
 const phoneKeys = value => numbers(value).map(phoneKey);
 const unique = values => [...new Set(values.filter(Boolean))];
 const contactStart = /^(連絡先名|会社名|窓口名|名称|管理会社|事業者名|担当窓口)(?:\s*[:：]\s*|\s+)(.+)$/i;
+// A name label without a readable value still separates contact entries.
+const emptyContactStart = /^(?:(?:連絡先名|会社名|窓口名|名称|事業者名|担当窓口)\s*[:：]?|管理会社\s*[:：])$/i;
 const itemStart = /^(商品名|製品名|品名|商品タイトル)(?:\s*[:：]\s*|\s+)(.+)$/i;
 const taskStart = /^(手続き名)(?:\s*[:：]\s*|\s+)(.+)$/i;
 const measurementStart = /^(採寸箇所)(?:\s*[:：]\s*|\s+)(.+)$/i;
@@ -91,8 +93,10 @@ export function parseBulkScreenshot(raw, mode='auto') {
     }
     // Within an explicitly labelled task or measurement, only explicit entity boundaries split records.
     if(current&&extraKinds.includes(current.kind)){current.lines.push(line);continue;}
+    if(emptyContactStart.test(line)){start('contacts','',line);continue;}
     if(mode!=='contacts'&&(!current||current.kind==='items'||current.kind==='contacts')&&likelyProductHeading(line,next,lines[i+2]??'')){start('items',line,line);continue;}
     if(mode!=='items'&&/^(管理会社|管理窓口|電気|ガス|水道|インターネット|緊急窓口)$/.test(line)&&phoneLine(next)){start('contacts',line,line);continue;}
+    if(current?.kind==='contacts'&&!current.name){current.lines.push(line);continue;}
     const inline=phoneLine(line)?numbers(line)[0]:'';
     if(inline&&!labelLine.test(line)){
       const first=line.search(phonePattern);
