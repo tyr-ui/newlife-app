@@ -93,5 +93,9 @@ test('個別連絡先は複数窓口・不正URLを混同せず、既存メモ�
  expect(parsed.phone).toBe('');expect(parsed.url).toBe('https://example.invalid/contact');expect(parsed.notes).toContain('FAX：03-1111-2222');
  expect(intakePatch('contacts',{notes:'保存済み',url:'https://example.invalid/old'},parsed,'fixture')).toEqual({name:'架空管理会社'});
  expect(parseScreenshot('contacts','会社名: 架空A\n住所: 架空市\n会社名: 架空B\nメール: demo@example.invalid').notes).toBeUndefined();
- expect(parseScreenshot('contacts','会社名: 架空A\nURL: https://user:pass@example.invalid/').url).toBeUndefined();
+ const unsafe=parseScreenshot('contacts','会社名: 架空A\nURL: https://user:pass@example.invalid/');
+ expect(unsafe.url).toBeUndefined();
+ expect(unsafe.notes).toBeUndefined();
+ const separate=parseScreenshot('contacts','会社名: 架空A\nURL: https://example.invalid/contact?email=hidden@example.invalid\n公開窓口 public@example.invalid');
+ expect(separate.notes).toBe('メール：public@example.invalid');
 });
