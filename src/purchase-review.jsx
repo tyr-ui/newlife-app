@@ -11,17 +11,23 @@ function download(contents,i){
 export function PurchaseReview({rows,enabled,busy,saveBatch}){
   const [plan,setPlan]=useState(null),[ids,setIds]=useState([]),[error,setError]=useState(''),[notice,setNotice]=useState(''),[backup,setBackup]=useState(''),[reading,setReading]=useState(false);
   const [initial,setInitial]=useState(null);
+  const [filter,setFilter]=useState('all'),[query,setQuery]=useState('');
   const replacement=plan?.format==='newlife-purchase-review-v2';
   const preview=useMemo(()=>plan?purchaseReviewPreview(rows,plan).map(p=>initial&&p.change&&initial.get(p.id)!==replacementSignature(p)?{...p,change:undefined,blocked:'読み込み後に対象・内容が変わりました。再読み込みしてください。'}:p):[],[rows,plan,initial]);
   const eligible=preview.filter(p=>p.change);
   const picked=preview.filter(p=>ids.includes(p.id)&&p.change);
+  const selectedIds=new Set(picked.map(p=>p.id));
+  const normalized=s=>String(s??'').normalize('NFKC').replace(/\s/g,'').toLowerCase();
+  const search=normalized(query);
+  const shown=replacement?preview.filter(p=>(filter==='all'||filter==='eligible'&&p.change||filter==='blocked'&&!p.change||filter==='selected'&&selectedIds.has(p.id))&&(!search||[p.name,p.row?.data.name,p.next?.product].some(v=>normalized(v).includes(search)))):preview;
+  const hiddenSelected=picked.length-shown.filter(p=>selectedIds.has(p.id)).length;
   const signature=JSON.stringify(picked.map(p=>[p.id,replacementSignature(p)]));
   const blockedCount=ids.length-picked.length;
   const valid=picked.length>0&&blockedCount===0;
   const select=next=>{setIds(next);setBackup('');setError('')};
   async function load(event){
     const file=event.target.files?.[0];event.target.value='';if(!file)return;
-    setReading(true);setError('');setNotice('');setPlan(null);setInitial(null);select([]);
+    setReading(true);setError('');setNotice('');setPlan(null);setInitial(null);setFilter('all');setQuery('');select([]);
     try{if(file.size>1_000_000)throw Error('提案JSONは1 MBまでです。');const p=parsePurchaseReview(await file.text());const first=purchaseReviewPreview(rows,p);setInitial(p.format==='newlife-purchase-review-v2'?new Map(first.map(v=>[v.id,replacementSignature(v)])):null);setPlan(p)}
     catch(e){setError(e.message)}finally{setReading(false)}
   }
@@ -47,7 +53,13 @@ export function PurchaseReview({rows,enabled,busy,saveBatch}){
       <div className="row">{replacement&&<button className="button secondary" disabled={busy} onClick={()=>select(eligible.map(p=>p.id))}>反映可能な全品目を選択</button>}<button className="button secondary" disabled={busy} onClick={()=>select(eligible.filter(p=>!p.addition).map(p=>p.id))}>更新可能な既存品目を選択</button><button className="button secondary" disabled={busy} onClick={()=>select([])}>選択解除</button></div>
       <p className="muted">選択 {picked.length}件 ／ {replacement?<>購入対象の仮予算 {yen(picked.reduce((sum,p)=>sum+p.beforeBudget,0))} → {yen(picked.reduce((sum,p)=>sum+p.afterBudget,0))}（選択分のみ）。保留・見送りは購入対象外です。</>:<>仮予算差額 {yen(picked.filter(p=>p.row).reduce((sum,p)=>sum+p.next.estimatedPrice-(p.row.data.estimatedPrice??0),0))}。追加候補は購入対象外で登録します。</>}</p>
       {blockedCount>0&&<div className="record"><p role="status">変更できなくなった選択が{blockedCount}件あります。対象外になった選択だけ解除して、残りの内容を確認できます。</p><button type="button" className="button secondary" disabled={busy} onClick={()=>select(picked.map(p=>p.id))}>変更できなくなった選択だけ解除</button></div>}
-      {preview.map(p=><article className="record" key={p.id}>
+      {replacement&&<div className="record">
+        <label>品目・商品名で検索<input type="search" value={query} onChange={e=>setQuery(e.target.value)} /></label>
+        <label>表示対象<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">すべて</option><option value="eligible">反映可能</option><option value="blocked">保護・除外</option><option value="selected">選択中</option></select></label>
+        <p className="muted" role="status">表示 {shown.length} / {preview.length}件。{hiddenSelected>0?'非表示の選択 '+hiddenSelected+'件も反映対象です。':''} 一括選択・選択解除・反映は検索や表示対象にかかわらず全品目が対象です。</p>
+        {!shown.length&&<p>該当する品目がありません。</p>}
+      </div>}
+      {shown.map(p=><article className="record" key={p.id}>
         <label className="check-field"><input type="checkbox" checked={ids.includes(p.id)&&Boolean(p.change)} disabled={!p.change||busy} onChange={e=>select(e.target.checked?[...ids,p.id]:ids.filter(id=>id!==p.id))}/><strong>{p.name}{p.addition&&!p.blocked?'（新規）':''}{replacement?' ／ '+({planned:'購入候補',hold:'保留',skip:'見送り',owned:'所有'})[p.intent]:''}</strong></label>
         {p.blocked?<p className="muted">{p.blocked}</p>:<><p>{p.reason}</p><p>仮予算：{p.row?yen(p.row.data.estimatedPrice)+' → ':''}{p.next.estimatedPrice==null?'未確定':yen(p.next.estimatedPrice)}{replacement?' ／ 数量 '+(p.next.qty??'未確定'):''}</p>
         <details><summary>変更内容・購入先・候補</summary>{p.row&&<p className="muted">現在：{p.row.data.product} ／ {p.row.data.store||'未設定'}</p>}<p>提案：{p.next.product} ／ 購入先 {p.next.store||'未確定'}</p>{replacement&&<p>{p.next.notes}</p>}{(p.next.offers??[]).map(o=><p key={o.id}>{o.manufacturer} {o.product} ／ {o.store||'購入先未確定'}{o.price!=null?' ／ 掲載例 '+yen(o.price):''}{o.notes?' ／ '+o.notes:''}</p>)}</details></>}
