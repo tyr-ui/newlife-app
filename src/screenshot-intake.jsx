@@ -35,12 +35,13 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
   }
   async function read(file){
     if(!file||disabled||running.current)return;
+    // Reject unsupported files before asking to replace any pending input.
+    try{checkScreenshotImage(file)}catch(error){setImageError(error.message);return}
     // The explicit retry may replace only the unedited result of that same image without a second prompt.
     const unchangedRetry=file===retryImage&&retryRaw.current===raw;
     const confirmText=pendingText&&!unchangedRetry;
     if((confirmText||hasPriceSelection)&&!window.confirm(confirmText?'未反映の認識テキストを新しい画像の読み取り結果に置き換えますか？':'選んだ金額・反映先を取り消して、新しい画像を読み取りますか？'))return;
     if(!confirmText&&!hasPriceSelection&&retryImage&&file!==retryImage&&!window.confirm('再試行待ちの画像を破棄して、新しい画像を読み取りますか？'))return;
-    try{checkScreenshotImage(file)}catch(error){setImageError(error.message);return}
     setImageError('');
     setRetryImage(null);
     if(file!==retryImage)retryRaw.current=null;

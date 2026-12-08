@@ -31,6 +31,22 @@ test('個別OCRは未反映の文字を守り、改行された受付時間を�
   const invalid={name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('not an image')};
   const original='商品名: 架空のライト\n税込価格: 1500円';
   await source.fill(original);
+  const invalidPickPrompts=[];
+  const dismissInvalid=async p=>{invalidPickPrompts.push(p.message());await p.dismiss()};
+  page.on('dialog',dismissInvalid);
+  await file.setInputFiles({name:'unsupported.heic',mimeType:'image/heic',buffer:Buffer.from('fixture')});
+  await expect(dialog.getByText(/JPEG・PNG・WebP画像を選んでください/)).toBeVisible();
+  await expect(source).toHaveValue(original);
+  await file.evaluate(input=>{
+    const transfer=new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(12*1024*1024+1)],'oversized.png',{type:'image/png'}));
+    input.files=transfer.files;
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  await expect(dialog.getByText('画像は12MB以下にしてください。',{exact:true})).toBeVisible();
+  await expect(source).toHaveValue(original);
+  expect(invalidPickPrompts).toHaveLength(0);
+  page.off('dialog',dismissInvalid);
   let promptText='';
   page.once('dialog',p=>{promptText=p.message();return p.dismiss()});
   await file.setInputFiles(invalid);
