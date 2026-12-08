@@ -13,6 +13,7 @@ test('総合購入計画の表示絞り込みで選択や反映対象を変え�
  await expect(dialog.getByRole('checkbox')).toHaveCount(1);
  await expect(dialog.getByRole('checkbox')).toBeDisabled();
  await expect(dialog).toContainText('非表示の選択 2件も反映対象');
+ await expect(dialog.getByLabel('反映直前の選択確認')).toContainText('反映対象 2件（うち非表示 2件） ／ 購入対象の仮予算 2,000円');
  await expect(dialog).toContainText('選択 2件');
  await filter.selectOption('selected');
  await expect(dialog.getByRole('checkbox')).toHaveCount(2);
@@ -20,6 +21,7 @@ test('総合購入計画の表示絞り込みで選択や反映対象を変え�
  await expect(dialog.getByRole('checkbox')).toHaveCount(1);
  await expect(dialog.getByRole('checkbox')).toBeChecked();
  await expect(dialog).toContainText('非表示の選択 1件も反映対象');
+ await expect(dialog.getByLabel('反映直前の選択確認')).toContainText('反映対象 2件（うち非表示 1件）');
  await search.fill('不存在');
  await expect(dialog).toContainText('該当する品目がありません');
  await expect(dialog).toContainText('選択 2件');
