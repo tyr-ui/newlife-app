@@ -1,3 +1,4 @@
+import {contactExtraFields} from './contact-ocr-fields.js';
 // Deliberately conservative OCR parsing. All results are suggestions, never payments.
 const bounded=(value,max=200)=>value?.trim().slice(0,max)||'';
 export const offerCostKeys=['shipping','fees','discount','points'];
@@ -286,7 +287,25 @@ export function parseScreenshot(kind,raw) {
   if(kind==='contacts'){
     const phone=singleContactPhone(lines);
     const name=find('連絡先名|会社名|店舗名|窓口|名称')||bounded(lines.find(line=>/(株式会社|有限会社|管理会社|管理センター|サービスセンター)/.test(line)&&!/電話|TEL|受付|https?:/i.test(line)));
-    return {name,phone,hours:find('受付時間|営業時間|対応時間',isSeparatedHours)};
+    const result={name,phone,hours:find('受付時間|営業時間|対応時間',isSeparatedHours)};
+    // Supplement only an identifiable single contact. Multiple explicit
+    // entity headings must be processed via the bulk intake instead.
+    const headings=lines.filter(line=>/^(?:連絡先名|会社名|店舗名|窓口|名称)(?:\s*[:：]|\s+|$)/i.test(line));
+    if(!name||headings.length>1)return result;
+    const labels='分類|参照|URL|ホームページ|住所|所在地|メールアドレス|メール|E-mail|Email|FAX番号|FAX|ファックス|定休日|担当者|備考';
+    const prefix=new RegExp('^(?:'+labels.split('|').sort((a,b)=>b.length-a.length).map(label=>Array.from(label).join('[ \\t]*')).join('|')+')(?=\\s*[:：]|\\s|$)','i');
+    const normalized=lines.map(line=>line.replace(prefix,label=>label.replace(/[ \t]/g,'')).replace(/^FAX番号(?=\s*[:：]|\s|$)/i,'FAX'));
+    const fieldHeading=new RegExp('^(?:'+labels+'|連絡先名|会社名|店舗名|窓口|名称|電話番号|電話|TEL|フリーダイヤル|受付時間|営業時間|対応時間)(?:\\s*[:：]|\\s|$)','i');
+    const valuesOf=(rows,label)=>{
+      const inline=new RegExp('^(?:'+label+')(?:\\s*[:：]\\s*|\\s+)(.+)$','i'),only=new RegExp('^(?:'+label+')\\s*[:：]?$','i');
+      const values=rows.flatMap((line,i)=>{const m=inline.exec(line);if(m)return [m[1].trim()];if(only.test(line)&&rows[i+1]&&!fieldHeading.test(rows[i+1]))return [rows[i+1]];return []});
+      return [...new Set(values.filter(Boolean))];
+    };
+    const extra=contactExtraFields(normalized,valuesOf);
+    for(const key of ['category','reference','url','notes']){
+      const value=extra[key];if(value&&value.length<=(key==='notes'?3000:key==='url'?1000:200))result[key]=value;
+    }
+    return result;
   }
   const retail=parseRetailProduct(raw);
   if(retail)return retail;
@@ -330,7 +349,7 @@ export function parseScreenshot(kind,raw) {
 export function intakePatch(kind,values,parsed,id) {
   const patch={};
   if(kind==='contacts'){
-    for(const key of ['name','phone','hours'])if(!String(values[key]??'').trim()&&parsed[key])patch[key]=parsed[key];
+    for(const key of ['name','phone','hours','category','reference','url','notes'])if(!String(values[key]??'').trim()&&parsed[key])patch[key]=parsed[key];
   }else if(kind==='items'){
     if(!String(values.name??'').trim()&&parsed.name)patch.name=parsed.name;
     if(!String(values.category??'').trim()&&parsed.category)patch.category=parsed.category;

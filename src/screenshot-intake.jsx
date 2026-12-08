@@ -30,7 +30,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
     if(justPrice)return Number(Boolean(extractPriceHints(value,{priceOnly:true}).length)||parseScreenshot('items',value).price===0);
     const fields=parseScreenshot(kind,value);
     return Number(kind==='contacts'
-      ? Boolean(fields.name||fields.phone||fields.hours)
+      ? Boolean(fields.name||fields.phone||fields.hours||fields.category||fields.reference||fields.url||fields.notes)
       : Boolean(fields.product||fields.price!=null||extractPriceHints(value).length));
   }
   async function read(file){
@@ -82,9 +82,9 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
   const canNew=Boolean(String(itemValues?.product||itemValues?.name||'').trim())&&!atOfferLimit;
   const validTarget=priceTarget==='new'?canNew:emptyOffers.some(o=>o.id===priceTarget);
   const reviewed=chosenPrice!==''&&hints.some(h=>String(h.amount)===chosenPrice)?{...parsed,price:Number(chosenPrice)}:parsed;
-  const fields=kind==='contacts'?[['name','連絡先名'],['phone','電話番号'],['hours','受付時間']]:[['name','商品名'],['category','分類'],['manufacturer','メーカー'],['product','商品名・型番'],['store','店舗'],['price','候補価格（円）'],['shipping','送料（円）'],['fees','設置費（円）'],['discount','値引き（円）'],['points','獲得予定ポイント'],['notes','購入候補の仕様・メモ']];
+  const fields=kind==='contacts'?[['name','連絡先名'],['phone','電話番号'],['hours','受付時間'],['category','分類'],['reference','参照'],['url','URL'],['notes','メモ（住所・メール・FAXなど）']]:[['name','商品名'],['category','分類'],['manufacturer','メーカー'],['product','商品名・型番'],['store','店舗'],['price','候補価格（円）'],['shipping','送料（円）'],['fees','設置費（円）'],['discount','値引き（円）'],['points','獲得予定ポイント'],['notes','購入候補の仕様・メモ']];
   const hasValue=key=>reviewed[key]!=null&&reviewed[key]!=='';
-  const previewFields=kind==='contacts'?fields:fields.filter(([key])=>key==='product'||key==='price'
+  const previewFields=kind==='contacts'?fields.filter(([key])=>['name','phone','hours'].includes(key)||hasValue(key)):fields.filter(([key])=>key==='product'||key==='price'
     ||(hasValue(key)&&(key!=='name'||reviewed.name!==reviewed.product)));
   return <details className="record">
     <summary>スクリーンショットから読み取る</summary>

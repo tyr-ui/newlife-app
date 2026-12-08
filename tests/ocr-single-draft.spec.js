@@ -77,4 +77,25 @@ test('個別OCRは未反映の文字を守り、改行された受付時間を�
   await expect(dialog.getByLabel('連絡先名',{exact:true})).toHaveValue('入力済みの架空窓口');
   await expect(dialog.getByLabel('受付時間',{exact:true})).toHaveValue('平日:9:00〜17:30');
   await expect(dialog.getByLabel('電話番号',{exact:true})).toHaveValue('0120-123-456');
+  await source.fill('会社名: 架空管理会社\n住所: 架空市1-2\nメール: demo@example.invalid\nFAX: 03-1111-2222\nURL: https://example.invalid/contact\n参照: 契約書');
+  await expect(dialog.getByText('URL：https://example.invalid/contact',{exact:true})).toBeVisible();
+  await dialog.getByRole('button',{name:'空欄へ取り込む',exact:true}).click();
+  await expect(dialog.getByLabel('URL',{exact:true})).toHaveValue('https://example.invalid/contact');
+  await expect(dialog.getByLabel('参照',{exact:true})).toHaveValue('契約書');
+  await expect(dialog.locator('fieldset.editor-fields label').filter({hasText:/^メモ/}).locator('textarea')).toHaveValue(/住所：架空市1-2[\s\S]*メール：demo@example.invalid[\s\S]*FAX：03-1111-2222/);
+  await expect(dialog.getByLabel('連絡先名',{exact:true})).toHaveValue('入力済みの架空窓口');
+  await expect(dialog.getByLabel('電話番号',{exact:true})).toHaveValue('0120-123-456');
+});
+
+import {parseScreenshot,intakePatch} from '../src/screenshot-intake.js';
+test('個別連絡先は複数窓口・不正URLを混同せず、既存メモを上書きしない',()=>{
+ const parsed=parseScreenshot('contacts','会社名: 架空管理会社\n住所: 架空市1-2\nメール: demo@example.invalid\nFAX: 03-1111-2222\nURL: https://example.invalid/contact');
+ expect(parsed.phone).toBe('');expect(parsed.url).toBe('https://example.invalid/contact');expect(parsed.notes).toContain('FAX：03-1111-2222');
+ expect(intakePatch('contacts',{notes:'保存済み',url:'https://example.invalid/old'},parsed,'fixture')).toEqual({name:'架空管理会社'});
+ expect(parseScreenshot('contacts','会社名: 架空A\n住所: 架空市\n会社名: 架空B\nメール: demo@example.invalid').notes).toBeUndefined();
+ const unsafe=parseScreenshot('contacts','会社名: 架空A\nURL: https://user:pass@example.invalid/');
+ expect(unsafe.url).toBeUndefined();
+ expect(unsafe.notes).toBeUndefined();
+ const separate=parseScreenshot('contacts','会社名: 架空A\nURL: https://example.invalid/contact?email=hidden@example.invalid\n公開窓口 public@example.invalid');
+ expect(separate.notes).toBe('メール：public@example.invalid');
 });
