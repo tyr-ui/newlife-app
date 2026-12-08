@@ -361,6 +361,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(consolidated.getByLabel('準備項目を検索')).toHaveValue('');
     await expect(consolidated.getByLabel('準備の種類',{exact:true})).toHaveValue('');
     await expect(consolidated.getByLabel('準備の時期')).toHaveValue('');
+    await expect(consolidated.getByLabel('準備の場所')).toHaveValue('');
+    await consolidated.getByLabel('準備の場所').selectOption('unset');
+    await expect(consolidated.getByLabel('準備の場所')).toHaveValue('unset');
+    await consolidated.getByRole('button',{name:'絞り込みをリセット',exact:true}).click();
+    await expect(consolidated.getByLabel('準備の場所')).toHaveValue('');
     await consolidated.getByText('種類別の詳細管理',{exact:true}).click();
     await consolidated.getByRole('button',{name:'手続きを管理',exact:true}).click();
     // Ordinary navigation preserves the user's saved sort. An explicit reset restores the deadline list.

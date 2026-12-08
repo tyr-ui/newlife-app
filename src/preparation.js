@@ -16,15 +16,26 @@ export function preparationStage(row,meta={},day=''){
   if(day&&meta.moveInConfirmed&&validDay(meta.moveInDate))return day<meta.moveInDate?'before':day===meta.moveInDate?'day':'after';
   return 'unknown';
 }
+// Use only the existing explicit location field; never infer a room from a title or contact.
+export function preparationArea(row){
+  const {kind,data}=row;
+  const raw=kind==='delivery'?data.location:['measurements','network'].includes(kind)?data.area:'';
+  return typeof raw==='string'?raw.normalize('NFKC').trim().replace(/\s+/g,' '):'';
+}
+export function preparationAreas(entries){
+  const names=new Set(entries.map(entry=>entry.area).filter(Boolean));
+  return [...names].sort((a,b)=>a.localeCompare(b,'ja'));
+}
 export function preparationRows(rows,meta={}){
   return rows.filter(row=>!row.deleted&&preparationKinds.includes(row.kind)&&!(row.kind==='questions'&&row.data.to===feedbackMarker))
     .map(row=>({row,done:listComplete(row.kind,row.data),day:['tasks','delivery'].includes(row.kind)?effectiveDay(row.kind,row.data,meta):''}))
-    .map(entry=>({...entry,stage:preparationStage(entry.row,meta,entry.day)}))
+    .map(entry=>({...entry,stage:preparationStage(entry.row,meta,entry.day),area:preparationArea(entry.row)}))
     .sort((a,b)=>Number(!a.day)-Number(!b.day)||a.day.localeCompare(b.day)||preparationKinds.indexOf(a.row.kind)-preparationKinds.indexOf(b.row.kind));
 }
-export function filterPreparation(entries,{kind='',status='open',search='',stage=''}={}){
+export function filterPreparation(entries,{kind='',status='open',search='',stage='',area=''}={}){
   const terms=searchTerms(normalizeSearch(search));
-  return entries.filter(({row,done,stage:rowStage})=>{
+  return entries.filter(({row,done,stage:rowStage,area:rowArea})=>{
+    if(area==='unset'?rowArea:area&&area!==('place:'+rowArea))return false;
     if(stage&&rowStage!==stage)return false;
     if(kind&&row.kind!==kind)return false;
     if(status==='open'&&done||status==='done'&&!done)return false;
