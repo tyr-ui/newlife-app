@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Editor, Modal } from './editor.jsx';
 import { emulator, errorMessage, setupFirebase } from './firebase.js';
 import { Home, List } from './lists.jsx';
-import { defaultStores } from './schema.js';
+import { defaultStores, tables } from './schema.js';
 import { Floorplan, OtherNav, Settings } from './settings.jsx';
 import { createStore } from './store.js';
 import { Feedback } from './feedback.jsx';
