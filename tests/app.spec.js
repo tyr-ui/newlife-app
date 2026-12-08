@@ -109,6 +109,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await preparation.getByLabel('準備の時期').selectOption('purchase');
     await expect(preparation.getByText('表示条件に一致する準備項目はありません。')).toBeVisible();
     await preparation.getByRole('button',{name:'絞り込みをリセット',exact:true}).click();
+    await preparation.getByText('不足しやすい準備項目から追加',{exact:true}).click();
+    await preparation.getByRole('button',{name:'入居時の傷・汚れの記録を追加候補として開く',exact:true}).click();
+    await expect(dialog.getByLabel('手続き名')).toHaveValue('入居時の傷・汚れの記録');
+    await expect(dialog.getByLabel('時期',{exact:true})).toHaveValue('入居当日');
+    await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+    await expect(preparation.getByText('未完了・未確認 81件 ／ 完了・確認済み 52件',{exact:true})).toBeVisible();
+    await preparation.getByText('不足しやすい準備項目から追加',{exact:true}).click();
     await preparation.getByText('＋ 準備項目を追加',{exact:true}).click();
     await preparation.getByLabel('追加する準備の種類').selectOption('measurements');
     await preparation.getByRole('button',{name:'追加する',exact:true}).click();

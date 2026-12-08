@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {preparationRows,filterPreparation,preparationPatch,preparationStage,preparationAreas,preparationDuplicateNames} from '../src/preparation.js';
+import {preparationRows,filterPreparation,preparationPatch,preparationStage,preparationAreas,preparationDuplicateNames,preparationSuggestions} from '../src/preparation.js';
 import {paddleResult,createPaddleSession} from '../src/paddle-ocr-adapter.js';
 import {spatialPriceHints} from '../src/ocr-spatial-price.js';
 import { test } from 'node:test';
@@ -1413,4 +1413,18 @@ test('同名の準備候補は種類と完了状態を横断し、元データ�
  assert.ok(groups[0].some(e=>e.done));assert.ok(groups[0].some(e=>!e.done));
  assert.equal(JSON.stringify(rows),before);
  assert.deepEqual(preparationDuplicateNames([]),[]);
+});
+
+test('準備の追加候補は既存名と代表別名を照合し、完了項目も重複扱いする',()=>{
+ const rows=[{key:'a',kind:'tasks',data:{title:'ガス開栓',completed:true}},{key:'b',kind:'questions',data:{title:'  搬入経路  '}},{key:'c',kind:'tasks',data:{title:'住所変更'},deleted:true},{key:'d',kind:'questions',data:{title:'水道契約',to:feedbackMarker}}];
+ const before=JSON.stringify(rows),suggestions=preparationSuggestions(preparationRows(rows));
+ assert.equal(suggestions.length,9);
+ assert.deepEqual(suggestions.filter(s=>s.registered).map(s=>s.id),['gas','route']);
+ assert.equal(suggestions.find(s=>s.id==='washer').data.when,'購入前');
+ assert.equal(suggestions.find(s=>s.id==='damage').data.phase,'入居当日');
+ suggestions[0].data.title='変更';
+ assert.equal(preparationSuggestions([])[0].data.title,'電気の使用開始手続き');
+ assert.equal(JSON.stringify(rows),before);
+ assert.equal(preparationStage({kind:'tasks',data:{phase:'constructor'}}),'unknown');
+ assert.equal(preparationStage({kind:'tasks',data:{phase:'__proto__'}}),'unknown');
 });
