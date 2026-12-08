@@ -1,0 +1,24 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+test('総合購入計画の一括選択・バックアップ・購入対象の確認・反映',async({page})=>{
+ await page.goto('/tests/purchase-plan-replacement-fixture.html');
+ await page.getByText('購入候補・仮予算の見直し',{exact:true}).click();
+ const next={product:'架空候補',store:'架空店',url:'',qty:2,estimatedPrice:2000,offers:[],notes:'試験',check:'',phase:''};
+ const item=(id,name,intent='planned')=>({id,name,category:'架空分類',aliases:[],intent,existingOnly:false,guardDelivery:false,reason:'架空',next});
+ const plan={format:'newlife-purchase-review-v2',items:[item('new-a','架空更新品'),item('new-b','架空所有品'),item('new-c','架空保留品','hold')]};
+ await page.getByLabel('購入見直し提案JSON').setInputFiles({name:'trial.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(plan))});
+ const dialog=page.getByRole('dialog');
+ await expect(dialog).toContainText('2件が更新候補、1件は保護・除外');
+ await dialog.getByRole('button',{name:'反映可能な全品目を選択'}).click();
+ await expect(dialog).toContainText('購入対象の仮予算 1,000円 → 2,000円');
+ await expect(dialog.getByRole('button',{name:'選択した提案を反映'})).toBeDisabled();
+ const download=page.waitForEvent('download');
+ await dialog.getByRole('button',{name:/変更前の対象品目をバックアップ/}).click();
+ const backup=JSON.parse(await readFile(await (await download).path(),'utf8'));
+ expect(backup.data.items.map(r=>r.id)).toEqual(['a']);
+ await dialog.getByRole('button',{name:'選択した提案を反映'}).click();
+ await expect(dialog).toHaveCount(0);
+ await expect(page.getByRole('status').filter({hasText:'購入計画 2件を反映しました'})).toBeVisible();
+ const actual=JSON.parse(await page.getByTestId('summary').innerText());
+ expect(actual).toEqual([['a',2,2000,true,null],['b',1,1000,true,400],['new-c',2,2000,false,null]]);
+});

@@ -5,6 +5,7 @@ import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebas
 import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, setLogLevel, where } from 'firebase/firestore';
 import { createStore, EditConflict } from '../src/store.js';
 import { parseImport } from '../src/model.js';
+import {parsePurchaseReview,purchaseReviewPreview,selectedPurchaseChanges} from '../src/purchase-review.js';
 import { groupPath, legacyFixture, rowPath, uidA, uidB, uidOutsider } from './fixtures.js';
 
 setLogLevel('silent');
@@ -157,4 +158,23 @@ test('会計ID実験: 実際の共有ストアで同時確定・再読込・削�
  await bob.save([{record:{...deleted,deleted:false},revision:deleted.revision}]);
  assert.equal(copyConfirmedPurchaseReceipt((await read(alice)).data),winner);
  await assertFails(getDoc(doc(user(uidOutsider),rowPath(key))));
+});
+
+test('216件規模の総合購入計画を既存のトランザクションで反映し、再取り込みでも重複を作らない',async()=>{
+ const alice=createStore(user(uidA),uidA),bob=createStore(user(uidB),uidB);
+ const existing={kind:'items',data:{id:'plan-test-existing',name:'架空総合計画A',category:'既存分類',qty:1,estimatedPrice:1000,status:'検討中',owned:false,completed:false,purchasePlanned:true,actualPrice:null}};
+ const protectedRecord={kind:'items',data:{...existing.data,id:'plan-test-owned',name:'架空総合計画B',status:'所有',owned:true,actualPrice:700}};
+ await alice.save([existing,protectedRecord].map(record=>({record,revision:0})));
+ const proposal=(i,name,intent='planned')=>({id:'plan-test-'+i,name,category:'架空分類',aliases:[],intent,existingOnly:intent==='skip',guardDelivery:false,reason:'架空',next:{product:'架空候補',store:'架空店',url:'',qty:2,estimatedPrice:2000,offers:[],notes:'試験',check:'',phase:''}});
+ const items=[proposal(0,existing.data.name),proposal(1,protectedRecord.data.name),...Array.from({length:214},(_,i)=>proposal(i+2,'架空総合計画C'+String(i).padStart(3,'0'),i===0?'hold':'planned'))];
+ const plan=parsePurchaseReview(JSON.stringify({format:'newlife-purchase-review-v2',items}));
+ const preview=purchaseReviewPreview(await bob.readAll(),plan),selected=preview.filter(p=>p.change).map(p=>p.id);
+ assert.equal(selected.length,215);assert.ok(preview[1].blocked);
+ await alice.save(selectedPurchaseChanges(preview,selected));
+ const latest=await bob.readAll(),replaced=latest.find(r=>r.data.id===existing.data.id),preserved=latest.find(r=>r.data.id===protectedRecord.data.id);
+ assert.equal(replaced.data.qty,2);assert.equal(replaced.data.estimatedPrice,2000);assert.equal(replaced.data.category,'既存分類');
+ assert.deepEqual(preserved.data,protectedRecord.data);
+ assert.equal(latest.find(r=>r.data.id==='plan-test-2').data.purchasePlanned,false);
+ assert.equal(latest.filter(r=>r.kind==='items'&&r.data.name.startsWith('架空総合計画')).length,216);
+ assert.equal(purchaseReviewPreview(latest,plan).filter(p=>p.change).length,0);
 });

@@ -1428,3 +1428,23 @@ test('準備の追加候補は既存名と代表別名を照合し、完了項�
  assert.equal(preparationStage({kind:'tasks',data:{phase:'constructor'}}),'unknown');
  assert.equal(preparationStage({kind:'tasks',data:{phase:'__proto__'}}),'unknown');
 });
+
+test('総合購入計画は同名・別名で既存IDを維持し、数量合計と保留・見送りを反映する',()=>{
+ const next={product:'架空型番',store:'架空店',url:'https://example.com/product',qty:2,estimatedPrice:2000,offers:[{id:'a',product:'架空型番',price:2000},{id:'b',product:'別候補',price:3000}],notes:'架空の更新',check:'採寸',phase:'発注前'};
+ const proposal=(id,name,intent='planned',extra={})=>({id,name,category:'家電',aliases:[],intent,existingOnly:intent==='skip',guardDelivery:false,reason:'架空',next,...extra});
+ const plan=parsePurchaseReview(JSON.stringify({format:'newlife-purchase-review-v2',items:[proposal('p1','架空の家電','planned',{aliases:['架空別名']}),proposal('p2','架空の不要品','skip'),proposal('p3','架空の保留品','hold'),proposal('p4','架空の購入済品'),proposal('p5','架空の新品')]}));
+ const row=(id,name,extra={})=>({kind:'items',key:'items~'+id,revision:7,deleted:false,data:{id,name,category:'既存分類',qty:1,estimatedPrice:1000,status:'検討中',actualPrice:0,owned:false,completed:false,purchasePlanned:true,notes:'既存メモ',...extra}});
+ const original=[row('old','架空別名',{offers:[{id:'previous',product:'旧候補'}],manufacturer:'旧メーカー'}),row('skip','架空の不要品'),row('hold','架空の保留品'),row('paid','架空の購入済品',{actualPrice:500})];
+ const copy=JSON.stringify(original),p=purchaseReviewPreview(original,plan);
+ assert.equal(p[0].change.record.data.id,'old');assert.equal(p[0].change.record.data.category,'既存分類');assert.equal(p[0].change.record.data.qty,2);assert.equal(p[0].afterBudget,2000);assert.equal(p[0].change.record.data.offers.length,2);assert.match(p[0].change.record.data.notes,/既存メモ/);assert.equal(p[0].change.revision,7);
+ assert.equal(p[1].change.record.data.status,'見送り');assert.equal(p[1].afterBudget,0);assert.equal(p[1].change.record.data.estimatedPrice,1000);
+ assert.equal(p[2].afterBudget,0);assert.equal(p[2].change.record.data.purchasePlanned,false);
+ assert.ok(p[3].blocked);assert.equal(p[4].change.revision,0);assert.equal(p[4].change.record.data.actualPrice,null);assert.equal(p[4].afterBudget,2000);
+ assert.equal(JSON.stringify(original),copy);
+ assert.ok(purchaseReviewPreview([...original,row('dup','架空の家電')],plan)[0].blocked);
+ assert.ok(purchaseReviewPreview([{...original[0],data:{...original[0].data,receipt:'架空領収書'}}],plan)[0].blocked);
+ assert.ok(purchaseReviewPreview([{...original[0],deleted:true}],plan)[0].blocked);
+ assert.throws(()=>parsePurchaseReview(JSON.stringify({...plan,items:[...plan.items,proposal('dup','架空別名')]})));
+ assert.throws(()=>parsePurchaseReview(JSON.stringify({...plan,items:[proposal('unsafe','架空','planned',{next:{...next,actualPrice:0}})]})));
+ assert.equal(selectedPurchaseChanges(p,['p1','p2','p3','p5']).length,4);
+});
