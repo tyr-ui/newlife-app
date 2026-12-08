@@ -11,7 +11,7 @@ export function contactExtraFields(lines,valuesOf){
     if(vals.length)notes.push(label+'：'+vals.join(' / '));
   }
   // Recognize unlabelled email addresses without copying the entire source.
-  const emails=unique(lines.flatMap(line=>line.match(/[\w.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+\.[A-Za-z]{2,}/g)||[]));
+  const emails=unique(lines.flatMap(line=>line.replace(/https?:\/\/[^\s、。<>「」]+/gi,' ').match(/[\w.!#$%&'*+/=?^_`{|}~-]+@[\w.-]+\.[A-Za-z]{2,}/g)||[]));
   if(emails.length&&!notes.some(s=>s.startsWith('メール：')))notes.push('メール：'+emails.join(' / '));
   if(urls.length>1)notes.push('URL候補：'+urls.join(' / '));
   return {category,reference,url:urls.length===1?urls[0]:'',notes:notes.join('\n')};
