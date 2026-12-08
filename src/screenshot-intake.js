@@ -8,7 +8,8 @@ const netPriceLabel=/^(?:税抜(?:き)?(?:価格|金額)?|税別(?:価格|金額
 // one-time purchase price, even when OCR separates its heading and amount.
 const recurringWords='(?:月額|年額)(?:料金|費用|利用料|支払額)?|(?:毎月|月々|毎年)の(?:お支払い(?:額|金額)?|支払額|支払い金額)|月々|年会費|年払い|分割(?:払い|支払額|支払い金額)?';
 const recurringUnit='(?:月|1(?:か|ヶ|ケ|カ|箇)月|(?:1)?年)(?:あたり|当たり|ごと)';
-const recurringSuffix=new RegExp('(?:円|¥[\\d,.]+)(?:(?:\\(税込\\))?/(?:月|年)(?:額)?(?:\\(税込\\))?|(?:\\(税込\\))?(?:\\('+recurringUnit+'\\)|'+recurringUnit+'))$','u');
+// Explicit recurring units remain recurring when followed by a note.
+const recurringSuffix=new RegExp('(?:円|¥[\\d,.]+)(?:\\(税込\\))?(?:/(?:月|年)(?:額)?|\\((?:'+recurringUnit+'|月額|年額|毎月|毎年|年会費)\\)|'+recurringUnit+')(?=$|[(*※])','u');
 const recurringHeading=new RegExp('^(?:'+recurringWords+'):?$');
 const recurringPrefix=new RegExp('^(?:'+recurringWords+')(?=[:¥0-9]|$)');
 const compactPayment=s=>s.normalize('NFKC').replace(/[ \t]/g,'');
