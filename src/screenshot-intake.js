@@ -297,7 +297,15 @@ export function parseScreenshot(kind,raw) {
     const normalized=lines.map(line=>line.replace(prefix,label=>label.replace(/[ \t]/g,'')).replace(/^FAX番号(?=\s*[:：]|\s|$)/i,'FAX'));
     const fieldHeading=new RegExp('^(?:'+labels+'|連絡先名|会社名|店舗名|窓口|名称|電話番号|電話|TEL|フリーダイヤル|受付時間|営業時間|対応時間)(?:\\s*[:：]|\\s|$)','i');
     const valuesOf=(rows,label)=>{
-      const inline=new RegExp('^(?:'+label+')(?:\\s*[:：]\\s*|\\s+)(.+)
+      const inline=new RegExp('^(?:'+label+')(?:\\s*[:：]\\s*|\\s+)(.+)$','i'),only=new RegExp('^(?:'+label+')\\s*[:：]?$','i');
+      const values=rows.flatMap((line,i)=>{const m=inline.exec(line);if(m)return [m[1].trim()];if(only.test(line)&&rows[i+1]&&!fieldHeading.test(rows[i+1]))return [rows[i+1]];return []});
+      return [...new Set(values.filter(Boolean))];
+    };
+    const extra=contactExtraFields(normalized,valuesOf);
+    for(const key of ['category','reference','url','notes']){
+      const value=extra[key];if(value&&value.length<=(key==='notes'?3000:key==='url'?1000:200))result[key]=value;
+    }
+    return result;
   }
   const retail=parseRetailProduct(raw);
   if(retail)return retail;
