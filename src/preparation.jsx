@@ -1,15 +1,16 @@
 import {useMemo,useState} from 'react';
-import {preparationKinds,preparationStages,preparationRows,filterPreparation,preparationPatch} from './preparation.js';
+import {preparationKinds,preparationStages,preparationAreas,preparationRows,filterPreparation,preparationPatch} from './preparation.js';
 import {tables} from './schema.js';
 import {todayIn} from './model.js';
 
 const pageSize=20;
 export function Preparation({rows,meta,view,patchView,open,add,edit,change,enabled,busy}){
-  const {kind='',status='open',search='',stage='',page=0}=view??{};
+  const {kind='',status='open',search='',stage='',area='',page=0}=view??{};
   const [notice,setNotice]=useState('');
   const [addKind,setAddKind]=useState('tasks');
   const entries=useMemo(()=>preparationRows(rows,meta),[rows,meta]);
-  const filtered=useMemo(()=>filterPreparation(entries,{kind,status,search,stage}),[entries,kind,status,search,stage]);
+  const areas=useMemo(()=>preparationAreas(entries),[entries]);
+  const filtered=useMemo(()=>filterPreparation(entries,{kind,status,search,stage,area}),[entries,kind,status,search,stage,area]);
   const remaining=entries.filter(e=>!e.done).length;
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const current=Math.min(Math.max(0,page),pages-1);
@@ -32,14 +33,15 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,change,enabl
       <input type="search" aria-label="準備項目を検索" value={search} placeholder="項目名・場所・担当など" onChange={e=>filter({search:e.target.value})}/>
       <select aria-label="準備の種類" value={kind} onChange={e=>filter({kind:e.target.value})}><option value="">すべての種類</option>{preparationKinds.map(k=><option key={k} value={k}>{tables[k].label}</option>)}</select>
     </div>
-    <div className="filters"><select aria-label="準備の時期" value={stage} onChange={e=>filter({stage:e.target.value})}><option value="">すべての時期</option>{preparationStages.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select><button type="button" className="button secondary" onClick={()=>filter({kind:'',status:'open',search:'',stage:''})}>絞り込みをリセット</button></div>
+    <div className="filters"><select aria-label="準備の時期" value={stage} onChange={e=>filter({stage:e.target.value})}><option value="">すべての時期</option>{preparationStages.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select><button type="button" className="button secondary" onClick={()=>filter({kind:'',status:'open',search:'',stage:'',area:''})}>絞り込みをリセット</button></div>
+    <div className="filters"><select aria-label="準備の場所" value={area} onChange={e=>filter({area:e.target.value})}><option value="">すべての場所</option><option value="unset">場所未設定・対象外</option>{areas.map(name=><option key={name} value={'place:'+name}>{name}</option>)}{area.startsWith('place:')&&!areas.includes(area.slice(6))&&<option value={area}>{area.slice(6)}（該当なし）</option>}</select></div>
     <details className="data-card"><summary>＋ 準備項目を追加</summary><div className="filters"><select aria-label="追加する準備の種類" value={addKind} onChange={e=>setAddKind(e.target.value)}>{preparationKinds.map(k=><option key={k} value={k}>{tables[k].label}</option>)}</select><button type="button" className="button primary" disabled={!enabled||busy} onClick={()=>add(addKind)}>追加する</button></div></details>
     {notice&&<p role="status">{notice}</p>}
     <p className="muted">{filtered.length}件 ／ 期限が確定した項目を先に表示。時期は登録内容・確定日付に基づき、判断できないものは時期未整理にします。</p>
     {!filtered.length&&<p className="empty">表示条件に一致する準備項目はありません。</p>}
     {filtered.slice(current*pageSize,(current+1)*pageSize).map(entry=>{
       const {row,done,day}=entry,{kind:k,data}=row,table=tables[k],name=data[table.title]||'無題';
-      const context=[data[table.group],data.assignee,data.phase||data.when,k==='measurements'&&data.answer?[data.answer,data.unit].filter(Boolean).join(' '):'',k==='delivery'?data.status:'',data.carryIn].filter(Boolean).join(' ・ ');
+      const context=[data[table.group],k==='delivery'?entry.area:'',data.assignee,data.phase||data.when,k==='measurements'&&data.answer?[data.answer,data.unit].filter(Boolean).join(' '):'',k==='delivery'?data.status:'',data.carryIn].filter(Boolean).join(' ・ ');
       return <article className="record" key={row.key}>
         <p className="record-category">{table.label} ／ {preparationStages.find(([key])=>key===entry.stage)?.[1]}{day?' ／ '+day.replaceAll('-','/')+(!done&&day<today?'（期限超過）':''):''}</p>
         <h3><button className="text-button" disabled={busy} onClick={()=>edit(row)}>{name}</button></h3>

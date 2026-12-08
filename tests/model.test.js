@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {preparationRows,filterPreparation,preparationPatch,preparationStage} from '../src/preparation.js';
+import {preparationRows,filterPreparation,preparationPatch,preparationStage,preparationAreas} from '../src/preparation.js';
 import {paddleResult,createPaddleSession} from '../src/paddle-ocr-adapter.js';
 import {spatialPriceHints} from '../src/ocr-spatial-price.js';
 import { test } from 'node:test';
@@ -1374,4 +1374,24 @@ test('準備の時期は明示された時期と確定した入居日からの�
   const entries=preparationRows([{kind:'tasks',data:{title:'電気',phase:'入居前'}},{kind:'measurements',data:{title:'幅',when:'購入前'}},{kind:'questions',data:{title:'確認'}}],meta);
   assert.deepEqual(filterPreparation(entries,{stage:'purchase'}).map(e=>e.row.data.title),['幅']);
   assert.deepEqual(filterPreparation(entries,{stage:'unknown'}).map(e=>e.row.data.title),['確認']);
+});
+
+test('準備の場所は既存の明示欄から取得し、同じ場所の異なる種類を絞り込める',()=>{
+  const rows=[
+    {key:'m',kind:'measurements',data:{title:'幅',area:'  玄関  '}},
+    {key:'d',kind:'delivery',data:{target:'棚',location:'玄関',status:'手配済み'}},
+    {key:'n',kind:'network',data:{title:'回線',area:'ＬＤＫ'}},
+    {key:'t',kind:'tasks',data:{title:'玄関の確認',stage:'玄関'}},
+    {key:'q',kind:'questions',data:{title:'確認',to:'玄関'}},
+    {key:'u',kind:'delivery',data:{target:'玄関へ配送'}},
+    {key:'z',kind:'measurements',data:{title:'別の場所',area:'unset'}},
+  ];
+  const before=JSON.stringify(rows),entries=preparationRows(rows);
+  assert.deepEqual(new Set(preparationAreas(entries)),new Set(['玄関','LDK','unset']));
+  assert.deepEqual(new Set(filterPreparation(entries,{area:'place:玄関'}).map(e=>e.row.key)),new Set(['m','d']));
+  assert.deepEqual(filterPreparation(entries,{area:'place:玄関',kind:'delivery'}).map(e=>e.row.key),['d']);
+  assert.deepEqual(new Set(filterPreparation(entries,{area:'unset'}).map(e=>e.row.key)),new Set(['t','q','u']));
+  assert.deepEqual(filterPreparation(entries,{area:'place:unset'}).map(e=>e.row.key),['z']);
+  assert.equal(filterPreparation(entries,{area:'place:不存在'}).length,0);
+  assert.equal(JSON.stringify(rows),before);
 });
