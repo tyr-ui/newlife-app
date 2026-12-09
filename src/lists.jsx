@@ -210,6 +210,7 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category })
 
 export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout, saveBatch, sharedCosts }) {
   const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState([]),[destination,setDestination]=useState(''),[moveError,setMoveError]=useState(''),[moving,setMoving]=useState(false);
+  const [moveNotice,setMoveNotice]=useState('');
   const moveLock=useRef(false);
   // Explicit category navigation should reveal the new list, not retain the old scroll offset.
   const scrollAfterCategoryAction=useRef(false);
@@ -271,15 +272,21 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     if(destination!=='未分類'&&!groups.includes(destination)){setMoveError('移動先の分類が変わりました。選択し直してください。');return}
     const chosen=selection.map(s=>pageRows.find(r=>r.key===s.key&&r.revision===s.revision));
     if(chosen.some(r=>!r)){setMoveError('選択後に項目が更新されました。選択し直してください。');return}
-    if(!window.confirm(selection.length+'件を「'+destination+'」に移動しますか？'))return;
-    moveLock.current=true;setMoving(true);setMoveError('');
+    const changes=chosen.filter(r=>categoryOf(r.data)!==destination).map(r=>({record:{...r,data:{...r.data,category:destination==='未分類'?'':destination}},revision:r.revision}));
+    if(!changes.length){
+      setMoveError('');
+      setMoveNotice('選択した項目はすべて「'+destination+'」にあります。別の分類を選べます。');
+      return;
+    }
+    if(!window.confirm(changes.length+'件を「'+destination+'」に移動しますか？'))return;
+    moveLock.current=true;setMoving(true);setMoveError('');setMoveNotice('');
     try{
-      const changes=chosen.filter(r=>categoryOf(r.data)!==destination).map(r=>({record:{...r,data:{...r.data,category:destination==='未分類'?'':destination}},revision:r.revision}));
-      if(changes.length)await saveBatch(changes);
+      await saveBatch(changes);
+      setMoveNotice(changes.length+'件を「'+destination+'」に移動しました。');
       setSelected([]);setSelecting(false);setDestination('');
     }catch(e){setMoveError(e.message)}finally{moveLock.current=false;setMoving(false)}
   }
-  const bulkControls=kind==='items'&&<div className="row bulk-controls"><button type="button" className="button secondary" aria-pressed={selecting} disabled={!enabled||moving} onClick={()=>{if(categoryView)scrollAfterCategoryAction.current=true;setSelecting(!selecting);setSelected([]);setDestination('');setMoveError('')}}>{selecting?'選択モードを終了':'複数選択・分類変更'}</button></div>;
+  const bulkControls=kind==='items'&&<div className="row bulk-controls"><button type="button" className="button secondary" aria-pressed={selecting} disabled={!enabled||moving} onClick={()=>{if(categoryView)scrollAfterCategoryAction.current=true;setSelecting(!selecting);setSelected([]);setDestination('');setMoveError('');setMoveNotice('')}}>{selecting?'選択モードを終了':'複数選択・分類変更'}</button></div>;
   return <section>
     <div className="section-title list-title"><h2>{table.label}</h2><span className="muted">{filtered.length} / {rows.length} 件</span><button className="button primary" onClick={()=>add(kind==='guides'?guideDraft:kind==='items'&&group&&groups.includes(group)?{category:group==='未分類'?'':group}:undefined)} disabled={!enabled}>＋ {kind==='guides'?guideAddLabel:table.label}に追加</button></div>
     {listHelp[kind]&&<p className="muted">{listHelp[kind]}</p>}
@@ -314,10 +321,11 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     </div>
     {kind==='guides'&&status!=='guide-memo'&&<>{sharedCosts}<LivingCostSummary rows={rows} edit={edit}/></>}
     {!categoryView&&bulkControls}
+    {moveNotice&&<p role="status">{moveNotice}</p>}
     {kind==='items'&&selecting&&<section className="record" aria-label="分類の一括変更">
       <p className="muted">現在のページから選択します。分類以外の情報は変更しません。</p>
       <label className="check-field"><input type="checkbox" checked={pageRows.length>0&&selection.length===pageRows.length} disabled={!enabled||moving||!pageRows.length} onChange={e=>setSelected(e.target.checked?pageRows.map(r=>({key:r.key,revision:r.revision})):[])}/>表示中の項目をすべて選択</label>
-      <p>{selected.length}件選択中</p>{selectionStale&&<p role="alert" className="alert">選択した項目の内容または表示位置が変わりました。選択し直してください。</p>}{selected.length>0&&<button type="button" className="button secondary" disabled={moving} onClick={()=>{setSelected([]);setMoveError('')}}>選択をすべて解除</button>}<label>移動先の分類<select aria-label="移動先の分類" value={destination} disabled={!enabled||moving} onChange={e=>setDestination(e.target.value)}><option value="">選択してください</option>{[...new Set([...groups,'未分類'])].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
+      <p>{selected.length}件選択中</p>{selectionStale&&<p role="alert" className="alert">選択した項目の内容または表示位置が変わりました。選択し直してください。</p>}{selected.length>0&&<button type="button" className="button secondary" disabled={moving} onClick={()=>{setSelected([]);setMoveError('')}}>選択をすべて解除</button>}<label>移動先の分類<select aria-label="移動先の分類" value={destination} disabled={!enabled||moving} onChange={e=>{setDestination(e.target.value);setMoveNotice('');setMoveError('')}}><option value="">選択してください</option>{[...new Set([...groups,'未分類'])].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
       <button type="button" className="button primary" disabled={!enabled||moving||selectionStale||!selection.length||!destination} onClick={()=>void moveSelected()}>選択した{selected.length}件の分類を変更</button>
       {moving&&<p role="status" className="muted">分類を変更中…</p>}
       {moveError&&<p role="alert" className="alert">{moveError}</p>}
