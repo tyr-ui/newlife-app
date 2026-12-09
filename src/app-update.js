@@ -33,3 +33,10 @@ export function watchAppUpdates(serviceWorkers,onAvailable,documentRef=document)
   documentRef.removeEventListener('visibilitychange',check);
  };
 }
+
+// Vite's existing content-hashed entry script identifies the running app shell.
+// Read the current document, not a newly fetched release or service worker.
+export function appBuildLabel(source){
+ const match=typeof source==='string'?source.match(/^\/assets\/[^/]+-([A-Za-z0-9_-]{6,})\.js$/):null;
+ return match?match[1]:'開発・識別子なし';
+}
