@@ -15,6 +15,7 @@ import {BulkScreenshot} from './bulk-screenshot.jsx';
 import {todayIn} from './model.js';
 import {categoryEntries,categoryKinds,categoryLayoutKey} from './list-organize.js';
 import {defaultTabs,homeSections,readLayout,writeLayout,normalizeLayout,moveItem} from './layout-preferences.js';
+import {watchAppUpdates} from './app-update.js';
 import './style.css';
 
 const firebase = setupFirebase();
@@ -71,7 +72,7 @@ function LayoutSettings({layout,apply,notice}){
  </details>
 }
 
-function Notebook({ user, logout, online }) {
+function Notebook({ user, logout, online, updateAvailable }) {
   const uid = user.uid;
   const [layout,setLayout]=useState(()=>readLayout(uid));
   const [layoutNotice,setLayoutNotice]=useState('');
@@ -209,6 +210,7 @@ function Notebook({ user, logout, online }) {
       </div>
     </div></header>
     <main className="content">
+      {updateAvailable&&<section className="data-card" aria-label="アプリの更新"><p role="status">新しいバージョンを利用できます。</p><p className="muted">編集中の内容を保存してから、このアプリとSafariで開いている新生活ノートの画面をすべて閉じ、開き直してください。自動では再読み込みしません。</p></section>}
       {!canWrite && <p className="offline-note" role="status">最後に同期した内容を表示しています。編集・保存は通信の再開後にできます。</p>}
       {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
       {bulkNotice&&<p role="status">{bulkNotice}</p>}
@@ -218,7 +220,7 @@ function Notebook({ user, logout, online }) {
       {tab === 'home' ? <Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
         if(select(next,filter)&&row)edit(next,row);
       }} /> : kind === 'menu' ? null : kind === 'settings'
-        ? <><LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/><Settings online={canWrite && !busy} busy={busy} saveBatch={saveBatch} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
+        ? <><p className="muted">表示中のアプリ：{__NEWLIFE_BUILD__}</p><LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/><Settings online={canWrite && !busy} busy={busy} saveBatch={saveBatch} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
           restore={(row) => saveBatch([{record:{...row,deleted:false},revision:row.revision}])} /></>
         : kind === 'preparation' ? <Preparation rows={visible} meta={settings} view={listViews.preparation} patchView={patch=>patchList('preparation',patch)} open={select} add={(kind,draft)=>edit(kind,undefined,false,draft)} edit={row=>edit(row.kind,row)} remove={row=>{setError('');setDeleteRow(row)}} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)} enabled={canWrite&&!busy} busy={busy}/>
         : kind === 'floorplan' ? <Floorplan store={store} canWrite={canWrite && !busy} save={save} />
@@ -254,6 +256,10 @@ function App() {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
   const online = useNetwork();
+  const [updateAvailable,setUpdateAvailable]=useState(false);
+  useEffect(()=>{
+    if(import.meta.env.PROD&&'serviceWorker' in navigator)return watchAppUpdates(navigator.serviceWorker,()=>setUpdateAvailable(true));
+  },[]);
   useEffect(() => {
     if (firebase.issue) return;
     firebase.redirectResult().catch((issue) => setError(errorMessage(issue)));
@@ -285,11 +291,8 @@ function App() {
   }
   return <>
     {error && <p className="alert auth-error" role="alert">{error}</p>}
-    <Notebook key={user.uid} user={user} logout={logout} online={online} />
+    <Notebook key={user.uid} user={user} logout={logout} online={online} updateAvailable={updateAvailable} />
   </>;
 }
 
 createRoot(document.getElementById('root')).render(<App />);
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
-}
