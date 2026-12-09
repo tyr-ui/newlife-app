@@ -208,7 +208,7 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category })
   </article>;
 }
 
-export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout, saveBatch }) {
+export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout, saveBatch, sharedCosts }) {
   const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState([]),[destination,setDestination]=useState(''),[moveError,setMoveError]=useState(''),[moving,setMoving]=useState(false);
   const moveLock=useRef(false);
   // Explicit category navigation should reveal the new list, not retain the old scroll offset.
@@ -312,7 +312,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     {canChooseLayout&&<button type="button" className="button secondary" aria-pressed={layout==='flat'} disabled={moving} onClick={()=>patchView({layout:layout==='flat'?(kind==='items'?'categories':'auto'):'flat',page:0})}>{layout==='flat'?'分類一覧を表示':'全分類の項目を表示'}</button>}
     {kind!=='items'&&group&&<button className="button secondary" disabled={moving} onClick={returnToCategories}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button>}
     </div>
-    {kind==='guides'&&status!=='guide-memo'&&<LivingCostSummary rows={rows} edit={edit}/>}
+    {kind==='guides'&&status!=='guide-memo'&&<>{sharedCosts}<LivingCostSummary rows={rows} edit={edit}/></>}
     {!categoryView&&bulkControls}
     {kind==='items'&&selecting&&<section className="record" aria-label="分類の一括変更">
       <p className="muted">現在のページから選択します。分類以外の情報は変更しません。</p>
