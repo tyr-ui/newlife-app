@@ -18,7 +18,7 @@ export function SharedFixedCosts({connect,rows,email,enabled=true}){
  async function run(action){
   if(lock.current||!enabled)return;
   lock.current=true;setBusy(true);setError('');setNotice('');
-  try{await action()}catch{if(alive.current)setError('家計簿の処理を確認できませんでした。通信・ログイン・権限を確認して再試行してください。')}
+  try{await action()}catch(cause){if(alive.current)setError(({ 'ledger/not-member':'家計簿で利用が承認されていません。管理者に家計簿の利用登録を確認してください。', 'auth/unauthorized-domain':'新生活ノートからの家計簿ログインが未承認です。管理者に認証ドメインを確認してください。', 'auth/popup-blocked':'ログイン画面がブロックされました。Safariで開き直して再試行してください。', 'auth/popup-closed-by-user':'ログイン画面を閉じました。再接続できます。', 'permission-denied':'家計簿のアクセス権限を確認してください。' })[cause?.code]??'家計簿の処理を確認できませんでした。通信・ログイン・権限を確認して再試行してください。')}
   finally{lock.current=false;if(alive.current)setBusy(false)}
  }
  async function reload(s){
