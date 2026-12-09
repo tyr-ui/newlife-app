@@ -25,3 +25,27 @@ test('20件以下でも分類に戻り、状態を維持して別分類へ移れ
  await expect(page.getByRole('searchbox')).toHaveValue('架空品2');
  await expect(page.getByRole('button',{name:'架空品2',exact:true})).toBeVisible();
 });
+
+test('購入状況の保存失敗は対象品目に表示し、再試行まで元の状態を保持する',async({page})=>{
+ await page.goto('/tests/shopping-category-return-fixture.html?failure');
+ const row=page.locator('article.record').filter({has:page.getByRole('button',{name:'架空品0',exact:true})});
+ const status=row.getByLabel('架空品0の購入状況');
+ await status.selectOption('注文済み');
+ await expect(row.getByRole('alert')).toContainText('変更を確認できませんでした');
+ await expect(status).toHaveValue('検討中');
+ await expect(page.getByRole('alert')).toHaveCount(1);
+ await status.selectOption('注文済み');
+ await expect(status).toHaveValue('注文済み');
+ await expect(row.getByRole('alert')).toHaveCount(0);
+});
+test('手続きの完了変更失敗は対象行に表示し、再試行できる',async({page})=>{
+ await page.goto('/tests/shopping-category-return-fixture.html?failure&tasks');
+ const row=page.locator('article.record').filter({has:page.getByRole('button',{name:'架空の手続き',exact:true})});
+ const toggle=row.getByRole('button',{name:'架空の手続きの完了を切り替え'});
+ await toggle.click();
+ await expect(row.getByRole('alert')).toContainText('変更を確認できませんでした');
+ await expect(toggle).toHaveAttribute('aria-pressed','false');
+ await toggle.click();
+ await expect(toggle).toHaveAttribute('aria-pressed','true');
+ await expect(row.getByRole('alert')).toHaveCount(0);
+});
