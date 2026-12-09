@@ -1530,3 +1530,35 @@ test('既存生活固定費の移行は候補のみ提示し、同名・停止�
  assert.throws(()=>previewSharedFixedCostMigration(rows,[{...ledger[0],ownerUid:'other'}]));
  assert.equal(previewSharedFixedCostMigration([rows[0]],[ledger[0],p('other','家賃',100000)]).entries[0].status,'ambiguous');
 });
+
+import {sharedFixedCostStore} from '../experiments/shared-fixed-cost-edit.js';
+test('双方向固定費は月払い・年払いを同じ正本で扱い、周期変更と不整合を保護する',async()=>{
+ const app={options:{projectId:'futarikakeibo-f281b'}},db={app},auth={app,currentUser:{uid:'a'}};
+ let serial=0,readCount=0,readHook=null,active=true,fail=false;
+ const stamp=()=>{const n=++serial;return {n,isEqual:other=>other?.n===n}};
+ const value={name:'架空会費',amount:1000,day:25,category:'other',active:true};
+ const annual={...value,amount:12000,cycle:'annual',paymentMonth:6};
+ const records=new Map([['fixedCosts/fee',{...value,createdBy:'b',createdAt:stamp(),updatedBy:'b',updatedAt:stamp()}]]);
+ const calls=[];
+ const api={db,auth,isCurrent:()=>active,annualEnabled:true,collection:(_db,...p)=>p.join('/'),doc:(_db,...p)=>p.join('/'),
+ getDocsFromServer:async path=>{calls.push(path);const docs=[...records].filter(([k])=>k.startsWith(path+'/')).map(([k,v])=>({id:k.split('/').at(-1),data:()=>v}));readHook?.(++readCount,path);return {metadata:{fromCache:false,hasPendingWrites:false},docs}},
+ serverTimestamp:stamp,runTransaction:async(_db,fn)=>{const staged=[];await fn({get:async path=>({exists:()=>records.has(path),data:()=>records.get(path)}),set:(path,v)=>staged.push([path,v]),delete:path=>staged.push([path,null])});if(fail)throw Error('test-write-failed');for(const [path,v] of staged){if(v===null)records.delete(path);else records.set(path,v)}}};
+ const a=sharedFixedCostStore(api),b=sharedFixedCostStore({...api,auth:{app,currentUser:{uid:'b'}}});
+ assert.throws(()=>sharedFixedCostStore({...api,annualEnabled:undefined}));
+ const first=await a.load();assert.equal(first.monthly,1000);assert.equal(first.annualTotal,12000);assert.equal(calls.length,4);
+ fail=true;await assert.rejects(a.save('fee',annual,first.rows[0]),/test-write-failed/);assert.ok(records.has('fixedCosts/fee'));assert.equal(records.size,1);
+ fail=false;await a.save('fee',annual,first.rows[0]);assert.equal(records.size,1);assert.ok(records.has('annualFixedCosts/fee'));
+ const second=await b.load();assert.equal(second.monthly,0);assert.equal(second.annualFees,12000);assert.equal(second.monthlyAverage,1000);
+ await assert.rejects(b.save('fee',value,first.rows[0]));
+ await b.save('fee',{...annual,amount:24000},second.rows[0]);assert.equal((await a.load()).monthlyAverage,2000);
+ await a.save('fee',value,(await a.load()).rows[0]);assert.equal(records.size,1);assert.ok(records.has('fixedCosts/fee'));
+ await assert.rejects(a.save('fee',annual));await assert.rejects(a.save('bad',{...annual,paymentMonth:13}));
+ const stored=records.get('fixedCosts/fee');
+ readCount=0;readHook=(count)=>{if(count===2)records.set('fixedCosts/fee',{...stored,amount:2000,updatedAt:stamp()})};
+ await assert.rejects(a.load(),/取得中に変更/);readHook=null;
+ records.set('annualFixedCosts/fee',{...stored,...annual});
+ await assert.rejects(a.load(),/同じID/);
+ records.delete('annualFixedCosts/fee');
+ active=false;await assert.rejects(a.load(),/切り替わり/);
+ assert.ok(calls.every(path=>['fixedCosts','annualFixedCosts'].includes(path)));
+});
