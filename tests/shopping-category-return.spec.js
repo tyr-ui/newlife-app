@@ -66,3 +66,28 @@ test('分類整理は事前確認・失敗時保持・再試行を経て品目�
  await overview.getByRole('button',{name:'キッチン・調理・食器 2件 ›'}).click();
  await expect(page.getByRole('button',{name:'架空品0',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'架空品1',exact:true})).toBeVisible();
 });
+
+test('まとめて分類を変えた結果は元の一覧から消えても確認できる',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/tests/shopping-category-return-fixture.html?bulk');
+ await page.getByRole('button',{name:'複数選択・分類変更'}).click();
+ const selection=page.getByRole('region',{name:'分類の一括変更'});
+ await selection.getByLabel('表示中の項目をすべて選択').check();
+ const target=selection.getByLabel('移動先の分類');
+ const submit=selection.getByRole('button',{name:'選択した2件の分類を変更'});
+ await target.selectOption('家具');
+ await submit.click();
+ await expect(page.getByRole('status').filter({hasText:'選択した項目はすべて「家具」にあります。'})).toBeVisible();
+ await expect(selection.getByText('2件選択中')).toBeVisible();
+ await target.selectOption('家電');
+ page.once('dialog',d=>d.accept());await submit.click();
+ await expect(selection.getByRole('alert')).toHaveText('通信が切れました。');
+ await expect(selection.getByText('2件選択中')).toBeVisible();
+ await expect(target).toHaveValue('家電');
+ page.once('dialog',d=>d.accept());await submit.click();
+ await expect(selection).toHaveCount(0);
+ await expect(page.getByText('条件に一致する項目がありません。')).toBeVisible();
+ await expect(page.getByRole('status').filter({hasText:'2件を「家電」に移動しました。'})).toBeVisible({timeout:1500});
+ await page.getByRole('button',{name:'分類一覧に戻る'}).click();
+ await expect(page.getByRole('button',{name:'家電 3件 ›'})).toBeVisible();
+});
