@@ -84,3 +84,25 @@ export function preparationPatch(kind,data){
   if(!preparationKinds.includes(kind)||kind==='delivery')return null;
   return {[tables[kind].completion]:!listComplete(kind,data)};
 }
+
+// Only flag cross-kind measurement subjects with explicit measurement wording.
+// A related task can contain a distinct deadline, responsibility or instruction;
+// the candidate is never evidence that it is safe to delete.
+const measurementSubjects=[
+ ['洗濯機置き場',/洗濯機|防水パン/],
+ ['冷蔵庫置き場',/冷蔵庫/],
+ ['窓・カーテン',/カーテン|窓/],
+ ['搬入経路',/搬入経路|玄関|廊下|エレベーター/],
+ ['ベッド設置場所',/ベッド|寝室/],
+ ['家具設置場所',/家具|収納家具/]
+];
+const measurementWords=/採寸|寸法|測定|測る|内寸|幅|奥行|高さ|防水パン/;
+export function preparationOverlapGroups(entries){
+ const groups=preparationDuplicateNames(entries).map(items=>({label:'同名',items}));
+ for(const [label,subject] of measurementSubjects){
+  const tasks=entries.filter(({row})=>row.kind==='tasks'&&subject.test(templateName(row.data.title))&&measurementWords.test(templateName(row.data.title)));
+  const measurements=entries.filter(({row})=>row.kind==='measurements'&&subject.test(templateName(row.data.title)+' '+templateName(row.data.area)));
+  if(tasks.length&&measurements.length)groups.push({label:label+'の採寸関連',items:[...tasks,...measurements]});
+ }
+ return groups;
+}
