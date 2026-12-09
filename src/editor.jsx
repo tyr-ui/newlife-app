@@ -94,7 +94,7 @@ const purchaseGroups = [
 export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[] }) {
   const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
-  const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (['items','tasks','measurements'].includes(kind)?draft:undefined) ?? {};
+  const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (['items','tasks','measurements','guides'].includes(kind)?draft:undefined) ?? {};
   const plainCandidates = (Array.isArray(initial.candidates) ? initial.candidates : []).every((candidate) => typeof candidate === 'string' && !candidate.includes('\n'));
   const [values, setValues] = useState(() => Object.fromEntries(Object.entries(fields).map(([key, field]) => {
     const { type } = fieldSpec(field);
