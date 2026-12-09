@@ -1,0 +1,83 @@
+import {useEffect,useRef,useState} from 'react';
+import {previewSharedFixedCostMigration} from '../experiments/shared-fixed-cost-migration.js';
+const yen=n=>Number(n).toLocaleString('ja-JP')+'円';
+const categories=[['housing','住居'],['food','食費'],['daily','日用品'],['utilities','光熱費'],['communication','通信'],['dining','外食'],['furniture','家具・家電'],['moving','引越し'],['transport','交通'],['leisure','娯楽'],['other','その他'],['unknown','未分類']];
+const blank=()=>({name:'',amount:'',day:'',category:'',active:true,cycle:'monthly',paymentMonth:''});
+const editValue=r=>({...blank(),name:r.name,amount:String(r.amount),day:String(r.day),category:r.category,active:r.active,cycle:r.cycle??'monthly',paymentMonth:r.paymentMonth?String(r.paymentMonth):''});
+const labels={invalid:'入力要確認',ambiguous:'複数候補・要確認','not-found':'家計簿に同名なし','possible-match':'対応付け候補','needs-review':'金額・周期・停止状態を確認'};
+
+export function SharedFixedCosts({connect,rows,email,enabled=true}){
+ const [session,setSession]=useState(null),[snapshot,setSnapshot]=useState(null),[draft,setDraft]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const current=useRef(null),alive=useRef(false),lock=useRef(false),generation=useRef(0);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;generation.current++;const s=current.current;current.current=null;if(s)void s.close().catch(()=>{})}},[]);
+ function invalidate(){
+  generation.current++;current.current=null;
+  if(alive.current){setSession(null);setSnapshot(null);setDraft(null);setError('家計簿の認証が切り替わりました。再接続してください。');setNotice('')}
+ }
+ async function run(action){
+  if(lock.current||!enabled)return;
+  lock.current=true;setBusy(true);setError('');setNotice('');
+  try{await action()}catch{if(alive.current)setError('家計簿の処理を確認できませんでした。通信・ログイン・権限を確認して再試行してください。')}
+  finally{lock.current=false;if(alive.current)setBusy(false)}
+ }
+ async function reload(s){
+  const g=generation.current;
+  setSnapshot(null);
+  const result=await s.store.load();
+  if(!alive.current||current.current!==s||generation.current!==g)return;
+  setSnapshot(result);
+ }
+ async function start(){
+  await run(async()=>{
+   const g=generation.current;
+   const s=await connect({email,onInvalidated:invalidate});
+   if(!alive.current||generation.current!==g){await s.close();return}
+   current.current=s;setSession(s);
+   await reload(s);
+  });
+ }
+ async function disconnect(){
+  if(draft&&!window.confirm('編集中の固定費を破棄して接続を解除しますか？'))return;
+  await run(async()=>{const s=current.current;generation.current++;current.current=null;setSession(null);setSnapshot(null);setDraft(null);if(s)await s.close()});
+ }
+ async function refresh(){
+  if(draft&&!window.confirm('編集中の固定費を破棄して再取得しますか？'))return;
+  await run(async()=>{setDraft(null);await reload(current.current)});
+ }
+ function change(key,value){setDraft(d=>({...d,value:{...d.value,[key]:value}}))}
+ async function save(event){
+  event.preventDefault();if(!draft||!snapshot||!current.current)return;
+  const d=draft,s=current.current,g=generation.current,v=d.value;
+  if(!v.name.trim()||!v.category||!v.amount||!v.day||v.cycle==='annual'&&!v.paymentMonth)return;
+  const value={name:v.name.trim(),amount:Number(v.amount),day:Number(v.day),category:v.category,active:v.active,...(v.cycle==='annual'?{cycle:'annual',paymentMonth:Number(v.paymentMonth)}:{})};
+  if(!window.confirm('家計簿の共用固定費「'+value.name+'」を保存しますか？'))return;
+  await run(async()=>{
+   try{await s.store.save(d.id,value,d.old)}catch{if(alive.current&&generation.current===g){setSnapshot(null);setError('保存結果を確認できませんでした。二重登録防止のため、入力は保持しています。最新の固定費を再取得して確認してください。')}return}
+   if(!alive.current||current.current!==s||generation.current!==g)return;
+   setDraft(null);setNotice('家計簿の共用固定費を保存しました。');
+   try{await reload(s)}catch{if(alive.current&&generation.current===g)setError('保存は成功しましたが、最新データの取得に失敗しました。再取得してください。')}
+  });
+ }
+ const migration=snapshot?previewSharedFixedCostMigration(rows,snapshot.rows):null;
+ return <section className="data-card" aria-label="家計簿の共用固定費">
+  <h3>家計簿の共用固定費</h3><p className="muted">家計簿と同じ固定費を編集します。個人家計・支払明細は対象外です。既存の生活費見積もりは別に保持し、合算しません。</p>
+  {!session?<button type="button" className="button primary" disabled={!enabled||busy} onClick={()=>void start()}>家計簿に接続</button>:<div className="record-actions"><button type="button" className="button secondary" disabled={!enabled||busy} onClick={()=>void refresh()}>最新の固定費を取得</button><button type="button" className="button secondary" disabled={!enabled||busy} onClick={()=>void disconnect()}>接続を解除</button></div>}
+  {busy&&<p role="status">処理中…</p>}{error&&<p role="alert" className="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+  {session&&!snapshot&&<p className="muted">最新の固定費は未取得です。</p>}
+  {snapshot&&<><dl><dt>月払い合計</dt><dd>{yen(snapshot.monthly)}/月</dd><dt>年払い合計</dt><dd>{yen(snapshot.annualFees)}/年</dd><dt>月平均</dt><dd>{yen(snapshot.monthlyAverage)}/月</dd></dl>
+    <button type="button" className="button primary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>setDraft({id:crypto.randomUUID(),old:null,value:blank()})}>共用固定費を追加</button>
+    <ul className="upcoming">{snapshot.rows.map(r=><li key={r.id}><button type="button" disabled={!enabled||busy||Boolean(draft)} onClick={()=>setDraft({id:r.id,old:r,value:editValue(r)})}><span>{r.name}{!r.active?'（停止中）':''}</span><span>{yen(r.amount)}{r.cycle==='annual'?'/年':'/月'} 編集</span></button></li>)}</ul>
+    {migration?.requiresReview&&<details><summary>既存の確定費の照合候補 {migration.entries.length}件</summary><p className="muted">対応付けはまだ行いません。金額の合算・自動登録・削除はしません。</p><ul>{migration.entries.map(e=><li key={e.key}>{e.title}：{labels[e.status]}</li>)}</ul></details>}
+  </>}
+  {draft&&<form onSubmit={save}><fieldset disabled={!enabled||busy}><legend>{draft.old?'共用固定費を編集':'共用固定費を追加'}</legend>
+    <label>名称<input required maxLength={120} value={draft.value.name} onChange={e=>change('name',e.target.value)}/></label>
+    <label>支払周期<select value={draft.value.cycle} onChange={e=>change('cycle',e.target.value)}><option value="monthly">月払い</option><option value="annual">年払い</option></select></label>
+    <label>金額（円）<input type="number" min="1" max="100000000" step="1" required value={draft.value.amount} onChange={e=>change('amount',e.target.value)}/></label>
+    {draft.value.cycle==='annual'&&<label>支払月<input type="number" min="1" max="12" step="1" required value={draft.value.paymentMonth} onChange={e=>change('paymentMonth',e.target.value)}/></label>}
+    <label>支払日<input type="number" min="1" max="31" step="1" required value={draft.value.day} onChange={e=>change('day',e.target.value)}/></label>
+    <label>費目<select required value={draft.value.category} onChange={e=>change('category',e.target.value)}><option value="">選択してください</option>{categories.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label>
+    <label><input type="checkbox" checked={draft.value.active} onChange={e=>change('active',e.target.checked)}/>予定に含める</label>
+    <div className="record-actions"><button type="submit" className="button primary" disabled={!snapshot}>共用固定費を保存</button><button type="button" className="button secondary" onClick={()=>setDraft(null)}>取消</button></div>
+  </fieldset></form>}
+ </section>
+}
