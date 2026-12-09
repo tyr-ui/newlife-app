@@ -52,3 +52,45 @@ test('比較用の共有データを読んでいる間に離れても、新し�
   await expect(page.getByRole('dialog',{name:title})).toHaveCount(0);
   expect(await page.evaluate(()=>[window.fixtureReads,window.fixtureSaves])).toEqual([1,0]);
 });
+
+test('間取り画像を保存・削除できない場合は操作欄で分かり、共有画像を維持する',async({page})=>{
+  await page.goto('/tests/settings-import-navigation-fixture.html?floorplan');
+  const image=page.getByAltText('共有の間取り図');
+  await expect(image).toBeVisible();
+  const original=await image.getAttribute('src');
+  const updated=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');canvas.width=2;canvas.height=2;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#406080';ctx.fillRect(0,0,2,2);
+    return canvas.toDataURL('image/png');
+  });
+  const file={name:'fixture-map.png',mimeType:'image/png',buffer:Buffer.from(updated.split(',')[1],'base64')};
+  const uploadForm=page.getByLabel('間取り画像を追加・差し替え');
+  const controls=page.locator('.data-card').filter({has:uploadForm});
+  const warning=controls.getByRole('alert');
+
+  await page.evaluate(()=>{window.fixtureFailFloorplan=true});
+  await uploadForm.setInputFiles(file);
+  await expect(warning).toContainText('間取り画像を保存できませんでした');
+  await expect(image).toHaveAttribute('src',original);
+  expect(await page.evaluate(()=>window.fixtureSaves)).toBe(1);
+
+  await uploadForm.setInputFiles(file);
+  await expect(image).toHaveAttribute('src',updated);
+  await expect(warning).toHaveCount(0);
+  expect(await page.evaluate(()=>window.fixtureSaves)).toBe(2);
+
+  const remove=controls.getByRole('button',{name:'間取り画像を削除'});
+  await page.evaluate(()=>{window.fixtureFailFloorplan=true});
+  page.once('dialog',dialog=>dialog.accept());
+  await remove.click();
+  await expect(warning).toContainText('間取り画像を削除できませんでした');
+  await expect(image).toHaveAttribute('src',updated);
+  expect(await page.evaluate(()=>window.fixtureSaves)).toBe(3);
+
+  page.once('dialog',dialog=>dialog.accept());
+  await remove.click();
+  await expect(page.getByText('間取り画像がありません。',{exact:true})).toBeVisible();
+  await expect(warning).toHaveCount(0);
+  expect(await page.evaluate(()=>window.fixtureSaves)).toBe(4);
+});
