@@ -89,13 +89,14 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       if(!result.candidates.length)setNotice(hasLoosePrice(text,kind)?loosePriceNotice:kind==='price'?'金額を判別できませんでした。価格部分だけの画像でお試しください。':'自動で分類できる候補がありません。認識テキストを整えるか、候補を手動追加してください。');
     }catch(e){setError(e.message)}
   }
-  // Appending cannot move earlier indices. Preserve a check only if its exact
+  // Only use this for changes that preserve indices. Keep checks when their exact
   // action, target revision and patch still agree with both comparison views.
-  function retainAfterAppend(nextCandidates){
+  function retainStableSelection(nextCandidates,editedIndex=-1){
     if(!selected.length)return '';
     const next=previewBulk(nextCandidates,baseRows);
     const live=baseRows===latest.current?next:previewBulk(nextCandidates,latest.current);
     const kept=selected.filter(index=>{
+      if(index===editedIndex)return false;
       const before=plan[index],after=next[index],current=live[index];
       if(!before||before.blocked||!after||after.blocked||!current||current.blocked)return false;
       const signature=bulkSignature([before]);
@@ -119,7 +120,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       let selectionNotice='';
       if(result.candidates.length){
         const next=[...candidates,...result.candidates];
-        selectionNotice=retainAfterAppend(next);setCandidates(next);
+        selectionNotice=retainStableSelection(next);setCandidates(next);
       }
       setError('');
       setNotice(result.candidates.length
@@ -207,7 +208,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         }catch(e){if(controller.signal.aborted)break;failures.push((i+1)+'枚目（'+stage+'）：'+e.message);failedFiles.push(files[i]);if(session){failedFiles.push(...files.slice(i+1));failures.push('高精度読み取りを停止しました。残りの画像は未処理です。通常読み取りに切り替えて再試行できます。');break;}}
       }
       if(running.current===controller){
-        const selectionNotice=nextCandidates.length>candidates.length?retainAfterAppend(nextCandidates):'';
+        const selectionNotice=nextCandidates.length>candidates.length?retainStableSelection(nextCandidates):'';
         // Retry a single extra price image if it failed or yielded no amount.
         // Retry only failed images, without re-running successful images or changing their drafts.
         if(!priceForExisting)setFailedBatchImages(controller.signal.aborted?[...failedFiles,...files.slice(nextIndex)]:failedFiles);
@@ -224,16 +225,17 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     }finally{session?.close();if(running.current===controller){running.current=null;setReading(false)}}
   }
   function edit(index,key,value,appliedLoosePrice){
-    setCandidates(old=>old.map((c,i)=>{
+    const next=candidates.map((c,i)=>{
       if(i!==index)return c;
       // The old OCR evidence is still useful to read, but no longer belongs
       // to an item whose name or model was changed by hand.
       const identityChanged=['name','product'].includes(key)&&String(c.data[key]??'')!==String(value??'');
       return {...c,...(key==='price'?{appliedLoosePrice}:{}),...(identityChanged?{layoutPriceHints:[],priceEvidenceDetached:Boolean(c.evidence)}:{}),
         ...(['name','product','price','shipping','fees','discount'].includes(key)?{adoptBudget:false}:{}),data:{...c.data,[key]:value,...(c.priceOnly&&key==='name'&&(!c.data.product||c.data.product===c.data.name)?{product:value}:{})}};
-    }));
-    // Routine edits are not approval to accept a peer's newly synced data.
-    setSelected([]);setNotice('');setError('');
+    });
+    // Editing does not accept changes from another device, or approve the edited row.
+    const selectionNotice=retainStableSelection(next,index);
+    setCandidates(next);setNotice(selectionNotice.trim());setError('');
   }
   function chooseTarget(index,targetKey){
     const row=baseRows.find(r=>r.key===targetKey);
