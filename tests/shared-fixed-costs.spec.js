@@ -35,6 +35,10 @@ test('新規登録の応答が失われても同じIDを再取得して重複登
  await page.evaluate(()=>window.fixedTest.commitThenFail());
  page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'共用固定費を保存'}).click();
  await expect(panel.getByRole('alert')).toContainText('保存結果を確認できませんでした');
+ await expect(panel.getByRole('button',{name:'取消',exact:true})).toBeDisabled();
+ await expect(panel.getByLabel('名称')).toBeDisabled();
+ await expect(panel.getByLabel('金額（円）')).toBeDisabled();
+ await expect(panel.getByLabel('金額（円）')).toHaveValue('3000');
  await panel.getByRole('button',{name:'最新の固定費を取得'}).click();
  await expect(panel.getByText('最新データに同じ内容が登録されていることを確認しました。再登録は不要です。')).toBeVisible();
  await expect(panel.getByRole('button',{name:/架空通信費.*編集/})).toHaveCount(1);
@@ -49,6 +53,8 @@ test('新規登録の応答が失われても同じIDを再取得して重複登
  await expect(panel.getByRole('alert')).toContainText('保存結果を確認できませんでした');
  await panel.getByRole('button',{name:'最新の固定費を取得'}).click();
  await expect(panel.getByLabel('名称')).toHaveValue('架空保険');
+ await expect(panel.getByLabel('名称')).toBeEnabled();
+ await expect(panel.getByRole('button',{name:'取消',exact:true})).toBeEnabled();
  await expect(panel.getByRole('button',{name:'共用固定費を保存'})).toBeEnabled();
  page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'共用固定費を保存'}).click();
  await expect(panel.getByRole('button',{name:/架空保険.*編集/})).toHaveCount(1);

@@ -61,7 +61,7 @@ export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,read
  }
  useEffect(()=>{if(resumeRedirect&&enabled&&!resumed.current){resumed.current=true;onResume?.();void start(true)}},[resumeRedirect,enabled]);
  async function disconnect(){
-  if(draft&&!window.confirm('編集中の固定費を破棄して接続を解除しますか？'))return;
+  if(draft&&!window.confirm(uncertain?'固定費の保存結果を確認できていません。確認せずに接続を解除しますか？':'編集中の固定費を破棄して接続を解除しますか？'))return;
   await run(async()=>{const s=current.current;generation.current++;current.current=null;setSession(null);setSnapshot(null);setDraft(null);setUncertain(null);if(s)await s.close()});
  }
  async function refresh(){
@@ -123,16 +123,16 @@ export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,read
     <ul className="upcoming">{snapshot.rows.map(r=><li key={r.id}>{readOnly?<p>{r.name}{!r.active?'（停止中）':''} {yen(r.amount)}{r.cycle==='annual'?'/年':'/月'}</p>:<button type="button" disabled={!enabled||busy||Boolean(draft)} onClick={()=>setDraft({id:r.id,old:r,value:editValue(r)})}><span>{r.name}{!r.active?'（停止中）':''}</span><span>{yen(r.amount)}{r.cycle==='annual'?'/年':'/月'} 編集</span></button>}<p className="muted">{paymentDetails(r)}</p></li>)}</ul>
     {migration?.requiresReview&&<details><summary>既存の確定費の照合候補 {migration.entries.length}件</summary><p className="muted">同じ費用を二重登録しないよう比較してください。既存記録の削除・自動対応付け・合算はしません。金額と周期が一致する候補だけ明示的に対応付けできます。</p><ul>{migration.entries.map(e=><li key={e.key}><strong>{e.title}：{labels[e.status]}</strong><p>{e.linked?'新生活（移行前の記録）：':'新生活：'}{yen(e.amount)}{e.cycle==='annual'?'/年':'/月'}</p>{e.candidates.map(c=><p key={c.id}>家計簿：{c.name} {yen(c.amount)}{c.cycle==='annual'?'/年':'/月'}{!c.active?'（停止中）':''}</p>)}{!readOnly&&saveLinks&&e.status==='possible-match'&&<button type="button" className="button secondary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>void linkEntry(e)}>「{e.title}」を家計簿と対応付け</button>}{!readOnly&&saveLinks&&e.linked&&<button type="button" className="button secondary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>void unlinkEntry(e)}>「{e.title}」の対応付けを解除</button>}{!readOnly&&e.status==='not-found'&&<button type="button" className="button secondary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>setDraft({id:crypto.randomUUID(),old:null,value:{...blank(),name:e.title,amount:String(e.amount),cycle:e.cycle}})}>「{e.title}」の登録案を作成</button>}</li>)}</ul></details>}
   </>}
-  {uncertain&&<p className="muted">保存結果の確認が必要です。最新の固定費を取得すると、登録済みか再試行可能かを確認します。</p>}
+  {uncertain&&<p className="muted">保存結果の確認が必要です。最新の固定費を取得すると、登録済みか再試行可能かを確認します。取得できるまで入力の取消・再編集はできません。</p>}
   {!readOnly&&draft&&<form onSubmit={save}><fieldset disabled={!enabled||busy}><legend ref={editorHeading} tabIndex={-1}>{draft.old?'共用固定費を編集':'共用固定費を追加'}</legend>
-    <label>名称<input required maxLength={120} value={draft.value.name} onChange={e=>change('name',e.target.value)}/></label>
-    <label>支払周期<select value={draft.value.cycle} onChange={e=>change('cycle',e.target.value)}><option value="monthly">月払い</option><option value="annual">年払い</option></select></label>
-    <label>金額（円）<input type="number" min="1" max="100000000" step="1" required value={draft.value.amount} onChange={e=>change('amount',e.target.value)}/></label>
-    {draft.value.cycle==='annual'&&<label>支払月<input type="number" min="1" max="12" step="1" required value={draft.value.paymentMonth} onChange={e=>change('paymentMonth',e.target.value)}/></label>}
-    <label>支払日<input type="number" min="1" max="31" step="1" required value={draft.value.day} onChange={e=>change('day',e.target.value)}/></label>
-    <label>費目<select required value={draft.value.category} onChange={e=>change('category',e.target.value)}><option value="">選択してください</option>{categories.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label>
-    <label><input type="checkbox" checked={draft.value.active} onChange={e=>change('active',e.target.checked)}/>予定に含める</label>
-    <div className="record-actions"><button type="submit" className="button primary" disabled={!snapshot||Boolean(uncertain)}>共用固定費を保存</button><button type="button" className="button secondary" onClick={()=>{setDraft(null);setUncertain(null)}}>取消</button></div>
+    <label>名称<input disabled={Boolean(uncertain)} required maxLength={120} value={draft.value.name} onChange={e=>change('name',e.target.value)}/></label>
+    <label>支払周期<select disabled={Boolean(uncertain)} value={draft.value.cycle} onChange={e=>change('cycle',e.target.value)}><option value="monthly">月払い</option><option value="annual">年払い</option></select></label>
+    <label>金額（円）<input disabled={Boolean(uncertain)} type="number" min="1" max="100000000" step="1" required value={draft.value.amount} onChange={e=>change('amount',e.target.value)}/></label>
+    {draft.value.cycle==='annual'&&<label>支払月<input disabled={Boolean(uncertain)} type="number" min="1" max="12" step="1" required value={draft.value.paymentMonth} onChange={e=>change('paymentMonth',e.target.value)}/></label>}
+    <label>支払日<input disabled={Boolean(uncertain)} type="number" min="1" max="31" step="1" required value={draft.value.day} onChange={e=>change('day',e.target.value)}/></label>
+    <label>費目<select disabled={Boolean(uncertain)} required value={draft.value.category} onChange={e=>change('category',e.target.value)}><option value="">選択してください</option>{categories.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label>
+    <label><input disabled={Boolean(uncertain)} type="checkbox" checked={draft.value.active} onChange={e=>change('active',e.target.checked)}/>予定に含める</label>
+    <div className="record-actions"><button type="submit" className="button primary" disabled={!snapshot||Boolean(uncertain)}>共用固定費を保存</button><button type="button" className="button secondary" disabled={Boolean(uncertain&&!snapshot)} onClick={()=>{if(uncertain&&!window.confirm('取得した固定費と入力内容が異なります。保持した入力を破棄しますか？'))return;setDraft(null);setUncertain(null)}}>取消</button></div>
   </fieldset></form>}
  </section>
 }
