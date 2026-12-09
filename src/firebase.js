@@ -2,8 +2,10 @@ import { initializeApp } from 'firebase/app';
 import {
   GoogleAuthProvider, browserLocalPersistence, browserPopupRedirectResolver, browserSessionPersistence,
   connectAuthEmulator, getRedirectResult, indexedDBLocalPersistence, initializeAuth, inMemoryPersistence,
-  onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut,
+  onAuthStateChanged, reauthenticateWithRedirect, signInWithPopup, signInWithRedirect, signOut,
 } from 'firebase/auth';
+import {ledgerRedirectIntent} from './ledger-redirect-intent.js';
+import {boundedLedgerRead} from './shared-fixed-cost-timeout.js';
 import { connectFirestoreEmulator, initializeFirestore, memoryLocalCache } from 'firebase/firestore';
 
 const env = import.meta.env;
@@ -46,14 +48,31 @@ export function setupFirebase() {
     connectFirestoreEmulator(db, '127.0.0.1', 8088);
   }
   const redirectAvailable = !emulator && usableStorage('sessionStorage');
+  const ledgerIntent=redirectAvailable?ledgerRedirectIntent(window.sessionStorage):null;
   return {
     db, redirectAvailable, localAvailable: usableStorage('localStorage'),
     subscribeAuth: (callback) => onAuthStateChanged(auth, callback),
-    redirectResult: () => redirectAvailable ? getRedirectResult(auth) : Promise.resolve(null),
+    async redirectResult() {
+      if(!redirectAvailable)return null;
+      const intent=ledgerIntent.takeIntent();
+      const result=await (intent?boundedLedgerRead(()=>getRedirectResult(auth),45000,'ledger/auth-timeout'):getRedirectResult(auth));
+      if(!intent)return null;
+      await auth.authStateReady();
+      return ledgerIntent.complete(intent,result,result&&GoogleAuthProvider.credentialFromResult(result),auth.currentUser?.uid);
+    },
+    async beginLedgerRedirect(uid) {
+      if(!ledgerIntent||auth.currentUser?.uid!==uid||!auth.currentUser.emailVerified)throw Object.assign(Error('Ledger redirect unavailable'),{code:'ledger/redirect-unavailable'});
+      ledgerIntent.begin(uid);
+      try{await reauthenticateWithRedirect(auth.currentUser,new GoogleAuthProvider());throw Error('Redirect did not start')}catch(error){ledgerIntent.clear();throw error}
+    },
+    takeLedgerCredential(uid) {
+      if(!ledgerIntent||auth.currentUser?.uid!==uid)throw Object.assign(Error('Account changed'),{code:'ledger/redirect-invalid'});
+      return ledgerIntent.takeCredential(uid);
+    },
     login: (redirect) => redirect && redirectAvailable
       ? signInWithRedirect(auth, new GoogleAuthProvider())
       : signInWithPopup(auth, new GoogleAuthProvider()),
-    logout: () => signOut(auth),
+    logout: () => {ledgerIntent?.clear();return signOut(auth)},
   };
 }
 
