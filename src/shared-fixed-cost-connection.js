@@ -6,7 +6,7 @@ import {sharedFixedCostStore} from '../experiments/shared-fixed-cost-edit.js';
 
 import {boundedLedgerRead} from './shared-fixed-cost-timeout.js';
 import {sharedFixedCostMode} from './shared-fixed-cost-mode.js';
-// The fixture may exercise editing; the production connection exposes only reads at this stage.
+// Release mode controls whether this connection exposes edits after the existing membership check.
 export const sharedCostsEnabled=sharedFixedCostMode!=='disabled'&&Boolean(import.meta.env.VITE_LEDGER_API_KEY&&import.meta.env.VITE_LEDGER_APP_ID);
 export const sharedCostsReadOnly=sharedFixedCostMode!=='edit';
 export async function connectSharedFixedCosts({email,idToken,onInvalidated,onProgress=()=>{}}){
