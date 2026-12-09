@@ -29,6 +29,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
   function countRecognized(value,justPrice=false){
     if(justPrice)return Number(Boolean(extractPriceHints(value,{priceOnly:true}).length)||parseScreenshot('items',value).price===0);
     const fields=parseScreenshot(kind,value);
+    if(fields.requiresBulk)return 1;
     return Number(kind==='contacts'
       ? Boolean(fields.name||fields.phone||fields.hours||fields.category||fields.reference||fields.url||fields.notes)
       : Boolean(fields.product||fields.price!=null||extractPriceHints(value).length));
@@ -64,9 +65,10 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
       if(running.current===controller&&!controller.signal.aborted){
         retryRaw.current=null;
         revealResults.current=true;setRaw(text);setNumericRecognition(justPrice);setRetryHints(alternate);setChosenPrice('');setPriceTarget('');setAppliedRaw('');
-        if(!countRecognized(text,justPrice)&&!alternate.length){
+        const parsedText=parseScreenshot(kind,text);
+        if(!parsedText.requiresBulk&&!countRecognized(text,justPrice)&&!alternate.length){
           retryRaw.current=text;setRetryImage(file);setMessage(justPrice?'金額候補を特定できませんでした。同じ画像で再試行するか、認識テキストを修正してください。':'登録できる項目を特定できませんでした。同じ画像で再試行するか、認識テキストを修正してください。');
-        }else if(kind==='items'&&!justPrice&&parseScreenshot(kind,text).price==null&&!extractPriceHints(text).length&&!alternate.length){
+        }else if(kind==='items'&&!justPrice&&!parsedText.requiresBulk&&parsedText.price==null&&!extractPriceHints(text).length&&!alternate.length){
           retryRaw.current=text;setRetryImage(file);setMessage('商品情報は読み取れましたが、金額を特定できませんでした。同じ画像で再試行するか、金額を手入力してください。');
         }
       }
@@ -76,7 +78,7 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
   useEffect(()=>{setChosenPrice('');setPriceTarget('')},[raw]);
   const parsed=parseScreenshot(kind,raw);
   const priceOnly=kind==='items'&&(numericRecognition||!parsed.product);
-  const hints=kind==='items'&&(priceOnly||parsed.price==null)?[...new Map([...retryHints,...extractPriceHints(raw,{priceOnly:numericRecognition}),...(priceOnly&&parsed.price!=null?[{amount:parsed.price,uncertain:false}]:[])].map(h=>[h.amount,h])).values()].slice(0,12).map(h=>numericRecognition?{...h,uncertain:true}:h):[];
+  const hints=kind==='items'&&!parsed.requiresBulk&&(priceOnly||parsed.price==null)?[...new Map([...retryHints,...extractPriceHints(raw,{priceOnly:numericRecognition}),...(priceOnly&&parsed.price!=null?[{amount:parsed.price,uncertain:false}]:[])].map(h=>[h.amount,h])).values()].slice(0,12).map(h=>numericRecognition?{...h,uncertain:true}:h):[];
   const emptyOffers=(itemValues?.offers??[]).filter(o=>o.price==null||o.price==='');
   const atOfferLimit=(itemValues?.offers??[]).length>=20;
   const canNew=Boolean(String(itemValues?.product||itemValues?.name||'').trim())&&!atOfferLimit;
@@ -98,14 +100,14 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
     {retryImage&&!busy&&(imageError||!raw.trim())&&<button type="button" className="button secondary" disabled={disabled} onClick={()=>void read(retryImage)}>同じ画像で再試行</button>}
     {numericRecognition&&raw.trim()&&<div className="row"><p className="muted">現在は、金額だけを確認するモードです。商品ページの文字を貼り付けたときは、通常の候補に切り替えられます。</p><button type="button" className="button secondary" disabled={busy||disabled} onClick={()=>{setNumericRecognition(false);setRetryHints([]);setChosenPrice('');setPriceTarget('');setMessage('認識テキストを通常の方法で解析しました。');}}>入力した文字から商品も読み取る</button></div>}
     {raw.trim()&&<div className="ocr-result-first"><h3 ref={resultHeading} className="ocr-result-heading" tabIndex={-1}>読み取り候補</h3>
-      {kind==='items'&&<p className="bulk-quick-price"><strong>{hints.length&&!chosenPrice?hints.map(h=>h.amount.toLocaleString('ja-JP')+'円').join(' ／ '):reviewed.price!=null?Number(reviewed.price).toLocaleString('ja-JP')+'円':'金額未確認'}</strong> <span className="muted">{hints.length&&!chosenPrice?'金額候補（要確認）':'候補価格'}</span></p>}
+      {kind==='items'&&!parsed.requiresBulk&&<p className="bulk-quick-price"><strong>{hints.length&&!chosenPrice?hints.map(h=>h.amount.toLocaleString('ja-JP')+'円').join(' ／ '):reviewed.price!=null?Number(reviewed.price).toLocaleString('ja-JP')+'円':'金額未確認'}</strong> <span className="muted">{hints.length&&!chosenPrice?'金額候補（要確認）':'候補価格'}</span></p>}
       {retryImage&&!busy&&!imageError&&<button type="button" className="button secondary" disabled={disabled} onClick={()=>void read(retryImage)}>同じ画像で再試行</button>}
       {hints.length>0&&<label>商品に反映する価格（原本を確認）<select aria-label="商品に反映する価格（原本を確認）" value={chosenPrice} disabled={disabled||busy} onChange={e=>setChosenPrice(e.target.value)}><option value="">価格は未確認のまま</option>{hints.map(h=><option key={h.amount} value={h.amount}>{h.amount.toLocaleString('ja-JP')}円{h.uncertain?'（推定）':''}</option>)}</select></label>}
       {priceOnly&&hints.length>0&&<label>金額の反映先<select aria-label="金額の反映先" value={priceTarget} disabled={disabled||busy} onChange={e=>setPriceTarget(e.target.value)}><option value="">選択してください</option>{emptyOffers.map((o,i)=><option key={o.id} value={o.id}>{o.product||'購入候補'}{o.store?'（'+o.store+'）':''}・価格未入力 {i+1}</option>)}{canNew&&<option value="new">この品目の新しい購入候補</option>}</select></label>}
       {priceOnly&&hints.length>0&&!canNew&&!emptyOffers.length&&<p className="muted" role="status">{atOfferLimit?'購入候補が20件に達しています。新しい候補を追加するには、購入候補の一覧を整理してください。':'反映先がありません。下の基本情報で商品名を入力すると、新しい購入候補を選べます。'}</p>}
-      {parsed.requiresBulk&&<p className="alert" role="status">複数の連絡先名があります。一括読み取りを使うか、認識テキストを1件分に絞ってください。</p>}
+      {parsed.requiresBulk&&<p className="alert" role="status">複数の{kind==='contacts'?'連絡先名':'商品の見出し'}があります。一括読み取りを使うか、認識テキストを1件分に絞ってください。</p>}
       <button type="button" className="button secondary" disabled={disabled||busy||parsed.requiresBulk||(priceOnly&&(!chosenPrice||!validTarget))} onClick={()=>{const applied=apply(priceOnly?{...reviewed,priceOnlyTarget:priceTarget}:reviewed);if(applied){setAppliedRaw(raw);setRetryImage(null);setImageError('');setPriceTarget('');setChosenPrice('');}setMessage(applied?'編集欄に反映しました。内容を確認して保存してください。':'追加できる候補がありません。認識テキストを整えるか、編集欄へ手入力してください。')}}>{kind==='contacts'?'空欄へ取り込む':'購入候補へ取り込む'}</button>
-      <ul className="ocr-result-fields">{previewFields.map(([key,label])=><li key={key}>{label}：{hasValue(key)?reviewed[key]:'未確認'}</li>)}</ul>
+      {!parsed.requiresBulk&&<ul className="ocr-result-fields">{previewFields.map(([key,label])=><li key={key}>{label}：{hasValue(key)?reviewed[key]:'未確認'}</li>)}</ul>}
     </div>}
     {pendingChoice&&<button type="button" className="button secondary" disabled={busy||disabled} onClick={()=>{setChosenPrice('');setPriceTarget('');setMessage('金額・反映先の選択を取り消しました。取り込み済みの編集内容は保持しています。')}}>選んだ金額・反映先を取り消す</button>}
     {pendingText&&<button type="button" className="button secondary" disabled={busy||disabled} onClick={()=>{

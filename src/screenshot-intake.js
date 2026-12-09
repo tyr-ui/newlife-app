@@ -267,6 +267,21 @@ const contactTime='(?:(?:[01]?\\d|2[0-3]):[0-5]\\d|24:00)';
 const separatedHours=new RegExp('^(?:(?:平日|土日祝?|祝日|毎日|月[～〜~–-]金)[ \\t:]*)?'+contactTime+'[ \\t]*[-～〜~–—ー][ \\t]*'+contactTime+'(?:[ \\t]*(?:\\([^()]{1,60}\\)|まで))?$');
 const isSeparatedHours=line=>separatedHours.test(line)||/^(?:24時間(?:受付|対応|営業)?|年中無休|平日のみ|土日祝?(?:休み|除く))$/.test(line);
 
+const productNameLabels='商品名|製品名|品名|商品タイトル';
+const productNamePrefix=new RegExp('^(?:'+productNameLabels.split('|').map(label=>Array.from(label).join('[ \\t]*')).join('|')+')(?=[ \\t:]|$)');
+const productFieldPrefix=/^(?:商品コード|商品番号|JANコード|メーカー|製造元|ブランド|型番|品番|型式|モデル|販売店|店舗名|ショップ|販売元|価格|税込価格|販売価格|商品価格|税込金額|送料|配送料|設置費|設置料|値引き|ポイント|備考|メモ)(?:[ \t:]|$)/i;
+function crossesProductNames(lines){
+  const names=lines.flatMap((line,index)=>{
+    const label=productNamePrefix.exec(line);
+    if(!label)return [];
+    const inline=line.slice(label[0].length).trim().replace(/^:\s*/,'');
+    const candidate=inline||lines[index+1]||'';
+    return [candidate&&!productNamePrefix.test(candidate)&&!productFieldPrefix.test(candidate)&&
+      !/[:¥円]/.test(candidate)&&!/^[\d.,\s]+$/.test(candidate)?bounded(candidate):''];
+  });
+  return names.length>1&&(!names[0]||names.some(name=>name!==names[0]));
+}
+
 export function parseScreenshot(kind,raw) {
   if(!['contacts','items'].includes(kind)||typeof raw!=='string'||raw.length>20000)return {};
   const lines=raw.normalize('NFKC').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
@@ -313,9 +328,11 @@ export function parseScreenshot(kind,raw) {
     }
     return result;
   }
+  // A single item must not inherit the next item's model, price or fees.
+  if(crossesProductNames(lines))return {requiresBulk:true};
   const retail=parseRetailProduct(raw);
   if(retail)return retail;
-  const name=find('商品名|製品名|品名|商品タイトル');
+  const name=find(productNameLabels);
   const manufacturer=find('メーカー|製造元|ブランド');
   const model=find('型番|品番|型式|モデル');
   const identifiers=['商品コード','商品番号','JANコード'].flatMap(label=>{
@@ -354,8 +371,8 @@ export function parseScreenshot(kind,raw) {
 }
 export function intakePatch(kind,values,parsed,id) {
   const patch={};
+  if(parsed.requiresBulk)return patch;
   if(kind==='contacts'){
-    if(parsed.requiresBulk)return patch;
     for(const key of ['name','phone','hours','category','reference','url','notes'])if(!String(values[key]??'').trim()&&parsed[key])patch[key]=parsed[key];
   }else if(kind==='items'){
     if(!String(values.name??'').trim()&&parsed.name)patch.name=parsed.name;
