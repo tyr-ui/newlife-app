@@ -6,7 +6,7 @@ import { OfferComparison } from './offers.jsx';
 import { choreOverview, restockNeededRows } from './chores.js';
 import { EssentialCheck } from './essentials.jsx';
 import { itemComparisonUrl } from './comparison-links.js';
-import {categoryNameForList,categoryEntries,categoryKinds} from './list-organize.js';
+import {categoryNameForList,categoryEntries,categoryKinds,linkedFixedCostId} from './list-organize.js';
 import {CategoryManager,LivingCostSummary,PurchaseCategoryCleanup} from './list-organize.jsx';
 import {createListSearchMatcher,normalizeSearch,searchTerms} from './list-search.js';
 
@@ -168,7 +168,7 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category })
     measurements: [data.answer && `${data.answer} ${data.unit ?? ''}`.trim(), data.carryIn, data.impact],
     delivery: [deadline(kind, data, meta), data.location, data.condition],
     questions: [data.current, data.answer], contacts: [data.phone, data.hours],
-    network: [data.provider, data.answer], guides: [data.costBasis, data.detail, Number.isSafeInteger(data.amount)&&data.amount>=0 ? yen(data.amount) : ''],
+    network: [data.provider, data.answer], guides: linkedFixedCostId(data)?['家計簿で管理中・金額は共用固定費画面で確認',data.detail]:[data.costBasis, data.detail, Number.isSafeInteger(data.amount)&&data.amount>=0 ? yen(data.amount) : ''],
   }[kind].filter(Boolean);
   return <article className={`record ${detailed?'record-detailed':'record-compact'}`}>
     <div className="record-main">
@@ -208,7 +208,7 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category })
   </article>;
 }
 
-export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout, saveBatch }) {
+export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout, saveBatch, sharedCosts }) {
   const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState([]),[destination,setDestination]=useState(''),[moveError,setMoveError]=useState(''),[moving,setMoving]=useState(false);
   const moveLock=useRef(false);
   // Explicit category navigation should reveal the new list, not retain the old scroll offset.
@@ -283,7 +283,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   return <section>
     <div className="section-title list-title"><h2>{table.label}</h2><span className="muted">{filtered.length} / {rows.length} 件</span><button className="button primary" onClick={()=>add(kind==='guides'?guideDraft:kind==='items'&&group&&groups.includes(group)?{category:group==='未分類'?'':group}:undefined)} disabled={!enabled}>＋ {kind==='guides'?guideAddLabel:table.label}に追加</button></div>
     {listHelp[kind]&&<p className="muted">{listHelp[kind]}</p>}
-    {kind==='guides'&&<section className="data-card" aria-label="生活情報の使い分け"><h3>暮らしの参照・見積もり</h3><p className="muted">入居後も見返す情報と、入居準備の費用見積もりを分けて管理します。</p><div className="list-counts" role="group" aria-label="用途">{[['guide-memo','生活メモ',guideCounts.memo],['guide-cost','固定費・見積もり',guideCounts.cost],['','すべて',rows.length]].map(([key,label,count])=><button type="button" key={key} className="button secondary" aria-pressed={status===key} onClick={()=>patchView({status:key,group:'',search:'',page:0})}>{label} {count}件</button>)}</div><p className="muted">{status==='guide-memo'?'設備の使い方、契約・利用のメモなど、後で見返す情報。期限付きの作業はその他の準備チェックリストへ。':status==='guide-cost'?'入居前後の費用見積もりを確認します。実際の支払い・継続的な固定費管理は家計簿へ。自動同期・支出計上は行いません。':'生活メモは参照用、固定費は見積もり用です。連絡先・採寸・期限付き手続きはその他へ。'}</p></section>}
+    {kind==='guides'&&<section className="data-card" aria-label="生活情報の使い分け"><h3>暮らしの参照・見積もり</h3><p className="muted">入居後も見返す情報と、入居準備の費用見積もりを分けて管理します。</p><div className="list-counts" role="group" aria-label="用途">{[['guide-memo','生活メモ',guideCounts.memo],['guide-cost','固定費・見積もり',guideCounts.cost],['','すべて',rows.length]].map(([key,label,count])=><button type="button" key={key} className="button secondary" aria-pressed={status===key} onClick={()=>patchView({status:key,group:'',search:'',page:0})}>{label} {count}件</button>)}</div><p className="muted">{status==='guide-memo'?'設備の使い方、契約・利用のメモなど、後で見返す情報。期限付きの作業はその他の準備チェックリストへ。':status==='guide-cost'?'入居前後の費用見積もりを確認します。継続的な固定費は家計簿で管理します。対応付け済みの費用は旧金額を集計しません。実際の支出計上とは別です。':'生活メモは参照用、固定費は見積もり用です。連絡先・採寸・期限付き手続きはその他へ。'}</p></section>}
     {canComplete&&<div className="list-counts"><button type="button" className="button secondary" aria-pressed={status==='open'} onClick={()=>setStatus('open')}>未完了・未確認 {rows.length-doneCount}件</button><button type="button" className="button secondary" aria-pressed={status==='done'} onClick={()=>setStatus('done')}>完了・確認済み {doneCount}件</button></div>}
     {kind==='items'&&group&&<div className="purchase-category-return" aria-label="現在の買い物分類"><button type="button" className="button secondary" disabled={moving} onClick={returnToCategories}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button><span title={group}>{group}</span></div>}
     <div className="list-controls" aria-label="一覧の表示条件">
@@ -312,7 +312,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     {canChooseLayout&&<button type="button" className="button secondary" aria-pressed={layout==='flat'} disabled={moving} onClick={()=>patchView({layout:layout==='flat'?(kind==='items'?'categories':'auto'):'flat',page:0})}>{layout==='flat'?'分類一覧を表示':'全分類の項目を表示'}</button>}
     {kind!=='items'&&group&&<button className="button secondary" disabled={moving} onClick={returnToCategories}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button>}
     </div>
-    {kind==='guides'&&status!=='guide-memo'&&<LivingCostSummary rows={rows} edit={edit}/>}
+    {kind==='guides'&&status!=='guide-memo'&&<>{sharedCosts}<LivingCostSummary rows={rows} edit={edit}/></>}
     {!categoryView&&bulkControls}
     {kind==='items'&&selecting&&<section className="record" aria-label="分類の一括変更">
       <p className="muted">現在のページから選択します。分類以外の情報は変更しません。</p>

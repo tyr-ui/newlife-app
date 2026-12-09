@@ -11,6 +11,11 @@ on:
         required: true
         type: boolean
         default: false
+      hosting_only:
+        description: 'Publish only Hosting, without replacing Firestore rules or indexes (requires deploy)'
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -61,4 +66,11 @@ jobs:
           fi
       - name: Deploy approved main
         if: inputs.deploy == true
-        run: node scripts/deploy-production.mjs --deploy
+        env:
+          HOSTING_ONLY: ${{ inputs.hosting_only }}
+        run: |
+          if [[ "$HOSTING_ONLY" == 'true' ]]; then
+            node scripts/deploy-production.mjs --hosting-only
+          else
+            node scripts/deploy-production.mjs --deploy
+          fi

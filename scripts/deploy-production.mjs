@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import {loadLedgerBuildEnv} from './ledger-web-config.mjs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -7,7 +8,7 @@ const project = 'shinseikatsu-a8922';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const cli = join(root, 'node_modules/firebase-tools/lib/bin/firebase.js');
 const mode = process.argv[2];
-if (!['--check', '--deploy'].includes(mode) || process.argv.length !== 3) throw new Error('Use --check or --deploy');
+if (!['--check', '--deploy', '--hosting-only'].includes(mode) || process.argv.length !== 3) throw new Error('Use --check, --deploy or --hosting-only');
 const debug = mkdtempSync(join(tmpdir(), 'newlife-deploy-'));
 const env = { ...process.env, FIREBASE_DEBUG_PATH: debug };
 function run(args, json = false, e = env) {
@@ -32,14 +33,15 @@ try {
   const sites = run(['hosting:sites:list'], true)?.sites;
   if (!Array.isArray(sites) || !sites.some(s => s.name === 'projects/' + project + '/sites/' + project || s.site === project || s.siteId === project || s.name?.endsWith('/sites/' + project))) throw new Error('Expected dedicated default Hosting site');
   console.log('Firebase Web app, database and Hosting target checked: ' + project);
-  if (mode === '--deploy') {
-    const build = spawnSync('npm', ['run', 'build'], { cwd: root, stdio: 'inherit', env: { ...env,
+  const ledgerEnv=await loadLedgerBuildEnv();
+  if (mode === '--deploy' || mode === '--hosting-only') {
+    const build = spawnSync('npm', ['run', 'build'], { cwd: root, stdio: 'inherit', env: { ...env, ...ledgerEnv,
       VITE_FIREBASE_API_KEY: config.apiKey, VITE_FIREBASE_APP_ID: appId, VITE_FIREBASE_PROJECT_ID: project,
       VITE_FIREBASE_AUTH_DOMAIN: project + '.web.app',
     }});
     if (build.error || build.status !== 0) throw new Error('Build failed');
     run(['target:apply','hosting','newlife',project]);
-    run(['deploy','--config','firebase.production.example.json','--only','firestore:rules,firestore:indexes']);
+    if(mode==='--deploy')run(['deploy','--config','firebase.production.example.json','--only','firestore:rules,firestore:indexes']);
     run(['deploy','--config','firebase.production.example.json','--only','hosting:newlife']);
   }
 } finally {

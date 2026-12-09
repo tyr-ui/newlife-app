@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
+import {linkedFixedCostId} from './list-organize.js';
 import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget } from './model.js';
 import { OfferEditor } from './offers.jsx';
 import { DimensionCheck } from './dimensions.jsx';
@@ -95,6 +96,8 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (['items','tasks','measurements','guides'].includes(kind)?draft:undefined) ?? {};
+  const linkedGuide=kind==='guides'&&Boolean(linkedFixedCostId(initial));
+  const lockedGuideField=key=>linkedGuide&&['title','amount','costBasis'].includes(key);
   const plainCandidates = (Array.isArray(initial.candidates) ? initial.candidates : []).every((candidate) => typeof candidate === 'string' && !candidate.includes('\n'));
   const [values, setValues] = useState(() => Object.fromEntries(Object.entries(fields).map(([key, field]) => {
     const { type } = fieldSpec(field);
@@ -159,7 +162,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     const next = { ...initial, ...(feedback ? {to:feedbackMarker} : {}) };
     try {
       for (const [key, field] of Object.entries(fields)) {
-        if (row && !Object.hasOwn(changed, key)) continue;
+        if (lockedGuideField(key)||row && !Object.hasOwn(changed, key)) continue;
         const { type, nullable } = fieldSpec(field);
         const value = values[key];
         if (type === 'number') next[key] = value === '' ? (nullable ? null : 0) : Number(value);
@@ -216,6 +219,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
           setChanged(previous=>({...previous,...Object.fromEntries(Object.keys(patch).map(key=>[key,true]))}));
           return true;
         }}/>}
+        {linkedGuide&&<p className="muted">家計簿で管理中の固定費です。名称・金額・支払周期は共用固定費画面で変更してください。元の記録は対応付け解除のため保持しています。</p>}
         <fieldset className="editor-fields" disabled={busy}>
           {kind==='items' ? purchaseGroups.map(group => group.key==='basic' ?
             <section className="purchase-edit-section" key={group.key} aria-label={group.label}>
@@ -243,10 +247,10 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
               <summary>{group.label}{group.key==='product'&&values.offers.length>0&&`（候補${values.offers.length}件）`}</summary>
               <div className="editor-fields">{group.keys.map(key=>renderField(key,fields[key]))}</div>
             </details>
-          ) : Object.entries(fields).map(([key,field])=>renderField(key,field))}
+          ) : Object.entries(fields).filter(([key])=>!lockedGuideField(key)).map(([key,field])=>renderField(key,field))}
         </fieldset>
         {categories.length>0&&<datalist id="editor-category-options">{categories.map(name=><option key={name} value={name}/>)}</datalist>}
-        {kind==='guides'&&<p className="muted">生活費は契約額・実際の固定費、仮試算は見込みとして区分を選んでください。月額・年額を区別します。集計区分を指定しない旧データは自動集計しません。</p>}
+        {kind==='guides'&&!linkedGuide&&<p className="muted">生活費は契約額・実際の固定費、仮試算は見込みとして区分を選んでください。月額・年額を区別します。集計区分を指定しない旧データは自動集計しません。</p>}
         {kind==='items'&&<p className="muted">仮予算・実額は数量分の合計を入力してください。今回の購入対象で実額を保存すると予算集計に反映されます。空欄は未入力、明示した0円は実額0円です。購入状況や完了チェックだけでは実額になりません。</p>}
         {kind==='items'&&<DimensionCheck rows={measurements}/>}
         {kind==='items'&&row&&<PurchaseHandoff item={initial} dirty={stale||Object.keys(changed).length>0} onPending={setHandoffPending} onCopying={setHandoffCopying}/>}

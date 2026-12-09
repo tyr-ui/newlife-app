@@ -500,7 +500,7 @@ test('分類追加・統合・削除は元の項目を変更せず、連鎖統�
 test('固定費は明示した月額・年額のみ確定と見込みを別々に集計する',()=>{
  const row=(amount,costBasis,extra={})=>({kind:'guides',data:{topic:'生活費',amount,costBasis},...extra});
  const sums=livingCosts([row(100000,'月額固定費（確定）'),row(12000,'年額固定費（確定）'),row(20000,'月額固定費（見込み）'),row(0,'月額固定費（確定）'),row(null,'月額固定費（確定）'),row(55555,undefined),row(999,'集計対象外'),row(999,'月額固定費（確定）',{deleted:true})]);
- assert.deepEqual(sums,{confirmedAnnual:1212000,estimatedAnnual:240000,confirmedCount:3,estimatedCount:1,missing:1,unclassified:1,confirmedMonthly:101000,estimatedMonthly:20000});
+ assert.deepEqual(sums,{confirmedAnnual:1212000,estimatedAnnual:240000,confirmedCount:3,estimatedCount:1,missing:1,unclassified:1,linkedCount:0,confirmedMonthly:101000,estimatedMonthly:20000});
 });
 
 
@@ -514,7 +514,7 @@ test('固定費の内訳は集計対象と未設定・不正項目を区別す�
  const row=(key,amount,costBasis)=>({kind:'guides',key,data:{topic:'生活費',amount,costBasis}});
  const a=row('a',12001,'年額固定費（確定）'),b=row('b',150,'月額固定費（見込み）'),c=row('c',100,undefined),d=row('d',null,'月額固定費（確定）'),e=row('e',500,'集計対象外');
  const rows=[a,b,c,d,e,{...a,deleted:true}],snapshot=JSON.stringify(rows),result=livingCostEntries(rows);
- assert.deepEqual(result,{confirmed:[{row:a,annual:12001}],estimated:[{row:b,annual:1800}],unclassified:[c],missing:[d]});assert.equal(JSON.stringify(rows),snapshot);
+ assert.deepEqual(result,{confirmed:[{row:a,annual:12001}],estimated:[{row:b,annual:1800}],unclassified:[c],missing:[d],linked:[]});assert.equal(JSON.stringify(rows),snapshot);
 });
 
 test('ポイント参考額は確定した現金総額と有効なポイントがある場合のみ表示する',()=>{
@@ -1472,4 +1472,106 @@ test('手続きと採寸の名称が異なる場合も関連候補とし、購�
  assert.deepEqual(groups.map(g=>g.label),['洗濯機置き場の採寸関連']);
  assert.deepEqual(new Set(groups[0].items.map(e=>e.row.key)),new Set(['task','pan','tap']));
  assert.equal(JSON.stringify(rows),before);
+});
+
+import {sharedMonthlyFixedCostStore} from '../experiments/shared-fixed-cost-edit.js';
+test('共用固定費の双方向編集試作は家計簿と同じ1文書を使い、停止・競合・認証切替を保護する',async()=>{
+ const app={options:{projectId:'futarikakeibo-f281b'}},db={app},auth={app,currentUser:{uid:'a'}};
+ let serial=0,active=true;
+ const stamp=()=>{const n=++serial;return {n,isEqual:other=>other?.n===n}};
+ const value={name:'架空家賃',amount:100000,day:25,category:'housing',active:true};
+ const records=new Map([['fixedCosts/rent',{...value,createdBy:'b',createdAt:stamp(),updatedBy:'b',updatedAt:stamp()}]]);
+ const paths=[],writes=[];
+ const api={db,auth,isCurrent:()=>active,collection:(_db,...p)=>{const path=p.join('/');paths.push(path);return path},doc:(_db,...p)=>{const path=p.join('/');paths.push(path);return path},
+ getDocsFromServer:async path=>({metadata:{fromCache:false,hasPendingWrites:false},docs:[...records].filter(([k])=>k.startsWith(path+'/')).map(([k,v])=>({id:k.split('/').at(-1),data:()=>v}))}),
+ serverTimestamp:stamp,runTransaction:async(_db,fn)=>{const staged=[];await fn({get:async path=>({exists:()=>records.has(path),data:()=>records.get(path)}),set:(path,v)=>staged.push([path,v])});for(const [path,v] of staged){records.set(path,v);writes.push(path)}}};
+ const newlife=sharedMonthlyFixedCostStore(api);
+ const ledger=sharedMonthlyFixedCostStore({...api,auth:{app,currentUser:{uid:'b'}}});
+ const first=(await newlife.load()).rows[0],created=first.createdAt;
+ await newlife.save('rent',{...value,amount:110000},first);
+ assert.equal((await ledger.load()).monthly,110000);
+ await assert.rejects(ledger.save('rent',{...value,amount:120000},first),/他の端末/);
+ const latest=(await ledger.load()).rows[0];assert.equal(latest.createdBy,'b');assert.equal(latest.createdAt,created);
+ await ledger.save('rent',{...value,amount:120000},latest);
+ assert.equal((await newlife.load()).monthly,120000);
+ await assert.rejects(newlife.save('rent',value),/他の端末/);
+ await newlife.save('new',{...value,name:'架空通信費',amount:3000});
+ assert.equal((await ledger.load()).monthly,123000);
+ const current=(await ledger.load()).rows.find(r=>r.id==='rent');
+ await ledger.save('rent',{...value,amount:120000,active:false},current);
+ assert.equal((await newlife.load()).monthly,3000);
+ assert.equal((await newlife.load()).rows.length,2);
+ await assert.rejects(newlife.save('personal',{...value,ownerUid:'a'}));
+ await assert.rejects(newlife.save('annual',{...value,cycle:'annual',paymentMonth:1}));
+ auth.currentUser={uid:'c'};
+ await assert.rejects(newlife.load(),/切り替わり/);
+ active=false;await assert.rejects(ledger.load(),/切り替わり/);
+ assert.throws(()=>sharedMonthlyFixedCostStore({...api,db:{app:{options:{projectId:'other'}}}}));
+ assert.equal(records.size,2);assert.equal(writes.length,4);
+ assert.ok(paths.every(p=>p==='fixedCosts'||p.startsWith('fixedCosts/')));
+});
+
+import {previewSharedFixedCostMigration,planSharedFixedCostLink,planSharedFixedCostUnlink} from '../experiments/shared-fixed-cost-migration.js';
+test('既存生活固定費の移行は候補のみ提示し、同名・停止・年払い・見込みを区別して重複加算しない',()=>{
+ const row=(key,title,amount,costBasis='月額固定費（確定）',deleted=false)=>({key,kind:'guides',data:{title,amount,costBasis},deleted});
+ const rows=[row('rent','家賃',100000),row('net','通信費',4000),row('annual','年会費',12000,'年額固定費（確定）'),row('dup1','保険',500),row('dup2','保険',500),row('stopped','駐車場',8000),row('none','水道',3000),row('zero','無料',0),row('estimate','電気',5000,'月額固定費（見込み）'),row('deleted','削除済み',100,'月額固定費（確定）',true)];
+ const p=(id,name,amount,extra={})=>({id,name,amount,active:true,...extra});
+ const ledger=[p('r','家賃',100000),p('n','通信費',5000),p('a','年会費',12000,{cycle:'annual',paymentMonth:6}),p('d','保険',500),p('s','駐車場',8000,{active:false})];
+ const before=JSON.stringify([rows,ledger]),result=previewSharedFixedCostMigration(rows,ledger);
+ assert.deepEqual(result.entries.map(e=>e.status),['possible-match','needs-review','possible-match','ambiguous','ambiguous','needs-review','not-found','invalid']);
+ assert.equal(result.entries[2].candidates[0].cycle,'annual');
+ assert.equal(result.entries[5].candidates[0].active,false);
+ assert.equal(result.ledgerAnnual,(100000+5000+500)*12+12000);
+ assert.equal(result.localEstimatedAnnual,60000);
+ assert.equal(result.requiresReview,true);assert.equal(JSON.stringify([rows,ledger]),before);
+ assert.equal(previewSharedFixedCostMigration([],[]).ledgerMonthlyAverage,0);
+ assert.throws(()=>previewSharedFixedCostMigration(rows,null));
+ assert.throws(()=>previewSharedFixedCostMigration(rows,[...ledger,{...ledger[0]}]));
+ assert.throws(()=>previewSharedFixedCostMigration(rows,[{...ledger[0],ownerUid:'other'}]));
+ assert.equal(previewSharedFixedCostMigration([rows[0]],[ledger[0],p('other','家賃',100000)]).entries[0].status,'ambiguous');
+});
+
+import {sharedFixedCostStore} from '../experiments/shared-fixed-cost-edit.js';
+test('双方向固定費は月払い・年払いを同じ正本で扱い、周期変更と不整合を保護する',async()=>{
+ const app={options:{projectId:'futarikakeibo-f281b'}},db={app},auth={app,currentUser:{uid:'a'}};
+ let serial=0,readCount=0,readHook=null,active=true,fail=false;
+ const stamp=()=>{const n=++serial;return {n,isEqual:other=>other?.n===n}};
+ const value={name:'架空会費',amount:1000,day:25,category:'other',active:true};
+ const annual={...value,amount:12000,cycle:'annual',paymentMonth:6};
+ const records=new Map([['fixedCosts/fee',{...value,createdBy:'b',createdAt:stamp(),updatedBy:'b',updatedAt:stamp()}]]);
+ const calls=[];
+ const api={db,auth,isCurrent:()=>active,annualEnabled:true,collection:(_db,...p)=>p.join('/'),doc:(_db,...p)=>p.join('/'),
+ getDocsFromServer:async path=>{calls.push(path);const docs=[...records].filter(([k])=>k.startsWith(path+'/')).map(([k,v])=>({id:k.split('/').at(-1),data:()=>v}));readHook?.(++readCount,path);return {metadata:{fromCache:false,hasPendingWrites:false},docs}},
+ serverTimestamp:stamp,runTransaction:async(_db,fn)=>{const staged=[];await fn({get:async path=>({exists:()=>records.has(path),data:()=>records.get(path)}),set:(path,v)=>staged.push([path,v]),delete:path=>staged.push([path,null])});if(fail)throw Error('test-write-failed');for(const [path,v] of staged){if(v===null)records.delete(path);else records.set(path,v)}}};
+ const a=sharedFixedCostStore(api),b=sharedFixedCostStore({...api,auth:{app,currentUser:{uid:'b'}}});
+ assert.throws(()=>sharedFixedCostStore({...api,annualEnabled:undefined}));
+ const first=await a.load();assert.equal(first.monthly,1000);assert.equal(first.annualTotal,12000);assert.equal(calls.length,4);
+ fail=true;await assert.rejects(a.save('fee',annual,first.rows[0]),/test-write-failed/);assert.ok(records.has('fixedCosts/fee'));assert.equal(records.size,1);
+ fail=false;await a.save('fee',annual,first.rows[0]);assert.equal(records.size,1);assert.ok(records.has('annualFixedCosts/fee'));
+ const second=await b.load();assert.equal(second.monthly,0);assert.equal(second.annualFees,12000);assert.equal(second.monthlyAverage,1000);
+ await assert.rejects(b.save('fee',value,first.rows[0]));
+ await b.save('fee',{...annual,amount:24000},second.rows[0]);assert.equal((await a.load()).monthlyAverage,2000);
+ await a.save('fee',value,(await a.load()).rows[0]);assert.equal(records.size,1);assert.ok(records.has('fixedCosts/fee'));
+ await assert.rejects(a.save('fee',annual));await assert.rejects(a.save('bad',{...annual,paymentMonth:13}));
+ const stored=records.get('fixedCosts/fee');
+ readCount=0;readHook=(count)=>{if(count===2)records.set('fixedCosts/fee',{...stored,amount:2000,updatedAt:stamp()})};
+ await assert.rejects(a.load(),/取得中に変更/);readHook=null;
+ records.set('annualFixedCosts/fee',{...stored,...annual});
+ await assert.rejects(a.load(),/同じID/);
+ records.delete('annualFixedCosts/fee');
+ active=false;await assert.rejects(a.load(),/切り替わり/);
+ assert.ok(calls.every(path=>['fixedCosts','annualFixedCosts'].includes(path)));
+});
+
+
+test('明示対応付けは元の情報を保持し、独立集計から除外して解除で復元する',()=>{
+ const row={kind:'guides',key:'guides~rent',revision:3,data:{id:'rent',title:'家賃',amount:100000,costBasis:'月額固定費（確定）',detail:'元のメモ'}};
+ const ledger=[{id:'ledger-rent',name:'家賃',amount:100000,active:true}];
+ const plan=planSharedFixedCostLink([row],ledger,row.key,'ledger-rent');
+ assert.equal(plan.revision,3);assert.equal(plan.record.data.detail,'元のメモ');assert.equal(plan.record.data.amount,100000);assert.equal(row.data.ledgerFixedCostLink,undefined);
+ assert.equal(livingCosts([plan.record]).confirmedAnnual,0);assert.equal(livingCosts([plan.record]).linkedCount,1);
+ assert.equal(previewSharedFixedCostMigration([plan.record],[]).entries[0].status,'linked-missing');
+ assert.equal(previewSharedFixedCostMigration([plan.record],[{...ledger[0],amount:110000}]).entries[0].status,'linked');
+ assert.throws(()=>planSharedFixedCostLink([row],[{...ledger[0],amount:110000}],row.key,'ledger-rent'));
+ const unlinked=planSharedFixedCostUnlink([plan.record],row.key);assert.deepEqual(unlinked.record.data,row.data);assert.equal(livingCosts([unlinked.record]).confirmedAnnual,1200000);
 });
