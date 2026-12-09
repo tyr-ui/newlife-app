@@ -90,3 +90,14 @@ test('only exact reviewed security dependency blobs can pass the package check',
   assert.equal(reviewedDevDependencyPatch(...reviewed.slice(0,3)),false);
   assert.equal(reviewedDevDependencyPatch(reviewed[2],reviewed[3],reviewed[0],reviewed[1]),false);
 });
+
+import {ledgerBuildEnv,loadLedgerBuildEnv} from './ledger-web-config.mjs';
+test('ledger build configuration is pinned; disabled mode makes no request',async()=>{
+ const config={projectId:'futarikakeibo-f281b',authDomain:'futarikakeibo-f281b.firebaseapp.com',messagingSenderId:'934078784519',appId:'1:934078784519:web:abcd',apiKey:'fixture'};
+ const expected={VITE_LEDGER_API_KEY:'fixture',VITE_LEDGER_APP_ID:config.appId};
+ assert.deepEqual(ledgerBuildEnv(config),expected);
+ for(const bad of [{projectId:'other'},{authDomain:'other.firebaseapp.com'},{messagingSenderId:'123'},{appId:'1:123:web:abc'},{apiKey:''}])assert.throws(()=>ledgerBuildEnv({...config,...bad}));
+ assert.deepEqual(await loadLedgerBuildEnv(()=>{throw Error('unexpected fetch')},'disabled'),{VITE_LEDGER_API_KEY:'',VITE_LEDGER_APP_ID:''});
+ assert.deepEqual(await loadLedgerBuildEnv(async(url,options)=>{assert.equal(url,'https://futarikakeibo-f281b.web.app/__/firebase/init.json');assert.equal(options.redirect,'error');return {ok:true,json:async()=>config}},'read-only'),expected);
+ await assert.rejects(loadLedgerBuildEnv(async()=>({ok:false}),'read-only'));
+});

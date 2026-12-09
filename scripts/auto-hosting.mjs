@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import {loadLedgerBuildEnv} from './ledger-web-config.mjs'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -102,7 +103,7 @@ async function build() {
   const response=await globalThis.fetch('https://shinseikatsu-a8922.web.app/__/firebase/init.json',{redirect:'error',signal:globalThis.AbortSignal.timeout(20000),cache:'no-store'})
   if(!response.ok)throw Error('Published Firebase configuration unavailable; use manual release')
   const config=validatePublicConfig(await response.json())
-  const env={...process.env,VITE_FIREBASE_API_KEY:config.apiKey,VITE_FIREBASE_APP_ID:config.appId,VITE_FIREBASE_PROJECT_ID:project,VITE_FIREBASE_AUTH_DOMAIN:'shinseikatsu-a8922.web.app',VITE_FIREBASE_HOUSEHOLD_ID:'meal-life-beta',VITE_MEALLIFE_EMULATORS:'',VITE_USE_EMULATORS:''}
+  const env={...process.env,...await loadLedgerBuildEnv(),VITE_FIREBASE_API_KEY:config.apiKey,VITE_FIREBASE_APP_ID:config.appId,VITE_FIREBASE_PROJECT_ID:project,VITE_FIREBASE_AUTH_DOMAIN:'shinseikatsu-a8922.web.app',VITE_FIREBASE_HOUSEHOLD_ID:'meal-life-beta',VITE_MEALLIFE_EMULATORS:'',VITE_USE_EMULATORS:''}
   const result=spawnSync('npm',['run','build'],{env,stdio:'inherit'})
   if(result.error||result.status!==0)throw Error('Hosting build failed')
   writeFileSync('.firebase-auto-hosting.json',JSON.stringify(hostingOnly(JSON.parse(readFileSync('firebase.production.example.json','utf8')))),{flag:'wx'})

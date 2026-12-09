@@ -4,8 +4,10 @@ import {GoogleAuthProvider,initializeAuth,inMemoryPersistence,browserPopupRedire
 import {initializeFirestore,memoryLocalCache,collection,doc,getDocFromServer,getDocsFromServer,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {sharedFixedCostStore} from '../experiments/shared-fixed-cost-edit.js';
 
-// Remain disabled until the production rules, domain and migration are verified.
-export const sharedCostsEnabled=false;
+import {sharedFixedCostMode} from './shared-fixed-cost-mode.js';
+// The fixture may exercise editing; the production connection exposes only reads at this stage.
+export const sharedCostsEnabled=sharedFixedCostMode!=='disabled'&&Boolean(import.meta.env.VITE_LEDGER_API_KEY&&import.meta.env.VITE_LEDGER_APP_ID);
+export const sharedCostsReadOnly=sharedFixedCostMode!=='edit';
 export async function connectSharedFixedCosts({email,onInvalidated}){
  const config={apiKey:import.meta.env.VITE_LEDGER_API_KEY,appId:import.meta.env.VITE_LEDGER_APP_ID,projectId:'futarikakeibo-f281b',authDomain:'futarikakeibo-f281b.firebaseapp.com'};
  if(!sharedCostsEnabled||!config.apiKey||!/^1:934078784519:web:[a-zA-Z0-9]+$/.test(config.appId??'')||!email||typeof onInvalidated!=='function')throw Error('家計簿との接続設定を確認してください。');
@@ -28,6 +30,6 @@ export async function connectSharedFixedCosts({email,onInvalidated}){
   if(closed||!matches(auth.currentUser)||membership.metadata.fromCache||membership.metadata.hasPendingWrites||!membership.exists()||membership.data()?.enabled!==true)throw Object.assign(Error('家計簿で利用が承認されていません。'),{code:'ledger/not-member'});
   stop=onAuthStateChanged(auth,u=>{if(!closed&&!matches(u)){onInvalidated();void close().catch(()=>{})}});
   const store=sharedFixedCostStore({db,auth,collection,doc,getDocsFromServer,runTransaction,serverTimestamp,isCurrent:()=>!closed&&matches(auth.currentUser),annualEnabled:true});
-  return {store,close};
+  return {store:sharedCostsReadOnly?{load:store.load}:store,close};
  }catch(error){await close().catch(()=>{});throw error}
 }

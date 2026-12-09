@@ -111,3 +111,15 @@ test('既存確定費を明示対応付けし、元の金額を残して解除�
  await expect(panel.getByText('架空家賃：対応付け候補')).toBeVisible();
  await expect(totals.getByText('￥101,000',{exact:true})).toBeVisible();
 });
+
+
+test('接続確認モードは固定費を閲覧できるが登録・編集・対応付けを表示しない',async({page})=>{
+ await page.goto('/tests/shared-fixed-costs-fixture.html?readOnly=1');
+ const panel=page.getByRole('region',{name:'家計簿の共用固定費'});
+ await panel.getByRole('button',{name:'家計簿に接続'}).click();
+ await expect(panel.getByText('接続確認中：閲覧のみ。',{exact:false})).toBeVisible();
+ await expect(panel.getByText('架空家賃 100,000円/月',{exact:true})).toBeVisible();
+ await panel.getByText('既存の確定費の照合候補 2件',{exact:true}).click();
+ await expect(panel.getByRole('button',{name:'共用固定費を追加'})).toHaveCount(0);
+ await expect(panel.getByRole('button',{name:/編集|対応付け|登録案/})).toHaveCount(0);
+});
