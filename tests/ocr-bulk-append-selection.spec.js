@@ -99,3 +99,36 @@ test('関連情報が変わったら登録を止め、照合後に最新の反�
  await expect(selected).not.toBeChecked();
  await expect(dialog.getByText('現在：03-0000-1999',{exact:true})).toBeVisible();
 });
+
+test('対応外の画像から貼り付けへ移動しても元の候補を失わない',async({page})=>{
+ const {dialog,a,b}=await openFixture(page);
+ await dialog.getByText('別の画像を追加・読み取り設定',{exact:true}).click();
+ await dialog.getByLabel('まとめて読み取る画像').setInputFiles({
+  name:'synthetic.heic',mimeType:'image/heic',buffer:Buffer.from('synthetic unsupported image'),
+ });
+ await expect(dialog.getByRole('alert')).toContainText('認識テキスト欄に貼り付け');
+ const fallback=dialog.getByRole('button',{name:'画像の代わりに文字を貼り付ける',exact:true});
+ await fallback.click();
+ const paste=dialog.getByLabel('追加するページの文字');
+ await expect(paste).toBeFocused();
+ await expect(paste).toBeInViewport();
+ await expect(a).toBeChecked();
+ await expect(b).toBeChecked();
+ await paste.fill(third);
+ await dialog.getByRole('button',{name:'候補に追加する'}).click();
+ await expect(dialog.getByRole('checkbox',{name:'連絡先：架空電気'})).not.toBeChecked();
+ await expect(a).toBeChecked();
+ await expect(b).toBeChecked();
+});
+
+test('候補がないときは貼り付けの主入力へ移動する',async({page})=>{
+ await page.goto('/tests/ocr-bulk-append-selection-fixture.html');
+ const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
+ await dialog.getByLabel('まとめて読み取る画像').setInputFiles({
+  name:'synthetic.heic',mimeType:'image/heic',buffer:Buffer.from('synthetic unsupported image'),
+ });
+ await dialog.getByRole('button',{name:'画像の代わりに文字を貼り付ける',exact:true}).click();
+ const source=dialog.getByLabel('一括認識テキスト（貼り付け可）');
+ await expect(source).toBeFocused();
+ await expect(source).toBeInViewport();
+});

@@ -4,7 +4,7 @@ import { extractPriceHints } from './screenshot-intake.js';
 export const maxOcrBytes = 12 * 1024 * 1024
 export const screenshotImageAccept = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp'
 const supportedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
-const imageFormatError = () => Error('JPEG・PNG・WebP画像を選んでください。HEICはテキスト認識表示をご利用ください。')
+const imageFormatError = () => Error('JPEG・PNG・WebP画像を選んでください。HEICなどを読み取れない場合は、写真アプリのテキスト認識表示などで読めた文字をコピーし、認識テキスト欄に貼り付けてください。')
 export function checkScreenshotImage(file) {
   if (!file || (!supportedImageTypes.has(file.type) && file.type !== '' && file.type !== 'application/octet-stream')) throw imageFormatError()
   if (file.size <= 0 || file.size > maxOcrBytes) throw Error('画像は12MB以下にしてください。')
