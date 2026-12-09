@@ -143,7 +143,7 @@ function Notebook({ user, logout, online, updateAvailable }) {
     setError('');setBulkNotice('');setSavedItem(null);
     // An explicit home shortcut must show its promised set, not a hidden old search.
     if(next==='preparation'&&filter==='all-open')patchList('preparation',{kind:'',status:'open',search:'',stage:'',area:'',duplicates:false,page:0});
-    if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter,page:0});
+    if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter,page:0,layout:['buy','receive','amount'].includes(filter)?'auto':listViews.items?.layout??'auto'});
     if(['tasks','measurements'].includes(next)&&filter==='done')patchList(next,{search:'',group:'',status:'done',page:0});
     if(next==='guides'&&filter==='guide-cost')patchList('guides',{search:'',group:'',status:filter,page:0});
     if(['tasks','delivery'].includes(next)&&filter==='upcoming-open')patchList(next,{search:'',group:'',status:'open',sort:'due',layout:'flat',page:0});
