@@ -13,12 +13,15 @@ export function offerAfterPoints(offer) {
   const total = offerTotal(offer);
   return total !== null && money(offer.points) && offer.points <= total ? total - offer.points : null;
 }
+export function missingOfferCosts(offer) {
+  return costFields.filter(([key]) => !money(offer[key])).map(([,label]) => label);
+}
 // Only fully known cash totals participate in the comparison. Points are not cash.
 export function summarizeOffers(offers) {
   const entries = offers.map(offer => ({
     offer,
     total: offerTotal(offer),
-    missing: costFields.filter(([key]) => !money(offer[key])).map(([,label]) => label),
+    missing: missingOfferCosts(offer),
   }));
   const totals = entries.flatMap(entry => entry.total === null ? [] : [entry.total]);
   const minimum = totals.length ? Math.min(...totals) : null;
