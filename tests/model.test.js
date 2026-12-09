@@ -1621,3 +1621,27 @@ test('個別の商品読み取りでは別名や名前不明の見出しをま�
  const separated=parseBulkScreenshot(first+'\n型番: DK-100\n製品名: 架空チェア\n'+other,'items');
  assert.deepEqual(separated.candidates.map(x=>[x.data.name,x.data.product,x.data.price]),[['架空デスク','DK-100',null],['架空チェア','CH-200',15900]]);
 });
+
+test('予約金・内金・頭金を商品代全体と取り違えず、別記の販売価格は残す',()=>{
+ const item='商品名：架空冷蔵庫\n型番：ACX-101\n';
+ const retail='架空冷蔵庫 (ACX-101)\n商品コード：1234567890\n';
+ const sale='\n販売価格：39,800円';
+ for(const partial of ['予約金：5,000円','内 金：\n5,000円','頭金\n税込価格：\n5,000円','デポジット（税込）：5,000円','5,000円（手付金）']){
+  for(const prefix of [item,retail]){
+   assert.equal(parseScreenshot('items',prefix+partial).price,null,partial);
+   assert.equal(parseScreenshot('items',prefix+partial+sale).price,39800,partial);
+  }
+  assert.equal(parseBulkScreenshot(item+partial+sale,'items').candidates[0].data.price,39800,partial);
+  for(const priceOnly of [false,true])assert.deepEqual(extractPriceHints(partial,{priceOnly}),[],partial);
+  assert.deepEqual(extractPriceHints(partial+sale).map(x=>x.amount),[39800],partial);
+ }
+ assert.deepEqual(extractPriceHints('5,000円').map(x=>x.amount),[5000]);
+});
+
+test('座標OCRでは内金のみ除外し、別列と明記された販売価格は残す',()=>{
+ const c=['架空洗濯機','架空冷蔵庫'].map(name=>({kind:'items',data:{name}}));
+ const l=(text,x,y)=>({text,bbox:{x0:x,x1:x+110,y0:y,y1:y+15}});
+ const base=[l('商品名：架空洗濯機',0,0),l('商品名：架空冷蔵庫',150,0),l('内 金',0,30)];
+ assert.deepEqual(spatialPriceHints(c,[...base,l('税込：',0,47),l('5,000円',0,65),l('24,000円',150,65)]),[{index:1,amount:24000,uncertain:true}]);
+ assert.deepEqual(spatialPriceHints(c,[...base,l('販売価格：',0,47),l('39,800円',0,65)]),[{index:0,amount:39800,uncertain:true}]);
+});
