@@ -93,3 +93,26 @@ test('閉じた購入候補に値引きの入力エラーがあれば、保存�
  await save.click();
  await expect(page.getByTestId('saved-offers')).toContainText('"discount":100');
 });
+test('小数の送料は未入力と区別し、入力欄で理由を示して修正できる',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/tests/offer-discount-fixture.html');
+ const modal=page.getByRole('dialog');
+ await modal.getByText('商品・店舗・購入候補',{exact:false}).click();
+ await modal.getByRole('button',{name:'＋ 購入候補を追加'}).click();
+ const candidate=modal.locator('.offer-card').first();
+ await candidate.getByLabel('商品名・型番').fill('架空の小物');
+ await candidate.getByLabel('商品代（税込・必要数量分）').fill('1200');
+ const shipping=candidate.getByLabel('送料',{exact:true});
+ await shipping.fill('300.5');
+ await expect(shipping).toHaveAccessibleDescription('送料は0〜1,000,000,000の整数で入力してください。',{timeout:1500});
+ await expect(shipping).toHaveAttribute('aria-invalid','true');
+ await expect(candidate.getByText(/未確定項目：/)).not.toContainText('送料');
+ await expect(candidate.getByRole('button',{name:/を仮予算に採用/})).toHaveCount(0);
+ await shipping.fill('300');
+ await expect(shipping).not.toHaveAttribute('aria-invalid','true');
+ await expect(candidate.getByRole('button',{name:/1,500を仮予算に採用/})).toBeVisible();
+ await candidate.getByLabel('設置・その他手数料').fill('0');
+ await candidate.getByLabel('値引き',{exact:true}).fill('0');
+ await modal.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(page.getByTestId('saved-offers')).toContainText('"shipping":300');
+});

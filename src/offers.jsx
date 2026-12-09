@@ -1,5 +1,5 @@
 import {useId, useState} from 'react';
-import { costFields, offerTextFields, offerTotal, missingOfferCosts, offerDiscountError, offerBudget, offerAfterPoints, summarizeOffers, MAX_OFFERS } from './offers.js';
+import { costFields, offerTextFields, offerTotal, invalidOfferAmount, offerDiscountError, offerBudget, offerAfterPoints, summarizeOffers, MAX_OFFERS, MAX_OFFER_AMOUNT } from './offers.js';
 import { safeUrl } from './model.js';
 import { comparisonUrl } from './comparison-links.js';
 const yen = n => new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
@@ -13,8 +13,7 @@ export function OfferEditor({ value, set, adoptBudget, reviewTarget }) {
     {offers.map((o,i) => {
       const total = offerTotal(o), budget = offerBudget(o);
       const discountError = offerDiscountError(o,total);
-      const errorId = editorId + '-discount-' + i;
-      const missing = total === null ? missingOfferCosts(o) : [];
+      const missing = costFields.filter(([key]) => o[key] == null).map(([,label]) => label);
       const missingId = editorId + '-missing-' + i;
       const provisional = adoptBudget && budget !== null && !budget.complete;
       return <div className="offer-card" key={o.id}>
@@ -22,8 +21,16 @@ export function OfferEditor({ value, set, adoptBudget, reviewTarget }) {
       {offerTextFields.map(([key,label]) => <label key={key}>{label}{key === 'notes'
         ? <textarea rows="2" value={o[key] ?? ''} onChange={e=>update(o.id,key,e.target.value)} />
         : <input type={key === 'date'?'date':'text'} required={key === 'product'} value={o[key] ?? ''} onChange={e=>update(o.id,key,e.target.value)} />}</label>)}
-      <div className="offer-costs">{[...costFields,['points','獲得予定ポイント（円相当）']].map(([key,label])=><label key={key}>{label}<input type="number" min="0" max="1000000000" step="1" inputMode="numeric" aria-invalid={key === 'discount' && discountError ? true : undefined} aria-describedby={key === 'discount' && discountError ? errorId : undefined} value={o[key] ?? ''} onChange={e=>update(o.id,key,e.target.value === '' ? null : Number(e.target.value))}/></label>)}</div>
-      {discountError&&<p className="alert" id={errorId}>{discountError}</p>}
+      <div className="offer-costs">{[...costFields,['points','獲得予定ポイント（円相当）']].map(([key,label])=>{
+        const error=invalidOfferAmount(o[key])
+          ? label+'は0〜1,000,000,000の整数で入力してください。'
+          : key==='discount'?discountError:'';
+        const errorId=editorId+'-'+i+'-'+key;
+        return <div key={key}><label>{label}<input type="number" min="0" max={MAX_OFFER_AMOUNT} step="1" inputMode="numeric"
+          aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}
+          value={o[key] ?? ''} onChange={e=>update(o.id,key,e.target.value === '' ? null : Number(e.target.value))}/></label>
+          {error&&<p className="alert" id={errorId}>{error}</p>}</div>;
+      })}</div>
       <p>支払見込：{total === null ? '未確定' : yen(total)}</p>
       {missing.length>0&&<p className="muted" id={missingId}>未確定項目：{missing.join("・")}{provisional?"。暫定額には含まれません。":""}</p>}
       {adoptBudget&&budget!==null&&<button type="button" className="button secondary" aria-describedby={provisional?missingId:undefined} onClick={()=>adoptBudget(budget)}>{yen(budget.amount)}を仮予算に採用</button>}
