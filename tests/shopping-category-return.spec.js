@@ -49,3 +49,20 @@ test('手続きの完了変更失敗は対象行に表示し、再試行でき�
  await expect(toggle).toHaveAttribute('aria-pressed','true');
  await expect(row.getByRole('alert')).toHaveCount(0);
 });
+
+test('分類整理は事前確認・失敗時保持・再試行を経て品目を表示上だけまとめる',async({page})=>{
+ await page.goto('/tests/shopping-category-return-fixture.html?cleanup');
+ const overview=page.getByLabel('分類一覧',{exact:true});
+ const old=overview.getByRole('button',{name:'調理・食器 1件 ›'});
+ await expect(old).toBeVisible();
+ await page.getByText('重複する買い物分類を整理',{exact:true}).click();
+ await expect(page.getByText('3分類 → 2分類（全状態の品目 3件）')).toBeVisible();
+ const apply=page.getByRole('button',{name:'この内容で分類を整理'});
+ page.once('dialog',d=>d.dismiss());await apply.click();await expect(old).toBeVisible();
+ page.once('dialog',d=>d.accept());await apply.click();await expect(page.getByRole('alert')).toContainText('分類の保存を確認できませんでした');await expect(old).toBeVisible();
+ page.once('dialog',d=>d.accept());await apply.click();
+ await expect(overview.getByRole('button',{name:'キッチン・調理・食器 2件 ›'})).toBeVisible();await expect(old).toHaveCount(0);
+ await expect(overview.getByRole('button',{name:'独自分類 1件 ›'})).toBeVisible();
+ await overview.getByRole('button',{name:'キッチン・調理・食器 2件 ›'}).click();
+ await expect(page.getByRole('button',{name:'架空品0',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'架空品1',exact:true})).toBeVisible();
+});

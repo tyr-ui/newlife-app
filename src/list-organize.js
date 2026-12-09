@@ -79,3 +79,25 @@ export function livingCostTotals(entries){
  const totals={confirmedAnnual:entries.confirmed.reduce((sum,e)=>sum+e.annual,0),estimatedAnnual:entries.estimated.reduce((sum,e)=>sum+e.annual,0),confirmedCount:entries.confirmed.length,estimatedCount:entries.estimated.length,missing:entries.missing.length,unclassified:entries.unclassified.length};
  return {...totals,confirmedMonthly:Math.round(totals.confirmedAnnual/12),estimatedMonthly:Math.round(totals.estimatedAnnual/12)};
 }
+
+// Exact, optional display-only cleanup; custom categories and product data stay intact.
+const purchaseCleanupGroups=[
+ ['住宅・家具保護',['床・家具・住宅保護用品']],
+ ['キッチン・調理・食器',['食器・キッチン収納用品','調理・食器']],
+ ['洗濯・掃除・ゴミ処理',['洗濯・掃除','掃除・ゴミ処理用品']],
+ ['水回り・衛生用品',['水回り','浴室・洗面所・トイレ']],
+ ['生活小物・電源・工具',['生活']]
+];
+export function purchaseCategoryCleanup(rows,meta){
+ let next=meta;
+ const changes=[];
+ for(const [to,sources] of purchaseCleanupGroups){
+  for(const from of sources){
+   const entry=categoryEntries('items',rows,next).find(e=>e.name===from);
+   if(!entry)continue;
+   next=changeCategoryLayout(next,'items',rows,'merge',from,to);
+   changes.push({from,to,count:entry.count});
+  }
+ }
+ return {next,changes,before:categoryEntries('items',rows,meta),after:categoryEntries('items',rows,next)};
+}

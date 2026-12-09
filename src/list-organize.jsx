@@ -1,5 +1,5 @@
-import {useState} from 'react';
-import {categoryEntries,categoryKinds,changeCategoryLayout,administrativeGroups,livingCostTotals,livingCostEntries} from './list-organize.js';
+import {useMemo,useRef,useState} from 'react';
+import {categoryEntries,categoryKinds,changeCategoryLayout,administrativeGroups,livingCostTotals,livingCostEntries,purchaseCategoryCleanup} from './list-organize.js';
 const yen=n=>new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
 export function CategoryManager({kind,rows,meta,enabled,save,afterSave}){
  const [from,setFrom]=useState(''),[to,setTo]=useState(''),[error,setError]=useState(''),[pending,setPending]=useState(false);
@@ -42,4 +42,28 @@ export function LivingCostSummary({rows,open,edit}){
  {edit&&<details className="data-card"><summary>固定費の内訳・年間合計</summary>{entries.confirmed.length>0&&<><h3>確定分：年 {yen(c.confirmedAnnual)}</h3>{breakdown(entries.confirmed)}</>}{entries.estimated.length>0&&<><h3>見込み分：年 {yen(c.estimatedAnnual)}</h3>{breakdown(entries.estimated)}</>}{!c.confirmedCount&&!c.estimatedCount&&<p className="empty">集計対象の固定費がありません。</p>}<p className="muted">内訳は登録時の金額と支払周期です。</p></details>}
  {(c.unclassified>0||c.missing>0)&&<details className="data-card"><summary>集計区分未設定 {c.unclassified}件 ／ 金額未入力・不正 {c.missing}件</summary><p className="muted">月額・年額と確定・見込みを確認し、必要な項目だけ集計してください。</p>{edit&&<ul className="upcoming">{[...entries.unclassified,...entries.missing].map(row=><li key={row.key}><button type="button" onClick={()=>edit(row)}><span>{row.data.title||'無題'}</span><span>{entries.unclassified.includes(row)?'区分未設定':'金額要確認'}</span></button></li>)}</ul>}</details>}
  </section>
+}
+
+export function PurchaseCategoryCleanup({rows,meta,enabled,save,afterSave}){
+ const [pending,setPending]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const lock=useRef(false);
+ const {plan,issue}=useMemo(()=>{try{return {plan:purchaseCategoryCleanup(rows,meta),issue:''}}catch(e){return {plan:null,issue:e.message}}},[rows,meta]);
+ if(!plan?.changes.length&&!issue&&!notice)return null;
+ async function apply(){
+  if(!enabled||lock.current||!plan?.changes.length)return;
+  if(!window.confirm('表示上の分類を'+plan.before.length+'分類から'+plan.after.length+'分類に整理します。品目・金額・購入状況は変更しません。よろしいですか？'))return;
+  lock.current=true;setPending(true);setError('');setNotice('');
+  try{
+   if(await save(plan.next)){setNotice('分類を整理しました。品目の内容は変更していません。');afterSave()}
+   else setError('分類の保存を確認できませんでした。画面上部の案内を確認して再試行してください。');
+  }catch(e){setError(e.message)}finally{lock.current=false;setPending(false)}
+ }
+ return <details className="data-card"><summary>重複する買い物分類を整理</summary>
+ <p className="muted">用途が重なる既知の分類だけをまとめます。独自分類や品目の内容は変更しません。</p>
+ {plan?.changes.length>0&&<><p>{plan.before.length}分類 → {plan.after.length}分類（全状態の品目 {plan.before.reduce((s,e)=>s+e.count,0)}件）</p>
+ <ul>{plan.changes.map(({from,to,count})=><li key={from}>{from}（{count}件） → {to}</li>)}</ul>
+ <button type="button" className="button primary" disabled={!enabled||pending} onClick={()=>void apply()}>この内容で分類を整理</button></>}
+ {issue&&<p role="alert" className="alert">既存の分類設定と競合するため、自動整理できません。分類を編集してください。{issue}</p>}
+ {pending&&<p role="status" className="muted">分類を保存中…</p>}{error&&<p role="alert" className="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+ </details>
 }
