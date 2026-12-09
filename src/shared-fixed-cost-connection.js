@@ -1,7 +1,7 @@
 // Separate ledger session; never copy tokens/UIDs from the notebook project.
 import {initializeApp,deleteApp} from 'firebase/app';
 import {GoogleAuthProvider,initializeAuth,inMemoryPersistence,browserPopupRedirectResolver,signInWithPopup,signOut,onAuthStateChanged} from 'firebase/auth';
-import {initializeFirestore,memoryLocalCache,collection,doc,getDocsFromServer,runTransaction,serverTimestamp} from 'firebase/firestore';
+import {initializeFirestore,memoryLocalCache,collection,doc,getDocFromServer,getDocsFromServer,runTransaction,serverTimestamp} from 'firebase/firestore';
 import {sharedFixedCostStore} from '../experiments/shared-fixed-cost-edit.js';
 
 // Remain disabled until the production rules, domain and migration are verified.
@@ -23,6 +23,9 @@ export async function connectSharedFixedCosts({email,onInvalidated}){
   const matches=u=>u?.uid===user.uid&&u.emailVerified&&u.email?.toLowerCase()===email.toLowerCase()&&u.providerData.some(p=>p.providerId==='google.com');
   if(!matches(user))throw Error('新生活ノートと同じGoogleアカウントで接続してください。');
   const db=initializeFirestore(app,{localCache:memoryLocalCache()});
+  // Confirm the existing ledger membership before exposing a session or fixed costs.
+  const membership=await getDocFromServer(doc(db,'members',user.uid));
+  if(closed||!matches(auth.currentUser)||membership.metadata.fromCache||membership.metadata.hasPendingWrites||!membership.exists()||membership.data()?.enabled!==true)throw Object.assign(Error('家計簿で利用が承認されていません。'),{code:'ledger/not-member'});
   stop=onAuthStateChanged(auth,u=>{if(!closed&&!matches(u)){onInvalidated();void close().catch(()=>{})}});
   const store=sharedFixedCostStore({db,auth,collection,doc,getDocsFromServer,runTransaction,serverTimestamp,isCurrent:()=>!closed&&matches(auth.currentUser),annualEnabled:true});
   return {store,close};
