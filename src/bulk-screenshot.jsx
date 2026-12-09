@@ -224,6 +224,11 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       }
     }finally{session?.close();if(running.current===controller){running.current=null;setReading(false)}}
   }
+  function reviewChangedCandidate(next,index){
+    // A change never accepts another device's edits or approves the changed row.
+    const selectionNotice=retainStableSelection(next,index);
+    setCandidates(next);setNotice(selectionNotice.trim());setError('');
+  }
   function edit(index,key,value,appliedLoosePrice){
     const next=candidates.map((c,i)=>{
       if(i!==index)return c;
@@ -233,13 +238,11 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       return {...c,...(key==='price'?{appliedLoosePrice}:{}),...(identityChanged?{layoutPriceHints:[],priceEvidenceDetached:Boolean(c.evidence)}:{}),
         ...(['name','product','price','shipping','fees','discount'].includes(key)?{adoptBudget:false}:{}),data:{...c.data,[key]:value,...(c.priceOnly&&key==='name'&&(!c.data.product||c.data.product===c.data.name)?{product:value}:{})}};
     });
-    // Editing does not accept changes from another device, or approve the edited row.
-    const selectionNotice=retainStableSelection(next,index);
-    setCandidates(next);setNotice(selectionNotice.trim());setError('');
+    reviewChangedCandidate(next,index);
   }
   function chooseTarget(index,targetKey){
     const row=baseRows.find(r=>r.key===targetKey);
-    setCandidates(old=>old.map((candidate,i)=>{
+    const revised=candidates.map((candidate,i)=>{
       if(i!==index)return candidate;
       const next={...candidate,targetKey,adoptBudget:false};
       if(!candidate.priceOnly)return next;
@@ -252,10 +255,13 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       const appliedName=row.data.name;
       const appliedProduct=!product||product===name;
       return {...next,priceOnlyPrefill:{name,product,appliedName,appliedProduct},data:{...candidate.data,name:appliedName,product:appliedProduct?appliedName:product}};
-    }));
-    setSelected([]);setNotice('');setError('');
+    });
+    reviewChangedCandidate(revised,index);
   }
-  function toggleDifference(index,key,apply){setCandidates(old=>old.map((c,i)=>i!==index?c:{...c,keepFields:apply?(c.keepFields??[]).filter(k=>k!==key):[...new Set([...(c.keepFields??[]),key])]}));setSelected([]);setError('');setNotice('')}
+  function toggleDifference(index,key,apply){
+    const next=candidates.map((c,i)=>i!==index?c:{...c,keepFields:apply?(c.keepFields??[]).filter(k=>k!==key):[...new Set([...(c.keepFields??[]),key])]});
+    reviewChangedCandidate(next,index);
+  }
   function preserveUnparsedText(){
     if(!candidates.length&&rawPending&&!unassigned.length&&raw.trim())setUnassigned(nonemptyLines(raw));
   }

@@ -149,3 +149,40 @@ test('候補欄を修正しても、登録先と内容が変わらない別の�
  await expect(b).not.toBeChecked();
  await expect(dialog.getByRole('button',{name:'選択した 0 件を登録',exact:true})).toBeDisabled();
 });
+
+test('商品の登録先を変更しても、無関係な連絡先の選択は残る',async({page})=>{
+ await page.goto('/tests/ocr-bulk-append-selection-fixture.html');
+ await page.evaluate(()=>window.fixtureSetBulkRows([{kind:'items',key:'items~desk',revision:1,
+  data:{id:'desk',name:'架空の既存机',category:'家具・家電',status:'検討中',offers:[]}}]));
+ const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
+ await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill(first+'\n\n商品名: 架空テーブル\n型番: TEST-001\n税込価格: 18490円');
+ await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+ const contact=dialog.getByRole('checkbox',{name:'連絡先：架空設備'});
+ const item=dialog.getByRole('checkbox',{name:'購入候補：架空テーブル'});
+ await contact.check();
+ await item.check();
+ await dialog.getByLabel('購入候補の登録先').selectOption('items~desk');
+ await expect(contact).toBeChecked({timeout:1500});
+ await expect(item).not.toBeChecked();
+ await expect(dialog.getByText('反映先：架空の既存机（購入候補を追加）',{exact:true})).toBeVisible();
+ await expect(dialog.getByRole('button',{name:'選択した 1 件を登録',exact:true})).toBeEnabled();
+});
+
+test('更新項目を変更しても、無関係な連絡先の選択は残る',async({page})=>{
+ await page.goto('/tests/ocr-bulk-append-selection-fixture.html');
+ await page.evaluate(()=>window.fixtureSetBulkRows([{kind:'contacts',key:'contacts~peer',revision:1,
+  data:{id:'peer',name:'架空清掃',phone:'03-0000-2999'}}]));
+ const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
+ await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill(first+'\n'+second+'\nURL: https://example.com/');
+ await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+ const a=dialog.getByRole('checkbox',{name:'連絡先：架空設備'});
+ const b=dialog.getByRole('checkbox',{name:'連絡先：架空清掃'});
+ await a.check();
+ await b.check();
+ await dialog.getByRole('checkbox',{name:'電話番号を更新',exact:true}).uncheck();
+ await expect(a).toBeChecked({timeout:1500});
+ await expect(b).not.toBeChecked();
+ await expect(b).toBeEnabled();
+ await expect(dialog.getByRole('button',{name:'選択した 1 件を登録',exact:true})).toBeEnabled();
+ await expect(dialog.getByText('保持する入力済み項目：電話番号',{exact:true})).toBeVisible();
+});
