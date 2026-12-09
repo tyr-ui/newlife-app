@@ -211,7 +211,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   const {detailed=false,search='',group='',status=initialStatus,sort=kind==='tasks'||kind==='delivery'?'due':'updated',page=0,layout='auto'}=view;
   const setSearch=search=>patchView({search,page:0});
   const setGroup=group=>patchView({group,page:0});
-  const returnToCategories=()=>{if(moving)return;scrollAfterCategoryAction.current=true;patchView({group:'',layout:'auto',page:0})};
+  const returnToCategories=()=>{if(moving)return;scrollAfterCategoryAction.current=true;patchView({group:'',layout:kind==='items'&&!search.trim()?'categories':'auto',page:0})};
   const setStatus=status=>patchView({status,page:0});
   const setSort=sort=>patchView({sort,page:0});
   const table = tables[kind];
@@ -241,7 +241,8 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     if(showEmpty&&!query&&!group)for(const e of entries)if(e.count===0)counts.set(e.name,0);
     return counts;
   },[filtered,categoryOf,showEmpty,query,group,entries]);
-  const canChooseLayout=!query&&!group&&(filtered.length>pageSize||showEmpty)&&!['buy','receive','amount'].includes(status);
+  const explicitCategories=kind==='items'&&layout==='categories';
+  const canChooseLayout=!query&&!group&&(explicitCategories||((filtered.length>pageSize||showEmpty)&&!['buy','receive','amount'].includes(status)));
   const categoryView=canChooseLayout&&layout!=='flat'&&!selecting;
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const currentPage=Math.max(0,Math.min(page,pages-1));
@@ -307,7 +308,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
       {moving&&<p role="status" className="muted">分類を変更中…</p>}
       {moveError&&<p role="alert" className="alert">{moveError}</p>}
     </section>}
-    {categoryView?<div className={`category-overview${kind==='items'?' purchase-category-overview':''}`} aria-label="分類一覧"><p className="muted">{kind==='items'?'分類を選ぶか、上の検索欄で探す。':'分類を選んで品目を表示します。検索は全分類から探せます（分類指定時はその分類内）。'}</p>{[...byGroup].sort(([a],[b])=>ja.compare(a,b)).map(([name,count])=><button type="button" className="category-link" key={name} onClick={()=>{scrollAfterCategoryAction.current=true;setGroup(name)}}><strong>{name}</strong><span>{count}件 ›</span></button>)}</div>:filtered.length > 0 ? <>
+    {categoryView?<div className={`category-overview${kind==='items'?' purchase-category-overview':''}`} aria-label="分類一覧"><p className="muted">{kind==='items'?'分類を選ぶか、上の検索欄で探す。':'分類を選んで品目を表示します。検索は全分類から探せます（分類指定時はその分類内）。'}</p>{byGroup.size===0&&<p className="empty">条件に一致する項目がありません。</p>}{[...byGroup].sort(([a],[b])=>ja.compare(a,b)).map(([name,count])=><button type="button" className="category-link" key={name} onClick={()=>{scrollAfterCategoryAction.current=true;setGroup(name)}}><strong>{name}</strong><span>{count}件 ›</span></button>)}</div>:filtered.length > 0 ? <>
       <p className="muted" role="status">{currentPage*pageSize+1}〜{currentPage*pageSize+pageRows.length} / {filtered.length} 件</p>
       <div className="record-list">{pageRows.map(row=>selecting&&kind==='items'?<div key={row.key} className="record"><label className="check-field"><input type="checkbox" aria-label={(row.data.name||'無題')+'を選択'} checked={selection.some(s=>s.key===row.key)} disabled={!enabled||moving} onChange={e=>toggleRow(row,e.target.checked)}/><strong>{row.data.name||'無題'}</strong></label><p className="muted">{categoryOf(row.data)}</p></div>:<Row key={row.key} detailed={detailed} category={categoryOf(row.data)} row={row} meta={meta} edit={edit} change={change} enabled={enabled} onDelete={onDelete}/>)}</div>
       {pages>1&&<div className="list-pagination"><button type="button" className="button secondary" disabled={moving||currentPage===0} onClick={()=>{patchView({page:currentPage-1});window.scrollTo(0,0)}}>前の20件</button><span>{currentPage+1} / {pages}</span><button type="button" className="button secondary" disabled={moving||currentPage+1===pages} onClick={()=>{patchView({page:currentPage+1});window.scrollTo(0,0)}}>次の20件</button></div>}
