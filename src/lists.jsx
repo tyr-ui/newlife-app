@@ -241,8 +241,8 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     if(showEmpty&&!query&&!group)for(const e of entries)if(e.count===0)counts.set(e.name,0);
     return counts;
   },[filtered,categoryOf,showEmpty,query,group,entries]);
-  const explicitCategories=kind==='items'&&layout==='categories';
-  const canChooseLayout=!query&&!group&&(explicitCategories||((filtered.length>pageSize||showEmpty)&&!['buy','receive','amount'].includes(status)));
+  const explicitLayout=kind==='items'&&['categories','flat'].includes(layout);
+  const canChooseLayout=!query&&!group&&(explicitLayout||((filtered.length>pageSize||showEmpty)&&!['buy','receive','amount'].includes(status)));
   const categoryView=canChooseLayout&&layout!=='flat'&&!selecting;
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const currentPage=Math.max(0,Math.min(page,pages-1));
@@ -295,7 +295,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     </div>
     <button className="button secondary display-toggle" aria-pressed={detailed} onClick={()=>patchView({detailed:!detailed})}>{detailed?'コンパクト表示にする':'詳細表示にする'}</button>
     {(search||group||status!==initialStatus||(['tasks','delivery'].includes(kind)&&sort!=='due'))&&<button className="button secondary" disabled={moving} onClick={()=>patchView({search:'',group:'',status:initialStatus,page:0,...(['tasks','delivery'].includes(kind)?{sort:'due',layout:'flat'}:{})})}>{resetFilterLabel}</button>}
-    {canChooseLayout&&<button type="button" className="button secondary" aria-pressed={layout==='flat'} disabled={moving} onClick={()=>patchView({layout:layout==='flat'?'auto':'flat',page:0})}>{layout==='flat'?'分類一覧を表示':'全分類の項目を表示'}</button>}
+    {canChooseLayout&&<button type="button" className="button secondary" aria-pressed={layout==='flat'} disabled={moving} onClick={()=>patchView({layout:layout==='flat'?(kind==='items'?'categories':'auto'):'flat',page:0})}>{layout==='flat'?'分類一覧を表示':'全分類の項目を表示'}</button>}
     {kind!=='items'&&group&&<button className="button secondary" disabled={moving} onClick={returnToCategories}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button>}
     </div>
     {kind==='guides'&&status==='guide-cost'&&<LivingCostSummary rows={rows} edit={edit}/>}
