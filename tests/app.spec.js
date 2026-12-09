@@ -333,7 +333,15 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);
     await page.getByRole('button',{name:'次の20件'}).click();
     await expect(page.getByText('21〜40 / 74 件',{exact:true})).toBeVisible();
-    await page.getByRole('button',{name:'分類一覧に戻る'}).click();
+    const returnCategory=page.getByRole('button',{name:'分類一覧に戻る'});
+    await expect(page.getByLabel('現在の買い物分類')).toContainText('家具');
+    await page.locator('.record-list .record').last().evaluate(el=>el.scrollIntoView({block:'center'}));
+    expect(await page.evaluate(()=>window.scrollY)).toBeGreaterThan(600);
+    await expect(returnCategory).toBeInViewport({ratio:1});
+    await returnCategory.click();
+    await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);
+    await expect(page.getByLabel('分類一覧',{exact:true})).toBeVisible();
+    await expect(page.getByLabel('並び順')).toHaveValue('amount');
     await page.getByRole('button',{name:'家具 74件 ›'}).click();
     await expect(page.getByRole('searchbox')).toHaveAttribute('placeholder','家具内を検索');
     await page.getByRole('button',{name:'買い物に追加'}).click();
