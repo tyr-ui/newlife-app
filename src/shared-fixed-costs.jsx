@@ -10,6 +10,8 @@ const labels={invalid:'入力要確認',ambiguous:'複数候補・要確認','no
 export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,readOnly=false,beginRedirect,resumeRedirect=false,onResume}){
  const [uncertain,setUncertain]=useState(null),[stage,setStage]=useState('');
  const [session,setSession]=useState(null),[snapshot,setSnapshot]=useState(null),[draft,setDraft]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const editorHeading=useRef(null),draftId=draft?.id;
+ useEffect(()=>{if(draftId){const heading=editorHeading.current;heading?.focus({preventScroll:true});heading?.scrollIntoView({block:'center'})}},[draftId]);
  const current=useRef(null),alive=useRef(false),lock=useRef(false),generation=useRef(0),resumed=useRef(false);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;generation.current++;const s=current.current;current.current=null;if(s)void s.close().catch(()=>{})}},[]);
  function invalidate(){
@@ -108,7 +110,7 @@ export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,read
     {migration?.requiresReview&&<details><summary>既存の確定費の照合候補 {migration.entries.length}件</summary><p className="muted">同じ費用を二重登録しないよう比較してください。既存記録の削除・自動対応付け・合算はしません。金額と周期が一致する候補だけ明示的に対応付けできます。</p><ul>{migration.entries.map(e=><li key={e.key}><strong>{e.title}：{labels[e.status]}</strong><p>{e.linked?'新生活（移行前の記録）：':'新生活：'}{yen(e.amount)}{e.cycle==='annual'?'/年':'/月'}</p>{e.candidates.map(c=><p key={c.id}>家計簿：{c.name} {yen(c.amount)}{c.cycle==='annual'?'/年':'/月'}{!c.active?'（停止中）':''}</p>)}{!readOnly&&saveLinks&&e.status==='possible-match'&&<button type="button" className="button secondary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>void linkEntry(e)}>「{e.title}」を家計簿と対応付け</button>}{!readOnly&&saveLinks&&e.linked&&<button type="button" className="button secondary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>void unlinkEntry(e)}>「{e.title}」の対応付けを解除</button>}{!readOnly&&e.status==='not-found'&&<button type="button" className="button secondary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>setDraft({id:crypto.randomUUID(),old:null,value:{...blank(),name:e.title,amount:String(e.amount),cycle:e.cycle}})}>「{e.title}」の登録案を作成</button>}</li>)}</ul></details>}
   </>}
   {uncertain&&<p className="muted">保存結果の確認が必要です。最新の固定費を取得すると、登録済みか再試行可能かを確認します。</p>}
-  {!readOnly&&draft&&<form onSubmit={save}><fieldset disabled={!enabled||busy}><legend>{draft.old?'共用固定費を編集':'共用固定費を追加'}</legend>
+  {!readOnly&&draft&&<form onSubmit={save}><fieldset disabled={!enabled||busy}><legend ref={editorHeading} tabIndex={-1}>{draft.old?'共用固定費を編集':'共用固定費を追加'}</legend>
     <label>名称<input required maxLength={120} value={draft.value.name} onChange={e=>change('name',e.target.value)}/></label>
     <label>支払周期<select value={draft.value.cycle} onChange={e=>change('cycle',e.target.value)}><option value="monthly">月払い</option><option value="annual">年払い</option></select></label>
     <label>金額（円）<input type="number" min="1" max="100000000" step="1" required value={draft.value.amount} onChange={e=>change('amount',e.target.value)}/></label>
