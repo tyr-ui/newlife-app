@@ -4,7 +4,6 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  define: { __NEWLIFE_BUILD__: JSON.stringify(/^[0-9a-f]{40}$/i.test(process.env.GITHUB_SHA??'')?process.env.GITHUB_SHA.slice(0,12):'開発・ローカルビルド') },
   plugins: [
     react(),
     {
