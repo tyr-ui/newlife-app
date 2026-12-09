@@ -94,3 +94,30 @@ test('間取り画像を保存・削除できない場合は操作欄で分か�
   await expect(warning).toHaveCount(0);
   expect(await page.evaluate(()=>window.fixtureSaves)).toBe(4);
 });
+
+test('ゴミ箱の長い一覧でも復元に失敗した品目のそばで分かり、再操作できる',async({page})=>{
+  await page.goto('/tests/settings-import-navigation-fixture.html?trash');
+  await page.getByRole('button',{name:'ゴミ箱（12件）を開く'}).click();
+  const list=page.locator('ul.trash');
+  const row=list.getByRole('listitem').filter({hasText:'架空の照明'});
+  await row.getByRole('button',{name:'復元',exact:true}).click();
+  const warning=row.getByRole('alert');
+  await expect(warning).toContainText('「架空の照明」を復元できませんでした。');
+  await expect(warning).toBeInViewport();
+  await expect(list.getByRole('alert')).toHaveCount(1);
+  await expect(list.getByRole('listitem')).toHaveCount(12);
+  expect(await page.evaluate(()=>window.fixtureSaves)).toBe(1);
+
+  const search=page.getByRole('searchbox',{name:'ゴミ箱内を検索'});
+  await search.fill('品目');
+  await expect(row).toHaveCount(0);
+  await expect(page.getByRole('alert')).toContainText('「架空の照明」を復元できませんでした。');
+  await search.clear();
+  await expect(warning).toBeVisible();
+  await row.getByRole('button',{name:'復元',exact:true}).click();
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText('「架空の照明」を復元しました。',{exact:true})).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(list.getByRole('listitem')).toHaveCount(11);
+  expect(await page.evaluate(()=>window.fixtureSaves)).toBe(2);
+});

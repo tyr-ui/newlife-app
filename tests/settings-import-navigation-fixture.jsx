@@ -35,6 +35,17 @@ function FloorplanFixture(){
   }
   return <Floorplan store={fixtureStore} canWrite={true} save={save}/>;
 }
+function TrashFixture(){
+  const [rows,setRows]=useState(()=>Array.from({length:12},(_,index)=>({
+    kind:'items',key:'fixture-trash-'+index,data:{name:index===11?'架空の照明':'架空の品目 '+index},deleted:true,revision:1,
+  })));
+  async function restore(row){
+    if(++window.fixtureSaves===1)return false;
+    setRows(current=>current.filter(candidate=>candidate.key!==row.key));
+    return true;
+  }
+  return <Settings online={true} busy={false} saveBatch={saveBatch} store={store} rows={rows} restore={restore}/>;
+}
 const root=createRoot(document.getElementById('root'));
 if(new URLSearchParams(location.search).has('floorplan')){
   const canvas=document.createElement('canvas');
@@ -43,4 +54,5 @@ if(new URLSearchParams(location.search).has('floorplan')){
   ctx.fillStyle='#803020';ctx.fillRect(0,0,2,2);
   window.fixtureImage=canvas.toDataURL('image/png');
   root.render(<FloorplanFixture/>);
-}else root.render(<Fixture/>);
+}else if(new URLSearchParams(location.search).has('trash'))root.render(<TrashFixture/>);
+else root.render(<Fixture/>);
