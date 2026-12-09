@@ -16,6 +16,8 @@ import {todayIn} from './model.js';
 import {categoryEntries,categoryKinds,categoryLayoutKey} from './list-organize.js';
 import {defaultTabs,homeSections,readLayout,writeLayout,normalizeLayout,moveItem} from './layout-preferences.js';
 import {watchAppUpdates,appBuildLabel} from './app-update.js';
+import {SharedFixedCosts} from './shared-fixed-costs.jsx';
+import {sharedCostsEnabled,connectSharedFixedCosts} from './shared-fixed-cost-connection.js';
 import './style.css';
 
 const firebase = setupFirebase();
@@ -227,7 +229,7 @@ function Notebook({ user, logout, online, updateAvailable }) {
           : kind === 'chores' ? <Chores filter={listViews.chores?.filter??'all'} setFilter={filter=>patchList('chores',{filter})} rows={visible.filter(row=>row.kind==='chores')} today={todayIn(settings.timezone)} actor={uid} enabled={canWrite&&!busy} busy={busy} save={save} remove={row=>{setError('');setDeleteRow(row)}}/>
           : kind === 'feedback' ? <Feedback rows={visible.filter(row=>row.kind==='questions' && row.data.to===feedbackMarker)} enabled={canWrite && !busy} actor={uid}
             edit={row=>edit('questions',row,true)} add={()=>edit('questions',undefined,true)} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)}/>
-          : <List key={kind} saveBatch={saveBatch} saveCategoryLayout={next=>save({kind:'meta',data:{settings:{...meta?.data.settings,[categoryLayoutKey]:next[categoryLayoutKey]},extras:meta?.data.extras??{}}},meta?.revision??0)} purchaseReview={kind==='items'?<PurchaseReview rows={view.rows} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch}/>:null} view={listViews[kind]??{}} patchView={patch=>patchList(kind,patch)} kind={kind} rows={listRows} meta={settings} enabled={canWrite && !busy}
+          : <List key={kind} sharedCosts={sharedCostsEnabled&&kind==='guides'?<SharedFixedCosts connect={connectSharedFixedCosts} email={user.email} rows={listRows} enabled={canWrite&&!busy}/>:null} saveBatch={saveBatch} saveCategoryLayout={next=>save({kind:'meta',data:{settings:{...meta?.data.settings,[categoryLayoutKey]:next[categoryLayoutKey]},extras:meta?.data.extras??{}}},meta?.revision??0)} purchaseReview={kind==='items'?<PurchaseReview rows={view.rows} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch}/>:null} view={listViews[kind]??{}} patchView={patch=>patchList(kind,patch)} kind={kind} rows={listRows} meta={settings} enabled={canWrite && !busy}
             edit={(row) => edit(kind, row)} add={(draft) => edit(kind, undefined, false, draft)}
             onDelete={(row) => { setError(''); setDeleteRow(row); }}
             change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
