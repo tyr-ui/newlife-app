@@ -155,6 +155,9 @@ progress { width: 100%; height: .45rem; accent-color: #3a7151; }
 }
 .upcoming button { text-align: start; padding: .55rem .7rem; border: 0; background: var(--paper); }
 .upcoming button span, .trash li span { overflow-wrap: anywhere; }
+.trash li { flex-wrap: wrap; }
+.trash li > span { flex: 1; min-width: 0; }
+.trash-restore-error { flex: 1 0 100%; margin: 0 0 .5rem; }
 .upcoming time { font-size: .875rem; flex: none; color: var(--muted); }
 .upcoming time.overdue { color: var(--danger); }
 

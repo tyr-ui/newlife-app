@@ -134,6 +134,9 @@ export function Settings({ online, busy, saveBatch, store, rows, editMeta, resto
     return trashTerms.every(term=>text.includes(term));
   }).sort((a,b)=>changedAt(b)-changedAt(a)):[];
 
+  const shownTrash=visibleTrash.slice(0,trashLimit);
+  const inlineTrashFailure=trashRestore?.failed&&shownTrash.some(row=>row.key===trashRestore.key);
+
   async function restoreFromTrash(row) {
     if(!online||working||trashRestore?.pending)return;
     const name=row.data[tables[row.kind].title]||'無題';
@@ -142,7 +145,7 @@ export function Settings({ online, busy, saveBatch, store, rows, editMeta, resto
       if(!await restore(row))throw Error('同期を確認して、もう一度お試しください。');
       setTrashRestore({text:'「'+name+'」を復元しました。'});
     } catch(issue) {
-      setTrashRestore({failed:true,text:'「'+name+'」を復元できませんでした。'+errorMessage(issue)});
+      setTrashRestore({failed:true,key:row.key,text:'「'+name+'」を復元できませんでした。'+errorMessage(issue)});
     }
   }
 
@@ -258,15 +261,16 @@ export function Settings({ online, busy, saveBatch, store, rows, editMeta, resto
     </div>
     <div className="data-card">
       <h3><button type="button" className="button secondary" aria-expanded={trashOpen} onClick={()=>{setTrashOpen(v=>!v);setTrashLimit(20);setTrashSearch('')}}>ゴミ箱（{trash.length}件）{trashOpen?'を閉じる':'を開く'}</button></h3>
-      {trashOpen&&trashRestore&&<p role={trashRestore.failed?'alert':'status'} className={trashRestore.failed?'alert':undefined}>{trashRestore.text}</p>}
+      {trashOpen&&trashRestore&&!inlineTrashFailure&&<p role={trashRestore.failed?'alert':'status'} className={trashRestore.failed?'alert':undefined}>{trashRestore.text}</p>}
       {trashOpen&&(trash.length === 0 ? <p className="muted">削除した項目はありません。</p> : <>
         <label>ゴミ箱内を検索<input type="search" value={trashSearch} onChange={e=>{setTrashSearch(e.target.value);setTrashLimit(20)}} placeholder="項目名・種類"/></label>
         <p className="muted">更新日時の新しい順に表示します。</p>
         <p className="muted" role="status">{visibleTrash.length?Math.min(trashLimit,visibleTrash.length)+' / '+visibleTrash.length+'件を表示':'検索条件に一致する項目はありません。'}</p>
         {!!visibleTrash.length&&<ul className="trash">
-          {visibleTrash.slice(0,trashLimit).map((row) => <li key={row.key}>
+          {shownTrash.map((row) => <li key={row.key}>
             <span>{tables[row.kind].label} ・ {row.data[tables[row.kind].title] || '無題'}</span>
             <button className="button secondary" disabled={!online||working||trashRestore?.pending} onClick={() => void restoreFromTrash(row)}>復元</button>
+            {inlineTrashFailure&&trashRestore.key===row.key&&<p role="alert" className="alert trash-restore-error">{trashRestore.text}</p>}
           </li>)}
         </ul>}
         {trashLimit<visibleTrash.length&&<button type="button" className="button secondary" onClick={()=>setTrashLimit(v=>v+20)}>さらに{Math.min(20,visibleTrash.length-trashLimit)}件表示</button>}
