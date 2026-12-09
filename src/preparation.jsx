@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {preparationKinds,preparationStages,preparationAreas,preparationDuplicateNames,preparationSuggestions,preparationRows,filterPreparation,preparationPatch} from './preparation.js';
+import {preparationKinds,preparationStages,preparationAreas,preparationOverlapGroups,preparationSuggestions,preparationRows,filterPreparation,preparationPatch} from './preparation.js';
 import {tables} from './schema.js';
 import {todayIn} from './model.js';
 
@@ -19,9 +19,9 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
   const entries=useMemo(()=>preparationRows(rows,meta),[rows,meta]);
   const suggestions=useMemo(()=>preparationSuggestions(entries),[entries]);
   const areas=useMemo(()=>preparationAreas(entries),[entries]);
-  const groups=useMemo(()=>preparationDuplicateNames(entries),[entries]);
-  const candidateEntries=useMemo(()=>groups.flat(),[groups]);
-  const candidateSizes=useMemo(()=>new Map(groups.flatMap(group=>group.map(entry=>[entry.row.key,group.length]))),[groups]);
+  const groups=useMemo(()=>preparationOverlapGroups(entries),[entries]);
+  const candidateEntries=useMemo(()=>{const keys=new Set(groups.flatMap(group=>group.items.map(entry=>entry.row.key)));return entries.filter(entry=>keys.has(entry.row.key))},[entries,groups]);
+  const related=useMemo(()=>{const map=new Map();for(const group of groups)for(const entry of group.items){const key=entry.row.key,info=map.get(key)??{labels:new Set(),items:new Map()};info.labels.add(group.label);for(const other of group.items)if(other.row.key!==key)info.items.set(other.row.key,other);map.set(key,info)}return map},[groups]);
   const filtered=useMemo(()=>filterPreparation(duplicates?candidateEntries:entries,{kind,status,search,stage,area}),[entries,candidateEntries,duplicates,kind,status,search,stage,area]);
   const unknownCount=useMemo(()=>stage&&stage!=='unknown'&&!filtered.length
     ?filterPreparation(duplicates?candidateEntries:entries,{kind,status,search,stage:'unknown',area}).length
@@ -62,8 +62,8 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
     </div>
     <div className="filters"><select aria-label="準備の時期" value={stage} onChange={e=>filter({stage:e.target.value})}><option value="">すべての時期</option>{preparationStages.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select><button type="button" className="button secondary" onClick={()=>filter({kind:'',status:'open',search:'',stage:'',area:'',duplicates:false})}>絞り込みをリセット</button></div>
     <div className="filters"><select aria-label="準備の場所" value={area} onChange={e=>filter({area:e.target.value})}><option value="">すべての場所</option><option value="unset">場所未設定・対象外</option>{areas.map(name=><option key={name} value={'place:'+name}>{name}</option>)}{area.startsWith('place:')&&!areas.includes(area.slice(6))&&<option value={area}>{area.slice(6)}（該当なし）</option>}</select></div>
-    <button type="button" className="button secondary" aria-pressed={duplicates} onClick={()=>filter({kind:'',status:duplicates?'open':'',search:'',stage:'',area:'',duplicates:!duplicates})}>{duplicates?'同名候補の表示を解除':'同名の重複候補を確認（'+groups.length+'組・'+candidateEntries.length+'件）'}</button>
-    {duplicates&&<p className="muted">名称が一致する候補のみをまとめています。場所・期限・確認内容が違う場合は別項目です。自動削除・統合はしません。詳細を確認して、不要と判断した項目だけゴミ箱へ移動できます。</p>}
+    <button type="button" className="button secondary" aria-pressed={duplicates} onClick={()=>filter({kind:'',status:duplicates?'open':'',search:'',stage:'',area:'',duplicates:!duplicates})}>{duplicates?'重複候補の表示を解除':'重複・関連候補を確認（'+groups.length+'組・'+candidateEntries.length+'件）'}</button>
+    {duplicates&&<p className="muted">同名の項目と、手続き・採寸で内容が重なる可能性がある項目を表示します。場所・期限・担当・採寸内容が異なる場合は別項目です。自動削除・統合はしません。必要な情報を残して、不要と判断した項目だけゴミ箱へ移動してください。</p>}
     <details className="data-card"><summary>＋ 準備項目を追加</summary><div className="filters"><select aria-label="追加する準備の種類" value={addKind} onChange={e=>setAddKind(e.target.value)}>{preparationKinds.map(k=><option key={k} value={k}>{tables[k].label}</option>)}</select><button type="button" className="button primary" disabled={!enabled||busy} onClick={()=>add(addKind)}>追加する</button></div></details>
     <details className="data-card"><summary>不足しやすい準備項目から追加</summary><p className="muted">必要な項目だけ選び、内容を確認して保存してください。同名・代表的な別名で登録済みの候補は追加できません。名称が違う既存項目は検索で確認してください。</p>{suggestions.map(s=><div key={s.id} className="row"><div><strong>{s.data.title}</strong><p className="muted">{tables[s.kind].label} ／ {s.data.phase||s.data.when}</p></div><button type="button" className="button secondary" disabled={!enabled||busy||s.registered} aria-label={s.data.title+'を追加候補として開く'} onClick={()=>add(s.kind,s.data)}>{s.registered?'登録候補あり':'内容を確認'}</button></div>)}</details>
     {notice&&<p role="status">{notice}</p>}
@@ -78,12 +78,13 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
         <p className="record-category">{table.label} ／ {preparationStages.find(([key])=>key===entry.stage)?.[1]}{day?' ／ '+day.replaceAll('-','/')+(!done&&day<today?'（期限超過）':''):''}</p>
         <h3><button className="text-button" disabled={busy} onClick={()=>edit(row)}>{name}</button></h3>
         {context&&<p className="record-summary">{context}</p>}
-        {duplicates&&<><p className="muted">同名候補 {candidateSizes.get(row.key)}件（本人確認が必要） ／ {done?'完了・確認済み':'未完了・未確認'}</p><div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>edit(row)}>内容を確認</button><button type="button" className="button text-danger" disabled={!enabled||busy} onClick={()=>remove(row)}>ゴミ箱へ移動</button></div></>}
+        {related.has(row.key)&&<details className="record-more" open={duplicates?true:undefined}><summary>重複・関連候補 {related.get(row.key).items.size}件</summary><p className="muted">{[...related.get(row.key).labels].join(' ／ ')}。同じ項目とは限りません。</p><ul>{[...related.get(row.key).items.values()].map(other=><li key={other.row.key}><button type="button" className="text-button" disabled={busy} onClick={()=>edit(other.row)}>{tables[other.row.kind].label}：{other.row.data[tables[other.row.kind].title]||'無題'}</button> <small>{other.done?'確認・完了済み':'未確認・未完了'}</small></li>)}</ul></details>}
         {failedKey===row.key&&<p className="alert" role="alert">この項目を更新できませんでした。最新の状態と通信を確認し、もう一度操作してください。</p>}
         <div className="record-actions">{k==='delivery'?<button type="button" className="button secondary" disabled={busy} onClick={()=>edit(row)}>{done?'受取済み・詳細':'配送・受取状況を確認'}</button>:<button type="button" className={done?'button completed':'button secondary'} aria-label={name+'の準備チェック'} aria-pressed={done} disabled={!enabled||busy} onClick={()=>void toggle(entry)}>{done?'✓ '+(k==='tasks'?'完了済み':'確認済み'):k==='tasks'?'完了にする':'確認済みにする'}</button>}</div>
+        <details className="record-more"><summary>詳細・整理</summary><div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>edit(row)}>内容を確認・編集</button><button type="button" className="button text-danger" disabled={!enabled||busy||!remove} onClick={()=>remove(row)}>ゴミ箱へ移動</button></div><p className="muted">不要な項目は完了扱いにせず、ゴミ箱へ移動できます。</p></details>
       </article>
     })}
     {pages>1&&<div className="row"><button type="button" className="button secondary" disabled={current===0} onClick={()=>movePage(current-1)}>前の20件</button><span>{current+1} / {pages}</span><button type="button" className="button secondary" disabled={current+1>=pages} onClick={()=>movePage(current+1)}>次の20件</button></div>}
-    <details className="data-card"><summary>種類別の詳細管理</summary><p className="muted">詳細の一覧表示や削除は種類別の管理画面を利用します。</p><div className="record-actions">{preparationKinds.map(k=><button type="button" className="button secondary" key={k} disabled={busy} onClick={()=>open(k)}>{tables[k].label}を管理</button>)}<button type="button" className="button secondary" disabled={busy} onClick={()=>open('floorplan')}>間取りを見る</button></div></details>
+    <details className="data-card"><summary>種類別の詳細管理</summary><p className="muted">種類別の一覧や詳細を確認できます。不要な項目は上の各カードの「詳細・整理」からもゴミ箱へ移動できます。</p><div className="record-actions">{preparationKinds.map(k=><button type="button" className="button secondary" key={k} disabled={busy} onClick={()=>open(k)}>{tables[k].label}を管理</button>)}<button type="button" className="button secondary" disabled={busy} onClick={()=>open('floorplan')}>間取りを見る</button></div></details>
   </section>
 }

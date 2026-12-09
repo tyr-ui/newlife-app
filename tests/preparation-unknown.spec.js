@@ -68,3 +68,21 @@ test('準備のページ移動で検索条件を保持し、結果先頭と表�
   await expect(page.getByText('25件中 1〜20件を表示')).toBeVisible();
   await expect(page.getByRole('heading',{name:'架空準備 01',exact:true})).toBeVisible();
 });
+
+test('通常一覧から不要な手続きだけゴミ箱へ移し、採寸と別手続きを残す',async({page})=>{
+ await page.goto('/tests/preparation-unknown-fixture.html?overlap');
+ const task=page.getByRole('article').filter({has:page.getByRole('heading',{name:'洗濯機パン/蛇口・排水・設置高さ測定',exact:true})});
+ const measure=page.getByRole('article').filter({has:page.getByRole('heading',{name:'防水パン内寸',exact:true})});
+ await expect(task.getByText('重複・関連候補 1件',{exact:true})).toBeVisible();
+ await task.getByText('詳細・整理',{exact:true}).click();
+ const trash=task.getByRole('button',{name:'ゴミ箱へ移動'});
+ page.once('dialog',d=>d.dismiss());await trash.click();await expect(task).toBeVisible();
+ await page.getByRole('button',{name:'重複・関連候補を確認（1組・2件）'}).click();
+ await expect(page.getByRole('article')).toHaveCount(2);
+ await expect(task.getByRole('button',{name:'採寸：防水パン内寸'})).toBeVisible();
+ if(!await trash.isVisible())await task.getByText('詳細・整理',{exact:true}).click();
+ page.once('dialog',d=>d.accept());await trash.click();await expect(task).toHaveCount(0);
+ await page.getByRole('button',{name:'重複候補の表示を解除'}).click();
+ await expect(measure).toBeVisible();await expect(page.getByRole('heading',{name:'ガス使用開始と立会い予約'})).toBeVisible();
+ await expect(measure.getByRole('button',{name:'防水パン内寸の準備チェック'})).toHaveAttribute('aria-pressed','false');
+});
