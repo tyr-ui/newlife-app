@@ -52,15 +52,16 @@ const feeAmountContext=(lines,i)=>{
   return inlineFee.test(current)||paymentFeeHeading(previous)
     ||(feeTaxHeading.test(previous)&&paymentFeeHeading(lines[i-2]??''));
 };
-// Credits and deposits change the balance due, but are not the full sale price.
-const adjustmentLabel='(?:キャッシュバック(?:額|金額)?|下取り(?:額|金額|価格)?|還元(?:額|金額)|(?:予約金|内金|頭金|手付金|前払金|デポジット)(?:額)?)';
+// Credits, deposits and the outstanding balance are not the full sale price.
+const adjustmentLabel='(?:キャッシュバック(?:額|金額)?|下取り(?:額|金額|価格)?|還元(?:額|金額)|(?:予約金|内金|頭金|手付金|前払金|デポジット)(?:額)?|残金(?:額)?|残額|残りの(?:お)?支払(?:い)?(?:額|金額)?)';
 const adjustmentCaption=new RegExp('^'+adjustmentLabel+'(?:\\(税込\\))?:?$');
 const adjustmentAmount=new RegExp('^'+adjustmentLabel+'(?:\\(税込\\))?(?=[:¥0-9])|^(?:¥[0-9,.]+|[0-9,.]+円)(?:\\(税込\\))?(?:'+adjustmentLabel+'|\\('+adjustmentLabel+'\\))$');
 export const adjustmentHeading=line=>adjustmentCaption.test(compactPayment(line));
+const adjustmentPriceHeading=/^(?:価格|税込価格|税込金額|税込):?$/;
 const adjustmentAmountContext=(lines,i)=>{
  const current=compactPayment(lines[i]),previous=compactPayment(lines[i-1]??'');
  return adjustmentAmount.test(current)||!explicitSale.test(current)&&(
-  adjustmentHeading(previous)||feeTaxHeading.test(previous)&&adjustmentHeading(lines[i-2]??''));
+  adjustmentHeading(previous)||adjustmentPriceHeading.test(previous)&&adjustmentHeading(lines[i-2]??''));
 };
 // A manufacturer's suggested price is not the price charged by the shop.
 const suggestedRetailLabel='(?:メーカー)?希望小売価格(?:\\(税込\\))?';

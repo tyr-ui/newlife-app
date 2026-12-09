@@ -1645,3 +1645,25 @@ test('座標OCRでは内金のみ除外し、別列と明記された販売価�
  assert.deepEqual(spatialPriceHints(c,[...base,l('税込：',0,47),l('5,000円',0,65),l('24,000円',150,65)]),[{index:1,amount:24000,uncertain:true}]);
  assert.deepEqual(spatialPriceHints(c,[...base,l('販売価格：',0,47),l('39,800円',0,65)]),[{index:0,amount:39800,uncertain:true}]);
 });
+
+test('残金を全額と取り違えず、通常の販売価格や他列を保持する',()=>{
+ const item='商品名：架空冷蔵庫\n型番：ACX-101\n';
+ const retail='架空冷蔵庫 (ACX-101)\n商品コード：1234567890\n';
+ const sale='\n販売価格：39,800円';
+ for(const partial of ['残金：34,800円','残 額（税込）：\n34,800円','残りのお支払い額\n税込価格：\n34,800円','34,800円（残金）','残金\n価格：\n34,800円','内金\n価格：\n5,000円']){
+  for(const prefix of [item,retail]){
+   assert.equal(parseScreenshot('items',prefix+partial).price,null,partial);
+   assert.equal(parseScreenshot('items',prefix+partial+sale).price,39800,partial);
+  }
+  assert.equal(parseBulkScreenshot(item+partial,'items').candidates[0].data.price,null,partial);
+  assert.equal(parseBulkScreenshot(item+partial+sale,'items').candidates[0].data.price,39800,partial);
+  for(const priceOnly of [false,true])assert.deepEqual(extractPriceHints(partial,{priceOnly}),[],partial);
+  assert.deepEqual(extractPriceHints(partial+sale).map(x=>x.amount),[39800],partial);
+ }
+ assert.deepEqual(extractPriceHints('34,800円').map(x=>x.amount),[34800]);
+ assert.deepEqual(extractPriceHints('残金\n販売価格：\n39,800円').map(x=>x.amount),[39800]);
+ const c=['架空洗濯機','架空冷蔵庫'].map(name=>({kind:'items',data:{name}}));
+ const l=(text,x,y)=>({text,bbox:{x0:x,x1:x+110,y0:y,y1:y+15}});
+ const base=[l('商品名：架空洗濯機',0,0),l('商品名：架空冷蔵庫',150,0),l('残 金',0,30)];
+ assert.deepEqual(spatialPriceHints(c,[...base,l('価格：',0,47),l('34,800円',0,65),l('24,000円',150,65)]),[{index:1,amount:24000,uncertain:true}]);
+});
