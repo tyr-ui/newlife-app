@@ -7,6 +7,11 @@ test('20件以下でも分類に戻り、状態を維持して別分類へ移れ
  await expect(overview).toBeVisible();
  await expect(overview.getByRole('button',{name:'家具 2件 ›'})).toBeVisible();
  await expect(page.getByLabel('状態',{exact:true})).toHaveValue('consider');
+ await page.getByRole('button',{name:'全分類の項目を表示',exact:true}).click();
+ await expect(overview).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'架空品2',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'分類一覧を表示',exact:true}).click();
+ await expect(overview).toBeVisible();
  await overview.getByRole('button',{name:'家電 1件 ›'}).click();
  await expect(page.getByRole('button',{name:'架空品2',exact:true})).toBeVisible();
  await page.getByLabel('状態',{exact:true}).selectOption('owned');
