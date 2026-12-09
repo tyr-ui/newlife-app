@@ -119,14 +119,14 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [expanded,setExpanded] = useState({ product:false, delivery:false });
   const productSection = useRef(null);
   const offerHeading = useRef(null);
-  const jumpToOffers = () => {
-    // Open the section before focusing its heading, including when it was collapsed.
-    if (!productSection.current || !offerHeading.current) return;
+  const focusOffers = target => {
+    if (!productSection.current || !target) return;
     productSection.current.open = true;
-    setExpanded(previous => ({...previous,product:true}));
-    offerHeading.current.focus({preventScroll:true});
-    offerHeading.current.scrollIntoView({block:'center'});
+    setExpanded(previous => previous.product ? previous : {...previous,product:true});
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'center'});
   };
+  const jumpToOffers = () => focusOffers(offerHeading.current);
   const dirty = JSON.stringify(values) !== initialSignature || ocrPending;
   const requestClose = useUnsavedClose(dirty||handoffPending, close);
   const renderField = (key, field) => <Field key={key} name={key} field={field}
@@ -163,7 +163,14 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         const { type, nullable } = fieldSpec(field);
         const value = values[key];
         if (type === 'number') next[key] = value === '' ? (nullable ? null : 0) : Number(value);
-        else if (type === 'offers') { validateOffers(value); next[key] = value; }
+        else if (type === 'offers') {
+          try { validateOffers(value); }
+          catch (issue) {
+            focusOffers(productSection.current?.querySelector('.offer-editor input[aria-invalid="true"]'));
+            throw issue;
+          }
+          next[key] = value;
+        }
         else if (type === 'json' && plainCandidates) next[key] = value.split('\n').map((line) => line.trim()).filter(Boolean);
         else if (type === 'json') {
           let parsed;
