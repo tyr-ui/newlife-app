@@ -1510,3 +1510,23 @@ test('共用固定費の双方向編集試作は家計簿と同じ1文書を使�
  assert.equal(records.size,2);assert.equal(writes.length,4);
  assert.ok(paths.every(p=>p==='fixedCosts'||p.startsWith('fixedCosts/')));
 });
+
+import {previewSharedFixedCostMigration} from '../experiments/shared-fixed-cost-migration.js';
+test('既存生活固定費の移行は候補のみ提示し、同名・停止・年払い・見込みを区別して重複加算しない',()=>{
+ const row=(key,title,amount,costBasis='月額固定費（確定）',deleted=false)=>({key,kind:'guides',data:{title,amount,costBasis},deleted});
+ const rows=[row('rent','家賃',100000),row('net','通信費',4000),row('annual','年会費',12000,'年額固定費（確定）'),row('dup1','保険',500),row('dup2','保険',500),row('stopped','駐車場',8000),row('none','水道',3000),row('zero','無料',0),row('estimate','電気',5000,'月額固定費（見込み）'),row('deleted','削除済み',100,'月額固定費（確定）',true)];
+ const p=(id,name,amount,extra={})=>({id,name,amount,active:true,...extra});
+ const ledger=[p('r','家賃',100000),p('n','通信費',5000),p('a','年会費',12000,{cycle:'annual',paymentMonth:6}),p('d','保険',500),p('s','駐車場',8000,{active:false})];
+ const before=JSON.stringify([rows,ledger]),result=previewSharedFixedCostMigration(rows,ledger);
+ assert.deepEqual(result.entries.map(e=>e.status),['possible-match','needs-review','possible-match','ambiguous','ambiguous','needs-review','not-found','invalid']);
+ assert.equal(result.entries[2].candidates[0].cycle,'annual');
+ assert.equal(result.entries[5].candidates[0].active,false);
+ assert.equal(result.ledgerAnnual,(100000+5000+500)*12+12000);
+ assert.equal(result.localEstimatedAnnual,60000);
+ assert.equal(result.requiresReview,true);assert.equal(JSON.stringify([rows,ledger]),before);
+ assert.equal(previewSharedFixedCostMigration([],[]).ledgerMonthlyAverage,0);
+ assert.throws(()=>previewSharedFixedCostMigration(rows,null));
+ assert.throws(()=>previewSharedFixedCostMigration(rows,[...ledger,{...ledger[0]}]));
+ assert.throws(()=>previewSharedFixedCostMigration(rows,[{...ledger[0],ownerUid:'other'}]));
+ assert.equal(previewSharedFixedCostMigration([rows[0]],[ledger[0],p('other','家賃',100000)]).entries[0].status,'ambiguous');
+});
