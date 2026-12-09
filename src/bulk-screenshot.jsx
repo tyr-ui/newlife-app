@@ -27,7 +27,17 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const [extraText,setExtraText]=useState('');
   const [progress,setProgress]=useState('');
   const registerButton=useRef(null),resultHeading=useRef(null),revealResults=useRef(false);
+  const rawInput=useRef(null),extraInput=useRef(null);
   const priceReviewId=useId();
+  function showPasteInput(){
+    // With existing candidates, use the append field rather than clear the review.
+    const input=extraInput.current??rawInput.current;
+    if(!input)return;
+    const section=input.closest('details');
+    if(section)section.open=true;
+    input.focus({preventScroll:true});
+    input.scrollIntoView({block:'center'});
+  }
   useEffect(()=>{if(!reading&&revealResults.current){revealResults.current=false;resultHeading.current?.scrollIntoView({block:'start'});}},[reading,candidates,notice]);
   function showRegisterAction(){
     const button=registerButton.current;
@@ -336,7 +346,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     {reading&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
     {notice&&<p role="status">{notice}</p>}
     {notice&&plan.length===0&&failedBatchImages.length===0&&!retryPriceImage&&!reading&&notice.includes('共有ノートに反映しました。')&&<button type="button" className="button primary" disabled={disabled} onClick={()=>close(notice.split('未登録の文字・金額')[0])}>残りの未登録内容を破棄して終了</button>}
-    {error&&<p role="alert" className="alert">{error}</p>}
+    {error&&<div><p role="alert" className="alert">{error}</p><button type="button" className="button secondary" disabled={disabled} onClick={showPasteInput}>画像の代わりに文字を貼り付ける</button></div>}
     {(priceHints.length>0||plan.length>0)&&<h3 ref={resultHeading} className="ocr-result-heading" tabIndex={-1}>2. 読み取り結果を確認</h3>}
     {priceHints.length>0&&<section className="record" aria-label="読み取れた金額">
       <h3>読み取れた金額（要確認）</h3>
@@ -411,14 +421,14 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     </>}
     <OcrPasteGuide/>
     <details open={candidates.length===0}><summary>Webページの文字を貼り付け・認識結果を修正</summary>
-      <label>一括認識テキスト（貼り付け可）<textarea rows={6} maxLength={20000} value={raw} disabled={disabled} onChange={e=>{if(!confirmReplacement())return;setRaw(e.target.value);setRawPending(Boolean(e.target.value.trim()));reset()}}/></label>
+      <label>一括認識テキスト（貼り付け可）<textarea ref={rawInput} rows={6} maxLength={20000} value={raw} disabled={disabled} onChange={e=>{if(!confirmReplacement())return;setRaw(e.target.value);setRawPending(Boolean(e.target.value.trim()));reset()}}/></label>
       <p className="muted">Webページの文字を貼り付けて「候補を抽出する」を押してください。手続き・採寸・配送・生活情報は明示の見出しが必要です。</p>
       <button type="button" className="button primary" disabled={disabled||!raw.trim()} onClick={()=>analyze()}>候補を抽出する</button>
     </details>
 
     {(candidates.length>0||unassigned.length>0||Boolean(extraText))&&<details>
       <summary>別のページの文字を追加</summary>
-      <label>追加するページの文字<textarea rows={4} maxLength={20000} value={extraText} disabled={disabled} onChange={e=>setExtraText(e.target.value)}/></label>
+      <label>追加するページの文字<textarea ref={extraInput} rows={4} maxLength={20000} value={extraText} disabled={disabled} onChange={e=>setExtraText(e.target.value)}/></label>
       <p className="muted">追加した文字だけを分類します。これまでの候補と修正内容は残ります。</p>
       <button type="button" className="button secondary" disabled={disabled||!extraText.trim()} onClick={appendText}>候補に追加する</button>
     </details>}

@@ -1,7 +1,7 @@
 // Standalone experiment: never write into production public/dist directories.
-import {writeFileSync,cpSync,readFileSync} from 'node:fs';
+import {writeFileSync,readFileSync} from 'node:fs';
 import {resolve,join} from 'node:path';
-import {preview} from 'vite';
+import {build,preview} from 'vite';
 import {preparePaddleAssets} from './prepare-paddle-assets.mjs';
 import {chromium,webkit} from '@playwright/test';
 import {syntheticJapanesePng} from '../tests/ocr-fixture.js';
@@ -10,10 +10,11 @@ if(!process.argv[2]||!root.startsWith(resolve(process.env.RUNNER_TEMP||'/tmp')+'
 const base='/paddle-ocr/v5/';
 const site=join(root,'site');
 await preparePaddleAssets(root,site);
-cpSync('src/screenshot-ocr.js',join(site,'screenshot-ocr.js'));
-// Copy the same-origin dependency of the shared screenshot helper.
-cpSync('src/screenshot-intake.js',join(site,'screenshot-intake.js'));
-cpSync('src/paddle-ocr-adapter.js',join(site,'paddle-ocr-adapter.js'));
+// Bundle the real adapter's transitive imports rather than keeping a manual
+// file list. Preserve the isolated Paddle assets already generated above.
+await build({configFile:false,publicDir:false,build:{outDir:site,emptyOutDir:false,
+ lib:{entry:resolve('src/paddle-ocr-adapter.js'),formats:['es'],fileName:()=> 'paddle-ocr-adapter.js'},
+}});
 writeFileSync(join(site,'index.html'),'<!doctype html><meta charset="utf-8"><title>OCR isolated static test</title>');
 const config=JSON.parse(readFileSync('firebase.production.example.json','utf8'));
 const csp=config.hosting.headers.find(h=>h.regex)?.headers.find(h=>h.key==='Content-Security-Policy')?.value;
