@@ -1,0 +1,24 @@
+import {test,expect} from '@playwright/test';
+test('共用固定費を接続して変更、再取得、保存失敗と認証切替を確認する',async({page})=>{
+ await page.goto('/tests/shared-fixed-costs-fixture.html');
+ const panel=page.getByRole('region',{name:'家計簿の共用固定費'});
+ await panel.getByRole('button',{name:'家計簿に接続'}).click();
+ await expect(panel.getByText('100,000円/月',{exact:true}).first()).toBeVisible();
+ await panel.getByRole('button',{name:/架空家賃.*編集/}).click();
+ await panel.getByLabel('金額（円）').fill('110000');
+ page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'共用固定費を保存'}).click();
+ await expect(panel.getByText('110,000円/月',{exact:true}).first()).toBeVisible();
+ await page.evaluate(()=>window.fixedTest.edit(120000));
+ await panel.getByRole('button',{name:'最新の固定費を取得'}).click();
+ await expect(panel.getByText('120,000円/月',{exact:true}).first()).toBeVisible();
+ await panel.getByRole('button',{name:/架空家賃.*編集/}).click();await panel.getByLabel('金額（円）').fill('130000');
+ await page.evaluate(()=>window.fixedTest.fail());
+ page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'共用固定費を保存'}).click();
+ await expect(panel.getByRole('alert')).toContainText('保存結果を確認できませんでした');
+ await expect(panel.getByLabel('金額（円）')).toHaveValue('130000');
+ await expect(panel.getByRole('button',{name:'共用固定費を保存'})).toBeDisabled();
+ await page.evaluate(()=>window.fixedTest.invalidate());
+ await expect(panel.getByRole('button',{name:'家計簿に接続'})).toBeVisible();
+ await expect(panel.getByText('120,000円/月',{exact:true})).toHaveCount(0);
+ await expect(panel.getByLabel('金額（円）')).toHaveCount(0);
+});
