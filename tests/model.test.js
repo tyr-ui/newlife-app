@@ -1473,3 +1473,40 @@ test('手続きと採寸の名称が異なる場合も関連候補とし、購�
  assert.deepEqual(new Set(groups[0].items.map(e=>e.row.key)),new Set(['task','pan','tap']));
  assert.equal(JSON.stringify(rows),before);
 });
+
+import {sharedMonthlyFixedCostStore} from '../experiments/shared-fixed-cost-edit.js';
+test('共用固定費の双方向編集試作は家計簿と同じ1文書を使い、停止・競合・認証切替を保護する',async()=>{
+ const app={options:{projectId:'futarikakeibo-f281b'}},db={app},auth={app,currentUser:{uid:'a'}};
+ let serial=0,active=true;
+ const stamp=()=>{const n=++serial;return {n,isEqual:other=>other?.n===n}};
+ const value={name:'架空家賃',amount:100000,day:25,category:'housing',active:true};
+ const records=new Map([['fixedCosts/rent',{...value,createdBy:'b',createdAt:stamp(),updatedBy:'b',updatedAt:stamp()}]]);
+ const paths=[],writes=[];
+ const api={db,auth,isCurrent:()=>active,collection:(_db,...p)=>{const path=p.join('/');paths.push(path);return path},doc:(_db,...p)=>{const path=p.join('/');paths.push(path);return path},
+ getDocsFromServer:async path=>({metadata:{fromCache:false,hasPendingWrites:false},docs:[...records].filter(([k])=>k.startsWith(path+'/')).map(([k,v])=>({id:k.split('/').at(-1),data:()=>v}))}),
+ serverTimestamp:stamp,runTransaction:async(_db,fn)=>{const staged=[];await fn({get:async path=>({exists:()=>records.has(path),data:()=>records.get(path)}),set:(path,v)=>staged.push([path,v])});for(const [path,v] of staged){records.set(path,v);writes.push(path)}}};
+ const newlife=sharedMonthlyFixedCostStore(api);
+ const ledger=sharedMonthlyFixedCostStore({...api,auth:{app,currentUser:{uid:'b'}}});
+ const first=(await newlife.load()).rows[0],created=first.createdAt;
+ await newlife.save('rent',{...value,amount:110000},first);
+ assert.equal((await ledger.load()).monthly,110000);
+ await assert.rejects(ledger.save('rent',{...value,amount:120000},first),/他の端末/);
+ const latest=(await ledger.load()).rows[0];assert.equal(latest.createdBy,'b');assert.equal(latest.createdAt,created);
+ await ledger.save('rent',{...value,amount:120000},latest);
+ assert.equal((await newlife.load()).monthly,120000);
+ await assert.rejects(newlife.save('rent',value),/他の端末/);
+ await newlife.save('new',{...value,name:'架空通信費',amount:3000});
+ assert.equal((await ledger.load()).monthly,123000);
+ const current=(await ledger.load()).rows.find(r=>r.id==='rent');
+ await ledger.save('rent',{...value,amount:120000,active:false},current);
+ assert.equal((await newlife.load()).monthly,3000);
+ assert.equal((await newlife.load()).rows.length,2);
+ await assert.rejects(newlife.save('personal',{...value,ownerUid:'a'}));
+ await assert.rejects(newlife.save('annual',{...value,cycle:'annual',paymentMonth:1}));
+ auth.currentUser={uid:'c'};
+ await assert.rejects(newlife.load(),/切り替わり/);
+ active=false;await assert.rejects(ledger.load(),/切り替わり/);
+ assert.throws(()=>sharedMonthlyFixedCostStore({...api,db:{app:{options:{projectId:'other'}}}}));
+ assert.equal(records.size,2);assert.equal(writes.length,4);
+ assert.ok(paths.every(p=>p==='fixedCosts'||p.startsWith('fixedCosts/')));
+});
