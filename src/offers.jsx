@@ -1,5 +1,5 @@
 import {useId, useState} from 'react';
-import { costFields, offerTextFields, offerTotal, offerDiscountError, offerBudget, offerAfterPoints, summarizeOffers, MAX_OFFERS } from './offers.js';
+import { costFields, offerTextFields, offerTotal, missingOfferCosts, offerDiscountError, offerBudget, offerAfterPoints, summarizeOffers, MAX_OFFERS } from './offers.js';
 import { safeUrl } from './model.js';
 import { comparisonUrl } from './comparison-links.js';
 const yen = n => new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
@@ -14,6 +14,9 @@ export function OfferEditor({ value, set, adoptBudget, reviewTarget }) {
       const total = offerTotal(o), budget = offerBudget(o);
       const discountError = offerDiscountError(o,total);
       const errorId = editorId + '-discount-' + i;
+      const missing = total === null ? missingOfferCosts(o) : [];
+      const missingId = editorId + '-missing-' + i;
+      const provisional = adoptBudget && budget !== null && !budget.complete;
       return <div className="offer-card" key={o.id}>
       <h3>候補 {i+1}</h3>
       {offerTextFields.map(([key,label]) => <label key={key}>{label}{key === 'notes'
@@ -22,7 +25,8 @@ export function OfferEditor({ value, set, adoptBudget, reviewTarget }) {
       <div className="offer-costs">{[...costFields,['points','獲得予定ポイント（円相当）']].map(([key,label])=><label key={key}>{label}<input type="number" min="0" max="1000000000" step="1" inputMode="numeric" aria-invalid={key === 'discount' && discountError ? true : undefined} aria-describedby={key === 'discount' && discountError ? errorId : undefined} value={o[key] ?? ''} onChange={e=>update(o.id,key,e.target.value === '' ? null : Number(e.target.value))}/></label>)}</div>
       {discountError&&<p className="alert" id={errorId}>{discountError}</p>}
       <p>支払見込：{total === null ? '未確定' : yen(total)}</p>
-      {adoptBudget&&budget!==null&&<><button type="button" className="button secondary" onClick={()=>adoptBudget(budget)}>{yen(budget.amount)}を仮予算に採用</button>{!budget.complete&&<p className="muted">未確認の送料・手数料・値引きは含まない暫定額です。</p>}</>}
+      {missing.length>0&&<p className="muted" id={missingId}>未確定項目：{missing.join("・")}{provisional?"。暫定額には含まれません。":""}</p>}
+      {adoptBudget&&budget!==null&&<button type="button" className="button secondary" aria-describedby={provisional?missingId:undefined} onClick={()=>adoptBudget(budget)}>{yen(budget.amount)}を仮予算に採用</button>}
       <label className="check-field"><input type="checkbox" checked={o.recommended === true} onChange={e=>update(o.id,'recommended',e.target.checked)} />推奨候補にする</label>
       <button type="button" className="button text-danger" onClick={()=>set(offers.filter(v=>v.id!==o.id))}>この候補を削除</button>
     </div>})}
