@@ -377,3 +377,13 @@ h3 {font-weight:650;}
 .essential-row>strong{min-width:0;overflow-wrap:anywhere;}
 .essential-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.35rem;flex-shrink:0;max-width:60%;}
 .essential-actions .button{padding-inline:.6rem;}
+
+/* A compact return action remains reachable while reading a long shopping category. */
+.purchase-category-return {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 1;
+  display: flex; align-items: center; gap: .65rem;
+  padding: .35rem .5rem; margin-block: .4rem;
+  background: var(--paper); border: 1px solid var(--border); border-radius: 10px;
+}
+.purchase-category-return > .button { flex: none; }
+.purchase-category-return > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; font-weight: 700; }
