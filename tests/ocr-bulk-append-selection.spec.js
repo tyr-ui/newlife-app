@@ -132,3 +132,20 @@ test('候補がないときは貼り付けの主入力へ移動する',async({pa
  await expect(source).toBeFocused();
  await expect(source).toBeInViewport();
 });
+
+test('候補欄を修正しても、登録先と内容が変わらない別の選択は残る',async({page})=>{
+ const {dialog,a,b}=await openFixture(page);
+ const candidate=dialog.locator('article.bulk-candidate').filter({hasText:'架空清掃'});
+ await candidate.getByText('候補を修正・元の文字を確認',{exact:true}).click();
+ const phone=candidate.getByLabel('電話番号',{exact:true});
+ await phone.fill('03-0000-2010');
+ await expect(a).toBeChecked({timeout:1500});
+ await expect(b).not.toBeChecked();
+ await expect(dialog.getByRole('button',{name:'選択した 1 件を登録',exact:true})).toBeEnabled();
+ await b.check();
+ await phone.fill('03-0000-1000');
+ await expect(a).not.toBeChecked();
+ await expect(a).toBeDisabled();
+ await expect(b).not.toBeChecked();
+ await expect(dialog.getByRole('button',{name:'選択した 0 件を登録',exact:true})).toBeDisabled();
+});
