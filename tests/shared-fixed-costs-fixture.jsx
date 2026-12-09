@@ -6,6 +6,7 @@ import {boundedLedgerRead} from '../src/shared-fixed-cost-timeout.js';
 import {LivingCostSummary} from '../src/list-organize.jsx';
 import '../src/style.css';
 let data=[{id:'rent',name:'架空家賃',amount:100000,day:25,category:'housing',active:true}],fail=false,committedError=false,invalidated;
+if(new URLSearchParams(location.search).has('paymentDetails'))data.push({id:'annual',name:'架空年会費',amount:12000,day:31,category:'communication',active:false,cycle:'annual',paymentMonth:2});
 const report=()=>{const monthly=data.filter(r=>r.active&&r.cycle!=='annual').reduce((s,r)=>s+r.amount,0),annualFees=data.filter(r=>r.active&&r.cycle==='annual').reduce((s,r)=>s+r.amount,0);return {rows:data.map(r=>({...r})),monthly,annualFees,monthlyAverage:Math.round((monthly*12+annualFees)/12)}};
 window.fixedTest={fail:()=>{fail=true},commitThenFail:()=>{committedError=true},invalidate:()=>invalidated?.(),edit:amount=>{data=[{...data[0],amount}]}};
 let connectCalls=0,redirectCalls=0,saveCalls=0;

@@ -191,3 +191,19 @@ test('固定費の追加・編集・登録案を開くと入力欄へフォー�
  await expect(panel.getByLabel('名称')).toHaveValue('架空年会費');
  expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(0);
 });
+
+
+test('月払い・年払いの支払日と費目を編集を開かず確認できる',async({page})=>{
+ await page.setViewportSize({width:390,height:664});
+ for(const mode of ['', '&readOnly']){
+  await page.goto('/tests/shared-fixed-costs-fixture.html?paymentDetails'+mode);
+  const panel=page.getByRole('region',{name:'家計簿の共用固定費'});
+  await panel.getByRole('button',{name:'家計簿に接続'}).click();
+  const monthly=panel.locator('ul.upcoming li').filter({hasText:'架空家賃'}),annual=panel.locator('ul.upcoming li').filter({hasText:'架空年会費'});
+  await expect(monthly).toContainText('毎月25日 ・ 住居');
+  await expect(annual).toContainText('毎年2月31日（短い月は月末） ・ 通信');
+  await expect(annual).toContainText('停止中');
+  await expect(panel.locator('legend')).toHaveCount(0);
+  expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(0);
+ }
+});
