@@ -62,7 +62,9 @@ export function Floorplan({ store, canWrite, save }) {
       if(!mounted.current)return;
       await checkImageDecodes(data);
       if(!mounted.current)return;
-      if (!await save({ kind: 'floorplan', data: { value: data } }, state.row?.revision ?? 0)) return;
+      if (!await save({ kind: 'floorplan', data: { value: data } }, state.row?.revision ?? 0) && mounted.current) {
+        setError('間取り画像を保存できませんでした。同期状態を確認し、変更されていなければ画像を選び直してください。');
+      }
     } catch (issue) {
       if(mounted.current)setError(errorMessage(issue));
     } finally {
@@ -79,16 +81,18 @@ export function Floorplan({ store, canWrite, save }) {
       ? <img className="floorplan" src={image} alt="共有の間取り図" />
       : <p className="empty">間取り画像がありません。</p>)}
     {(state.error || displayError) && <p className="alert" role="alert">{state.error || displayError}</p>}
-    {error && <p className="alert" role="alert">{error}</p>}
     <div className="data-card">
       <label>間取り画像を追加・差し替え<input type="file" accept="image/png,image/jpeg,image/webp" onChange={choose} disabled={!enabled} /></label>
       <p className="muted">PNG・JPEG・WebP、450 KiBまで。共有相手も画像を閲覧・保存できます。</p>
       {reading&&<p role="status">画像を確認中です。保存開始前に別画面へ移動すると、差し替えを中止します。</p>}
       {image && <button className="button text-danger" type="button" disabled={!enabled} onClick={async () => {
-        if (window.confirm('間取り画像を削除しますか？ 必要なら先にJSONを保存してください。')) {
-          await save({ kind: 'floorplan', data: { value: '' } }, state.row.revision);
+        if (!window.confirm('間取り画像を削除しますか？ 必要なら先にJSONを保存してください。')) return;
+        setError('');
+        if (!await save({ kind: 'floorplan', data: { value: '' } }, state.row.revision) && mounted.current) {
+          setError('間取り画像を削除できませんでした。同期状態と現在の画像を確認してください。');
         }
       }}>間取り画像を削除</button>}
+      {error && <p className="alert" role="alert">{error}</p>}
     </div>
   </section>;
 }
