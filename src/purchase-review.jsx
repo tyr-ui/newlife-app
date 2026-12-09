@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {replacementSignature} from './purchase-plan-replacement.js';
 import {backupFiles} from './model.js';
 import {parsePurchaseReview,purchaseReviewPreview,selectedPurchaseChanges} from './purchase-review.js';
@@ -10,6 +10,14 @@ function download(contents,i){
 }
 export function PurchaseReview({rows,enabled,busy,saveBatch}){
   const [plan,setPlan]=useState(null),[ids,setIds]=useState([]),[error,setError]=useState(''),[notice,setNotice]=useState(''),[backup,setBackup]=useState(''),[reading,setReading]=useState(false);
+  const [readCancelled,setReadCancelled]=useState(false);
+  const activeRead=useRef(null),reviewDetails=useRef(null);
+  useEffect(()=>()=>{activeRead.current=null},[]);
+  function cancelRead(){
+    if(!activeRead.current)return;
+    // File.text itself is not abortable. Ignore its late result or error.
+    activeRead.current=null;setReading(false);setReadCancelled(true);
+  }
   const [initial,setInitial]=useState(null);
   const [filter,setFilter]=useState('all'),[query,setQuery]=useState('');
   const replacement=plan?.format==='newlife-purchase-review-v2';
@@ -26,10 +34,18 @@ export function PurchaseReview({rows,enabled,busy,saveBatch}){
   const valid=picked.length>0&&blockedCount===0;
   const select=next=>{setIds(next);setBackup('');setError('')};
   async function load(event){
-    const file=event.target.files?.[0];event.target.value='';if(!file)return;
+    const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(!file||activeRead.current)return;
+    const attempt={};activeRead.current=attempt;setReadCancelled(false);
     setReading(true);setError('');setNotice('');setPlan(null);setInitial(null);setFilter('all');setQuery('');select([]);
-    try{if(file.size>1_000_000)throw Error('提案JSONは1 MBまでです。');const p=parsePurchaseReview(await file.text());const first=purchaseReviewPreview(rows,p);setInitial(p.format==='newlife-purchase-review-v2'?new Map(first.map(v=>[v.id,replacementSignature(v)])):null);setPlan(p)}
-    catch(e){setError(e.message)}finally{setReading(false)}
+    try{
+      if(file.size>1_000_000)throw Error('提案JSONは1 MBまでです。');
+      const text=await file.text();
+      if(activeRead.current!==attempt)return;
+      if(!reviewDetails.current?.open){cancelRead();return}
+      const p=parsePurchaseReview(text),first=purchaseReviewPreview(rows,p);
+      setInitial(p.format==='newlife-purchase-review-v2'?new Map(first.map(v=>[v.id,replacementSignature(v)])):null);setPlan(p);
+    }catch(e){if(activeRead.current===attempt&&reviewDetails.current?.open)setError(e.message)}
+    finally{if(activeRead.current===attempt){activeRead.current=null;setReading(false)}}
   }
   function close(){setPlan(null);setInitial(null);select([])}
   function saveBackup(){try{const previous=picked.filter(p=>p.row).map(p=>p.row);if(previous.length)backupFiles(previous).forEach(download);setBackup(signature);setError('')}catch(e){setError(e.message)}}
@@ -43,9 +59,11 @@ export function PurchaseReview({rows,enabled,busy,saveBatch}){
     }
     catch(e){setError(e.message)}
   }
-  return <details className="essential-check"><summary>購入候補・仮予算の見直し</summary>
+  return <details ref={reviewDetails} className="essential-check" onToggle={event=>{if(event.target===event.currentTarget&&!event.currentTarget.open)cancelRead()}}><summary>購入候補・仮予算の見直し</summary>
     <p className="muted">専用の提案JSONを読み込み、変更前後を比較します。購入・所有・実額・購入履歴を保護し、選択した未確定項目だけ更新。総合購入計画は名前・別名で照合し、複数候補や変更競合を保護します。参考予算は見積もりです。</p>
     <label>購入見直し提案JSON<input type="file" accept=".json,application/json" disabled={!enabled||busy||reading} onChange={load}/></label>
+    {reading&&<div className="record-actions"><p role="status">提案JSONを読み取っています。</p><button type="button" className="button secondary" onClick={cancelRead}>提案JSONの読み取りを中止</button></div>}
+    {readCancelled&&<p role="status">提案JSONの読み取りを中止しました。品目は変更していません。</p>}
     {notice&&<p role="status">{notice}</p>}
     {!plan&&error&&<p role="alert" className="alert">{error}</p>}
     {plan&&<Modal title="購入計画の変更を確認" busy={busy} close={close}>
