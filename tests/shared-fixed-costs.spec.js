@@ -207,3 +207,16 @@ test('月払い・年払いの支払日と費目を編集を開かず確認で�
   expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(0);
  }
 });
+
+
+test('固定費入力を保持して画面移動を取消でき、未変更時は警告しない',async({page})=>{
+ await page.goto('/tests/shared-fixed-costs-fixture.html?navigation');
+ const panel=page.getByRole('region',{name:'家計簿の共用固定費'}),connect=panel.getByRole('button',{name:'家計簿に接続'}),home=page.getByRole('button',{name:'ホームへ移動'}),memo=page.getByRole('button',{name:'生活メモへ移動'}),back=page.getByRole('button',{name:'固定費へ移動'});
+ await connect.click();await panel.getByRole('button',{name:/架空家賃.*編集/}).click();
+ const amount=panel.getByLabel('金額（円）');await amount.fill('110000');
+ for(const move of [home,memo]){page.once('dialog',async d=>{expect(d.message()).toContain('未保存の固定費入力');await d.dismiss()});await move.click();await expect(amount).toHaveValue('110000')}
+ await amount.fill('100000');await home.click();await expect(panel).toHaveCount(0);
+ await back.click();await connect.click();await panel.getByRole('button',{name:'共用固定費を追加'}).click();await panel.getByLabel('名称').fill('架空の新規');
+ page.once('dialog',async d=>{expect(d.message()).toContain('未保存の固定費入力');await d.accept()});await memo.click();await expect(panel).toHaveCount(0);
+ await back.click();await connect.click();await expect(panel.getByText('100,000円/月',{exact:true}).first()).toBeVisible();expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(0);
+});
