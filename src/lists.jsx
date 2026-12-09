@@ -144,6 +144,16 @@ export function Home({ visible, meta, open, settings, order }) {
 
 function Row({ row, meta, edit, change, enabled, onDelete, detailed, category }) {
   const { kind, data } = row;
+  const [quickIssue,setQuickIssue]=useState(false);
+  const quickLock=useRef(false);
+  const [quickSaving,setQuickSaving]=useState(false);
+  async function quickChange(patch){
+    if(!enabled||quickLock.current)return;
+    quickLock.current=true;setQuickSaving(true);setQuickIssue(false);
+    try{if(!await change(row,patch))setQuickIssue(true)}
+    catch{setQuickIssue(true)}
+    finally{quickLock.current=false;setQuickSaving(false)}
+  }
   const table = tables[kind];
   const label = data[table.title] || '無題';
   const href = safeUrl(data.url);
@@ -177,16 +187,16 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category })
     {kind === 'items' && <OfferComparison offers={data.offers}/>}
     <div className="record-actions">
       <button className="button secondary" aria-label={label + 'を編集'} onClick={()=>edit(row)}>編集</button>
-      {kind === 'items' && <select aria-label={`${label}の購入状況`} value={data.status ?? ''} disabled={!enabled}
-        onChange={(event) => change(row, { status: event.target.value })}>
+      {kind === 'items' && <select aria-label={`${label}の購入状況`} value={data.status ?? ''} disabled={!enabled||quickSaving}
+        onChange={(event) => void quickChange({ status: event.target.value })}>
         <option value="">購入状況</option>
         {picker.map((option) => <option key={option}>{option}</option>)}
       </select>}
       {kind !== 'items' && data.status && <span className="tag">{data.status}</span>}
       {table.completion && <button className={completed ? 'button completed' : 'button secondary'}
         aria-label={`${label}の${table.completion === 'checked' ? '確認' : '完了'}を切り替え`}
-        aria-pressed={Boolean(completed)} disabled={!enabled}
-        onClick={() => change(row, { [table.completion]: !completed })}>
+        aria-pressed={Boolean(completed)} disabled={!enabled||quickSaving}
+        onClick={() => void quickChange({ [table.completion]: !completed })}>
         {completed ? '✓ ' : ''}{table.completion === 'checked' ? (completed?'確認済み':'未確認') : (completed?'完了済み':'未完了')}
       </button>}
       {kind === 'items' && <span className="tag">{broadStatusLabels[itemDisplayStatus(data)]}</span>}
@@ -194,6 +204,7 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category })
       {href && <a className="button secondary" href={href} target="_blank" rel="noopener noreferrer">{kind==='items'?'登録済み商品ページ':'リンク'}</a>}
       <details className="record-more"><summary>詳細・操作</summary>{kind==='items'&&!detailed&&data.notes&&<p className="record-note">{data.notes}</p>}<button className="button text-danger" disabled={!enabled} onClick={() => onDelete(row)}>削除</button></details>
     </div>
+    {quickIssue&&<p className="alert" role="alert">変更を確認できませんでした。現在の表示と画面上部の案内を確認して、もう一度お試しください。</p>}
   </article>;
 }
 
