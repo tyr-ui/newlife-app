@@ -1584,3 +1584,25 @@ test('接続の待機期限で拒否し、遅れて返る応答を成功とし�
  assert.equal(await boundedLedgerRead(()=>Promise.resolve('ok'),100,'timeout'),'ok');
  await assert.rejects(boundedLedgerRead(()=>{throw Error('sync')},100,'timeout'),/sync/);
 });
+
+import {ledgerRedirectIntent} from '../src/ledger-redirect-intent.js';
+test('連携のリダイレクトは期限・本人・操作種別を検証しGoogle IDトークンを一度だけ渡す',()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ let clock=1000;const flow=ledgerRedirectIntent(storage,()=>clock);
+ const result={operationType:'reauthenticate',user:{uid:'demo',emailVerified:true}},cred={providerId:'google.com',idToken:'fake-provider-id-token'};
+ flow.begin('demo');assert.equal(JSON.stringify([...map]).includes(cred.idToken),false);
+ const intent=flow.takeIntent();assert.equal(flow.takeIntent(),null);
+ assert.throws(()=>flow.complete(intent,result,cred,'wrong'),{code:'ledger/redirect-invalid'});
+ assert.throws(()=>flow.complete(intent,{...result,operationType:'signIn'},cred,'demo'),{code:'ledger/redirect-invalid'});
+ assert.equal(flow.complete(intent,result,cred,'demo'),'demo');assert.equal(flow.takeCredential('demo'),cred.idToken);
+ assert.throws(()=>flow.takeCredential('demo'),{code:'ledger/redirect-invalid'});
+ flow.begin('demo');clock+=600001;assert.equal(flow.takeIntent(),null);
+ flow.begin('demo');flow.complete(flow.takeIntent(),result,cred,'demo');clock+=120001;assert.throws(()=>flow.takeCredential('demo'),{code:'ledger/redirect-invalid'});
+});
+
+test('再認証直後でもアカウントが切り替われば未使用credentialを破棄する',()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const flow=ledgerRedirectIntent(storage,()=>1000);
+ flow.begin('demo');flow.complete(flow.takeIntent(),{operationType:'reauthenticate',user:{uid:'demo',emailVerified:true}},{providerId:'google.com',idToken:'fake'},'demo');
+ flow.discardUnless('another');assert.throws(()=>flow.takeCredential('demo'),{code:'ledger/redirect-invalid'});
+});

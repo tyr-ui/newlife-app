@@ -74,7 +74,7 @@ function LayoutSettings({layout,apply,notice}){
  </details>
 }
 
-function Notebook({ user, logout, online, updateAvailable }) {
+function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedgerResume }) {
   const uid = user.uid;
   const [layout,setLayout]=useState(()=>readLayout(uid));
   const [layoutNotice,setLayoutNotice]=useState('');
@@ -82,7 +82,8 @@ function Notebook({ user, logout, online, updateAvailable }) {
   const store = useMemo(() => createStore(firebase.db, uid), [uid]);
   const [view, setView] = useState({ rows: [], ready: false, cached: true, error: '' });
   const [reload, retry] = useState(0);
-  const [tab, setTab] = useState('home');
+  const [tab, setTab] = useState(ledgerResume?'guides':'home');
+  useEffect(()=>{if(ledgerResume){setTab('guides');setListViews(old=>({...old,guides:{...old.guides,status:'guide-cost',group:'',search:'',page:0}}))}},[ledgerResume]);
   // Keep each list's presentation state within the signed-in notebook.
   const [listViews,setListViews]=useState({});
   const patchList=(kind,patch)=>setListViews(previous=>({...previous,[kind]:{...previous[kind],...patch}}));
@@ -229,7 +230,7 @@ function Notebook({ user, logout, online, updateAvailable }) {
           : kind === 'chores' ? <Chores filter={listViews.chores?.filter??'all'} setFilter={filter=>patchList('chores',{filter})} rows={visible.filter(row=>row.kind==='chores')} today={todayIn(settings.timezone)} actor={uid} enabled={canWrite&&!busy} busy={busy} save={save} remove={row=>{setError('');setDeleteRow(row)}}/>
           : kind === 'feedback' ? <Feedback rows={visible.filter(row=>row.kind==='questions' && row.data.to===feedbackMarker)} enabled={canWrite && !busy} actor={uid}
             edit={row=>edit('questions',row,true)} add={()=>edit('questions',undefined,true)} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)}/>
-          : <List key={kind} sharedCosts={sharedCostsEnabled&&kind==='guides'?<SharedFixedCosts connect={connectSharedFixedCosts} email={user.email} rows={listRows} enabled={canWrite&&!busy} readOnly={sharedCostsReadOnly} saveLinks={sharedCostsReadOnly?undefined:saveBatch}/>:null} saveBatch={saveBatch} saveCategoryLayout={next=>save({kind:'meta',data:{settings:{...meta?.data.settings,[categoryLayoutKey]:next[categoryLayoutKey]},extras:meta?.data.extras??{}}},meta?.revision??0)} purchaseReview={kind==='items'?<PurchaseReview rows={view.rows} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch}/>:null} view={listViews[kind]??{}} patchView={patch=>patchList(kind,patch)} kind={kind} rows={listRows} meta={settings} enabled={canWrite && !busy}
+          : <List key={kind} sharedCosts={sharedCostsEnabled&&kind==='guides'?<SharedFixedCosts connect={options=>connectSharedFixedCosts({...options,idToken:firebase.takeLedgerCredential(uid)})} beginRedirect={()=>firebase.beginLedgerRedirect(uid)} resumeRedirect={ledgerResume} onResume={onLedgerResume} email={user.email} rows={listRows} enabled={canWrite&&!busy} readOnly={sharedCostsReadOnly} saveLinks={sharedCostsReadOnly?undefined:saveBatch}/>:null} saveBatch={saveBatch} saveCategoryLayout={next=>save({kind:'meta',data:{settings:{...meta?.data.settings,[categoryLayoutKey]:next[categoryLayoutKey]},extras:meta?.data.extras??{}}},meta?.revision??0)} purchaseReview={kind==='items'?<PurchaseReview rows={view.rows} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch}/>:null} view={listViews[kind]??{}} patchView={patch=>patchList(kind,patch)} kind={kind} rows={listRows} meta={settings} enabled={canWrite && !busy}
             edit={(row) => edit(kind, row)} add={(draft) => edit(kind, undefined, false, draft)}
             onDelete={(row) => { setError(''); setDeleteRow(row); }}
             change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
@@ -255,6 +256,7 @@ function Notebook({ user, logout, online, updateAvailable }) {
 
 function App() {
   const [user, setUser] = useState(undefined);
+  const [ledgerResumeUid,setLedgerResumeUid]=useState(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
   const online = useNetwork();
@@ -264,7 +266,7 @@ function App() {
   },[]);
   useEffect(() => {
     if (firebase.issue) return;
-    firebase.redirectResult().catch((issue) => setError(errorMessage(issue)));
+    firebase.redirectResult().then(uid=>{if(uid)setLedgerResumeUid(uid)}).catch((issue) => setError(issue?.code?.startsWith('ledger/')?'家計簿のGoogle再認証が完了しませんでした。生活情報から再接続してください。':errorMessage(issue)));
     return firebase.subscribeAuth(setUser);
   }, []);
   async function login(redirect) {
@@ -293,7 +295,7 @@ function App() {
   }
   return <>
     {error && <p className="alert auth-error" role="alert">{error}</p>}
-    <Notebook key={user.uid} user={user} logout={logout} online={online} updateAvailable={updateAvailable} />
+    <Notebook key={user.uid} user={user} logout={logout} online={online} updateAvailable={updateAvailable} ledgerResume={ledgerResumeUid===user.uid} onLedgerResume={()=>setLedgerResumeUid(null)} />
   </>;
 }
 
