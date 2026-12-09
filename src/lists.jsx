@@ -211,6 +211,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   const {detailed=false,search='',group='',status=initialStatus,sort=kind==='tasks'||kind==='delivery'?'due':'updated',page=0,layout='auto'}=view;
   const setSearch=search=>patchView({search,page:0});
   const setGroup=group=>patchView({group,page:0});
+  const returnToCategories=()=>{if(moving)return;scrollAfterCategoryAction.current=true;patchView({group:'',layout:'auto',page:0})};
   const setStatus=status=>patchView({status,page:0});
   const setSort=sort=>patchView({sort,page:0});
   const table = tables[kind];
@@ -268,6 +269,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     <div className="section-title list-title"><h2>{table.label}</h2><span className="muted">{filtered.length} / {rows.length} 件</span><button className="button primary" onClick={()=>add(kind==='items'&&group&&groups.includes(group)?{category:group==='未分類'?'':group}:undefined)} disabled={!enabled}>＋ {table.label}に追加</button></div>
     {listHelp[kind]&&<p className="muted">{listHelp[kind]}</p>}
     {canComplete&&<div className="list-counts"><button type="button" className="button secondary" aria-pressed={status==='open'} onClick={()=>setStatus('open')}>未完了・未確認 {rows.length-doneCount}件</button><button type="button" className="button secondary" aria-pressed={status==='done'} onClick={()=>setStatus('done')}>完了・確認済み {doneCount}件</button></div>}
+    {kind==='items'&&group&&<div className="purchase-category-return" aria-label="現在の買い物分類"><button type="button" className="button secondary" disabled={moving} onClick={returnToCategories}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button><span title={group}>{group}</span></div>}
     <div className="list-controls" aria-label="一覧の表示条件">
     <div className="filters">
       <input type="search" aria-label="項目を検索" placeholder={group?`${group}内を検索`:"項目名・分類・メモなど"} value={search} disabled={moving} onChange={(event) => setSearch(event.target.value)} />
@@ -293,7 +295,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     <button className="button secondary display-toggle" aria-pressed={detailed} onClick={()=>patchView({detailed:!detailed})}>{detailed?'コンパクト表示にする':'詳細表示にする'}</button>
     {(search||group||status!==initialStatus||(['tasks','delivery'].includes(kind)&&sort!=='due'))&&<button className="button secondary" disabled={moving} onClick={()=>patchView({search:'',group:'',status:initialStatus,page:0,...(['tasks','delivery'].includes(kind)?{sort:'due',layout:'flat'}:{})})}>{resetFilterLabel}</button>}
     {canChooseLayout&&<button type="button" className="button secondary" aria-pressed={layout==='flat'} disabled={moving} onClick={()=>patchView({layout:layout==='flat'?'auto':'flat',page:0})}>{layout==='flat'?'分類一覧を表示':'全分類の項目を表示'}</button>}
-    {group&&<button className="button secondary" disabled={moving} onClick={()=>patchView({group:'',layout:'auto',page:0})}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button>}
+    {kind!=='items'&&group&&<button className="button secondary" disabled={moving} onClick={returnToCategories}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button>}
     </div>
     {kind==='guides'&&status==='guide-cost'&&<LivingCostSummary rows={rows} edit={edit}/>}
     {!categoryView&&bulkControls}
