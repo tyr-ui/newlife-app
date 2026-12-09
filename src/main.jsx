@@ -86,7 +86,12 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   useEffect(()=>{if(ledgerResume){setTab('guides');setListViews(old=>({...old,guides:{...old.guides,status:'guide-cost',group:'',search:'',page:0}}))}},[ledgerResume]);
   // Keep each list's presentation state within the signed-in notebook.
   const [listViews,setListViews]=useState({});
-  const patchList=(kind,patch)=>setListViews(previous=>({...previous,[kind]:{...previous[kind],...patch}}));
+  const ledgerLeaveGuard=useRef(null);
+  const canLeaveLedger=()=>ledgerLeaveGuard.current?.()!==false;
+  const patchList=(kind,patch)=>{
+    if(kind==='guides'&&patch.status==='guide-memo'&&!canLeaveLedger())return;
+    setListViews(previous=>({...previous,[kind]:{...previous[kind],...patch}}));
+  };
   const [other, setOther] = useState('menu');
   const scrollPositions=useRef({});
   const pendingScroll=useRef(null);
@@ -143,6 +148,8 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const stores=useMemo(()=>editorOpen?[...new Set([...defaultStores,...visible.filter(row=>row.kind==='items').map(row=>row.data.store).filter(Boolean)])].sort():[],[visible,editorOpen]);
   const select = (next,filter='') => {
     if(busy||writing.current)return false;
+    const target=next==='other'?'menu':next;
+    if(target!==screen&&!canLeaveLedger())return false;
     setError('');setBulkNotice('');setSavedItem(null);
     // An explicit home shortcut must show its promised set, not a hidden old search.
     if(next==='preparation'&&filter==='all-open')patchList('preparation',{kind:'',status:'open',search:'',stage:'',area:'',duplicates:false,page:0});
@@ -151,7 +158,6 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     if(next==='guides'&&filter==='guide-cost')patchList('guides',{search:'',group:'',status:filter,page:0});
     if(['tasks','delivery'].includes(next)&&filter==='upcoming-open')patchList(next,{search:'',group:'',status:'open',sort:'due',layout:'flat',page:0});
     if(next==='chores'&&['due','soon','restock'].includes(filter))patchList('chores',{filter});
-    const target=next==='other'?'menu':next;
     if(target===screen){if(filter)window.scrollTo(0,0);return true;}
     scrollPositions.current[screen]=window.scrollY;
     pendingScroll.current=filter?0:(scrollPositions.current[target]??0);
@@ -197,7 +203,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
         setView({ rows: [], ready: false, cached: true, error: '' });
         retry((value) => value + 1);
       }} disabled={!online}>アクセスを再確認</button>}
-      <button className="button secondary" onClick={logout}>ログアウト</button>
+      <button className="button secondary" onClick={()=>{if(canLeaveLedger())void logout()}}>ログアウト</button>
     </div>
   </main>;
 
@@ -230,7 +236,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
           : kind === 'chores' ? <Chores filter={listViews.chores?.filter??'all'} setFilter={filter=>patchList('chores',{filter})} rows={visible.filter(row=>row.kind==='chores')} today={todayIn(settings.timezone)} actor={uid} enabled={canWrite&&!busy} busy={busy} save={save} remove={row=>{setError('');setDeleteRow(row)}}/>
           : kind === 'feedback' ? <Feedback rows={visible.filter(row=>row.kind==='questions' && row.data.to===feedbackMarker)} enabled={canWrite && !busy} actor={uid}
             edit={row=>edit('questions',row,true)} add={()=>edit('questions',undefined,true)} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)}/>
-          : <List key={kind} sharedCosts={sharedCostsEnabled&&kind==='guides'?<SharedFixedCosts connect={options=>connectSharedFixedCosts({...options,idToken:firebase.takeLedgerCredential(uid)})} beginRedirect={()=>firebase.beginLedgerRedirect(uid)} resumeRedirect={ledgerResume} onResume={onLedgerResume} email={user.email} rows={listRows} enabled={canWrite&&!busy} readOnly={sharedCostsReadOnly} saveLinks={sharedCostsReadOnly?undefined:saveBatch}/>:null} saveBatch={saveBatch} saveCategoryLayout={next=>save({kind:'meta',data:{settings:{...meta?.data.settings,[categoryLayoutKey]:next[categoryLayoutKey]},extras:meta?.data.extras??{}}},meta?.revision??0)} purchaseReview={kind==='items'?<PurchaseReview rows={view.rows} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch}/>:null} view={listViews[kind]??{}} patchView={patch=>patchList(kind,patch)} kind={kind} rows={listRows} meta={settings} enabled={canWrite && !busy}
+          : <List key={kind} sharedCosts={sharedCostsEnabled&&kind==='guides'?<SharedFixedCosts leaveGuard={ledgerLeaveGuard} connect={options=>connectSharedFixedCosts({...options,idToken:firebase.takeLedgerCredential(uid)})} beginRedirect={()=>firebase.beginLedgerRedirect(uid)} resumeRedirect={ledgerResume} onResume={onLedgerResume} email={user.email} rows={listRows} enabled={canWrite&&!busy} readOnly={sharedCostsReadOnly} saveLinks={sharedCostsReadOnly?undefined:saveBatch}/>:null} saveBatch={saveBatch} saveCategoryLayout={next=>save({kind:'meta',data:{settings:{...meta?.data.settings,[categoryLayoutKey]:next[categoryLayoutKey]},extras:meta?.data.extras??{}}},meta?.revision??0)} purchaseReview={kind==='items'?<PurchaseReview rows={view.rows} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch}/>:null} view={listViews[kind]??{}} patchView={patch=>patchList(kind,patch)} kind={kind} rows={listRows} meta={settings} enabled={canWrite && !busy}
             edit={(row) => edit(kind, row)} add={(draft) => edit(kind, undefined, false, draft)}
             onDelete={(row) => { setError(''); setDeleteRow(row); }}
             change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}

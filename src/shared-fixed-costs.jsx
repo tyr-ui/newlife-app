@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {boundedLedgerRead} from './shared-fixed-cost-timeout.js';
 import {previewSharedFixedCostMigration,planSharedFixedCostLink,planSharedFixedCostUnlink} from '../experiments/shared-fixed-cost-migration.js';
 const yen=n=>Number(n).toLocaleString('ja-JP')+'円';
@@ -8,12 +8,25 @@ const blank=()=>({name:'',amount:'',day:'',category:'',active:true,cycle:'monthl
 const editValue=r=>({...blank(),name:r.name,amount:String(r.amount),day:String(r.day),category:r.category,active:r.active,cycle:r.cycle??'monthly',paymentMonth:r.paymentMonth?String(r.paymentMonth):''});
 const labels={invalid:'入力要確認',ambiguous:'複数候補・要確認','not-found':'家計簿に同名なし','possible-match':'対応付け候補','needs-review':'金額・周期・停止状態を確認',linked:'家計簿で管理中','linked-missing':'対応先が見つかりません','linked-duplicate':'対応付けが重複しています','already-linked':'別の記録と対応付け済み'};
 
-export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,readOnly=false,beginRedirect,resumeRedirect=false,onResume}){
+export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,readOnly=false,beginRedirect,resumeRedirect=false,onResume,leaveGuard}){
  const [uncertain,setUncertain]=useState(null),[stage,setStage]=useState('');
  const [session,setSession]=useState(null),[snapshot,setSnapshot]=useState(null),[draft,setDraft]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const editorHeading=useRef(null),draftId=draft?.id;
  useEffect(()=>{if(draftId){const heading=editorHeading.current;heading?.focus({preventScroll:true});heading?.scrollIntoView({block:'center'})}},[draftId]);
  const current=useRef(null),alive=useRef(false),lock=useRef(false),generation=useRef(0),resumed=useRef(false);
+ const dirty=Boolean(uncertain||draft&&JSON.stringify(draft.value)!==JSON.stringify(draft.old?editValue(draft.old):blank()));
+ useLayoutEffect(()=>{
+  if(!leaveGuard)return;
+  const guard=()=>!lock.current&&(!dirty||window.confirm(uncertain?'固定費の保存結果を確認できていません。確認せずに画面を移動しますか？':'未保存の固定費入力があります。破棄して画面を移動しますか？'));
+  leaveGuard.current=guard;
+  return()=>{if(leaveGuard.current===guard)leaveGuard.current=null};
+ },[leaveGuard,dirty,uncertain]);
+ useEffect(()=>{
+  if(!dirty&&!busy)return;
+  const warn=event=>{event.preventDefault();event.returnValue=''};
+  window.addEventListener('beforeunload',warn);
+  return()=>window.removeEventListener('beforeunload',warn);
+ },[dirty,busy]);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;generation.current++;const s=current.current;current.current=null;if(s)void s.close().catch(()=>{})}},[]);
  function invalidate(){
   generation.current++;current.current=null;
