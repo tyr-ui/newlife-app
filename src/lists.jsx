@@ -7,7 +7,7 @@ import { choreOverview, restockNeededRows } from './chores.js';
 import { EssentialCheck } from './essentials.jsx';
 import { itemComparisonUrl } from './comparison-links.js';
 import {categoryNameForList,categoryEntries,categoryKinds} from './list-organize.js';
-import {CategoryManager,LivingCostSummary} from './list-organize.jsx';
+import {CategoryManager,LivingCostSummary,PurchaseCategoryCleanup} from './list-organize.jsx';
 import {createListSearchMatcher,normalizeSearch,searchTerms} from './list-search.js';
 
 const amount = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 });
@@ -324,6 +324,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
       <div className="record-list">{pageRows.map(row=>selecting&&kind==='items'?<div key={row.key} className="record"><label className="check-field"><input type="checkbox" aria-label={(row.data.name||'無題')+'を選択'} checked={selection.some(s=>s.key===row.key)} disabled={!enabled||moving} onChange={e=>toggleRow(row,e.target.checked)}/><strong>{row.data.name||'無題'}</strong></label><p className="muted">{categoryOf(row.data)}</p></div>:<Row key={row.key} detailed={detailed} category={categoryOf(row.data)} row={row} meta={meta} edit={edit} change={change} enabled={enabled} onDelete={onDelete}/>)}</div>
       {pages>1&&<div className="list-pagination"><button type="button" className="button secondary" disabled={moving||currentPage===0} onClick={()=>{patchView({page:currentPage-1});window.scrollTo(0,0)}}>前の20件</button><span>{currentPage+1} / {pages}</span><button type="button" className="button secondary" disabled={moving||currentPage+1===pages} onClick={()=>{patchView({page:currentPage+1});window.scrollTo(0,0)}}>次の20件</button></div>}
     </> : <p className="empty">{rows.length ? '条件に一致する項目がありません。' : '項目はまだありません。'}</p>}
+    {categoryView&&kind==='items'&&<PurchaseCategoryCleanup rows={rows} meta={meta} enabled={enabled} save={saveCategoryLayout} afterSave={()=>patchView({group:'',page:0,layout:'categories'})}/>}
     {categoryView&&bulkControls}
     {(kind==='items'||purchaseReview||categoryKinds.includes(kind)||kind==='guides')&&<section className="list-support" aria-label="一覧の管理・確認">
       <h3>管理・確認</h3>
