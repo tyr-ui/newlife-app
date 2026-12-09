@@ -1448,3 +1448,19 @@ test('総合購入計画は同名・別名で既存IDを維持し、数量合計
  assert.throws(()=>parsePurchaseReview(JSON.stringify({...plan,items:[proposal('unsafe','架空','planned',{next:{...next,actualPrice:0}})]})));
  assert.equal(selectedPurchaseChanges(p,['p1','p2','p3','p5']).length,4);
 });
+
+import {purchaseCategoryCleanup} from '../src/list-organize.js';
+test('買い物分類を完全一致で整理し、全品目と既存の独自分類を保持する',()=>{
+ const names=['家具・寝具','家電','床・家具・住宅保護用品','消耗品','食器・キッチン収納用品','水回り','生活','生活小物・電源・工具','洗濯・掃除','掃除・ゴミ処理用品','調理・食器','配送・設置','防災・救急用品','浴室・洗面所・トイレ','独自分類'];
+ const rows=names.map((category,i)=>({key:'items~sample'+i,kind:'items',revision:1,data:{name:'架空品'+i,category,estimatedPrice:100,status:'検討中'}}));
+ const before=JSON.stringify(rows),meta={title:'架空ノート'};
+ const p=purchaseCategoryCleanup(rows,meta);
+ assert.equal(p.before.length,15);assert.equal(p.after.length,11);assert.equal(p.after.reduce((s,e)=>s+e.count,0),rows.length);
+ assert.equal(JSON.stringify(rows),before);assert.equal(p.next.title,meta.title);
+ assert.equal(p.after.find(e=>e.name==='キッチン・調理・食器').count,2);
+ assert.equal(p.after.find(e=>e.name==='独自分類').count,1);
+ assert.equal(purchaseCategoryCleanup(rows,p.next).changes.length,0);
+ const prior=changeCategoryLayout({},'items',rows,'merge','生活小物・電源・工具','独自分類');
+ assert.throws(()=>purchaseCategoryCleanup(rows,prior));
+ assert.equal(categoryName('items',rows[7].data,prior),'独自分類');
+});
