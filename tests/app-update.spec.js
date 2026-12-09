@@ -1,0 +1,39 @@
+import {expect,test} from '@playwright/test';
+import {watchAppUpdates} from '../src/app-update.js';
+
+function setup(controlled){
+ const doc=new EventTarget();doc.visibilityState='visible';
+ const workers={controller:controlled?{}:null};
+ const reg=new EventTarget();
+ let checks=0,notices=0;
+ reg.update=async()=>{checks++};
+ workers.register=async path=>{expect(path).toBe('/sw.js');return reg};
+ const stop=watchAppUpdates(workers,()=>{notices++},doc);
+ return {doc,workers,reg,stop,checks:()=>checks,notices:()=>notices};
+}
+test('初回インストールでは案内せず、待機中の更新だけ案内する',async()=>{
+ const first=setup(false);
+ first.reg.waiting={};
+ await Promise.resolve();expect(first.notices()).toBe(0);
+ first.stop();
+ const update=setup(true);
+ await Promise.resolve();expect(update.notices()).toBe(0);
+ expect(update.checks()).toBe(1);
+ const worker=new EventTarget();update.reg.installing=worker;
+ update.reg.dispatchEvent(new Event('updatefound'));
+ worker.dispatchEvent(new Event('statechange'));expect(update.notices()).toBe(0);
+ update.reg.waiting=worker;
+ worker.dispatchEvent(new Event('statechange'));expect(update.notices()).toBe(1);
+ worker.dispatchEvent(new Event('statechange'));expect(update.notices()).toBe(1);
+ update.doc.dispatchEvent(new Event('visibilitychange'));expect(update.checks()).toBe(1);
+ update.stop();
+});
+test('登録時点で待機済みの更新を案内し、解除後は案内しない',async()=>{
+ const update=setup(true);update.reg.waiting={};
+ await Promise.resolve();expect(update.notices()).toBe(1);update.stop();
+ const closed=setup(true);closed.stop();closed.reg.waiting={};
+ await Promise.resolve();expect(closed.notices()).toBe(0);expect(closed.checks()).toBe(0);
+ const detached=setup(true);await Promise.resolve();detached.stop();
+ detached.reg.installing=new EventTarget();detached.reg.waiting={};
+ detached.reg.dispatchEvent(new Event('updatefound'));expect(detached.notices()).toBe(0);
+});

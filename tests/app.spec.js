@@ -1486,6 +1486,7 @@ test('本番ビルドのService Workerは公開アプリシェルだけをキャ
   expect(keys).toContain('/manifest.webmanifest');
   expect(keys.every((path) => /^\/$|^\/assets\/[\w.-]+\.(js|css)$|^\/manifest\.webmanifest$|^\/icon-\d+\.png$/.test(path))).toBe(true);
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await expect(page.getByText('新しいバージョンを利用できます。',{exact:true})).toHaveCount(0);
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('heading', { name: '新生活ノート' })).toBeVisible();
