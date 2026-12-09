@@ -57,11 +57,16 @@ export function administrativeGroups(entries){
  return entries.filter(e=>/(事務手続|行政手続|役所手続|公的手続|官公庁|届出手続)/.test(e.name)).map(e=>e.name);
 }
 export const costBasisOptions=['月額固定費（確定）','月額固定費（見込み）','年額固定費（確定）','年額固定費（見込み）','集計対象外'];
+export function linkedFixedCostId(data){
+ const link=data?.ledgerFixedCostLink;
+ return link?.version===1&&typeof link.id==='string'&&link.id.trim()&&link.id.length<=1500&&!link.id.includes('/')?link.id:null;
+}
 export function livingCostEntries(rows){
- const entries={confirmed:[],estimated:[],unclassified:[],missing:[]};
+ const entries={confirmed:[],estimated:[],unclassified:[],missing:[],linked:[]};
  for(const row of rows){
   if(row.kind!=='guides'||row.deleted)continue;
   const d=row.data,basis=d.costBasis;
+  if(linkedFixedCostId(d)){entries.linked.push(row);continue}
   if(!costBasisOptions.slice(0,4).includes(basis)){
    if(!basis&&/生活費|固定費/.test(String(d.topic??'')))entries.unclassified.push(row);
    continue;
@@ -76,7 +81,7 @@ export function livingCosts(rows){
  return livingCostTotals(livingCostEntries(rows));
 }
 export function livingCostTotals(entries){
- const totals={confirmedAnnual:entries.confirmed.reduce((sum,e)=>sum+e.annual,0),estimatedAnnual:entries.estimated.reduce((sum,e)=>sum+e.annual,0),confirmedCount:entries.confirmed.length,estimatedCount:entries.estimated.length,missing:entries.missing.length,unclassified:entries.unclassified.length};
+ const totals={confirmedAnnual:entries.confirmed.reduce((sum,e)=>sum+e.annual,0),estimatedAnnual:entries.estimated.reduce((sum,e)=>sum+e.annual,0),confirmedCount:entries.confirmed.length,estimatedCount:entries.estimated.length,missing:entries.missing.length,unclassified:entries.unclassified.length,linkedCount:entries.linked?.length??0};
  return {...totals,confirmedMonthly:Math.round(totals.confirmedAnnual/12),estimatedMonthly:Math.round(totals.estimatedAnnual/12)};
 }
 

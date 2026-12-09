@@ -94,3 +94,16 @@ test('認証ドメイン未承認の場合は設定原因を案内する',async(
  await expect(panel.getByRole('alert')).toContainText('認証ドメイン');
  await expect(panel.getByRole('button',{name:'共用固定費を追加'})).toHaveCount(0);
 });
+
+
+test('既存確定費を明示対応付けし、元の金額を残して解除できる',async({page})=>{
+ await page.goto('/tests/shared-fixed-costs-fixture.html');
+ const panel=page.getByRole('region',{name:'家計簿の共用固定費'});
+ await panel.getByRole('button',{name:'家計簿に接続'}).click();
+ await panel.getByText('既存の確定費の照合候補 2件',{exact:true}).click();
+ page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'「架空家賃」を家計簿と対応付け'}).click();
+ await expect(panel.getByText('架空家賃：家計簿で管理中')).toBeVisible();
+ await expect(panel.getByText('新生活：100,000円/月',{exact:true})).toBeVisible();
+ page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'「架空家賃」の対応付けを解除'}).click();
+ await expect(panel.getByText('架空家賃：対応付け候補')).toBeVisible();
+});

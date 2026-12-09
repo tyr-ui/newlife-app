@@ -514,7 +514,7 @@ test('固定費の内訳は集計対象と未設定・不正項目を区別す�
  const row=(key,amount,costBasis)=>({kind:'guides',key,data:{topic:'生活費',amount,costBasis}});
  const a=row('a',12001,'年額固定費（確定）'),b=row('b',150,'月額固定費（見込み）'),c=row('c',100,undefined),d=row('d',null,'月額固定費（確定）'),e=row('e',500,'集計対象外');
  const rows=[a,b,c,d,e,{...a,deleted:true}],snapshot=JSON.stringify(rows),result=livingCostEntries(rows);
- assert.deepEqual(result,{confirmed:[{row:a,annual:12001}],estimated:[{row:b,annual:1800}],unclassified:[c],missing:[d]});assert.equal(JSON.stringify(rows),snapshot);
+ assert.deepEqual(result,{confirmed:[{row:a,annual:12001}],estimated:[{row:b,annual:1800}],unclassified:[c],missing:[d],linked:[]});assert.equal(JSON.stringify(rows),snapshot);
 });
 
 test('ポイント参考額は確定した現金総額と有効なポイントがある場合のみ表示する',()=>{
@@ -1511,7 +1511,7 @@ test('共用固定費の双方向編集試作は家計簿と同じ1文書を使�
  assert.ok(paths.every(p=>p==='fixedCosts'||p.startsWith('fixedCosts/')));
 });
 
-import {previewSharedFixedCostMigration} from '../experiments/shared-fixed-cost-migration.js';
+import {previewSharedFixedCostMigration,planSharedFixedCostLink,planSharedFixedCostUnlink} from '../experiments/shared-fixed-cost-migration.js';
 test('既存生活固定費の移行は候補のみ提示し、同名・停止・年払い・見込みを区別して重複加算しない',()=>{
  const row=(key,title,amount,costBasis='月額固定費（確定）',deleted=false)=>({key,kind:'guides',data:{title,amount,costBasis},deleted});
  const rows=[row('rent','家賃',100000),row('net','通信費',4000),row('annual','年会費',12000,'年額固定費（確定）'),row('dup1','保険',500),row('dup2','保険',500),row('stopped','駐車場',8000),row('none','水道',3000),row('zero','無料',0),row('estimate','電気',5000,'月額固定費（見込み）'),row('deleted','削除済み',100,'月額固定費（確定）',true)];
@@ -1561,4 +1561,17 @@ test('双方向固定費は月払い・年払いを同じ正本で扱い、周�
  records.delete('annualFixedCosts/fee');
  active=false;await assert.rejects(a.load(),/切り替わり/);
  assert.ok(calls.every(path=>['fixedCosts','annualFixedCosts'].includes(path)));
+});
+
+
+test('明示対応付けは元の情報を保持し、独立集計から除外して解除で復元する',()=>{
+ const row={kind:'guides',key:'guides~rent',revision:3,data:{id:'rent',title:'家賃',amount:100000,costBasis:'月額固定費（確定）',detail:'元のメモ'}};
+ const ledger=[{id:'ledger-rent',name:'家賃',amount:100000,active:true}];
+ const plan=planSharedFixedCostLink([row],ledger,row.key,'ledger-rent');
+ assert.equal(plan.revision,3);assert.equal(plan.record.data.detail,'元のメモ');assert.equal(plan.record.data.amount,100000);assert.equal(row.data.ledgerFixedCostLink,undefined);
+ assert.equal(livingCosts([plan.record]).confirmedAnnual,0);assert.equal(livingCosts([plan.record]).linkedCount,1);
+ assert.equal(previewSharedFixedCostMigration([plan.record],[]).entries[0].status,'linked-missing');
+ assert.equal(previewSharedFixedCostMigration([plan.record],[{...ledger[0],amount:110000}]).entries[0].status,'linked');
+ assert.throws(()=>planSharedFixedCostLink([row],[{...ledger[0],amount:110000}],row.key,'ledger-rent'));
+ const unlinked=planSharedFixedCostUnlink([plan.record],row.key);assert.deepEqual(unlinked.record.data,row.data);assert.equal(livingCosts([unlinked.record]).confirmedAnnual,1200000);
 });

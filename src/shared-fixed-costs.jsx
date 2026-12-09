@@ -1,12 +1,12 @@
 import {useEffect,useRef,useState} from 'react';
-import {previewSharedFixedCostMigration} from '../experiments/shared-fixed-cost-migration.js';
+import {previewSharedFixedCostMigration,planSharedFixedCostLink,planSharedFixedCostUnlink} from '../experiments/shared-fixed-cost-migration.js';
 const yen=n=>Number(n).toLocaleString('ja-JP')+'円';
 const categories=[['housing','住居'],['food','食費'],['daily','日用品'],['utilities','光熱費'],['communication','通信'],['dining','外食'],['furniture','家具・家電'],['moving','引越し'],['transport','交通'],['leisure','娯楽'],['other','その他'],['unknown','未分類']];
 const blank=()=>({name:'',amount:'',day:'',category:'',active:true,cycle:'monthly',paymentMonth:''});
 const editValue=r=>({...blank(),name:r.name,amount:String(r.amount),day:String(r.day),category:r.category,active:r.active,cycle:r.cycle??'monthly',paymentMonth:r.paymentMonth?String(r.paymentMonth):''});
-const labels={invalid:'入力要確認',ambiguous:'複数候補・要確認','not-found':'家計簿に同名なし','possible-match':'対応付け候補','needs-review':'金額・周期・停止状態を確認'};
+const labels={invalid:'入力要確認',ambiguous:'複数候補・要確認','not-found':'家計簿に同名なし','possible-match':'対応付け候補','needs-review':'金額・周期・停止状態を確認',linked:'家計簿で管理中','linked-missing':'対応先が見つかりません','linked-duplicate':'対応付けが重複しています','already-linked':'別の記録と対応付け済み'};
 
-export function SharedFixedCosts({connect,rows,email,enabled=true}){
+export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks}){
  const [uncertain,setUncertain]=useState(null);
  const [session,setSession]=useState(null),[snapshot,setSnapshot]=useState(null),[draft,setDraft]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const current=useRef(null),alive=useRef(false),lock=useRef(false),generation=useRef(0);
@@ -74,6 +74,22 @@ export function SharedFixedCosts({connect,rows,email,enabled=true}){
    try{await reload(s)}catch{if(alive.current&&generation.current===g)setError('保存は成功しましたが、最新データの取得に失敗しました。再取得してください。')}
   });
  }
+ async function linkEntry(entry){
+  if(!saveLinks||!current.current||!snapshot||draft||uncertain)return;
+  if(!window.confirm('この費用を家計簿で管理しますか？ 新生活の元の金額・メモは保持し、独立集計から除外します。'))return;
+  await run(async()=>{
+   const s=current.current,g=generation.current,fresh=await reload(s);
+   if(!fresh||!alive.current||generation.current!==g||current.current!==s)return;
+   const change=planSharedFixedCostLink(rows,fresh.rows,entry.key,entry.candidates[0].id);
+   if(!await saveLinks([change]))throw Error('link save failed');
+   if(alive.current&&generation.current===g)setNotice('対応付けを保存しました。家計簿の固定費自体は変更していません。');
+  });
+ }
+ async function unlinkEntry(entry){
+  if(!saveLinks||draft||uncertain)return;
+  if(!window.confirm('対応付けを解除して、新生活の元の金額を独立集計に戻しますか？ 家計簿側の固定費は変更しません。'))return;
+  await run(async()=>{const g=generation.current;if(!await saveLinks([planSharedFixedCostUnlink(rows,entry.key)]))throw Error('unlink save failed');if(alive.current&&generation.current===g)setNotice('対応付けを解除しました。')});
+ }
  const migration=snapshot?previewSharedFixedCostMigration(rows,snapshot.rows):null;
  return <section className="data-card" aria-label="家計簿の共用固定費">
   <h3>家計簿の共用固定費</h3><p className="muted">家計簿と同じ固定費を編集します。個人家計・支払明細は対象外です。既存の生活費見積もりは別に保持し、合算しません。</p>
@@ -83,7 +99,7 @@ export function SharedFixedCosts({connect,rows,email,enabled=true}){
   {snapshot&&<><dl><dt>月払い合計</dt><dd>{yen(snapshot.monthly)}/月</dd><dt>年払い合計</dt><dd>{yen(snapshot.annualFees)}/年</dd><dt>月平均</dt><dd>{yen(snapshot.monthlyAverage)}/月</dd></dl>
     <button type="button" className="button primary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>setDraft({id:crypto.randomUUID(),old:null,value:blank()})}>共用固定費を追加</button>
     <ul className="upcoming">{snapshot.rows.map(r=><li key={r.id}><button type="button" disabled={!enabled||busy||Boolean(draft)} onClick={()=>setDraft({id:r.id,old:r,value:editValue(r)})}><span>{r.name}{!r.active?'（停止中）':''}</span><span>{yen(r.amount)}{r.cycle==='annual'?'/年':'/月'} 編集</span></button></li>)}</ul>
-    {migration?.requiresReview&&<details><summary>既存の確定費の照合候補 {migration.entries.length}件</summary><p className="muted">同じ費用を二重登録しないよう比較してください。既存記録の削除・自動対応付け・合算はしません。</p><ul>{migration.entries.map(e=><li key={e.key}><strong>{e.title}：{labels[e.status]}</strong><p>新生活：{yen(e.amount)}{e.cycle==='annual'?'/年':'/月'}</p>{e.candidates.map(c=><p key={c.id}>家計簿：{c.name} {yen(c.amount)}{c.cycle==='annual'?'/年':'/月'}{!c.active?'（停止中）':''}</p>)}{e.status==='not-found'&&<button type="button" className="button secondary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>setDraft({id:crypto.randomUUID(),old:null,value:{...blank(),name:e.title,amount:String(e.amount),cycle:e.cycle}})}>「{e.title}」の登録案を作成</button>}</li>)}</ul></details>}
+    {migration?.requiresReview&&<details><summary>既存の確定費の照合候補 {migration.entries.length}件</summary><p className="muted">同じ費用を二重登録しないよう比較してください。既存記録の削除・自動対応付け・合算はしません。金額と周期が一致する候補だけ明示的に対応付けできます。</p><ul>{migration.entries.map(e=><li key={e.key}><strong>{e.title}：{labels[e.status]}</strong><p>新生活：{yen(e.amount)}{e.cycle==='annual'?'/年':'/月'}</p>{e.candidates.map(c=><p key={c.id}>家計簿：{c.name} {yen(c.amount)}{c.cycle==='annual'?'/年':'/月'}{!c.active?'（停止中）':''}</p>)}{saveLinks&&e.status==='possible-match'&&<button type="button" className="button secondary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>void linkEntry(e)}>「{e.title}」を家計簿と対応付け</button>}{saveLinks&&e.linked&&<button type="button" className="button secondary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>void unlinkEntry(e)}>「{e.title}」の対応付けを解除</button>}{e.status==='not-found'&&<button type="button" className="button secondary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>setDraft({id:crypto.randomUUID(),old:null,value:{...blank(),name:e.title,amount:String(e.amount),cycle:e.cycle}})}>「{e.title}」の登録案を作成</button>}</li>)}</ul></details>}
   </>}
   {uncertain&&<p className="muted">保存結果の確認が必要です。最新の固定費を取得すると、登録済みか再試行可能かを確認します。</p>}
   {draft&&<form onSubmit={save}><fieldset disabled={!enabled||busy}><legend>{draft.old?'共用固定費を編集':'共用固定費を追加'}</legend>
