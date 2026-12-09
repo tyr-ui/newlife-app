@@ -1606,3 +1606,18 @@ test('再認証直後でもアカウントが切り替われば未使用credenti
  flow.begin('demo');flow.complete(flow.takeIntent(),{operationType:'reauthenticate',user:{uid:'demo',emailVerified:true}},{providerId:'google.com',idToken:'fake'},'demo');
  flow.discardUnless('another');assert.throws(()=>flow.takeCredential('demo'),{code:'ledger/redirect-invalid'});
 });
+
+test('個別の商品読み取りでは別名や名前不明の見出しをまたいで価格・型番を混ぜない',()=>{
+ const first='商品名: 架空デスク';
+ const other='型番: CH-200\n税込価格: 15,900円\n送料: 900円';
+ for(const heading of ['製品名: 架空チェア','商品名:\n架空チェア','商品名:','商 品 名：']){
+  const parsed=parseScreenshot('items',[first,heading,other].join('\n'));
+  assert.deepEqual(parsed,{requiresBulk:true},heading);
+  assert.deepEqual(intakePatch('items',{name:'架空デスク',offers:[]},parsed,'test'),{});
+ }
+ const repeated=parseScreenshot('items',first+'\n商品タイトル:\n架空デスク\n型番: DK-100\n税込価格: 7,600円');
+ assert.equal(repeated.product,'DK-100');
+ assert.equal(repeated.price,7600);
+ const separated=parseBulkScreenshot(first+'\n型番: DK-100\n製品名: 架空チェア\n'+other,'items');
+ assert.deepEqual(separated.candidates.map(x=>[x.data.name,x.data.product,x.data.price]),[['架空デスク','DK-100',null],['架空チェア','CH-200',15900]]);
+});

@@ -57,6 +57,15 @@ test('個別OCRは未反映の文字を守り、改行された受付時間を�
   await file.setInputFiles(invalid);
   await expect(dialog.getByText(/JPEG・PNG・WebP画像を選んでください/)).toBeVisible();
   await expect(source).toHaveValue(original);
+  await source.fill('商品名: 架空デスク\n商品名:\n型番: CH-200\n税込価格: 15900円');
+  const productApply=dialog.getByRole('button',{name:'購入候補へ取り込む',exact:true});
+  await expect(dialog.getByText(/複数の商品の見出しがあります/)).toBeVisible();
+  await expect(productApply).toBeDisabled();
+  await expect(dialog.getByLabel('商品に反映する価格（原本を確認）')).toHaveCount(0);
+  await expect(dialog.locator('.ocr-result-first')).not.toContainText('15,900円');
+  await source.fill('商品名: 架空デスク\n型番: DK-100\n税込価格: 7600円');
+  await expect(productApply).toBeEnabled();
+  await expect(dialog.getByText('候補価格（円）：7600',{exact:true})).toBeVisible();
   const range='商品名: 架空のライト\n販売価格: 1,980円〜\n3,980円';
   await source.fill(range);
   await expect(dialog.getByText('候補価格（円）：未確認',{exact:true})).toBeVisible();
