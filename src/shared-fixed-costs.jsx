@@ -21,10 +21,11 @@ export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks}){
   try{await action()}catch(cause){if(alive.current)setError(({ 'ledger/not-member':'家計簿で利用が承認されていません。管理者に家計簿の利用登録を確認してください。', 'auth/unauthorized-domain':'新生活ノートからの家計簿ログインが未承認です。管理者に認証ドメインを確認してください。', 'auth/popup-blocked':'ログイン画面がブロックされました。Safariで開き直して再試行してください。', 'auth/popup-closed-by-user':'ログイン画面を閉じました。再接続できます。', 'permission-denied':'家計簿のアクセス権限を確認してください。' })[cause?.code]??'家計簿の処理を確認できませんでした。通信・ログイン・権限を確認して再試行してください。')}
   finally{lock.current=false;if(alive.current)setBusy(false)}
  }
- async function reload(s){
+ async function reload(s,clear=true){
   const g=generation.current;
-  setSnapshot(null);
-  const result=await s.store.load();
+  if(clear)setSnapshot(null);
+  let result;
+  try{result=await s.store.load()}catch(cause){if(alive.current&&current.current===s&&generation.current===g)setSnapshot(null);throw cause}
   if(!alive.current||current.current!==s||generation.current!==g)return;
   setSnapshot(result);
   return result;
@@ -78,7 +79,7 @@ export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks}){
   if(!saveLinks||!current.current||!snapshot||draft||uncertain)return;
   if(!window.confirm('この費用を家計簿で管理しますか？ 新生活の元の金額・メモは保持し、独立集計から除外します。'))return;
   await run(async()=>{
-   const s=current.current,g=generation.current,fresh=await reload(s);
+   const s=current.current,g=generation.current,fresh=await reload(s,false);
    if(!fresh||!alive.current||generation.current!==g||current.current!==s)return;
    const change=planSharedFixedCostLink(rows,fresh.rows,entry.key,entry.candidates[0].id);
    if(!await saveLinks([change]))throw Error('link save failed');

@@ -500,7 +500,7 @@ test('分類追加・統合・削除は元の項目を変更せず、連鎖統�
 test('固定費は明示した月額・年額のみ確定と見込みを別々に集計する',()=>{
  const row=(amount,costBasis,extra={})=>({kind:'guides',data:{topic:'生活費',amount,costBasis},...extra});
  const sums=livingCosts([row(100000,'月額固定費（確定）'),row(12000,'年額固定費（確定）'),row(20000,'月額固定費（見込み）'),row(0,'月額固定費（確定）'),row(null,'月額固定費（確定）'),row(55555,undefined),row(999,'集計対象外'),row(999,'月額固定費（確定）',{deleted:true})]);
- assert.deepEqual(sums,{confirmedAnnual:1212000,estimatedAnnual:240000,confirmedCount:3,estimatedCount:1,missing:1,unclassified:1,confirmedMonthly:101000,estimatedMonthly:20000});
+ assert.deepEqual(sums,{confirmedAnnual:1212000,estimatedAnnual:240000,confirmedCount:3,estimatedCount:1,missing:1,unclassified:1,linkedCount:0,confirmedMonthly:101000,estimatedMonthly:20000});
 });
 
 
