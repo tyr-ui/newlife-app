@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {SharedFixedCosts} from '../src/shared-fixed-costs.jsx';
+import {LivingCostSummary} from '../src/list-organize.jsx';
 import '../src/style.css';
 let data=[{id:'rent',name:'架空家賃',amount:100000,day:25,category:'housing',active:true}],fail=false,committedError=false,invalidated;
 const report=()=>{const monthly=data.filter(r=>r.active&&r.cycle!=='annual').reduce((s,r)=>s+r.amount,0),annualFees=data.filter(r=>r.active&&r.cycle==='annual').reduce((s,r)=>s+r.amount,0);return {rows:data.map(r=>({...r})),monthly,annualFees,monthlyAverage:Math.round((monthly*12+annualFees)/12)}};
@@ -8,5 +9,5 @@ window.fixedTest={fail:()=>{fail=true},commitThenFail:()=>{committedError=true},
 let connectionError=new URLSearchParams(location.search).get('connectionError');
 async function connect({onInvalidated}){if(connectionError){const code=connectionError;connectionError=null;throw Object.assign(Error('fixture connection failure'),{code})}invalidated=onInvalidated;return {close:async()=>{},store:{load:async()=>report(),save:async(id,value)=>{if(fail){fail=false;throw Error('test failure')}data=[...data.filter(r=>r.id!==id),{id,...value}];if(committedError){committedError=false;throw Error('lost response')}}}}}
 const rows=[{kind:'guides',key:'rent',revision:1,data:{title:'架空家賃',amount:100000,costBasis:'月額固定費（確定）'}},{kind:'guides',key:'insurance',revision:1,data:{title:'架空年会費',amount:12000,costBasis:'年額固定費（確定）'}}];
-function Fixture(){const [records,setRecords]=useState(rows);return <main className="content"><SharedFixedCosts connect={connect} rows={records} email="demo@example.invalid" saveLinks={async changes=>{setRecords(old=>old.map(r=>changes.find(c=>c.record.key===r.key)?.record??r));return true}}/></main>}
+function Fixture(){const [records,setRecords]=useState(rows);return <main className="content"><SharedFixedCosts connect={connect} rows={records} email="demo@example.invalid" saveLinks={async changes=>{setRecords(old=>old.map(r=>changes.find(c=>c.record.key===r.key)?.record??r));return true}}/><LivingCostSummary rows={records}/></main>}
 createRoot(document.getElementById('root')).render(<Fixture/>);

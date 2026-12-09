@@ -103,7 +103,11 @@ test('既存確定費を明示対応付けし、元の金額を残して解除�
  await panel.getByText('既存の確定費の照合候補 2件',{exact:true}).click();
  page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'「架空家賃」を家計簿と対応付け'}).click();
  await expect(panel.getByText('架空家賃：家計簿で管理中')).toBeVisible();
- await expect(panel.getByText('新生活：100,000円/月',{exact:true})).toBeVisible();
+ await expect(panel.getByText('新生活（移行前の記録）：100,000円/月',{exact:true})).toBeVisible();
+ const totals=page.getByRole('region',{name:'生活固定費の集計'});
+ await expect(totals.getByText('家計簿で管理する固定費：1件',{exact:false})).toBeVisible();
+ await expect(totals.getByText('￥1,000',{exact:true})).toBeVisible();
  page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'「架空家賃」の対応付けを解除'}).click();
  await expect(panel.getByText('架空家賃：対応付け候補')).toBeVisible();
+ await expect(totals.getByText('￥101,000',{exact:true})).toBeVisible();
 });
