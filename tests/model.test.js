@@ -1599,3 +1599,10 @@ test('連携のリダイレクトは期限・本人・操作種別を検証しGo
  flow.begin('demo');clock+=600001;assert.equal(flow.takeIntent(),null);
  flow.begin('demo');flow.complete(flow.takeIntent(),result,cred,'demo');clock+=120001;assert.throws(()=>flow.takeCredential('demo'),{code:'ledger/redirect-invalid'});
 });
+
+test('再認証直後でもアカウントが切り替われば未使用credentialを破棄する',()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const flow=ledgerRedirectIntent(storage,()=>1000);
+ flow.begin('demo');flow.complete(flow.takeIntent(),{operationType:'reauthenticate',user:{uid:'demo',emailVerified:true}},{providerId:'google.com',idToken:'fake'},'demo');
+ flow.discardUnless('another');assert.throws(()=>flow.takeCredential('demo'),{code:'ledger/redirect-invalid'});
+});

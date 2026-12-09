@@ -83,7 +83,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const [view, setView] = useState({ rows: [], ready: false, cached: true, error: '' });
   const [reload, retry] = useState(0);
   const [tab, setTab] = useState(ledgerResume?'guides':'home');
-  useEffect(()=>{if(ledgerResume)setTab('guides')},[ledgerResume]);
+  useEffect(()=>{if(ledgerResume){setTab('guides');setListViews(old=>({...old,guides:{...old.guides,status:'guide-cost',group:'',search:'',page:0}}))}},[ledgerResume]);
   // Keep each list's presentation state within the signed-in notebook.
   const [listViews,setListViews]=useState({});
   const patchList=(kind,patch)=>setListViews(previous=>({...previous,[kind]:{...previous[kind],...patch}}));

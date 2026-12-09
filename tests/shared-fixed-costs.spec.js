@@ -136,3 +136,23 @@ test('認証応答が来ない場合もタイムアウトし、再接続でき�
  await connect.click();
  await expect(panel.getByText('架空家賃 100,000円/月',{exact:true})).toBeVisible();
 });
+
+
+test('リダイレクト開始失敗時は固定費を読まず再接続可能',async({page})=>{
+ await page.goto('/tests/shared-fixed-costs-fixture.html?redirect&readOnly');
+ const panel=page.getByRole('region',{name:'家計簿の共用固定費'});
+ await panel.getByRole('button',{name:'家計簿に接続'}).click();
+ await expect(panel.getByRole('alert')).toContainText('Google認証画面への移動が完了しませんでした');
+ await expect(panel.getByRole('button',{name:'家計簿に接続'})).toBeEnabled();
+ expect(await page.evaluate(()=>window.fixedTest.counts())).toEqual({connect:0,redirect:1});
+});
+
+test('再認証から戻った場合のみ固定費を取得し再認証を繰り返さない',async({page})=>{
+ await page.goto('/tests/shared-fixed-costs-fixture.html?redirect&resume&readOnly');
+ const panel=page.getByRole('region',{name:'家計簿の共用固定費'});
+ await expect(panel.getByText('架空家賃 100,000円/月',{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>window.fixedTest.counts())).toEqual({connect:1,redirect:0});
+ await panel.getByRole('button',{name:'接続を解除'}).click();
+ await expect(panel.getByRole('button',{name:'家計簿に接続'})).toBeVisible();
+ expect(await page.evaluate(()=>window.fixedTest.counts())).toEqual({connect:1,redirect:0});
+});

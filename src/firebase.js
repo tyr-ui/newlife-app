@@ -51,19 +51,19 @@ export function setupFirebase() {
   const ledgerIntent=redirectAvailable?ledgerRedirectIntent(window.sessionStorage):null;
   return {
     db, redirectAvailable, localAvailable: usableStorage('localStorage'),
-    subscribeAuth: (callback) => onAuthStateChanged(auth, callback),
+    subscribeAuth: (callback) => onAuthStateChanged(auth, user=>{ledgerIntent?.discardUnless(user?.uid);callback(user)}),
     async redirectResult() {
       if(!redirectAvailable)return null;
       const intent=ledgerIntent.takeIntent();
       const result=await (intent?boundedLedgerRead(()=>getRedirectResult(auth),45000,'ledger/auth-timeout'):getRedirectResult(auth));
       if(!intent)return null;
-      await auth.authStateReady();
+      await boundedLedgerRead(()=>auth.authStateReady(),10000,'ledger/auth-timeout');
       return ledgerIntent.complete(intent,result,result&&GoogleAuthProvider.credentialFromResult(result),auth.currentUser?.uid);
     },
     async beginLedgerRedirect(uid) {
       if(!ledgerIntent||auth.currentUser?.uid!==uid||!auth.currentUser.emailVerified)throw Object.assign(Error('Ledger redirect unavailable'),{code:'ledger/redirect-unavailable'});
       ledgerIntent.begin(uid);
-      try{await reauthenticateWithRedirect(auth.currentUser,new GoogleAuthProvider());throw Error('Redirect did not start')}catch(error){ledgerIntent.clear();throw error}
+      try{await boundedLedgerRead(()=>reauthenticateWithRedirect(auth.currentUser,new GoogleAuthProvider()),30000,'ledger/redirect-start-timeout');throw Error('Redirect did not start')}catch(error){ledgerIntent.clear();throw error}
     },
     takeLedgerCredential(uid) {
       if(!ledgerIntent||auth.currentUser?.uid!==uid)throw Object.assign(Error('Account changed'),{code:'ledger/redirect-invalid'});

@@ -15,11 +15,12 @@ export function ledgerRedirectIntent(storage,now=()=>Date.now()){
   if(!intent||result?.operationType!=='reauthenticate'||!result.user?.emailVerified||result.user.uid!==intent.uid||currentUid!==intent.uid||credential?.providerId!=='google.com'||typeof credential.idToken!=='string'||!credential.idToken)throw invalid();
   pending={uid:intent.uid,idToken:credential.idToken,at:now()};return intent.uid;
  }
+ function discardUnless(uid){if(pending&&pending.uid!==uid)pending=null}
  function takeCredential(uid){
   const p=pending;pending=null;
   const age=p?now()-p.at:Infinity;
   if(!p||p.uid!==uid||age<0||age>120000)throw invalid();
   return p.idToken;
  }
- return {begin,takeIntent,complete,takeCredential,clear};
+ return {begin,takeIntent,complete,takeCredential,clear,discardUnless};
 }
