@@ -53,3 +53,23 @@ test('新規登録の応答が失われても同じIDを再取得して重複登
  page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'共用固定費を保存'}).click();
  await expect(panel.getByRole('button',{name:/架空保険.*編集/})).toHaveCount(1);
 });
+
+test('旧確定費の照合は金額と周期を比較し、未登録だけ入力案を作る',async({page})=>{
+ await page.goto('/tests/shared-fixed-costs-fixture.html');
+ const panel=page.getByRole('region',{name:'家計簿の共用固定費'});
+ await panel.getByRole('button',{name:'家計簿に接続'}).click();
+ await panel.getByText('既存の確定費の照合候補 2件',{exact:true}).click();
+ await expect(panel.getByText('新生活：100,000円/月',{exact:true})).toBeVisible();
+ await expect(panel.getByText('家計簿：架空家賃 100,000円/月',{exact:true})).toBeVisible();
+ await expect(panel.getByRole('button',{name:'「架空家賃」の登録案を作成'})).toHaveCount(0);
+ await panel.getByRole('button',{name:'「架空年会費」の登録案を作成'}).click();
+ await expect(panel.getByLabel('名称')).toHaveValue('架空年会費');
+ await expect(panel.getByLabel('金額（円）')).toHaveValue('12000');
+ await expect(panel.getByLabel('支払周期')).toHaveValue('annual');
+ await expect(panel.getByLabel('支払月')).toHaveValue('');
+ await expect(panel.getByLabel('支払日')).toHaveValue('');
+ await expect(panel.getByLabel('費目')).toHaveValue('');
+ await panel.getByRole('button',{name:'取消',exact:true}).click();
+ await expect(panel.getByRole('button',{name:/架空年会費.*編集/})).toHaveCount(0);
+ await expect(panel.getByText('新生活：12,000円/年',{exact:true})).toBeVisible();
+});
