@@ -123,3 +123,16 @@ test('接続確認モードは固定費を閲覧できるが登録・編集・�
  await expect(panel.getByRole('button',{name:'共用固定費を追加'})).toHaveCount(0);
  await expect(panel.getByRole('button',{name:/編集|対応付け|登録案/})).toHaveCount(0);
 });
+
+
+test('認証応答が来ない場合もタイムアウトし、再接続できる',async({page})=>{
+ await page.goto('/tests/shared-fixed-costs-fixture.html?hangAuth=1&readOnly=1');
+ const panel=page.getByRole('region',{name:'家計簿の共用固定費'});
+ const connect=panel.getByRole('button',{name:'家計簿に接続'});
+ await connect.click();
+ await expect(panel.getByText('Google認証を確認中…',{exact:false})).toBeVisible();
+ await expect(panel.getByRole('alert')).toContainText('Google認証が45秒以内に完了しませんでした');
+ await expect(connect).toBeEnabled();
+ await connect.click();
+ await expect(panel.getByText('架空家賃 100,000円/月',{exact:true})).toBeVisible();
+});

@@ -1575,3 +1575,12 @@ test('明示対応付けは元の情報を保持し、独立集計から除外�
  assert.throws(()=>planSharedFixedCostLink([row],[{...ledger[0],amount:110000}],row.key,'ledger-rent'));
  const unlinked=planSharedFixedCostUnlink([plan.record],row.key);assert.deepEqual(unlinked.record.data,row.data);assert.equal(livingCosts([unlinked.record]).confirmedAnnual,1200000);
 });
+
+import {boundedLedgerRead} from '../src/shared-fixed-cost-timeout.js';
+test('接続の待機期限で拒否し、遅れて返る応答を成功として扱わない',async()=>{
+ let finish;const pending=new Promise(resolve=>{finish=resolve});
+ await assert.rejects(boundedLedgerRead(()=>pending,5,'ledger/auth-timeout'),{code:'ledger/auth-timeout'});
+ finish('late');
+ assert.equal(await boundedLedgerRead(()=>Promise.resolve('ok'),100,'timeout'),'ok');
+ await assert.rejects(boundedLedgerRead(()=>{throw Error('sync')},100,'timeout'),/sync/);
+});

@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {boundedLedgerRead} from './shared-fixed-cost-timeout.js';
 import {previewSharedFixedCostMigration,planSharedFixedCostLink,planSharedFixedCostUnlink} from '../experiments/shared-fixed-cost-migration.js';
 const yen=n=>Number(n).toLocaleString('ja-JP')+'円';
 const categories=[['housing','住居'],['food','食費'],['daily','日用品'],['utilities','光熱費'],['communication','通信'],['dining','外食'],['furniture','家具・家電'],['moving','引越し'],['transport','交通'],['leisure','娯楽'],['other','その他'],['unknown','未分類']];
@@ -7,7 +8,7 @@ const editValue=r=>({...blank(),name:r.name,amount:String(r.amount),day:String(r
 const labels={invalid:'入力要確認',ambiguous:'複数候補・要確認','not-found':'家計簿に同名なし','possible-match':'対応付け候補','needs-review':'金額・周期・停止状態を確認',linked:'家計簿で管理中','linked-missing':'対応先が見つかりません','linked-duplicate':'対応付けが重複しています','already-linked':'別の記録と対応付け済み'};
 
 export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,readOnly=false}){
- const [uncertain,setUncertain]=useState(null);
+ const [uncertain,setUncertain]=useState(null),[stage,setStage]=useState('');
  const [session,setSession]=useState(null),[snapshot,setSnapshot]=useState(null),[draft,setDraft]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const current=useRef(null),alive=useRef(false),lock=useRef(false),generation=useRef(0);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;generation.current++;const s=current.current;current.current=null;if(s)void s.close().catch(()=>{})}},[]);
@@ -17,15 +18,16 @@ export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,read
  }
  async function run(action){
   if(lock.current||!enabled)return;
-  lock.current=true;setBusy(true);setError('');setNotice('');
-  try{await action()}catch(cause){if(alive.current)setError(({ 'ledger/not-member':'家計簿で利用が承認されていません。管理者に家計簿の利用登録を確認してください。', 'auth/unauthorized-domain':'新生活ノートからの家計簿ログインが未承認です。管理者に認証ドメインを確認してください。', 'auth/popup-blocked':'ログイン画面がブロックされました。Safariで開き直して再試行してください。', 'auth/popup-closed-by-user':'ログイン画面を閉じました。再接続できます。', 'permission-denied':'家計簿のアクセス権限を確認してください。' })[cause?.code]??'家計簿の処理を確認できませんでした。通信・ログイン・権限を確認して再試行してください。')}
-  finally{lock.current=false;if(alive.current)setBusy(false)}
+  lock.current=true;setBusy(true);setStage('');setError('');setNotice('');
+  try{await action()}catch(cause){if(alive.current)setError(({ 'ledger/auth-timeout':'Google認証が45秒以内に完了しませんでした。Safariの通常タブで開き直し、Googleの選択画面を確認して再試行してください。', 'ledger/member-timeout':'家計簿の利用権限確認が時間内に完了しませんでした。通信を確認して再接続してください。', 'ledger/load-timeout':'固定費の取得が時間内に完了しませんでした。最新の固定費を再取得してください。', 'ledger/not-member':'家計簿で利用が承認されていません。管理者に家計簿の利用登録を確認してください。', 'auth/unauthorized-domain':'新生活ノートからの家計簿ログインが未承認です。管理者に認証ドメインを確認してください。', 'auth/popup-blocked':'ログイン画面がブロックされました。Safariで開き直して再試行してください。', 'auth/popup-closed-by-user':'ログイン画面を閉じました。再接続できます。', 'permission-denied':'家計簿のアクセス権限を確認してください。' })[cause?.code]??'家計簿の処理を確認できませんでした。通信・ログイン・権限を確認して再試行してください。')}
+  finally{lock.current=false;if(alive.current){setBusy(false);setStage('')}}
  }
  async function reload(s,clear=true){
   const g=generation.current;
   if(clear)setSnapshot(null);
   let result;
-  try{result=await s.store.load()}catch(cause){if(alive.current&&current.current===s&&generation.current===g)setSnapshot(null);throw cause}
+  setStage('load');
+  try{result=await boundedLedgerRead(()=>s.store.load(),20000,'ledger/load-timeout')}catch(cause){if(alive.current&&current.current===s&&generation.current===g)setSnapshot(null);throw cause}
   if(!alive.current||current.current!==s||generation.current!==g)return;
   setSnapshot(result);
   return result;
@@ -33,7 +35,8 @@ export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,read
  async function start(){
   await run(async()=>{
    const g=generation.current;
-   const s=await connect({email,onInvalidated:invalidate});
+   setStage('auth');
+   const s=await connect({email,onInvalidated:()=>{if(generation.current===g)invalidate()},onProgress:stage=>{if(alive.current&&generation.current===g)setStage(stage)}});
    if(!alive.current||generation.current!==g){await s.close();return}
    current.current=s;setSession(s);
    await reload(s);
@@ -95,7 +98,7 @@ export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,read
  return <section className="data-card" aria-label="家計簿の共用固定費">
   <h3>家計簿の共用固定費</h3>{readOnly&&<p role="status">接続確認中：閲覧のみ。登録・編集・対応付けはまだできません。</p>}<p className="muted">{readOnly?'家計簿の最新の共用固定費を確認します。':'家計簿と同じ固定費を編集します。'}個人家計・支払明細は対象外です。既存の生活費見積もりは別に保持し、合算しません。</p>
   {!session?<button type="button" className="button primary" disabled={!enabled||busy} onClick={()=>void start()}>家計簿に接続</button>:<div className="record-actions"><button type="button" className="button secondary" disabled={!enabled||busy} onClick={()=>void refresh()}>最新の固定費を取得</button><button type="button" className="button secondary" disabled={!enabled||busy} onClick={()=>void disconnect()}>接続を解除</button></div>}
-  {busy&&<p role="status">処理中…</p>}{error&&<p role="alert" className="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+  {busy&&<p role="status">{({auth:'Google認証を確認中…（最大45秒）',member:'家計簿の利用権限を確認中…',load:'家計簿の固定費を取得中…'})[stage]??'処理中…'}</p>}{error&&<p role="alert" className="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {session&&!snapshot&&<p className="muted">最新の固定費は未取得です。</p>}
   {snapshot&&<><dl><dt>月払い合計</dt><dd>{yen(snapshot.monthly)}/月</dd><dt>年払い合計</dt><dd>{yen(snapshot.annualFees)}/年</dd><dt>月平均</dt><dd>{yen(snapshot.monthlyAverage)}/月</dd></dl>
     {!readOnly&&<button type="button" className="button primary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>setDraft({id:crypto.randomUUID(),old:null,value:blank()})}>共用固定費を追加</button>}
