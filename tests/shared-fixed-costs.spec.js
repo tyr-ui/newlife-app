@@ -172,3 +172,22 @@ test('本番モードの再認証後は編集可能だが明示保存までは�
  await expect(panel.getByRole('button',{name:/架空家賃.*105,000円.*編集/})).toBeVisible();
  expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(1);
 });
+
+
+test('固定費の追加・編集・登録案を開くと入力欄へフォーカスが移る',async({page})=>{
+ await page.setViewportSize({width:390,height:664});
+ await page.goto('/tests/shared-fixed-costs-fixture.html');
+ const panel=page.getByRole('region',{name:'家計簿の共用固定費'});
+ await panel.getByRole('button',{name:'家計簿に接続'}).click();
+ const cancel=panel.getByRole('button',{name:'取消',exact:true});
+ for(const [button,legend] of [[panel.getByRole('button',{name:'共用固定費を追加'}),'共用固定費を追加'],[panel.getByRole('button',{name:/架空家賃.*編集/}),'共用固定費を編集']]){
+  await button.click();
+  const heading=panel.locator('legend');await expect(heading).toHaveText(legend);await expect(heading).toBeFocused();await expect(heading).toBeInViewport();
+  await panel.getByLabel('名称').fill('架空編集中');await expect(panel.getByLabel('名称')).toHaveValue('架空編集中');await cancel.click();
+ }
+ await panel.getByText('既存の確定費の照合候補 2件',{exact:true}).click();
+ await panel.getByRole('button',{name:'「架空年会費」の登録案を作成'}).click();
+ await expect(panel.locator('legend')).toBeFocused();await expect(panel.locator('legend')).toBeInViewport();
+ await expect(panel.getByLabel('名称')).toHaveValue('架空年会費');
+ expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(0);
+});
