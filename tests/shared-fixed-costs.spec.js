@@ -22,3 +22,34 @@ test('共用固定費を接続して変更、再取得、保存失敗と認証�
  await expect(panel.getByText('120,000円/月',{exact:true})).toHaveCount(0);
  await expect(panel.getByLabel('金額（円）')).toHaveCount(0);
 });
+
+test('新規登録の応答が失われても同じIDを再取得して重複登録しない',async({page})=>{
+ await page.goto('/tests/shared-fixed-costs-fixture.html');
+ const panel=page.getByRole('region',{name:'家計簿の共用固定費'});
+ await panel.getByRole('button',{name:'家計簿に接続'}).click();
+ await panel.getByRole('button',{name:'共用固定費を追加'}).click();
+ await panel.getByLabel('名称').fill('架空通信費');
+ await panel.getByLabel('金額（円）').fill('3000');
+ await panel.getByLabel('支払日').fill('25');
+ await panel.getByLabel('費目').selectOption('communication');
+ await page.evaluate(()=>window.fixedTest.commitThenFail());
+ page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'共用固定費を保存'}).click();
+ await expect(panel.getByRole('alert')).toContainText('保存結果を確認できませんでした');
+ await panel.getByRole('button',{name:'最新の固定費を取得'}).click();
+ await expect(panel.getByText('最新データに同じ内容が登録されていることを確認しました。再登録は不要です。')).toBeVisible();
+ await expect(panel.getByRole('button',{name:/架空通信費.*編集/})).toHaveCount(1);
+ await expect(panel.getByLabel('名称')).toHaveCount(0);
+ await panel.getByRole('button',{name:'共用固定費を追加'}).click();
+ await panel.getByLabel('名称').fill('架空保険');
+ await panel.getByLabel('金額（円）').fill('1000');
+ await panel.getByLabel('支払日').fill('10');
+ await panel.getByLabel('費目').selectOption('other');
+ await page.evaluate(()=>window.fixedTest.fail());
+ page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'共用固定費を保存'}).click();
+ await expect(panel.getByRole('alert')).toContainText('保存結果を確認できませんでした');
+ await panel.getByRole('button',{name:'最新の固定費を取得'}).click();
+ await expect(panel.getByLabel('名称')).toHaveValue('架空保険');
+ await expect(panel.getByRole('button',{name:'共用固定費を保存'})).toBeEnabled();
+ page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'共用固定費を保存'}).click();
+ await expect(panel.getByRole('button',{name:/架空保険.*編集/})).toHaveCount(1);
+});
