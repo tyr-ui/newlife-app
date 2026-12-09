@@ -1284,18 +1284,18 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await partner.getByRole('button',{name:'空の分類を削除'}).click();
     await expect(partner.getByLabel('分類',{exact:true})).not.toContainText('架空新分類');
     // An explicit fixed-cost shortcut must reset a stale memo filter and search.
-    await partner.getByLabel('用途',{exact:true}).selectOption('guide-memo');
+    await partner.getByRole('button',{name:/^生活メモ \d+件$/}).click();
     await expect(partner.locator('.record-list').getByRole('button',{name:'架空OCR生活情報',exact:true})).toHaveCount(0);
     await partner.getByRole('searchbox').fill('存在しない架空メモ');
     await choose(partner,'ホーム');
     await expect(partner.getByLabel('生活固定費の集計')).toContainText('12,345');
     await partner.getByRole('button',{name:'固定費を確認',exact:true}).click();
-    await expect(partner.getByLabel('用途',{exact:true})).toHaveValue('guide-cost');
+    await expect(partner.getByRole('button',{name:/^固定費・見積もり \d+件$/})).toHaveAttribute('aria-pressed','true');
     await expect(partner.getByRole('searchbox')).toHaveValue('');
     await expect(partner.getByLabel('生活固定費の集計')).toHaveCount(1);
     await expect(partner.locator('.record-list').getByRole('button',{name:'架空OCR生活情報',exact:true})).toBeVisible();
     // Direct editing from the home breakdown must select the same fixed-cost view.
-    await partner.getByLabel('用途',{exact:true}).selectOption('guide-memo');
+    await partner.getByRole('button',{name:/^生活メモ \d+件$/}).click();
     await partner.getByRole('searchbox').fill('存在しない架空メモ');
     await choose(partner,'ホーム');
     await partner.getByText('固定費の内訳・年間合計',{exact:true}).click();
@@ -1306,7 +1306,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(livingCosts.getByRole('heading',{name:'月ごとに支払う費用'})).toBeVisible();
     await expect(syntheticExpense).toContainText('￥12,345/月');
     await syntheticExpense.click();
-    await expect(partner.getByLabel('用途',{exact:true})).toHaveValue('guide-cost');
+    await expect(partner.getByRole('button',{name:/^固定費・見積もり \d+件$/})).toHaveAttribute('aria-pressed','true');
     await expect(partner.getByRole('searchbox')).toHaveValue('');
     await expect(partner.getByRole('dialog').getByLabel('固定費の集計区分')).toHaveValue('月額固定費（確定）');
     await partner.getByRole('dialog').getByLabel('固定費の集計区分').selectOption('年額固定費（確定）');
@@ -1318,15 +1318,25 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(livingCosts.getByText('確定分：年 ￥12,345',{exact:true})).toBeVisible();
     await expect(livingCosts.getByText('￥1,029',{exact:true})).toBeVisible();
     // Editing from the home breakdown has already opened the fixed-cost list.
-    const purpose=partner.getByLabel('用途',{exact:true});
-    await expect(purpose).toHaveValue('guide-cost');
+    const purpose=partner.getByRole('group',{name:'用途',exact:true});
+    const costMode=purpose.getByRole('button',{name:/^固定費・見積もり \d+件$/});
+    const memoMode=purpose.getByRole('button',{name:/^生活メモ \d+件$/});
+    await expect(costMode).toHaveAttribute('aria-pressed','true');
     await expect(livingCosts).toContainText('￥1,029');
     const purposeBox=await purpose.boundingBox();
     const summaryBox=await livingCosts.boundingBox();
     expect(purposeBox.y+purposeBox.height).toBeLessThan(summaryBox.y);
-    await purpose.selectOption('guide-memo');
+    await memoMode.click();
+    await expect(livingCosts).toHaveCount(0);
     await expect(partner.locator('.record-list').getByRole('button',{name:'架空OCR生活情報',exact:true})).toHaveCount(0);
-    await purpose.selectOption('guide-cost');
+    await partner.getByRole('button',{name:'＋ 生活メモに追加',exact:true}).click();
+    await expect(partner.getByRole('dialog').getByLabel('固定費の集計区分')).toHaveValue('集計対象外');
+    await partner.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
+    await costMode.click();
+    await partner.getByRole('button',{name:'＋ 固定費の見積もりに追加',exact:true}).click();
+    await expect(partner.getByRole('dialog').getByRole('textbox',{name:'分類',exact:true})).toHaveValue('固定費');
+    await expect(partner.getByRole('dialog').getByLabel('固定費の集計区分')).toHaveValue('');
+    await partner.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
     await expect(partner.locator('.record-list').getByRole('button',{name:'架空OCR生活情報',exact:true})).toBeVisible();
     await choose(page,'その他');
     await page.getByRole('button', { name: '間取り', exact: true }).click();
