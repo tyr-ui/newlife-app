@@ -1,0 +1,30 @@
+// Separate ledger session; never copy tokens/UIDs from the notebook project.
+import {initializeApp,deleteApp} from 'firebase/app';
+import {GoogleAuthProvider,initializeAuth,inMemoryPersistence,browserPopupRedirectResolver,signInWithPopup,signOut,onAuthStateChanged} from 'firebase/auth';
+import {initializeFirestore,memoryLocalCache,collection,doc,getDocsFromServer,runTransaction,serverTimestamp} from 'firebase/firestore';
+import {sharedFixedCostStore} from '../experiments/shared-fixed-cost-edit.js';
+
+// Remain disabled until the production rules, domain and migration are verified.
+export const sharedCostsEnabled=false;
+export async function connectSharedFixedCosts({email,onInvalidated}){
+ const config={apiKey:import.meta.env.VITE_LEDGER_API_KEY,appId:import.meta.env.VITE_LEDGER_APP_ID,projectId:'futarikakeibo-f281b',authDomain:'futarikakeibo-f281b.firebaseapp.com'};
+ if(!sharedCostsEnabled||!config.apiKey||!/^1:934078784519:web:[a-zA-Z0-9]+$/.test(config.appId??'')||!email||typeof onInvalidated!=='function')throw Error('家計簿との接続設定を確認してください。');
+ const app=initializeApp(config,'newlife-shared-fixed-costs');
+ let auth,stop,closed=false;
+ async function close(){
+  if(closed)return;closed=true;stop?.();
+  try{if(auth)await signOut(auth)}finally{await deleteApp(app)}
+ }
+ try{
+  auth=initializeAuth(app,{persistence:inMemoryPersistence,popupRedirectResolver:browserPopupRedirectResolver});
+  const provider=new GoogleAuthProvider();
+  provider.setCustomParameters({login_hint:email});
+  const {user}=await signInWithPopup(auth,provider);
+  const matches=u=>u?.uid===user.uid&&u.emailVerified&&u.email?.toLowerCase()===email.toLowerCase()&&u.providerData.some(p=>p.providerId==='google.com');
+  if(!matches(user))throw Error('新生活ノートと同じGoogleアカウントで接続してください。');
+  const db=initializeFirestore(app,{localCache:memoryLocalCache()});
+  stop=onAuthStateChanged(auth,u=>{if(!closed&&!matches(u)){onInvalidated();void close().catch(()=>{})}});
+  const store=sharedFixedCostStore({db,auth,collection,doc,getDocsFromServer,runTransaction,serverTimestamp,isCurrent:()=>!closed&&matches(auth.currentUser),annualEnabled:true});
+  return {store,close};
+ }catch(error){await close().catch(()=>{});throw error}
+}
