@@ -6,13 +6,15 @@ const rows=['家具','家具','家電'].map((category,i)=>({key:'items~demo-'+i,
 function Fixture(){
  const failure=new URLSearchParams(location.search).has('failure');
  const kind=new URLSearchParams(location.search).has('tasks')?'tasks':'items';
- const [view,setView]=useState({group:kind==='items'?'家具':'',status:kind==='items'?'consider':''});
- const [current,setCurrent]=useState(()=>kind==='items'?rows:[{key:'tasks~demo',kind:'tasks',revision:1,deleted:false,data:{id:'demo',title:'架空の手続き',completed:false}}]);
+ const cleanup=new URLSearchParams(location.search).has('cleanup');
+ const [meta,setMeta]=useState({});
+ const [view,setView]=useState({group:cleanup?'':kind==='items'?'家具':'',status:kind==='items'?'consider':'',layout:cleanup?'categories':'auto'});
+ const [current,setCurrent]=useState(()=>cleanup?['調理・食器','食器・キッチン収納用品','独自分類'].map((category,i)=>({...rows[i],data:{...rows[i].data,category}})):kind==='items'?rows:[{key:'tasks~demo',kind:'tasks',revision:1,deleted:false,data:{id:'demo',title:'架空の手続き',completed:false}}]);
  const attempts=useRef(0);
  async function change(row,patch){
   if(++attempts.current===1)return false;
   setCurrent(old=>old.map(r=>r.key===row.key?{...r,revision:r.revision+1,data:{...r.data,...patch}}:r));return true;
  }
- return <main className="content"><List kind={kind} rows={current} meta={{}} view={view} patchView={patch=>setView(old=>({...old,...patch}))} enabled={failure} change={change}/></main>
+ return <main className="content"><List kind={kind} rows={current} meta={meta} saveCategoryLayout={async next=>{if(++attempts.current===1)return false;setMeta(next);return true}} view={view} patchView={patch=>setView(old=>({...old,...patch}))} enabled={failure||cleanup} change={change}/></main>
 }
 createRoot(document.getElementById('root')).render(<Fixture/>);
