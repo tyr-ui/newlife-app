@@ -37,6 +37,10 @@ test('個別OCRは未反映の文字を守り、改行された受付時間を�
   await file.setInputFiles({name:'unsupported.heic',mimeType:'image/heic',buffer:Buffer.from('fixture')});
   await expect(dialog.getByText(/JPEG・PNG・WebP画像を選んでください/)).toBeVisible();
   await expect(source).toHaveValue(original);
+  await dialog.getByRole('button',{name:'画像の代わりに文字を貼り付ける',exact:true}).click();
+  await expect(source).toBeFocused();
+  await expect(source).toBeInViewport();
+  await expect(source).toHaveValue(original);
   await file.evaluate(input=>{
     const transfer=new DataTransfer();
     transfer.items.add(new File([new Uint8Array(12*1024*1024+1)],'oversized.png',{type:'image/png'}));
@@ -63,6 +67,10 @@ test('個別OCRは未反映の文字を守り、改行された受付時間を�
   await expect(productApply).toBeDisabled();
   await expect(dialog.getByLabel('商品に反映する価格（原本を確認）')).toHaveCount(0);
   await expect(dialog.locator('.ocr-result-first')).not.toContainText('15,900円');
+  await dialog.getByRole('button',{name:'認識テキストを1件分に絞る',exact:true}).click();
+  await expect(source).toBeFocused();
+  await expect(source).toBeInViewport();
+  await expect(source).toHaveValue(/CH-200/);
   await source.fill('商品名: 架空デスク\n型番: DK-100\n税込価格: 7600円');
   await expect(productApply).toBeEnabled();
   await expect(dialog.getByText('候補価格（円）：7600',{exact:true})).toBeVisible();
