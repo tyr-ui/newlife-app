@@ -73,3 +73,24 @@ test('旧確定費の照合は金額と周期を比較し、未登録だけ入�
  await expect(panel.getByRole('button',{name:/架空年会費.*編集/})).toHaveCount(0);
  await expect(panel.getByText('新生活：12,000円/年',{exact:true})).toBeVisible();
 });
+
+
+test('家計簿未承認の接続は情報を表示せず、再接続できる',async({page})=>{
+ await page.goto('/tests/shared-fixed-costs-fixture.html?connectionError=ledger%2Fnot-member');
+ const panel=page.getByRole('region',{name:'家計簿の共用固定費'});
+ await panel.getByRole('button',{name:'家計簿に接続'}).click();
+ await expect(panel.getByRole('alert')).toContainText('家計簿で利用が承認されていません');
+ await expect(panel.getByText('100,000円/月',{exact:true})).toHaveCount(0);
+ await expect(panel.getByRole('button',{name:'共用固定費を追加'})).toHaveCount(0);
+ await panel.getByRole('button',{name:'家計簿に接続'}).click();
+ await expect(panel.getByRole('alert')).toHaveCount(0);
+ await expect(panel.getByText('100,000円/月',{exact:true}).first()).toBeVisible();
+});
+
+test('認証ドメイン未承認の場合は設定原因を案内する',async({page})=>{
+ await page.goto('/tests/shared-fixed-costs-fixture.html?connectionError=auth%2Funauthorized-domain');
+ const panel=page.getByRole('region',{name:'家計簿の共用固定費'});
+ await panel.getByRole('button',{name:'家計簿に接続'}).click();
+ await expect(panel.getByRole('alert')).toContainText('認証ドメイン');
+ await expect(panel.getByRole('button',{name:'共用固定費を追加'})).toHaveCount(0);
+});
