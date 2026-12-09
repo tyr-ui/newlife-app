@@ -45,3 +45,26 @@ test('準備の更新失敗を対象の操作欄に表示し、再操作で解�
   await expect(card.getByRole('alert')).toHaveCount(0);
   await expect(button).toHaveAttribute('aria-pressed','true');
 });
+
+test('準備のページ移動で検索条件を保持し、結果先頭と表示範囲を確認できる',async({page})=>{
+  await page.goto('/tests/preparation-unknown-fixture.html?pages');
+  const search=page.getByRole('searchbox',{name:'準備項目を検索'});
+  await search.fill('架空準備');
+  const stage=page.getByRole('combobox',{name:'準備の時期'});
+  await stage.selectOption('purchase');
+  const summary=page.getByText(/^25件 ／ 期限が確定した項目を先に表示/);
+  await expect(page.getByText('25件中 1〜20件を表示')).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(20);
+  await page.getByRole('button',{name:'次の20件'}).click();
+  await expect(summary).toBeFocused();
+  await expect(page.getByText('25件中 21〜25件を表示')).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(5);
+  await expect(page.getByRole('heading',{name:'架空準備 21',exact:true})).toBeVisible();
+  await expect(search).toHaveValue('架空準備');
+  await expect(stage).toHaveValue('purchase');
+  await expect(page.getByRole('button',{name:'次の20件'})).toBeDisabled();
+  await page.getByRole('button',{name:'前の20件'}).click();
+  await expect(summary).toBeFocused();
+  await expect(page.getByText('25件中 1〜20件を表示')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'架空準備 01',exact:true})).toBeVisible();
+});

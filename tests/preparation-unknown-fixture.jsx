@@ -12,7 +12,7 @@ const rows=[
 const meta={timezone:'Asia/Tokyo',moveInDate:'2028-03-01',moveInConfirmed:false};
 function Fixture(){
   const [view,setView]=useState({});
-  const [records,setRecords]=useState(rows),[attempts,setAttempts]=useState(0);
+  const [records,setRecords]=useState(()=>new URLSearchParams(location.search).has('pages')?Array.from({length:25},(_,i)=>({kind:'measurements',key:'sample-'+i,data:{title:'架空準備 '+String(i+1).padStart(2,'0'),area:'玄関',when:'購入前'}})):rows),[attempts,setAttempts]=useState(0);
   const interactive=new URLSearchParams(location.search).has('retry');
   async function change(row,patch){setAttempts(n=>n+1);if(attempts===0)return false;setRecords(old=>old.map(r=>r.key===row.key?{...r,data:{...r.data,...patch}}:r));return true;}
   return <main className="content"><Preparation rows={records} meta={meta} view={view} patchView={patch=>setView(old=>({...old,...patch}))} enabled={interactive} change={change}/></main>;
