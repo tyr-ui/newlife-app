@@ -156,3 +156,19 @@ test('再認証から戻った場合のみ固定費を取得し再認証を繰�
  await expect(panel.getByRole('button',{name:'家計簿に接続'})).toBeVisible();
  expect(await page.evaluate(()=>window.fixedTest.counts())).toEqual({connect:1,redirect:0});
 });
+
+
+test('本番モードの再認証後は編集可能だが明示保存までは書き込まない',async({page})=>{
+ await page.goto('/tests/shared-fixed-costs-fixture.html?redirect&resume&productionMode');
+ const panel=page.getByRole('region',{name:'家計簿の共用固定費'});
+ await expect(panel.getByRole('button',{name:'共用固定費を追加'})).toBeVisible();
+ expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(0);
+ await panel.getByRole('button',{name:/架空家賃.*編集/}).click();
+ await panel.getByLabel('金額（円）').fill('105000');
+ expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(0);
+ page.once('dialog',d=>d.dismiss());await panel.getByRole('button',{name:'共用固定費を保存'}).click();
+ expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(0);
+ page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'共用固定費を保存'}).click();
+ await expect(panel.getByRole('button',{name:/架空家賃.*105,000円.*編集/})).toBeVisible();
+ expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(1);
+});
