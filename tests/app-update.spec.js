@@ -1,5 +1,5 @@
 import {expect,test} from '@playwright/test';
-import {watchAppUpdates} from '../src/app-update.js';
+import {watchAppUpdates,appBuildLabel} from '../src/app-update.js';
 
 function setup(controlled){
  const doc=new EventTarget();doc.visibilityState='visible';
@@ -36,4 +36,10 @@ test('登録時点で待機済みの更新を案内し、解除後は案内し�
  const detached=setup(true);await Promise.resolve();detached.stop();
  detached.reg.installing=new EventTarget();detached.reg.waiting={};
  detached.reg.dispatchEvent(new Event('updatefound'));expect(detached.notices()).toBe(0);
+});
+
+test('現在のHTMLのビルド識別子を表示し、開発URLを識別子と誤認しない',()=>{
+ expect(appBuildLabel('/assets/index-Ab12cd34.js')).toBe('Ab12cd34');
+ expect(appBuildLabel('/src/main.jsx')).toBe('開発・識別子なし');
+ expect(appBuildLabel(undefined)).toBe('開発・識別子なし');
 });
