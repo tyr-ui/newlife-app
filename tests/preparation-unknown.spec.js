@@ -86,3 +86,16 @@ test('通常一覧から不要な手続きだけゴミ箱へ移し、採寸と�
  await expect(measure).toBeVisible();await expect(page.getByRole('heading',{name:'ガス使用開始と立会い予約'})).toBeVisible();
  await expect(measure.getByRole('button',{name:'防水パン内寸の準備チェック'})).toHaveAttribute('aria-pressed','false');
 });
+
+test('相手の更新で一覧から外れた項目も、自分の更新を確認できなかったと分かる',async({page})=>{
+  await page.setViewportSize({width:320,height:568});
+  await page.goto('/tests/preparation-unknown-fixture.html?retry&peer');
+  const card=page.getByRole('article').filter({has:page.getByRole('heading',{name:'玄関の通路幅',exact:true})});
+  await card.getByRole('button',{name:'玄関の通路幅の準備チェック'}).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole('alert')).toContainText('「玄関の通路幅」の更新を確認できませんでした。');
+  await expect(page.getByRole('status').filter({hasText:'「玄関の通路幅」を完了・確認済みに更新しました。'})).toHaveCount(0);
+  await page.getByRole('button',{name:'完了・確認済み',exact:true}).click();
+  await expect(card.getByRole('button',{name:'玄関の通路幅の準備チェック'})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});

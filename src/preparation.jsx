@@ -7,7 +7,7 @@ const pageSize=20;
 export function Preparation({rows,meta,view,patchView,open,add,edit,remove,change,enabled,busy}){
   const {kind='',status='open',search='',stage='',area='',duplicates=false,page=0}=view??{};
   const [notice,setNotice]=useState('');
-  const [failedKey,setFailedKey]=useState(null);
+  const [failure,setFailure]=useState(null);
   const resultsSummary=useRef(null);
   const focusResults=useRef(false);
   useEffect(()=>{
@@ -29,6 +29,7 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
   const remaining=entries.filter(e=>!e.done).length;
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const current=Math.min(Math.max(0,page),pages-1);
+  const displayed=filtered.slice(current*pageSize,(current+1)*pageSize);
   const today=todayIn(meta.timezone);
   const focusPage=useRef(false);
   useEffect(()=>{
@@ -41,14 +42,14 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
     focusPage.current=true;
     patchView({page:next});
   }
-  const filter=next=>{setNotice('');setFailedKey(null);patchView({...next,page:0})};
+  const filter=next=>{setNotice('');setFailure(null);patchView({...next,page:0})};
   async function toggle(entry){
     if(!enabled||busy)return;
     const {row}=entry,patch=preparationPatch(row.kind,row.data);
     if(!patch)return;
-    setNotice('');setFailedKey(null);
+    setNotice('');setFailure(null);
     if(await change(row,patch))setNotice('「'+(row.data[tables[row.kind].title]||'無題')+'」を'+(entry.done?'未完了・未確認':'完了・確認済み')+'に更新しました。');
-    else setFailedKey(row.key);
+    else setFailure({key:row.key,name:row.data[tables[row.kind].title]||'無題'});
   }
   return <section className="section" aria-label="引っ越し準備チェックリスト">
     <h2>引っ越し準備チェックリスト</h2>
@@ -67,11 +68,12 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
     <details className="data-card"><summary>＋ 準備項目を追加</summary><div className="filters"><select aria-label="追加する準備の種類" value={addKind} onChange={e=>setAddKind(e.target.value)}>{preparationKinds.map(k=><option key={k} value={k}>{tables[k].label}</option>)}</select><button type="button" className="button primary" disabled={!enabled||busy} onClick={()=>add(addKind)}>追加する</button></div></details>
     <details className="data-card"><summary>不足しやすい準備項目から追加</summary><p className="muted">必要な項目だけ選び、内容を確認して保存してください。同名・代表的な別名で登録済みの候補は追加できません。名称が違う既存項目は検索で確認してください。</p>{suggestions.map(s=><div key={s.id} className="row"><div><strong>{s.data.title}</strong><p className="muted">{tables[s.kind].label} ／ {s.data.phase||s.data.when}</p></div><button type="button" className="button secondary" disabled={!enabled||busy||s.registered} aria-label={s.data.title+'を追加候補として開く'} onClick={()=>add(s.kind,s.data)}>{s.registered?'登録候補あり':'内容を確認'}</button></div>)}</details>
     {notice&&<p role="status">{notice}</p>}
+    {failure&&!displayed.some(entry=>entry.row.key===failure.key)&&<p className="alert" role="alert">「{failure.name}」の更新を確認できませんでした。別の端末で変更された可能性があります。完了・確認済みなど、最新の一覧を確認してください。</p>}
     <p className="muted" ref={resultsSummary} tabIndex={-1}>{filtered.length}件 ／ 期限が確定した項目を先に表示。時期は登録内容・確定日付に基づき、判断できないものは時期未整理にします。</p>
     {pages>1&&<p className="muted" aria-live="polite">{filtered.length}件中 {current*pageSize+1}〜{Math.min((current+1)*pageSize,filtered.length)}件を表示</p>}
     {!filtered.length&&<p className="empty">表示条件に一致する準備項目はありません。</p>}
     {unknownCount>0&&<button type="button" className="button secondary" onClick={()=>{focusResults.current=true;filter({stage:'unknown'});}}>時期未整理の{unknownCount}件を見る</button>}
-    {filtered.slice(current*pageSize,(current+1)*pageSize).map(entry=>{
+    {displayed.map(entry=>{
       const {row,done,day}=entry,{kind:k,data}=row,table=tables[k],name=data[table.title]||'無題';
       const context=[data[table.group],k==='delivery'?entry.area:'',data.assignee,data.phase||data.when,k==='measurements'&&data.answer?[data.answer,data.unit].filter(Boolean).join(' '):'',k==='delivery'?data.status:'',data.carryIn].filter(Boolean).join(' ・ ');
       return <article className="record" key={row.key}>
@@ -79,7 +81,7 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
         <h3><button className="text-button" disabled={busy} onClick={()=>edit(row)}>{name}</button></h3>
         {context&&<p className="record-summary">{context}</p>}
         {related.has(row.key)&&<details className="record-more" open={duplicates?true:undefined}><summary>重複・関連候補 {related.get(row.key).items.size}件</summary><p className="muted">{[...related.get(row.key).labels].join(' ／ ')}。同じ項目とは限りません。</p><ul>{[...related.get(row.key).items.values()].map(other=><li key={other.row.key}><button type="button" className="text-button" disabled={busy} onClick={()=>edit(other.row)}>{tables[other.row.kind].label}：{other.row.data[tables[other.row.kind].title]||'無題'}</button> <small>{other.done?'確認・完了済み':'未確認・未完了'}</small></li>)}</ul></details>}
-        {failedKey===row.key&&<p className="alert" role="alert">この項目を更新できませんでした。最新の状態と通信を確認し、もう一度操作してください。</p>}
+        {failure?.key===row.key&&<p className="alert" role="alert">この項目を更新できませんでした。最新の状態と通信を確認し、もう一度操作してください。</p>}
         <div className="record-actions">{k==='delivery'?<button type="button" className="button secondary" disabled={busy} onClick={()=>edit(row)}>{done?'受取済み・詳細':'配送・受取状況を確認'}</button>:<button type="button" className={done?'button completed':'button secondary'} aria-label={name+'の準備チェック'} aria-pressed={done} disabled={!enabled||busy} onClick={()=>void toggle(entry)}>{done?'✓ '+(k==='tasks'?'完了済み':'確認済み'):k==='tasks'?'完了にする':'確認済みにする'}</button>}</div>
         <details className="record-more"><summary>詳細・整理</summary><div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>edit(row)}>内容を確認・編集</button><button type="button" className="button text-danger" disabled={!enabled||busy||!remove} onClick={()=>remove(row)}>ゴミ箱へ移動</button></div><p className="muted">不要な項目は完了扱いにせず、ゴミ箱へ移動できます。</p></details>
       </article>
