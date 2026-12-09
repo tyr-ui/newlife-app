@@ -1464,3 +1464,12 @@ test('買い物分類を完全一致で整理し、全品目と既存の独自�
  assert.throws(()=>purchaseCategoryCleanup(rows,prior));
  assert.equal(categoryName('items',rows[7].data,prior),'独自分類');
 });
+
+import {preparationOverlapGroups} from '../src/preparation.js';
+test('手続きと採寸の名称が異なる場合も関連候補とし、購入・契約は自動整理しない',()=>{
+ const rows=[{key:'task',kind:'tasks',data:{title:'洗濯機パン/蛇口・排水・設置高さ測定',due:'2028-02-01',detail:'担当者に確認'}},{key:'pan',kind:'measurements',data:{title:'防水パン内寸',area:'洗濯機置き場',answer:'60×60',checked:false}},{key:'tap',kind:'measurements',data:{title:'蛇口の高さ',area:'洗濯機置き場'}},{key:'buy',kind:'tasks',data:{title:'洗濯機の購入'}},{key:'fridge',kind:'measurements',data:{title:'冷蔵庫の幅'}},{key:'gas',kind:'tasks',data:{title:'ガス使用開始と立会い予約'}},{key:'deleted',kind:'measurements',deleted:true,data:{title:'洗濯機置き場'}}];
+ const before=JSON.stringify(rows),groups=preparationOverlapGroups(preparationRows(rows));
+ assert.deepEqual(groups.map(g=>g.label),['洗濯機置き場の採寸関連']);
+ assert.deepEqual(new Set(groups[0].items.map(e=>e.row.key)),new Set(['task','pan','tap']));
+ assert.equal(JSON.stringify(rows),before);
+});
