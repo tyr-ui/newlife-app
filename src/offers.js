@@ -2,7 +2,9 @@
 export const costFields = [['price','商品代（税込・必要数量分）'], ['shipping','送料'], ['fees','設置・その他手数料'], ['discount','値引き']];
 export const offerTextFields = [['manufacturer','メーカー'], ['product','商品名・型番'], ['store','購入店舗・サイト'], ['method','購入・受取方法'], ['url','商品URL'], ['date','価格確認日'], ['notes','比較・推奨理由']];
 export const MAX_OFFERS = 20;
-const money = value => Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000_000;
+export const MAX_OFFER_AMOUNT = 1_000_000_000;
+const money = value => Number.isSafeInteger(value) && value >= 0 && value <= MAX_OFFER_AMOUNT;
+export const invalidOfferAmount = value => value != null && !money(value);
 export function offerTotal(offer) {
   if (!costFields.every(([key]) => money(offer[key]))) return null;
   const total = offer.price + offer.shipping + offer.fees - offer.discount;
@@ -45,7 +47,7 @@ export function validateOffers(offers) {
       if (o[key] != null && (typeof o[key] !== 'string' || o[key].length > 3000)) throw new Error('購入候補の文字数・形式を確認してください。');
     }
     for (const key of [...costFields.map(([k]) => k), 'points']) {
-      if (o[key] != null && !money(o[key])) throw new Error('候補の金額は0以上の整数で入力してください。');
+      if (invalidOfferAmount(o[key])) throw new Error('候補の金額は0以上の整数で入力してください。');
     }
     if (o.recommended != null && typeof o.recommended !== 'boolean') throw new Error('推奨候補の形式が不正です。');
     if (o.url) {
