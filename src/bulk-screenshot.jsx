@@ -272,7 +272,9 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       // Manual entry must not mark pasted, not-yet-analyzed text as processed.
       preserveUnparsedText();
     }
-    setCandidates(old=>[...old,{kind,data:{},evidence:''}]);setSelected([]);setNotice('');setError('');
+    const next=[...candidates,{kind,data:{},evidence:''}];
+    const selectionNotice=retainStableSelection(next);
+    setCandidates(next);setNotice(selectionNotice.trim());setError('');
   }
   function addPrice(hint){
     if(disabled||!enabled||priceTargetRequired)return;
@@ -284,9 +286,11 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       return;
     }
     if(candidates.length>=BULK_LIMIT)return;
-    setCandidates(old=>[...old,{kind:'items',priceOnly:true,appliedLoosePrice:hint.amount,data:{name:'',product:'',price:hint.amount,notes:'画像・テキストから取得した金額（要確認）'},evidence:hint.token}]);
+    const next=[...candidates,{kind:'items',priceOnly:true,appliedLoosePrice:hint.amount,data:{name:'',product:'',price:hint.amount,notes:'画像・テキストから取得した金額（要確認）'},evidence:hint.token}];
+    const selectionNotice=retainStableSelection(next);
+    setCandidates(next);
     if(!candidates.length){setBaseRows(latest.current);preserveUnparsedText();}
-    setSelected([]);setNotice('金額を購入候補に入力しました。品目を選択または入力し、実際の金額を確認してください。');setError('');
+    setNotice('金額を購入候補に入力しました。品目を選択または入力し、実際の金額を確認してください。'+selectionNotice);setError('');
   }
   function refresh(){setBaseRows(latest.current);setSelected([]);setError('');setSaveIssue('');setNotice('最新データと照合しました。候補を選び直してください。')}
   async function apply(indices=selected){
