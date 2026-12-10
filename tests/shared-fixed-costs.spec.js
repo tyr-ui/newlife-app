@@ -9,6 +9,8 @@ test('共用固定費を接続して変更、再取得、保存失敗と認証�
  page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'共用固定費を保存'}).click();
  await expect(panel.getByText('110,000円/月',{exact:true}).first()).toBeVisible();
  await page.evaluate(()=>window.fixedTest.edit(120000));
+ await expect(panel.getByText('家計簿側で変更した内容は「最新の固定費を取得」で反映します。自動更新ではありません。',{exact:true})).toBeVisible();
+ await expect(panel.getByText('110,000円/月',{exact:true}).first()).toBeVisible();
  await panel.getByRole('button',{name:'最新の固定費を取得'}).click();
  await expect(panel.getByText('120,000円/月',{exact:true}).first()).toBeVisible();
  await panel.getByRole('button',{name:/架空家賃.*編集/}).click();await panel.getByLabel('金額（円）').fill('130000');
