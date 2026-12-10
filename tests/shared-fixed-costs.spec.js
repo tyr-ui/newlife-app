@@ -207,7 +207,8 @@ test('月払い・年払いの支払日と費目を編集を開かず確認で�
   await panel.getByRole('button',{name:'家計簿に接続'}).click();
   const monthly=panel.locator('ul.upcoming li').filter({hasText:'架空家賃'}),annual=panel.locator('ul.upcoming li').filter({hasText:'架空年会費'});
   await expect(monthly).toContainText('毎月25日 ・ 住居');
-  await expect(annual).toContainText('毎年2月31日（短い月は月末） ・ 通信');
+  await expect(annual).toContainText('毎年2月末（31日設定） ・ 通信');
+  await expect(annual).not.toContainText('2月31日');
   await expect(annual).toContainText('停止中');
   await expect(panel.locator('legend')).toHaveCount(0);
   expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(0);
