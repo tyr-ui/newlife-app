@@ -278,3 +278,28 @@ test('画面復帰でのみ固定費を再取得し、短時間・編集中・�
  await at(7);expect(await count()).toBe(5);
  expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(1);
 });
+
+test('共用固定費は成功した取得時刻を示し、失敗後は古い金額や時刻を残さない',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.clock.setFixedTime(new Date('2026-12-10T04:00:00Z'));
+ await page.goto('/tests/shared-fixed-costs-fixture.html');
+ const panel=page.getByRole('region',{name:'家計簿の共用固定費'});
+ await panel.getByRole('button',{name:'家計簿に接続'}).click();
+ await expect(panel.getByText('最終取得：2026/12/10 13:00:00（日本時間）',{exact:true})).toBeVisible();
+ const initial=await page.evaluate(()=>window.fixedTest.loadCount());
+ await page.clock.setFixedTime(new Date('2026-12-10T04:00:30Z'));
+ await page.evaluate(()=>window.fixedTest.edit(123000));
+ await expect(panel.getByText('100,000円/月',{exact:true}).first()).toBeVisible();
+ expect(await page.evaluate(()=>window.fixedTest.loadCount())).toBe(initial);
+ await panel.getByRole('button',{name:'最新の固定費を取得'}).click();
+ await expect(panel.getByText('最終取得：2026/12/10 13:00:30（日本時間）',{exact:true})).toBeVisible();
+ await expect(panel.getByText('123,000円/月',{exact:true}).first()).toBeVisible();
+ await page.evaluate(()=>window.fixedTest.failLoad());
+ await panel.getByRole('button',{name:'最新の固定費を取得'}).click();
+ await expect(panel.getByRole('alert')).toBeVisible();
+ await expect(panel.getByText(/^最終取得：/)).toHaveCount(0);
+ await expect(panel.getByText('123,000円/月',{exact:true})).toHaveCount(0);
+ await expect(panel.getByText('最新の固定費は未取得です。',{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>window.fixedTest.loadCount())).toBe(initial+2);
+ expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(0);
+});
