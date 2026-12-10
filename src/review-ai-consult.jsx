@@ -32,8 +32,8 @@ export function ReviewAIConsult({rows,meta}){
  }
  return <section className="concept-card portal-ai" aria-label="AIに相談する"><h2>AIに相談する</h2><p>選んだ架空の記録だけを相談用テキストにします。自動送信・自動登録は行いません。</p>
  <details><summary>相談内容を作成</summary>
- <label>相談目的<select value={purpose} onChange={e=>{setPurpose(e.target.value);invalidate()}}><option value="">選択してください</option>{Object.entries(purposes).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
- <label>対象範囲<select value={scope} onChange={e=>{setScope(e.target.value);invalidate()}}><option value="">選択してください</option><option value="review-demo">架空デモの選択した記録のみ</option></select></label>
+ <label>相談目的<select aria-label="相談目的" value={purpose} onChange={e=>{setPurpose(e.target.value);invalidate()}}><option value="">選択してください</option>{Object.entries(purposes).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+ <label>対象範囲<select aria-label="対象範囲" value={scope} onChange={e=>{setScope(e.target.value);invalidate()}}><option value="">選択してください</option><option value="review-demo">架空デモの選択した記録のみ</option></select></label>
  <p>対象 {selected.length}/20件。名称・期限・完了・購入対象・仮予算のみ。個人情報やメモは含めません。</p>
  <div className="portal-ai-list">{candidates.map(r=><label key={r.key}><input type="checkbox" checked={selected.includes(r.key)} disabled={!selected.includes(r.key)&&selected.length>=20} onChange={e=>{setSelected(old=>e.target.checked?[...old,r.key]:old.filter(k=>k!==r.key));invalidate()}}/>{types[r.kind]}：{r.data[tables[r.kind].title]}</label>)}</div>
  {!candidates.length&&<p>選択できる記録がありません。</p>}
