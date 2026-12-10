@@ -8,6 +8,7 @@ import {parseBulkScreenshot,previewBulk,bulkSignature,bulkChanges,savedBulkBasel
 import {extraFields} from './bulk-extra.js';
 import {extractPriceHints} from './screenshot-intake.js';
 import {offerBudget} from './offers.js';
+import {includesPurchase} from './model.js';
 import {hasParallelProductHeadings,spatialPriceHints} from './ocr-spatial-price.js';
 const labels={method:'受取方法',date:'配送日（YYYY-MM-DD）',location:'場所',condition:'受取条件',cost:'配送料（円）',topic:'生活情報の分類',amount:'金額（円）',stage:'手続きの分類',phase:'時期',assignee:'担当',due:'固定の期限（YYYY-MM-DD）',contact:'窓口',detail:'手続きメモ',area:'場所',answer:'採寸結果',unit:'単位（mm/cm/m）',when:'測る時期',impact:'搬入・設置の確認事項',name:'名前',category:'分類',phone:'電話番号',hours:'受付時間',reference:'参照',url:'URL',notes:'メモ（住所・メール・FAXなど）',manufacturer:'メーカー',product:'商品名・型番',store:'購入先',price:'候補価格（円）',shipping:'送料（円）',fees:'設置費（円）',discount:'値引き（円）',points:'獲得予定ポイント'};
 const keys={...extraFields,contacts:['name','category','phone','hours','reference','url','notes'],items:['name','category','manufacturer','product','store','price','shipping','fees','discount','points','notes']};
@@ -19,9 +20,10 @@ const loosePriceNotice='金額候補があります。元の画像・ページ�
 const candidatePriceHints=c=>c.kind==='items'&&(c.data.price==null||c.data.price==='')&&!c.priceOnly&&!c.parallelLayout&&!c.priceEvidenceDetached?extractPriceHints(c.evidence??''):[];
 const displayKind=kind=>({contacts:'連絡先',items:'購入候補',tasks:'手続き',measurements:'採寸',delivery:'配送',guides:'生活情報'}[kind]);
 
-export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto',itemCategories=[]}){
+export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto',itemCategories=[],onSavedItems}){
   const [raw,setRaw]=useState(''),[mode,setMode]=useState(initialMode),[candidates,setCandidates]=useState([]),[unassigned,setUnassigned]=useState([]),[baseRows,setBaseRows]=useState(rows),[selected,setSelected]=useState([]),[reading,setReading]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
   const [saveIssue,setSaveIssue]=useState('');
+  const [lastSavedItems,setLastSavedItems]=useState([]);
   const [engine,setEngine]=useState('standard');
   const [rawPending,setRawPending]=useState(false);
   // A partially saved batch retains its original text as evidence, not as a fresh import.
@@ -326,6 +328,13 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       const changes=await bulkChanges(plan,indices);
       if(!available.current||bulkSignature(plan)!==bulkSignature(previewBulk(candidates,latest.current)))throw Error('同期状態または登録済み情報が変わりました。照合し直してください。');
       if(!await saveBatch(changes))throw Error('登録を確認できませんでした。候補は保持しています。');
+      // Report the actual confirmed write, never the OCR name or an unsaved candidate.
+      const savedItems=changes.filter(({record})=>record.kind==='items').map(({record,revision})=>({
+        id:record.data.id,name:record.data.name,category:record.data.category||'未分類',
+        planned:includesPurchase(record.data),created:revision===0
+      }));
+      setLastSavedItems(savedItems);
+      if(savedItems.length)onSavedItems?.(savedItems);
       // Keep all unselected candidates, including manual corrections and blocked rows.
       const remaining=candidates.filter((_,i)=>!indices.includes(i));
       // Retire explicitly used retry amounts only after saving; unreviewed hints stay available.
@@ -398,6 +407,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     </div>}
     {reading&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
     {notice&&<p role="status">{notice}</p>}
+    {lastSavedItems.length>0&&<section className="record" aria-label="今回保存した品目"><h3>保存済みの品目</h3><ul>{lastSavedItems.map(item=><li key={item.id}>{item.name}：{item.created?'新規登録':'既存品目に反映'}／{item.category}／{item.planned?'購入対象':'予算対象外'}</li>)}</ul><p className="muted">残りの候補を確認した後、この画面を閉じると登録先を直接確認できます。</p></section>}
     {notice&&plan.length===0&&failedBatchImages.length===0&&!retryPriceImage&&!reading&&notice.includes('共有ノートに反映しました。')&&<button type="button" className="button primary" disabled={disabled} onClick={()=>close(notice.split('未登録の文字・金額')[0])}>残りの未登録内容を破棄して終了</button>}
     {error&&<div><p role="alert" className="alert">{error}</p><button type="button" className="button secondary" disabled={disabled} onClick={showPasteInput}>画像の代わりに文字を貼り付ける</button></div>}
     {showManualFallback&&!hasItemCandidate&&!priceHints.length&&<button type="button" className="button secondary" disabled={disabled||!enabled||candidates.length>=BULK_LIMIT} onClick={()=>add('items',true)}>商品名・価格を手入力する</button>}

@@ -105,6 +105,12 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const [deleteRow, setDeleteRow] = useState(null);
   const [bulkOpen,setBulkOpen]=useState(false);
   const [bulkNotice,setBulkNotice]=useState('');
+  const [bulkSavedItems,setBulkSavedItems]=useState([]);
+  const rememberBulkItems=items=>setBulkSavedItems(previous=>{
+    const byId=new Map(previous.map(item=>[item.id,item]));
+    for(const item of items)byId.set(item.id,{...item,created:item.created||Boolean(byId.get(item.id)?.created)});
+    return [...byId.values()];
+  });
   const [savedItem,setSavedItem]=useState(null);
   const [busy, setBusy] = useState(false);
   const writing=useRef(false);
@@ -154,7 +160,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     if(busy||writing.current)return false;
     const target=next==='other'?'menu':next;
     if(target!==screen&&!canLeaveLedger())return false;
-    setError('');setBulkNotice('');setSavedItem(null);
+    setError('');setBulkNotice('');setBulkSavedItems([]);setSavedItem(null);
     // An explicit home shortcut must show its promised set, not a hidden old search.
     if(next==='preparation'&&['all-open','due-soon','due-overdue'].includes(filter))patchList('preparation',{kind:'',status:'open',search:'',stage:'',area:'',assignee:'',deadline:filter==='due-overdue'?'overdue':filter==='due-soon'?'soon':'',duplicates:false,page:0});
     if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter,page:0,layout:['buy','receive','amount'].includes(filter)?'auto':listViews.items?.layout??'auto'});
@@ -228,9 +234,22 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       {!canWrite && <p className="offline-note" role="status">最後に同期した内容を表示しています。編集・保存は通信の再開後にできます。</p>}
       {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
       {bulkNotice&&<p role="status">{bulkNotice}</p>}
+      {!bulkOpen&&bulkSavedItems.length>0&&<section className="data-card" aria-label="画像・手入力の登録結果">
+        <h2>登録した品目</h2>
+        <p role="status">{bulkSavedItems.length}品目に反映しました。保存時点の分類・購入対象を表示しています。</p>
+        {bulkSavedItems.map(item=>{
+          const row=visible.find(row=>row.kind==='items'&&row.data.id===item.id);
+          return <div className="record" key={item.id}><strong>{item.name}</strong>
+            <p className="muted">{item.created?'新規登録':'既存品目に反映'}／{item.category}／{item.planned?'購入対象':'予算対象外'}</p>
+            <button type="button" className="button secondary" disabled={!row||busy} onClick={()=>edit('items',row)}>「{item.name}」を確認</button>
+            {!row&&<p className="muted">品目を確認できるまで同期をお待ちください。</p>}
+          </div>;
+        })}
+        <button type="button" className="button secondary" onClick={()=>setBulkSavedItems([])}>登録結果を閉じる</button>
+      </section>}
       {kind==='items'&&savedItem&&<section className="data-card" aria-label="品目の登録結果"><p role="status">「{savedItem.name}」を{demo?'デモ':'共有ノート'}に登録しました。現在の絞り込み条件は保持しています。</p><div className="row"><button type="button" className="button secondary" disabled={!savedItemRow||busy} onClick={()=>edit('items',savedItemRow)}>登録した品目を確認</button><button type="button" className="button secondary" onClick={()=>setSavedItem(null)}>表示を閉じる</button></div></section>}
       {tab === 'other' && <OtherNav section={other} select={select} rows={visible} disabled={busy} />}
-      {['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>{setBulkNotice('');setBulkOpen(true)}}>画像からまとめて登録</button></div>}
+      {['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>{setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}>画像からまとめて登録</button></div>}
       {tab === 'home' ? <Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
         if(select(next,filter)&&row)edit(next,row);
       }} /> : kind === 'menu' ? null : kind === 'settings'
@@ -251,7 +270,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
         <span aria-hidden="true">{icon}</span>{label}
       </button>)}
     </div></nav>
-    {bulkOpen&&<BulkScreenshot initialMode={kind==='items'?'items':'auto'} rows={view.rows} itemCategories={categoryEntries('items',visible,settings).map(e=>e.name)} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} close={message=>{setBulkOpen(false);if(message)setBulkNotice(message)}}/>}
+    {bulkOpen&&<BulkScreenshot initialMode={kind==='items'?'items':'auto'} rows={view.rows} itemCategories={categoryEntries('items',visible,settings).map(e=>e.name)} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} onSavedItems={rememberBulkItems} close={message=>{setBulkOpen(false);if(message)setBulkNotice(message);window.scrollTo(0,0)}}/>}
     {editor && <Editor {...editor} reviewDemo={demo} stale={editorStale} categories={categoryKinds.includes(editor.kind)?categoryEntries(editor.kind,visible,settings).map(e=>e.name).filter(n=>n!=='未分類'):[]} measurements={visible.filter(row=>row.kind==='measurements')} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor}
       save={async (record, revision) => { if (await save(record, revision)) {closeEditor();if(record.kind==='items'&&!editor.row&&kind==='items'){setSavedItem({id:record.data.id,name:record.data.name});window.scrollTo(0,0)}} }} />}
     {deleteRow && <Modal title="項目をゴミ箱へ移動" close={closeDelete} busy={busy}>
