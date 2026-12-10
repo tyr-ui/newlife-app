@@ -7,8 +7,8 @@ test('カテゴリ型試作は既存入口・未実装の明示・非表示と�
  const section=page.getByRole('region',{name:'生活カテゴリ'});
  const grid=section.locator('.portal-grid');
  await expect(grid.locator('.portal-tile')).toHaveCount(6);
- await expect(grid.getByRole('link',{name:/献立・食材/})).toHaveAttribute('href','https://meallife.web.app/');
- await expect(grid.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/');
+ await expect(grid.getByRole('link',{name:/献立・食材/})).toHaveAttribute('href','https://meallife.web.app/?demo=1');
+ await expect(grid.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/?demo=1');
  await section.getByRole('button',{name:'すべてのカテゴリ',exact:true}).click();
  await expect(grid.locator('.portal-tile')).toHaveCount(12);
  await grid.getByRole('button',{name:/結婚準備/}).click();
@@ -32,5 +32,34 @@ test('カテゴリ型試作は既存入口・未実装の明示・非表示と�
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.goto('/?demo=1&concept=plan');
  await expect(page.getByRole('region',{name:'生活カテゴリ'})).toHaveCount(0);
+ expect(remote).toEqual([]);
+});
+
+test('AI相談は明示選択とプレビューを必須にし自動送信しない',async({page})=>{
+ const remote=[];
+ await page.route('**/*',route=>{if(new URL(route.request().url()).origin==='http://localhost:4173')return route.continue();remote.push(route.request().url());return route.abort()});
+ await page.setViewportSize({width:320,height:700});
+ await page.goto('/?demo=1&concept=portal');
+ const section=page.getByRole('region',{name:'AIに相談する'});
+ await section.getByText('相談内容を作成',{exact:true}).click();
+ const preview=section.getByRole('button',{name:'内容をプレビュー',exact:true});
+ await expect(preview).toBeDisabled();
+ await section.getByLabel('相談目的',{exact:true}).selectOption('plan');
+ await section.getByLabel('対象範囲',{exact:true}).selectOption('review-demo');
+ await expect(preview).toBeDisabled();
+ await section.getByRole('checkbox',{name:/架空の手続き（期限超過）/}).check();
+ await preview.click();
+ const text=section.getByLabel('相談用テキスト',{exact:true});
+ const value=await text.inputValue();
+ expect(value).toContain('架空の手続き（期限超過）');
+ expect(value).not.toContain('架空の定期掃除');
+ expect(value).not.toContain('架空のエアコン説明書');
+ expect(value).not.toContain('メモ');
+ expect(value).not.toContain('https://');
+ await expect(section.getByRole('button',{name:'相談用テキストをコピー',exact:true})).toBeVisible();
+ await section.getByLabel('相談目的',{exact:true}).selectOption('budget');
+ await expect(text).toHaveCount(0);
+ await expect(section.getByRole('button',{name:'相談用テキストをコピー',exact:true})).toHaveCount(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(remote).toEqual([]);
 });
