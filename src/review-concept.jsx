@@ -8,6 +8,7 @@ import {tables} from './schema.js';
 import {feedbackMarker} from './offers.js';
 import './review-concept.css';
 import {PortalCategories} from './review-portal.jsx';
+import {ReviewAIConsult} from './review-ai-consult.jsx';
 
 export const conceptTabs=()=>[['home','⌂','ホーム'],['actions','☷','やること'],['other','⌕','暮らし'],['money','¥','お金']];
 export function conceptActiveTab(screen,status,networkStatus){
@@ -33,7 +34,7 @@ function ActionLine({entry,open,extra=false}){
  return <button className={'concept-line'+(group==='overdue'?' concept-urgent':'')+(extra?' concept-next-extra':'')} onClick={()=>row.kind==='chores'?open('chores',undefined,['overdue','today'].includes(group)?'due':group==='soon'?'soon':''):open(row.kind,row)}>
  <span><small>{type(row)} ／ {groups[group]}</small>{title(row)}</span><strong>{day?day.slice(5).replace('-','/'):'未設定'} ›</strong></button>;
 }
-function AppLinks(){return <div className="concept-links"><a href="https://meallife.web.app/" target="_blank" rel="noreferrer">献立（本番アプリ）↗</a><a href="https://futarikakeibo-f281b.web.app/" target="_blank" rel="noreferrer">家計簿（本番アプリ）↗</a></div>}
+function AppLinks(){return <div className="concept-links"><a href="https://meallife.web.app/?demo=1" target="_blank" rel="noreferrer">献立（架空デモ）↗</a><a href="https://futarikakeibo-f281b.web.app/?demo=1" target="_blank" rel="noreferrer">家計簿（架空デモ）↗</a></div>}
 const recordKinds=[['items','購入品'],['tasks','手続き'],['delivery','配送'],['measurements','採寸'],['questions','確認事項'],['guides','契約・設備メモ'],['contacts','連絡先'],['chores','家事・消耗品']];
 function AddRecords({add,disabled,kinds=recordKinds,query='',label='記録を追加'}){
  return <details className="concept-add"><summary>{label}</summary>{query&&<p className="concept-muted">検索語：{query}（登録名は自分で確認・入力）</p>}<div className="concept-add-grid">{kinds.map(([kind,title])=><button type="button" key={kind} disabled={disabled} onClick={()=>add(kind)}>{title}を追加</button>)}</div></details>;
@@ -57,7 +58,7 @@ export function ConceptHome({portal=false,stage,setStage,rows,meta,disabled,open
  <section className="concept-entry" aria-label="主登録入口"><button disabled={disabled} onClick={onImage}>商品を画像から登録</button><button disabled={disabled} onClick={onManual}>商品を手入力</button></section>
  <AddRecords add={add} disabled={disabled} kinds={recordKinds.filter(([k])=>k!=='items')} />
  {!rows.some(r=>r.kind!=='meta')&&<p className="concept-muted">まず必要な記録を追加しましょう。引っ越し予定があれば入居日も設定できます。</p>}
- {portal?<PortalCategories rows={rows} meta={meta} open={open} onDate={onDate} disabled={disabled} />:<><section className="concept-card" aria-label="準備と買い物">
+ {portal?<><PortalCategories rows={rows} meta={meta} open={open} onDate={onDate} disabled={disabled} /><ReviewAIConsult rows={rows} meta={meta}/></>:<><section className="concept-card" aria-label="準備と買い物">
  <div className="concept-heading"><h2>{stage==='prep'?'引っ越し準備':'暮らしの管理'}</h2><button onClick={()=>setStage(stage==='prep'?'daily':'prep')}>{stage==='prep'?'日常重視に切替':'準備重視に切替'}</button></div>
  <p className="concept-muted">表示：{stage==='prep'?'準備重視':'日常重視'}。このデモだけの設定で、共有データは変更しません。</p>
  {stage==='prep'&&<p>入居日：{validDay(meta.moveInDate)?meta.moveInDate.replaceAll('-','/'):'未設定'}{!meta.moveInConfirmed?'（未確定）':''} <button onClick={onDate} disabled={disabled}>編集</button></p>}
