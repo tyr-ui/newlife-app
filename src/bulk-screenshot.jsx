@@ -30,7 +30,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const [rawContainsRegistered,setRawContainsRegistered]=useState(false);
   const [extraText,setExtraText]=useState('');
   const [progress,setProgress]=useState('');
-  const registerButton=useRef(null),resultHeading=useRef(null),revealResults=useRef(false);
+  const registerButton=useRef(null),resultHeading=useRef(null),batchRetryControls=useRef(null),revealResults=useRef(false);
   const rawInput=useRef(null),extraInput=useRef(null);
   const priceReviewId=useId();
   // The shopping entrance already selects items. Keep advanced controls optional here only.
@@ -55,7 +55,12 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     input.focus({preventScroll:true});
     input.scrollIntoView({block:'center'});
   }
-  useEffect(()=>{if(!reading&&revealResults.current){revealResults.current=false;resultHeading.current?.scrollIntoView({block:'start'});}},[reading,candidates,notice]);
+  useEffect(()=>{
+    if(reading||!revealResults.current)return;
+    const target=revealResults.current==='retry-batch'?batchRetryControls.current??resultHeading.current:resultHeading.current;
+    revealResults.current=false;
+    target?.scrollIntoView({block:'start'});
+  },[reading,candidates,notice]);
   function showRegisterAction(){
     const button=registerButton.current;
     if(!button||button.disabled)return;
@@ -237,7 +242,11 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         const selectionNotice=nextCandidates.length>candidates.length?retainStableSelection(nextCandidates):'';
         // Retry a single extra price image if it failed or yielded no amount.
         // Retry only failed images, without re-running successful images or changing their drafts.
-        if(!priceForExisting)setFailedBatchImages(controller.signal.aborted?[...failedFiles,...files.slice(nextIndex)]:failedFiles);
+        if(!priceForExisting){
+          const retryFiles=controller.signal.aborted?[...failedFiles,...files.slice(nextIndex)]:failedFiles;
+          setFailedBatchImages(retryFiles);
+          if(successes&&retryFiles.length)revealResults.current='retry-batch';
+        }
         if(priceForExisting&&files.length===1&&!extractedPrices)setRetryPriceImage(files[0]);
         if(successes&&priceForExisting)setNotice(extractedPrices?loosePriceNotice+' 選ぶまでは商品に反映しません。':'金額を判別できませんでした。商品候補は保持しています。');
         else if(successes&&readMode==='price')setNotice(successes+'枚の数字を読み取りました。金額候補があれば原本と照合してください。金額が表示されなければ価格部分だけに切り取った画像をお試しください。');
@@ -397,7 +406,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     </details></>}
     {['auto','items'].includes(mode)&&priceDestinations.length>0&&<label>金額部分だけの追加画像（商品候補は保持）<input type="file" accept={screenshotImageAccept} disabled={disabled||!enabled} onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void read(files,'price')}}/></label>}
     {retryPriceImage&&['auto','items'].includes(mode)&&!reading&&<div className="row bulk-controls"><button type="button" className="button secondary" disabled={disabled||!enabled} onClick={()=>void read([retryPriceImage],'price')}>同じ金額画像で再試行</button><button type="button" className="button secondary" disabled={disabled} onClick={()=>{if(window.confirm('再試行待ちの金額画像を破棄しますか？ 読み取り済みの候補・文字・金額は保持します。'))setRetryPriceImage(null)}}>再試行待ちの金額画像を破棄</button></div>}
-    {failedBatchImages.length>0&&!reading&&<div className="row bulk-controls">
+    {failedBatchImages.length>0&&!reading&&<div className="row bulk-controls" ref={batchRetryControls}>
       <button type="button" className="button secondary" disabled={disabled||!enabled} onClick={()=>void read(failedBatchImages)}>読み取れなかった{failedBatchImages.length}枚を再試行</button>
       <button type="button" className="button secondary" disabled={disabled} onClick={()=>{
         if(!window.confirm('再試行待ちの'+failedBatchImages.length+'枚を破棄しますか？ 読み取り済みの候補・文字・金額は保持します。'))return;
@@ -405,6 +414,10 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         if(error===failedBatchError.current)setError('');
         failedBatchError.current='';
       }}>再試行待ちの{failedBatchImages.length}枚を破棄</button>
+      {(plan.length>0||priceHints.length>0)&&<button type="button" className="button secondary" aria-controls={priceReviewId+'-results'} onClick={()=>{
+        resultHeading.current?.focus({preventScroll:true});
+        resultHeading.current?.scrollIntoView({block:'start'});
+      }}>読み取り済みの候補を見る</button>}
     </div>}
     {reading&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>running.current?.abort()}>読み取りを中止</button></>}
     {notice&&<p role="status">{notice}</p>}
@@ -414,7 +427,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     {shoppingEntry&&['auto','items','price'].includes(mode)&&!hasItemCandidate&&!priceHints.length&&<button type="button" className="button secondary" disabled={disabled||!enabled||candidates.length>=BULK_LIMIT} onClick={()=>add('items',true)}>商品名・価格を手入力する</button>}
     {showManualFallback&&!hasItemCandidate&&priceHints.length>0&&<p className="muted">商品名が読み取れなくても、下の金額候補を選んで品目名を入力できます。金額の再入力は不要です。</p>}
     {showManualFallback&&manualPriceTarget&&<button type="button" className="button secondary" disabled={disabled||!enabled||changed} onClick={()=>focusManualPrice(manualPriceTarget.i)}>この商品の価格を手入力する</button>}
-    {(priceHints.length>0||plan.length>0)&&<h3 ref={resultHeading} className="ocr-result-heading" tabIndex={-1}>2. 読み取り結果を確認</h3>}
+    {(priceHints.length>0||plan.length>0)&&<h3 id={priceReviewId+'-results'} ref={resultHeading} className="ocr-result-heading" tabIndex={-1}>2. 読み取り結果を確認</h3>}
     {priceHints.length>0&&<section className="record" aria-label="読み取れた金額">
       <h3>読み取れた金額（要確認）</h3>
       <p className="bulk-quick-price" data-testid="ocr-price-summary"><strong>{priceHints.slice(0,3).map(h=>h.amount.toLocaleString('ja-JP')+'円').join(' ／ ')}</strong>{priceHints.length>3&&<span className="muted"> ほか{priceHints.length-3}件</span>}</p>
