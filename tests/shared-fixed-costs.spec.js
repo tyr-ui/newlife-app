@@ -9,7 +9,7 @@ test('共用固定費を接続して変更、再取得、保存失敗と認証�
  page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'共用固定費を保存'}).click();
  await expect(panel.getByText('110,000円/月',{exact:true}).first()).toBeVisible();
  await page.evaluate(()=>window.fixedTest.edit(120000));
- await expect(panel.getByText('家計簿側で変更した内容は「最新の固定費を取得」で反映します。自動更新ではありません。',{exact:true})).toBeVisible();
+ await expect(panel.getByText('接続中は画面に戻った際に自動で再取得します（前回の取得開始から1分以上・編集中を除く）。すぐに反映する場合は「最新の固定費を取得」を押してください。',{exact:true})).toBeVisible();
  await expect(panel.getByText('110,000円/月',{exact:true}).first()).toBeVisible();
  await panel.getByRole('button',{name:'最新の固定費を取得'}).click();
  await expect(panel.getByText('120,000円/月',{exact:true}).first()).toBeVisible();
@@ -228,4 +228,53 @@ test('固定費入力を保持して画面移動を取消でき、未変更時�
  await back.click();await connect.click();await panel.getByRole('button',{name:'共用固定費を追加'}).click();await panel.getByLabel('名称').fill('架空の新規');
  page.once('dialog',async d=>{expect(d.message()).toContain('未保存の固定費入力');await d.accept()});await memo.click();await expect(panel).toHaveCount(0);
  await back.click();await connect.click();await expect(panel.getByText('100,000円/月',{exact:true}).first()).toBeVisible();expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(0);
+});
+
+test('画面復帰でのみ固定費を再取得し、短時間・編集中・保存不明・切断中は取得しない',async({page})=>{
+ const start=Date.parse('2026-12-10T01:00:00Z');
+ await page.clock.setFixedTime(new Date(start));
+ await page.goto('/tests/shared-fixed-costs-fixture.html');
+ const panel=page.getByRole('region',{name:'家計簿の共用固定費'});
+ const count=()=>page.evaluate(()=>window.fixedTest.loadCount());
+ const at=async(minutes,state='visible')=>{
+  await page.clock.setFixedTime(new Date(start+minutes*60_000));
+  await page.evaluate(visibility=>{
+   Object.defineProperty(document,'visibilityState',{configurable:true,value:visibility});
+   document.dispatchEvent(new Event('visibilitychange'));
+  },state);
+ };
+ await at(1);expect(await count()).toBe(0);
+ await panel.getByRole('button',{name:'家計簿に接続'}).click();
+ await expect(panel.getByText('100,000円/月',{exact:true}).first()).toBeVisible();
+ expect(await count()).toBe(1);
+ await page.evaluate(()=>window.fixedTest.edit(120000));
+ await at(1.5);expect(await count()).toBe(1);
+ await at(2,'hidden');expect(await count()).toBe(1);
+ await at(2);await expect(panel.getByText('120,000円/月',{exact:true}).first()).toBeVisible();
+ expect(await count()).toBe(2);
+ await at(2);expect(await count()).toBe(2);
+ await panel.getByRole('button',{name:/架空家賃.*編集/}).click();
+ await panel.getByLabel('金額（円）').fill('130000');
+ await at(3);expect(await count()).toBe(2);
+ await expect(panel.getByLabel('金額（円）')).toHaveValue('130000');
+ await page.evaluate(()=>window.fixedTest.fail());
+ page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'共用固定費を保存'}).click();
+ await expect(panel.getByRole('alert')).toContainText('保存結果を確認できませんでした');
+ await at(4);expect(await count()).toBe(2);
+ await expect(panel.getByLabel('金額（円）')).toHaveValue('130000');
+ await panel.getByRole('button',{name:'最新の固定費を取得'}).click();
+ await expect(panel.getByRole('button',{name:'取消',exact:true})).toBeEnabled();
+ page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'取消',exact:true}).click();
+ expect(await count()).toBe(3);
+ await page.evaluate(()=>window.fixedTest.failLoad());
+ await at(5);await expect(panel.getByRole('alert')).toBeVisible();
+ await expect(panel.getByText('最新の固定費は未取得です。')).toBeVisible();
+ expect(await count()).toBe(4);
+ await at(5);expect(await count()).toBe(4);
+ await at(6);await expect(panel.getByText('120,000円/月',{exact:true}).first()).toBeVisible();
+ expect(await count()).toBe(5);
+ await panel.getByRole('button',{name:'接続を解除'}).click();
+ await expect(panel.getByRole('button',{name:'家計簿に接続'})).toBeVisible();
+ await at(7);expect(await count()).toBe(5);
+ expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(1);
 });
