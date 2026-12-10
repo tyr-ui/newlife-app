@@ -118,3 +118,22 @@ test('期限の絞り込みを検索と併用しリセットできる',async({pa
  await expect(page.getByRole('heading',{name:'架空未確定',exact:true})).toBeVisible();
  await expect(page.getByRole('article')).toHaveCount(1);
 });
+
+test('担当と期限の組み合わせで必要な手続きだけ確認できる',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.clock.setFixedTime(new Date('2028-02-29T03:00:00Z'));
+ await page.goto('/tests/preparation-unknown-fixture.html?deadlines');
+ const assignee=page.getByRole('combobox',{name:'手続きの担当'});
+ const deadline=page.getByRole('combobox',{name:'準備の期限'});
+ await assignee.selectOption('person:架空担当A');
+ await expect(page.getByRole('article')).toHaveCount(2);
+ await deadline.selectOption('soon');
+ await expect(page.getByRole('article')).toHaveCount(1);
+ await expect(page.getByRole('heading',{name:'架空期限超過',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'絞り込みをリセット',exact:true}).click();
+ await expect(assignee).toHaveValue('');
+ await expect(deadline).toHaveValue('');
+ await assignee.selectOption('unset');
+ await expect(page.getByRole('article')).toHaveCount(1);
+ await expect(page.getByRole('heading',{name:'架空未確定',exact:true})).toBeVisible();
+});

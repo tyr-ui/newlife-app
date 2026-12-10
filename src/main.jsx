@@ -152,7 +152,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     if(target!==screen&&!canLeaveLedger())return false;
     setError('');setBulkNotice('');setSavedItem(null);
     // An explicit home shortcut must show its promised set, not a hidden old search.
-    if(next==='preparation'&&['all-open','due-soon'].includes(filter))patchList('preparation',{kind:'',status:'open',search:'',stage:'',area:'',deadline:filter==='due-soon'?'soon':'',duplicates:false,page:0});
+    if(next==='preparation'&&['all-open','due-soon'].includes(filter))patchList('preparation',{kind:'',status:'open',search:'',stage:'',area:'',assignee:'',deadline:filter==='due-soon'?'soon':'',duplicates:false,page:0});
     if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter,page:0,layout:['buy','receive','amount'].includes(filter)?'auto':listViews.items?.layout??'auto'});
     if(['tasks','measurements'].includes(next)&&filter==='done')patchList(next,{search:'',group:'',status:'done',page:0});
     if(next==='guides'&&filter==='guide-cost')patchList('guides',{search:'',group:'',status:filter,page:0});

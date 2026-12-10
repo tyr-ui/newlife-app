@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {preparationRows,filterPreparation,preparationPatch,preparationStage,preparationAreas,preparationDuplicateNames,preparationSuggestions} from '../src/preparation.js';
+import {preparationRows,filterPreparation,preparationPatch,preparationStage,preparationAreas,preparationAssignees,preparationDuplicateNames,preparationSuggestions} from '../src/preparation.js';
 import {paddleResult,createPaddleSession} from '../src/paddle-ocr-adapter.js';
 import {spatialPriceHints} from '../src/ocr-spatial-price.js';
 import { test } from 'node:test';
@@ -1686,4 +1686,24 @@ test('準備の期限絞り込みは超過・当日・7日後・未確定を区�
  assert.deepEqual(keys(entries,'unset'),['relative','measure']);
  assert.deepEqual(keys(entries,'overdue','done'),['done']);
  assert.deepEqual(keys(preparationRows(rows,{...meta,moveInConfirmed:true}),'soon'),['late','relative','today','week']);
+});
+
+test('準備の担当は明示登録した手続きだけで絞り込み、採寸や配送を未設定扱いしない',()=>{
+ const rows=[
+ {kind:'tasks',key:'a',data:{title:'架空A',assignee:' Ａ ',due:'2028-02-29'}},
+ {kind:'tasks',key:'b',data:{title:'架空B',assignee:'A',due:'2028-03-09'}},
+ {kind:'tasks',key:'c',data:{title:'架空C',assignee:'B',completed:true}},
+ {kind:'tasks',key:'d',data:{title:'架空D'}},
+ {kind:'delivery',key:'e',data:{target:'架空配送'}},
+ {kind:'measurements',key:'f',data:{title:'架空採寸'}},
+ ];
+ const entries=preparationRows(rows);
+ assert.deepEqual(preparationAssignees(entries),['A','B']);
+ const keys=(assignee,extra={})=>filterPreparation(entries,{assignee,...extra}).map(e=>e.row.key);
+ assert.deepEqual(keys('person:A'),['a','b']);
+ assert.deepEqual(keys('person:A',{deadline:'soon',today:'2028-02-29'}),['a']);
+ assert.deepEqual(keys('unset'),['d']);
+ assert.deepEqual(keys('person:B'),[]);
+ assert.deepEqual(keys('person:B',{status:'done'}),['c']);
+ assert.equal(keys('').length,5);
 });

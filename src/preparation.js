@@ -27,6 +27,14 @@ export function preparationAreas(entries){
   const names=new Set(entries.map(entry=>entry.area).filter(Boolean));
   return [...names].sort((a,b)=>a.localeCompare(b,'ja'));
 }
+// Only tasks have an existing assignee field. Other kinds are not unassigned tasks.
+export function preparationAssignee(row){
+ const value=row.kind==='tasks'?row.data.assignee:'';
+ return typeof value==='string'?value.normalize('NFKC').trim().replace(/\s+/g,' '):'';
+}
+export function preparationAssignees(entries){
+ return [...new Set(entries.map(e=>preparationAssignee(e.row)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
+}
 export function preparationRows(rows,meta={}){
   return rows.filter(row=>!row.deleted&&preparationKinds.includes(row.kind)&&!(row.kind==='questions'&&row.data.to===feedbackMarker))
     .map(row=>({row,done:listComplete(row.kind,row.data),day:['tasks','delivery'].includes(row.kind)?effectiveDay(row.kind,row.data,meta):''}))
@@ -80,12 +88,13 @@ export function preparationDeadlineMatches(entry,deadline='',today=''){
   }
   return false;
 }
-export function filterPreparation(entries,{kind='',status='open',search='',stage='',area='',deadline='',today=''}={}){
+export function filterPreparation(entries,{kind='',status='open',search='',stage='',area='',assignee='',deadline='',today=''}={}){
 
   const terms=searchTerms(normalizeSearch(search));
   return entries.filter(entry=>{
     const {row,done,stage:rowStage,area:rowArea}=entry;
     if(!preparationDeadlineMatches(entry,deadline,today))return false;
+    if(assignee&&(row.kind!=='tasks'||(assignee==='unset'?Boolean(preparationAssignee(row)):assignee!=='person:'+preparationAssignee(row))))return false;
     if(area==='unset'?rowArea:area&&area!==('place:'+rowArea))return false;
     if(stage&&rowStage!==stage)return false;
     if(kind&&row.kind!==kind)return false;
