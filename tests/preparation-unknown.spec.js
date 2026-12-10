@@ -80,6 +80,7 @@ test('通常一覧から不要な手続きだけゴミ箱へ移し、採寸と�
  await page.getByRole('button',{name:'重複・関連候補を確認（1組・2件）'}).click();
  await expect(page.getByRole('article')).toHaveCount(2);
  await expect(task.getByRole('button',{name:'採寸：防水パン内寸'})).toBeVisible();
+ await expect(task.getByText('洗濯機置き場 ・ 購入前 ・ 64 cm',{exact:true})).toBeVisible();
  if(!await trash.isVisible())await task.getByText('詳細・整理',{exact:true}).click();
  page.once('dialog',d=>d.accept());await trash.click();await expect(task).toHaveCount(0);
  await page.getByRole('button',{name:'重複候補の表示を解除'}).click();
