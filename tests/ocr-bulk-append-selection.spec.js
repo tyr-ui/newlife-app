@@ -268,10 +268,12 @@ test('部分登録後に残りを除外しても登録済み金額や旧文字�
  const raw=dialog.getByLabel('一括認識テキスト（貼り付け可）');
  await raw.fill('商品名: 架空照明\n型番: LIGHT-001\n税込価格: 5000円\n\n商品名: 架空冷蔵庫\n型番: FRIDGE-001\n税込価格: 8990円');
  await dialog.getByRole('button',{name:'候補を抽出する'}).click();
- const light=dialog.locator('article.bulk-candidate').filter({hasText:'架空照明'}),fridge=dialog.locator('article.bulk-candidate').filter({hasText:'架空冷蔵庫'});
- await expect(light).toHaveCount(1);await expect(fridge).toHaveCount(1);
+ const lightLabel=dialog.getByRole('checkbox',{name:'購入候補：架空照明',exact:true}),fridgeLabel=dialog.getByRole('checkbox',{name:'購入候補：架空冷蔵庫',exact:true});
+ const light=lightLabel.locator('xpath=ancestor::article[1]'),fridge=fridgeLabel.locator('xpath=ancestor::article[1]');
+ await expect(lightLabel).toHaveCount(1);await expect(fridgeLabel).toHaveCount(1);
  await light.getByRole('button',{name:'この候補を登録する'}).click();
- await expect(light).toHaveCount(0);await expect(fridge).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>window.fixtureSavedBulk?.map(change=>change.record.data.name))).toEqual(['架空照明']);
+ await expect(lightLabel).toHaveCount(0);await expect(fridgeLabel).toBeVisible();
  await fridge.getByText('候補を修正・元の文字を確認').click();
  await fridge.getByRole('button',{name:'この候補を除外'}).click();
  await expect(dialog.locator('article.bulk-candidate')).toHaveCount(0);

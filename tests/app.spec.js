@@ -896,14 +896,14 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(target).toHaveValue(priorMode);
     await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
     await bulk.getByText('Webページの文字を貼り付け・認識結果を修正',{exact:true}).click();
-    page.once('dialog',prompt=>prompt.dismiss());
-    await bulk.getByRole('button',{name:'候補を抽出する'}).click();
+    await expect(bulk.getByRole('button',{name:'候補を抽出する'})).toBeDisabled();
     await expect(bulk.getByRole('heading',{name:'2件の候補（登録可能 2件）'})).toBeVisible();
     await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
     const rawBulk=bulk.getByLabel('一括認識テキスト（貼り付け可）');
     const priorRaw=await rawBulk.inputValue();
+    await expect(rawBulk).toHaveJSProperty('readOnly',true);
     page.once('dialog',prompt=>prompt.dismiss());
-    await rawBulk.fill('置き換え候補');
+    await bulk.getByRole('button',{name:'認識全文を破棄して新しい入力を始める'}).click();
     await expect(rawBulk).toHaveValue(priorRaw);
     await expect(bulk.getByText('受付時間：9:00-19:00',{exact:true})).toBeVisible();
     page.once('dialog',prompt=>prompt.dismiss());

@@ -111,9 +111,15 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   await mode.selectOption('contacts');
   await expect(mode).toHaveValue('contacts');
   await expect(unused).toHaveCount(0);
-  // The only record created in this emulator test is the synthetic OCR item above.
-  page.once('dialog',prompt=>prompt.accept());
+  // The approved mode switch cleared the old evidence and remaining price.
+  // The close button must not show another discard prompt.
+  await expect(dialog.getByLabel('一括認識テキスト（貼り付け可）')).toHaveValue('');
+  const closePrompts=[];
+  const captureClose=prompt=>{closePrompts.push(prompt.message());return prompt.dismiss()};
+  page.on('dialog',captureClose);
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  page.off('dialog',captureClose);
+  expect(closePrompts).toEqual([]);
   await expect(dialog).toHaveCount(0);
   const nav=page.getByRole('navigation',{name:'主な画面'});
   await nav.getByRole('button',{name:'ホーム',exact:true}).click();
