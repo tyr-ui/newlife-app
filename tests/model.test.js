@@ -1771,3 +1771,30 @@ test('新規品の購入対象化を価格採用から分離し金額未入力�
  assert.deepEqual(taskProgressPatch({status:'完了',completed:true},'completed',false),{completed:false,status:'未着手'});
  assert.deepEqual(legacy,{status:'完了',completed:false});
 });
+
+// Event date logic is independent of existing move-in records and persistence.
+test('ライフイベントは複数基準日・未確定・手動期限・日程変更を独立して扱う',async()=>{
+ const {eventDeadline,eventCompletionPatch}=await import('../src/event-deadlines.js');
+ const anchors=[{id:'a',day:'2028-03-01',confirmed:true},{id:'b',day:'2028-04-10',confirmed:true},{id:'c',day:'2028-05-01',confirmed:false}];
+ const task={anchorId:'a',offsetDays:-1};
+ assert.deepEqual(eventDeadline(task,anchors),{day:'2028-02-29',source:'relative'});
+ assert.deepEqual(eventDeadline({...task,anchorId:'b'},anchors),{day:'2028-04-09',source:'relative'});
+ for(const anchorId of ['c','missing',''])assert.deepEqual(eventDeadline({...task,anchorId},anchors),{day:'',source:'unresolved'});
+ assert.deepEqual(eventDeadline(task,[...anchors,anchors[0]]),{day:'',source:'unresolved'});
+ assert.deepEqual(eventDeadline({...task,offsetDays:1.5},anchors),{day:'',source:'unresolved'});
+ assert.deepEqual(eventDeadline({...task,offsetDays:Number.MAX_SAFE_INTEGER},anchors),{day:'',source:'unresolved'});
+ assert.deepEqual(eventDeadline({...task,manualDue:'2028-01-01'},anchors),{day:'2028-01-01',source:'manual'});
+ assert.deepEqual(eventDeadline({...task,manualDue:'2028-02-31'},anchors),{day:'',source:'invalid-manual'});
+ assert.deepEqual(eventDeadline({...task,excluded:true},anchors),{day:'',source:'excluded'});
+ const completed={...task,...eventCompletionPatch(task,anchors,true)};
+ const moved=anchors.map(a=>a.id==='a'?{...a,day:'2028-03-10'}:a);
+ assert.equal(eventDeadline(task,moved).day,'2028-03-09');
+ assert.equal(eventDeadline({...task,manualDue:'2028-01-01'},moved).day,'2028-01-01');
+ assert.deepEqual(eventDeadline(completed,moved),{day:'2028-02-29',source:'completed'});
+ assert.deepEqual(eventCompletionPatch(completed,moved,true),{});
+ assert.equal(eventDeadline({...completed,...eventCompletionPatch(completed,moved,false)},moved).day,'2028-03-09');
+ const unknown={anchorId:'c',offsetDays:-1};
+ assert.deepEqual(eventDeadline({...unknown,...eventCompletionPatch(unknown,anchors,true)},moved),{day:'',source:'completed'});
+ assert.throws(()=>eventCompletionPatch({...task,excluded:true},anchors,true));
+ assert.equal(effectiveDay('tasks',{dueOffsetDays:-1},{moveInDate:'2028-03-01',moveInConfirmed:true}),'2028-02-29');
+});
