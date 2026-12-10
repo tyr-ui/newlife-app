@@ -1798,3 +1798,22 @@ test('ライフイベントは複数基準日・未確定・手動期限・日�
  assert.throws(()=>eventCompletionPatch({...task,excluded:true},anchors,true));
  assert.equal(effectiveDay('tasks',{dueOffsetDays:-1},{moveInDate:'2028-03-01',moveInConfirmed:true}),'2028-02-29');
 });
+
+ test('イベント別予算は参考価格、採用額、見積、契約、未取得支払を分ける',async()=>{
+ const {summarizeEventBudget}=await import('../src/event-budget.js');
+ const items=[{id:'a',eventId:'event-a',included:true,referenceLow:1000,referenceHigh:3000,budget:2000,quote:1800,contract:1500},{id:'b',eventId:'event-a',included:true,budget:500,contract:0},{id:'c',eventId:'event-a',included:false,budget:9000},{id:'d',eventId:'event-b',included:true,budget:4000},{id:'e',eventId:'event-a',included:true,referenceLow:400,referenceHigh:800}];
+ const a=summarizeEventBudget({id:'event-a',budgetGoal:5000},items);
+ assert.deepEqual(a.totals,{budget:2500,quote:1800,contract:1500,forecast:1500});
+ assert.deepEqual(a.counts,{budget:2,quote:1,contract:2,forecast:2,referenceOnly:1});
+ assert.equal(a.included,3);assert.equal(a.excluded,1);assert.equal(a.missingForecast,1);assert.equal(a.remaining,null);assert.equal(a.paid,null);
+ const known=items.map(i=>i.id==='e'?{...i,budget:1000}:i);
+ assert.equal(summarizeEventBudget({id:'event-a',budgetGoal:5000},known).remaining,2500);
+ assert.equal(summarizeEventBudget({id:'event-b',budgetGoal:3000},items).remaining,-1000);
+ assert.equal(summarizeEventBudget({id:'event-b'},items).goal,null);
+ assert.throws(()=>summarizeEventBudget({id:'event-a'},[...items,items[0]]),/重複/);
+ for(const value of [-1,1.5,'100',Infinity])assert.throws(()=>summarizeEventBudget({id:'event-a'},[{id:'x',eventId:'event-a',included:true,budget:value}]));
+ assert.throws(()=>summarizeEventBudget({id:'event-a'},[{id:'x',eventId:'event-a',included:true,referenceLow:10,referenceHigh:5}]));
+ assert.throws(()=>summarizeEventBudget({id:'event-a'},[{id:'x',eventId:'event-a'}]));
+ assert.throws(()=>summarizeEventBudget({id:'event-a'},[{id:'x',eventId:'event-a',included:true,budget:Number.MAX_SAFE_INTEGER},{id:'y',eventId:'event-a',included:true,budget:1}]));
+ assert.equal(items[0].budget,2000);
+ });
