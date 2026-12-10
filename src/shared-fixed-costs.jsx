@@ -119,7 +119,7 @@ export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,read
  }
  const migration=snapshot?previewSharedFixedCostMigration(rows,snapshot.rows):null;
  return <section className="data-card" aria-label="家計簿の共用固定費">
-  <h3>家計簿の共用固定費</h3>{readOnly&&<p role="status">接続確認中：閲覧のみ。登録・編集・対応付けはまだできません。</p>}<p className="muted">{readOnly?'家計簿の最新の共用固定費を確認します。':'家計簿と同じ固定費を編集します。'}個人家計・支払明細は対象外です。既存の生活費見積もりは別に保持し、合算しません。</p>
+  <h3>家計簿の共用固定費</h3>{readOnly&&<p role="status">接続確認中：閲覧のみ。登録・編集・対応付けはまだできません。</p>}<p className="muted">{readOnly?'家計簿の最新の共用固定費を確認します。':'家計簿と同じ固定費を編集します。'}個人家計・支払明細は対象外です。既存の生活費見積もりは別に保持し、合算しません。</p>{session&&<p className="muted">家計簿側で変更した内容は「最新の固定費を取得」で反映します。自動更新ではありません。</p>}
   {!session?<button type="button" className="button primary" disabled={!enabled||busy} onClick={()=>void start()}>家計簿に接続</button>:<div className="record-actions"><button type="button" className="button secondary" disabled={!enabled||busy} onClick={()=>void refresh()}>最新の固定費を取得</button><button type="button" className="button secondary" disabled={!enabled||busy} onClick={()=>void disconnect()}>接続を解除</button></div>}
   {busy&&<p role="status">{({auth:beginRedirect?'Google再認証・家計簿への接続を確認中…':'Google認証を確認中…（最大45秒）',member:'家計簿の利用権限を確認中…',load:'家計簿の固定費を取得中…'})[stage]??'処理中…'}</p>}{error&&<p role="alert" className="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {session&&!snapshot&&<p className="muted">最新の固定費は未取得です。</p>}
