@@ -91,6 +91,7 @@ test('商品一括OCRで横並び商品の価格を別商品へ事前入力せ�
   await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
   const target=dialog.getByLabel('読み取り対象');
   await expect(target).toHaveValue('items');
+  await dialog.getByText('読み取り設定（対象・方式）',{exact:true}).click();
   await target.selectOption('auto');
   await expect(target).toHaveValue('auto');
   await target.selectOption('items');

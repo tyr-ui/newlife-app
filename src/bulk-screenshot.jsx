@@ -31,6 +31,19 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const registerButton=useRef(null),resultHeading=useRef(null),revealResults=useRef(false);
   const rawInput=useRef(null),extraInput=useRef(null);
   const priceReviewId=useId();
+  // The shopping entrance already selects items. Keep advanced controls optional here only.
+  const shoppingEntry=initialMode==='items';
+  const manualFocus=useRef(null);
+  useEffect(()=>{
+    if(manualFocus.current===null)return;
+    const detail=document.getElementById(priceReviewId+'-edit-'+manualFocus.current);
+    manualFocus.current=null;
+    if(!detail)return;
+    detail.open=true;
+    const input=detail.querySelector('input');
+    input?.focus({preventScroll:true});
+    input?.scrollIntoView({block:'center'});
+  },[candidates,priceReviewId]);
   function showPasteInput(){
     // With existing candidates, use the append field rather than clear the review.
     const input=extraInput.current??rawInput.current;
@@ -276,13 +289,14 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   function preserveUnparsedText(){
     if(!candidates.length&&rawPending&&!rawContainsRegistered&&!unassigned.length&&raw.trim())setUnassigned(nonemptyLines(raw));
   }
-  function add(kind){
+  function add(kind,focusManual=false){
     if(candidates.length>=BULK_LIMIT)return;
     if(!candidates.length){
       setBaseRows(latest.current);
       // Manual entry must not mark pasted, not-yet-analyzed text as processed.
       preserveUnparsedText();
     }
+    if(focusManual)manualFocus.current=candidates.length;
     const next=[...candidates,{kind,data:{},evidence:''}];
     const selectionNotice=retainStableSelection(next);
     setCandidates(next);setNotice(selectionNotice.trim());setError('');
@@ -343,19 +357,34 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const priceDestinations=candidates.map((c,i)=>({c,i})).filter(({c})=>c.kind==='items'&&!c.priceOnly&&c.data.name&&(c.data.price==null||c.data.price===''));
   const priceTargetRequired=priceDestinations.length>0&&priceDestination==='';
   const addingStandalonePrice=priceDestination===''||priceDestination==='new';
-  return <Modal title="画像からまとめて登録" close={requestClose} busy={busy||saving}>
-    <p className="muted">画像・認識全文は保存せず、確認した候補だけ共有ノートに登録します。</p>
-    <h3>1. 画像を選ぶ</h3>
-    <label>読み取り対象<select disabled={disabled} value={mode} onChange={e=>{if(!confirmReplacement())return;setMode(e.target.value);reset();if(rawContainsRegistered){setRaw('');setRawPending(false);setRawContainsRegistered(false)}else setRawPending(Boolean(raw.trim()))}}>
+  const modeControl=<><label>読み取り対象<select aria-label="読み取り対象" disabled={disabled} value={mode} onChange={e=>{if(!confirmReplacement())return;setMode(e.target.value);reset();if(rawContainsRegistered){setRaw('');setRawPending(false);setRawContainsRegistered(false)}else setRawPending(Boolean(raw.trim()))}}>
       <option value="auto">自動判別（すべて）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option><option value="price">金額だけ（値札・価格部分）</option><option value="tasks">手続きのみ</option><option value="measurements">採寸のみ</option><option value="delivery">配送のみ</option><option value="guides">生活情報のみ</option>
     </select></label>
     {mode==='items'&&<p className="muted">商品が横に並ぶ画像も読み取りやすい方式を使用します。価格は元の画像と照合してください。</p>}
-    {mode==='price'&&<p className="muted">写真アプリで金額部分だけに切り取った画像が適しています。数字を優先して読み取るため、ポイントや数量も金額候補に混ざることがあります。原本と照合してください。</p>}
+    {mode==='price'&&<p className="muted">写真アプリで金額部分だけに切り取った画像が適しています。数字を優先して読み取るため、ポイントや数量も金額候補に混ざることがあります。原本と照合してください。</p>}</>;
+  const engineControl=<OcrEngineChoice value={engine} onChange={setEngine} disabled={disabled||!enabled} priceOnly={mode==='price'}/>;
+  const fileControl=<label>まとめて読み取る画像<input type="file" multiple accept={screenshotImageAccept} disabled={disabled||!enabled} onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void read(files)}}/></label>;
+  const hasItemCandidate=candidates.some(c=>c.kind==='items');
+  const showManualFallback=shoppingEntry&&['auto','items','price'].includes(mode)&&!reading&&Boolean(notice||error);
+  const manualPriceTarget=priceDestinations.length===1&&!priceHints.length&&!linkedPriceReviews.length?priceDestinations[0]:null;
+  function focusManualPrice(index){
+    const target=document.getElementById(priceReviewId+'-'+index)?.querySelector('input');
+    target?.focus({preventScroll:true});target?.scrollIntoView({block:'center'});
+  }
+  return <Modal title="画像からまとめて登録" close={requestClose} busy={busy||saving}>
+    <p className="muted">画像・認識全文は保存せず、確認した候補だけ共有ノートに登録します。</p>
+    <h3>1. 画像を選ぶ</h3>
+    {shoppingEntry?<>
+      <p className="muted">現在の読み取り対象：{({auto:'自動判別（すべて）',items:'商品のみ',price:'金額だけ',contacts:'連絡先のみ',tasks:'手続きのみ',measurements:'採寸のみ',delivery:'配送のみ',guides:'生活情報のみ'})[mode]}</p>
+      <details open={!plan.length&&!priceHints.length} className="record"><summary>{plan.length||priceHints.length?'別の画像を追加':'画像を選択'}</summary>
+      {fileControl}</details>
+      <details className="record"><summary>読み取り設定（対象・方式）</summary>{modeControl}{engineControl}</details>
+    </>:<>
+      {modeControl}
     <details open={!plan.length&&!priceHints.length} className="record">
       <summary>{plan.length||priceHints.length?'別の画像を追加・読み取り設定':'画像の選択・読み取り設定'}</summary>
-    <OcrEngineChoice value={engine} onChange={setEngine} disabled={disabled||!enabled} priceOnly={mode==='price'}/>
-    <label>まとめて読み取る画像<input type="file" multiple accept={screenshotImageAccept} disabled={disabled||!enabled} onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void read(files)}}/></label>
-    </details>
+      {engineControl}{fileControl}
+    </details></>}
     {['auto','items'].includes(mode)&&priceDestinations.length>0&&<label>金額部分だけの追加画像（商品候補は保持）<input type="file" accept={screenshotImageAccept} disabled={disabled||!enabled} onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void read(files,'price')}}/></label>}
     {retryPriceImage&&['auto','items'].includes(mode)&&!reading&&<div className="row bulk-controls"><button type="button" className="button secondary" disabled={disabled||!enabled} onClick={()=>void read([retryPriceImage],'price')}>同じ金額画像で再試行</button><button type="button" className="button secondary" disabled={disabled} onClick={()=>{if(window.confirm('再試行待ちの金額画像を破棄しますか？ 読み取り済みの候補・文字・金額は保持します。'))setRetryPriceImage(null)}}>再試行待ちの金額画像を破棄</button></div>}
     {failedBatchImages.length>0&&!reading&&<div className="row bulk-controls">
@@ -371,6 +400,9 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     {notice&&<p role="status">{notice}</p>}
     {notice&&plan.length===0&&failedBatchImages.length===0&&!retryPriceImage&&!reading&&notice.includes('共有ノートに反映しました。')&&<button type="button" className="button primary" disabled={disabled} onClick={()=>close(notice.split('未登録の文字・金額')[0])}>残りの未登録内容を破棄して終了</button>}
     {error&&<div><p role="alert" className="alert">{error}</p><button type="button" className="button secondary" disabled={disabled} onClick={showPasteInput}>画像の代わりに文字を貼り付ける</button></div>}
+    {showManualFallback&&!hasItemCandidate&&!priceHints.length&&<button type="button" className="button secondary" disabled={disabled||!enabled||candidates.length>=BULK_LIMIT} onClick={()=>add('items',true)}>商品名・価格を手入力する</button>}
+    {showManualFallback&&!hasItemCandidate&&priceHints.length>0&&<p className="muted">商品名が読み取れなくても、下の金額候補を選んで品目名を入力できます。金額の再入力は不要です。</p>}
+    {showManualFallback&&manualPriceTarget&&<button type="button" className="button secondary" disabled={disabled||!enabled||changed} onClick={()=>focusManualPrice(manualPriceTarget.i)}>この商品の価格を手入力する</button>}
     {(priceHints.length>0||plan.length>0)&&<h3 ref={resultHeading} className="ocr-result-heading" tabIndex={-1}>2. 読み取り結果を確認</h3>}
     {priceHints.length>0&&<section className="record" aria-label="読み取れた金額">
       <h3>読み取れた金額（要確認）</h3>
@@ -435,8 +467,9 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         {['tasks','measurements','delivery','guides'].includes(p.kind)&&!p.blocked&&p.patch&&<div className="bulk-values"><strong>実際に反映する項目</strong>{Object.entries(p.patch).map(([key,value])=><p key={key}>{fieldLabel(p.kind,key)}：{value}</p>)}</div>}
         {p.kept?.length>0&&<p className="muted">保持する入力済み項目：{p.kept.map(k=>labels[k]).join('・')}</p>}
         <div className="bulk-values">{keys[p.kind].filter(k=>k!=='name'&&p.candidate.data[k]!=null&&p.candidate.data[k]!=='').map(k=><p key={k}>{fieldLabel(p.kind,k)}：{p.candidate.data[k]}</p>)}</div>
-        <details><summary>候補を修正・元の文字を確認</summary><fieldset className="editor-fields" disabled={disabled}>
+        <details id={priceReviewId+'-edit-'+p.index}><summary>候補を修正・元の文字を確認</summary><fieldset className="editor-fields" disabled={disabled}>
           <legend>{p.index+1}件目の{displayKind(p.kind)}</legend>
+          {shoppingEntry&&p.kind==='items'&&!p.candidate.priceOnly&&<p className="muted">名前と商品名・型番は必須です。型番が不明なら商品名を入力できます。価格は不明でも登録できます。</p>}
           {keys[p.kind].filter(k=>p.kind!=='items'||k!=='category').map(k=><label key={k}>{fieldLabel(p.kind,k)}{['notes','detail','impact'].includes(k)?<textarea rows={3} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>:<input inputMode={k==='phone'?'tel':['price','shipping','fees','discount','points','cost','amount'].includes(k)?'numeric':k==='url'?'url':undefined} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>}</label>)}
         </fieldset>{p.candidate.evidence&&<pre className="bulk-evidence">{p.candidate.evidence}</pre>}
         <button type="button" className="button secondary" disabled={disabled} onClick={()=>excludeCandidate(p.index)}>この候補を除外</button></details>

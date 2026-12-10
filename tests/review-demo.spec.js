@@ -49,3 +49,72 @@ test('compact home preserves checklist and purchase definitions at narrow widths
   await expect(page.getByText('購入対象・検討中を含む未注文の品目です。',{exact:true})).toBeVisible();
  }
 });
+
+
+test('買い物の画像登録は対象・方式を折りたたみ、手動変更を次回へ持ち越さない',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.goto('/?demo=1');
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物'}).click();
+ const open=page.getByRole('button',{name:'画像からまとめて登録',exact:true});
+ await open.click();
+ const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
+ const mode=dialog.getByLabel('読み取り対象',{exact:true});
+ await expect(dialog.getByText('現在の読み取り対象：商品のみ',{exact:true})).toBeVisible();
+ await expect(dialog.getByLabel('まとめて読み取る画像')).toBeVisible();
+ await expect(mode).toBeHidden();
+ await dialog.getByText('読み取り設定（対象・方式）',{exact:true}).click();
+ await mode.selectOption('price');
+ await expect(dialog.getByText('現在の読み取り対象：金額だけ',{exact:true})).toBeVisible();
+ await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+ await open.click();
+ await expect(dialog.getByText('現在の読み取り対象：商品のみ',{exact:true})).toBeVisible();
+ await expect(mode).toBeHidden();
+ await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ホーム'}).click();
+ await open.click();
+ await expect(mode).toHaveValue('auto');
+});
+
+test('買い物の認識結果に金額がない場合と候補ゼロ時の手入力を既存候補で行う',async({page})=>{
+ await page.setViewportSize({width:390,height:700});
+ await page.goto('/?demo=1');
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物'}).click();
+ await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
+ const raw=dialog.getByLabel('一括認識テキスト（貼り付け可）');
+ const analyze=dialog.getByRole('button',{name:'候補を抽出する'});
+ await raw.fill('商品名: 架空の価格不明照明');await analyze.click();
+ const card=dialog.locator('article.bulk-candidate');
+ // Successful product extraction already exposes the price input; use the same draft.
+ await expect(card.getByLabel('価格を直接入力（円）',{exact:true})).toBeVisible();
+ await card.getByLabel('価格を直接入力（円）',{exact:true}).fill('12345');
+ await expect(card.getByRole('button',{name:'この候補を登録する'})).toBeEnabled();
+ page.once('dialog',d=>d.accept());await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+ await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+ await raw.fill('認識できない架空の文字列');await analyze.click();
+ await dialog.getByRole('button',{name:'商品名・価格を手入力する',exact:true}).click();
+ await expect(card.getByLabel('名前',{exact:true})).toBeFocused();
+ await card.getByLabel('名前',{exact:true}).fill('架空手入力商品');
+ await expect(card.getByText('名前と商品名・型番は必須です。型番が不明なら商品名を入力できます。価格は不明でも登録できます。',{exact:true})).toBeVisible();
+ await card.getByLabel('商品名・型番',{exact:true}).fill('架空手入力商品');
+ await card.getByLabel('価格を直接入力（円）',{exact:true}).fill('23456');
+ await expect(card.getByRole('button',{name:'この候補を登録する'})).toBeEnabled();
+ await card.getByRole('button',{name:'この候補を登録する'}).click();
+ await expect(dialog.getByText(/1件を共有ノートに反映しました。/)).toBeVisible();
+ await dialog.getByText('自動分類できなかったテキスト（1行）',{exact:true}).click();
+ await expect(dialog.locator('pre.bulk-evidence').filter({hasText:'認識できない架空の文字列'})).toBeVisible();
+ await expect(raw).toHaveValue('認識できない架空の文字列');
+});
+
+test('買い物の金額だけの結果は金額を再入力せずに品目を作成できる',async({page})=>{
+ await page.goto('/?demo=1');
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物'}).click();
+ await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
+ await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('29,800円');
+ await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+ await dialog.getByRole('button',{name:/^29,800円を使う/}).click();
+ await expect(dialog.getByLabel('確認した金額（円）')).toHaveValue('29800');
+ await dialog.getByLabel('品目名（新規の場合）').fill('架空金額から追加');
+ await expect(dialog.getByRole('button',{name:'この候補を登録する'})).toBeEnabled();
+});
