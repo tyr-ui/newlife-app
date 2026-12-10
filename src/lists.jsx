@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {normalizeOrder,homeSections} from './layout-preferences.js';
 import { budget, budgetBreakdown, effectiveDay, offsetLabel, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus } from './model.js';
 import { itemStatuses, tables } from './schema.js';
-import {preparationDeadlineMatches} from './preparation.js';
+import {preparationRows,preparationDeadlineMatches} from './preparation.js';
 import { OfferComparison } from './offers.jsx';
 import { choreOverview, restockNeededRows } from './chores.js';
 import { EssentialCheck } from './essentials.jsx';
@@ -18,7 +18,8 @@ const complete = (row, key) => key && row.data[key] === true;
 
 const pageSize=20;
 const broadStatusLabels={consider:'検討・手配中',owned:'所有・購入済み',skipped:'見送り・不要'};
-const purchaseIssueLabels={buy:'未購入',receive:'受取待ち',amount:'実額未入力'};
+const purchaseIssueLabels={buy:'未注文',receive:'受取待ち',amount:'実額未入力'};
+const unplacedOrderHelp='購入対象・検討中を含む未注文の品目です。';
 const listHelp={tasks:'期限・担当者のある実行作業（契約・届出・手配など）。',questions:'不明点や回答待ちを記録。ネット・防犯の確認もここから切り替えられます。',network:'通信環境・防犯設備の確認記録。一般の確認事項と同じ目的ですが、事業者・場所の専用欄があります。',measurements:'設置場所・搬入経路の寸法記録。',delivery:'配送予定・受取の記録。',contacts:'後から参照する連絡先。確認済みも通常表示します。'};
 
 function deadline(kind, data, meta) {
@@ -61,6 +62,8 @@ export function Home({ visible, meta, open, settings, order }) {
   const tasks = visible.filter((row) => row.kind === 'tasks');
   const measurements = visible.filter((row) => row.kind === 'measurements');
   const sums = budget(items);
+  const purchaseTargets=items.filter(includesPurchase);
+  const actualCount=purchaseTargets.filter(hasActual).length;
   const missingEstimate = missingEstimateCount(items);
   const purchase= purchaseOverview(visible);
   const today = todayIn(meta.timezone);
@@ -68,11 +71,12 @@ export function Home({ visible, meta, open, settings, order }) {
   const restock = restockNeededRows(visible);
   const hasMove = validDay(meta.moveInDate);
   const days = hasMove ? (Date.parse(meta.moveInDate) - Date.parse(today)) / 86_400_000 : null;
-  const upcoming = visible.filter(({ kind, data }) =>
-    (kind === 'tasks' || kind === 'delivery') && !listComplete(kind,data),
-  ).map((row) => ({ ...row, day: effectiveDay(row.kind, row.data, meta) }))
-    .filter((row) => row.day).sort((a, b) => a.day.localeCompare(b.day));
-  const urgentCount=upcoming.filter(row=>preparationDeadlineMatches(row,'soon',today)).length;
+  // Reuse the checklist's membership and completion rules, including feedback exclusion.
+  const pendingPreparation=preparationRows(visible,meta).filter(entry=>!entry.done);
+  const overdueCount=pendingPreparation.filter(entry=>preparationDeadlineMatches(entry,'overdue',today)).length;
+  const urgentCount=pendingPreparation.filter(entry=>preparationDeadlineMatches(entry,'soon',today)).length;
+  const nextDeadline=pendingPreparation.find(entry=>entry.day&&entry.day>=today);
+  const unresolvedRelative=(!meta.moveInConfirmed||!hasMove)&&pendingPreparation.some(({row,day})=>!day&&['tasks','delivery'].includes(row.kind)&&Number.isSafeInteger(row.data.dueOffsetDays));
   const sections={
     move: <section key="move" className="move-card">
         <div>
@@ -86,21 +90,20 @@ export function Home({ visible, meta, open, settings, order }) {
       </section>,
     upcoming: <section key="upcoming" className="section">
         <h2>期限のある予定</h2>
+        {overdueCount>0&&<button type="button" className="button secondary" onClick={()=>open('preparation',undefined,'due-overdue')}>期限超過 {overdueCount}件を確認</button>}
+        {nextDeadline?<ul className="upcoming"><li><button onClick={()=>open(nextDeadline.row.kind,nextDeadline.row)}>
+          <span>次の期限：{nextDeadline.row.data[tables[nextDeadline.row.kind].title]||'無題'}</span>
+          <time dateTime={nextDeadline.day}>{nextDeadline.day.replaceAll('-', '/')}</time>
+        </button></li></ul>:<p className="empty">今日以降の設定済み期限はありません。</p>}
+        {urgentCount>0&&overdueCount===0&&<button type="button" className="button secondary" onClick={()=>open('preparation',undefined,'due-soon')}>7日以内 {urgentCount}件を確認</button>}
+        <p>引っ越し準備 未完了 {pendingPreparation.length}件</p>
+        {unresolvedRelative&&<p className="muted">入居日未確定のため相対期限は未計算です。</p>}
         <button type="button" className="button primary" onClick={()=>open('preparation',undefined,'all-open')}>引っ越し準備チェックリストを開く</button>
-        {urgentCount>0&&<button type="button" className="button secondary" onClick={()=>open('preparation',undefined,'due-soon')}>期限超過・7日以内 {urgentCount}件を確認</button>}
-        {upcoming.length ? <ul className="upcoming">
-          {upcoming.slice(0,5).map((row) => <li key={row.key}><button onClick={() => open(row.kind, row)}>
-            <span>{row.data[tables[row.kind].title] || '無題'}</span>
-            <time dateTime={row.day} className={row.day < today ? 'overdue' : ''}>{row.day.replaceAll('-', '/')}</time>
-          </button></li>)}
-        </ul> : <p className="empty">期限が設定された未完了の予定がありません。</p>}
-        {upcoming.length>5&&<p className="muted">期限のある未完了の予定 {upcoming.length}件のうち、先頭5件を表示しています。</p>}
-        <p className="muted">期限未設定の項目や採寸・確認事項は、準備チェックリストから確認できます。</p>
       </section>,
     budget: <section key="budget" className="section">
         <div className="section-title"><h2>買い物予算</h2><button className="button secondary" onClick={() => open('items')}>買い物を見る</button></div>
         <div className="budget">
-          <div className="budget-total"><span>支出見込み</span><strong>{yen(sums.actual + sums.pending)}</strong><small>現在の仮予算 {yen(sums.initial)}</small></div>
+          <div className="budget-total"><span>支出見込み</span><strong>{yen(sums.actual + sums.pending)}</strong>{missingEstimate>0&&<small>金額未入力の品目を除く</small>}<small>実額入力済み {actualCount}/{purchaseTargets.length}件（購入対象）</small><small>現在の仮予算 {yen(sums.initial)}</small></div>
           <div><span>実額</span><strong>{yen(sums.actual)}</strong></div>
           <div><span>残りの仮予算</span><strong>{yen(sums.pending)}</strong></div>
         </div>
@@ -111,7 +114,7 @@ export function Home({ visible, meta, open, settings, order }) {
     purchase: <section key="purchase" className="section">
         <h2>買い物の確認</h2>
         <div className="progress-grid">{Object.entries(purchaseIssueLabels).map(([key,label])=><button className="progress-card" key={key} aria-label={`${label} ${purchase[key].length} 件`} onClick={()=>open('items',undefined,key)}><span>{label}</span><strong>{purchase[key].length}<small> 件</small></strong></button>)}</div>
-        <p className="muted">登録済みの購入対象を確認します。受取待ちと実額未入力は重なる場合があります。</p>
+        <p className="muted">未注文は購入対象・検討中を含みます。受取待ちと実額未入力は重なる場合があります。</p>
       </section>,
     progress: <section key="progress" className="section">
         <h2>準備の進み具合</h2>
@@ -288,6 +291,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   return <section>
     <div className="section-title list-title"><h2>{table.label}</h2><span className="muted">{filtered.length} / {rows.length} 件</span><button className="button primary" onClick={()=>add(kind==='guides'?guideDraft:kind==='items'&&group&&groups.includes(group)?{category:group==='未分類'?'':group}:undefined)} disabled={!enabled}>＋ {kind==='guides'?guideAddLabel:table.label}に追加</button></div>
     {listHelp[kind]&&<p className="muted">{listHelp[kind]}</p>}
+    {kind==='items'&&status==='buy'&&<p className="muted">{unplacedOrderHelp}</p>}
     {kind==='guides'&&<section className="data-card" aria-label="生活情報の使い分け"><h3>暮らしの参照・見積もり</h3><p className="muted">入居後も見返す情報と、入居準備の費用見積もりを分けて管理します。</p><div className="list-counts" role="group" aria-label="用途">{[['guide-memo','生活メモ',guideCounts.memo],['guide-cost','固定費・見積もり',guideCounts.cost],['','すべて',rows.length]].map(([key,label,count])=><button type="button" key={key} className="button secondary" aria-pressed={status===key} onClick={()=>patchView({status:key,group:'',search:'',page:0})}>{label} {count}件</button>)}</div><p className="muted">{status==='guide-memo'?'設備の使い方、契約・利用のメモなど、後で見返す情報。期限付きの作業はその他の準備チェックリストへ。':status==='guide-cost'?'入居前後の費用見積もりを確認します。継続的な固定費は家計簿で管理します。対応付け済みの費用は旧金額を集計しません。実際の支出計上とは別です。':'生活メモは参照用、固定費は見積もり用です。連絡先・採寸・期限付き手続きはその他へ。'}</p></section>}
     {canComplete&&<div className="list-counts"><button type="button" className="button secondary" aria-pressed={status==='open'} onClick={()=>setStatus('open')}>未完了・未確認 {rows.length-doneCount}件</button><button type="button" className="button secondary" aria-pressed={status==='done'} onClick={()=>setStatus('done')}>完了・確認済み {doneCount}件</button></div>}
     {kind==='items'&&group&&<div className="purchase-category-return" aria-label="現在の買い物分類"><button type="button" className="button secondary" disabled={moving} onClick={returnToCategories}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button><span title={group}>{group}</span></div>}
@@ -302,7 +306,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
       {kind!=='guides'&&<select aria-label="状態" value={status} disabled={moving} onChange={(event) => setStatus(event.target.value)}>
         <option value="">全状態</option>
         {canComplete&&<><option value="open">未完了・未確認</option><option value="done">完了・確認済み</option></>}
-        {kind==='items'&&<><option value="consider">検討・手配中</option><option value="owned">所有・購入済み</option><option value="skipped">見送り・不要</option><optgroup label="購入の確認（詳細）"><option value="buy">未購入</option><option value="receive">受取待ち</option><option value="amount">実額未入力</option></optgroup></>}
+        {kind==='items'&&<><option value="consider">検討・手配中</option><option value="owned">所有・購入済み</option><option value="skipped">見送り・不要</option><optgroup label="購入の確認（詳細）"><option value="buy">未注文</option><option value="receive">受取待ち</option><option value="amount">実額未入力</option></optgroup></>}
       </select>}
       <select aria-label="並び順" value={sort} disabled={moving} onChange={(event) => setSort(event.target.value)}>
         <option value="updated">更新順</option>

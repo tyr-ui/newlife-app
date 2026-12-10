@@ -193,7 +193,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByText('仮予算 ￥666,000 ／ 実額 ￥0 ／ 残り ￥666,000',{exact:true})).toBeVisible();
     await page.getByText('予算の内訳（分類・品目別）',{exact:true}).click();
     await expect(page.getByRole('button',{name:'架空の商品の予算を編集',exact:true,includeHidden:true})).toHaveCount(0);
-    await page.getByRole('button',{name:'未購入 74 件'}).click();
+    await page.getByRole('button',{name:'未注文 74 件'}).click();
     const checklist=page.locator('.essential-check').filter({has:page.locator('summary').filter({hasText:'生活必需品の登録確認'})});
     await expect(page.locator('.list-support').locator('.essential-check').filter({has:page.locator('summary').filter({hasText:'生活必需品の登録確認'})})).toHaveCount(1);
     await expect(checklist).toContainText('未登録候補');
@@ -382,8 +382,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByLabel('状態',{exact:true}).selectOption('done');
     await choose(page,'ホーム');
     const upcomingSection=page.getByRole('heading',{name:'期限のある予定',exact:true}).locator('..');
-    await expect(upcomingSection.locator('ul.upcoming > li')).toHaveCount(5);
-    await expect(upcomingSection.getByText(/期限のある未完了の予定 [0-9]+件のうち、先頭5件/)).toBeVisible();
+    expect(await upcomingSection.locator('ul.upcoming > li').count()).toBeLessThanOrEqual(1);
+    await expect(upcomingSection.getByText(/引っ越し準備 未完了 [0-9]+件/)).toBeVisible();
     await upcomingSection.getByRole('button',{name:'引っ越し準備チェックリストを開く',exact:true}).click();
     const consolidated=page.getByRole('region',{name:'引っ越し準備チェックリスト'});
     await expect(consolidated.getByLabel('準備項目を検索')).toHaveValue('');
@@ -456,7 +456,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByLabel('分類',{exact:true})).toHaveValue('');
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('');
     await choose(page,'ホーム');
-    await page.getByRole('button',{name:'未購入 74 件'}).click();
+    await page.getByRole('button',{name:'未注文 74 件'}).click();
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('buy');
     await expect(page.getByLabel('並び順')).toHaveValue('amount');
     await page.getByLabel('状態',{exact:true}).selectOption('');
