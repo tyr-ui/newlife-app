@@ -1415,7 +1415,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     // Budget adoption must survive saving and reach both household dashboards.
     await choose(page,'ホーム');
     await choose(partner,'ホーム');
-    const budgetValue=member=>member.locator('.budget-total small');
+    const budgetValue=member=>member.locator('.budget-total').getByText(/^現在の仮予算 /);
     const readYen=async member=>Number((await budgetValue(member).innerText()).replace(/[^0-9]/g,''));
     const beforeBudget=await readYen(page);
     await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
