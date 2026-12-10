@@ -7,6 +7,7 @@ import {normalizeSearch,searchTerms,createListSearchMatcher} from './list-search
 import {tables} from './schema.js';
 import {feedbackMarker} from './offers.js';
 import './review-concept.css';
+import {PortalCategories} from './review-portal.jsx';
 
 export const conceptTabs=()=>[['home','⌂','ホーム'],['actions','☷','やること'],['other','⌕','暮らし'],['money','¥','お金']];
 export function conceptActiveTab(screen,status,networkStatus){
@@ -41,10 +42,10 @@ function PurchaseSummary({rows,open}){
  const purchase=purchaseOverview(rows);
  return <div className="concept-counts">{[['buy','未注文'],['receive','受取待ち'],['amount','実額未入力']].map(([key,label])=><button key={key} onClick={()=>open('items',undefined,key)}><strong>{purchase[key].length}</strong><span>{label}</span></button>)}</div>;
 }
-export function ConceptHome({stage,setStage,rows,meta,disabled,open,onImage,onManual,onDate,add}){
+export function ConceptHome({portal=false,stage,setStage,rows,meta,disabled,open,onImage,onManual,onDate,add}){
  const today=todayIn(meta.timezone),entries=conceptActions(rows,meta,today),count=g=>entries.filter(e=>e.group===g).length;
  const urgent=entries.filter(e=>['overdue','today','soon'].includes(e.group)),prep=preparationRows(rows,meta).filter(e=>!e.done),restock=restockNeededRows(rows),sums=budget(rows.filter(r=>r.kind==='items').map(r=>r.data));
- return <div className="concept-home">
+ return <div className={'concept-home'+(portal?' concept-portal':'')}>
  <div className="concept-intro"><p>{today.replaceAll('-','/')} ／ 共有ノートの試作</p><h2>今日、何をする？</h2></div>
  <section className="concept-card" aria-label="要対応">
  <div className="concept-heading"><h2>要対応</h2><button onClick={()=>open('actions',undefined,'all')}>全件 ›</button></div>
@@ -56,7 +57,7 @@ export function ConceptHome({stage,setStage,rows,meta,disabled,open,onImage,onMa
  <section className="concept-entry" aria-label="主登録入口"><button disabled={disabled} onClick={onImage}>商品を画像から登録</button><button disabled={disabled} onClick={onManual}>商品を手入力</button></section>
  <AddRecords add={add} disabled={disabled} kinds={recordKinds.filter(([k])=>k!=='items')} />
  {!rows.some(r=>r.kind!=='meta')&&<p className="concept-muted">まず必要な記録を追加しましょう。引っ越し予定があれば入居日も設定できます。</p>}
- <section className="concept-card" aria-label="準備と買い物">
+ {portal?<PortalCategories rows={rows} meta={meta} open={open} onDate={onDate} disabled={disabled} />:<><section className="concept-card" aria-label="準備と買い物">
  <div className="concept-heading"><h2>{stage==='prep'?'引っ越し準備':'暮らしの管理'}</h2><button onClick={()=>setStage(stage==='prep'?'daily':'prep')}>{stage==='prep'?'日常重視に切替':'準備重視に切替'}</button></div>
  <p className="concept-muted">表示：{stage==='prep'?'準備重視':'日常重視'}。このデモだけの設定で、共有データは変更しません。</p>
  {stage==='prep'&&<p>入居日：{validDay(meta.moveInDate)?meta.moveInDate.replaceAll('-','/'):'未設定'}{!meta.moveInConfirmed?'（未確定）':''} <button onClick={onDate} disabled={disabled}>編集</button></p>}
@@ -65,7 +66,7 @@ export function ConceptHome({stage,setStage,rows,meta,disabled,open,onImage,onMa
  {stage==='prep'&&<PurchaseSummary rows={rows} open={open}/>}
  <button className="concept-line" onClick={()=>open('chores',undefined,'restock')}>消耗品の買い足し <strong>{restock.length}件 ›</strong></button>
  </section>
- <section className="concept-card"><button className="concept-line" onClick={()=>open('money')}><span>予算・固定費<small>{rows.some(r=>r.kind==='items')?'残りの仮予算 '+yen(sums.pending):'購入品未登録'}</small></span><strong>›</strong></button><AppLinks/><p className="concept-muted">他アプリの情報は未取得。リンクのみです。</p></section>
+ <section className="concept-card"><button className="concept-line" onClick={()=>open('money')}><span>予算・固定費<small>{rows.some(r=>r.kind==='items')?'残りの仮予算 '+yen(sums.pending):'購入品未登録'}</small></span><strong>›</strong></button><AppLinks/><p className="concept-muted">他アプリの情報は未取得。リンクのみです。</p></section></>}
  </div>;
 }
 export function ConceptActions({rows,meta,view,patch,open,add,disabled}){

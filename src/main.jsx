@@ -81,7 +81,8 @@ function LayoutSettings({layout,apply,notice}){
 function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedgerResume, reviewStore }) {
   const demo = Boolean(reviewStore);
   const requestedConcept=demo?new URLSearchParams(location.search).get('concept'):null;
-  const concept=requestedConcept==='plan';
+  const portal=requestedConcept==='portal';
+  const concept=requestedConcept==='plan'||portal;
   const [conceptStage,setConceptStage]=useState('prep');
   const navTabs=concept?conceptTabs():null;
   const uid = demo ? 'review-demo' : user.uid;
@@ -230,7 +231,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const editorLatest=editor?.row?view.rows.find(row=>row.key===editor.row.key):null;
   const editorStale=Boolean(editor?.row&&!view.cached&&(!editorLatest||editorLatest.deleted||editorLatest.revision!==editor.row.revision));
   return <>
-    {demo&&<p className="review-demo-banner" role="status">デモ（架空データ・再読み込みで初期化）{concept&&' ／ 目的別構成試作'}</p>}
+    {demo&&<p className="review-demo-banner" role="status">デモ（架空データ・再読み込みで初期化）{concept&&(portal?' ／ カテゴリ型ホーム試作':' ／ 目的別構成試作')}</p>}
     <header className="header"><div className="header-inner">
       <div className="brand"><img src="/icon-192.png" alt="" width="42" height="42" /><h1>{settings.title || '新生活ノート'}</h1></div>
       <div className="header-actions">
@@ -263,7 +264,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       {concept&&kind==='menu'&&<ConceptDirectory rows={visible} meta={settings} stage={conceptStage} query={listViews.conceptDirectory?.query??''} setQuery={query=>patchList('conceptDirectory',{query})} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} disabled={busy||!canWrite} add={addConcept}/>}
       {concept&&['items','guides','chores'].includes(tab)&&<button className="button secondary" onClick={()=>select(tab==='chores'?'actions':tab==='guides'&&listViews.guides?.status==='guide-cost'?'money':'other')}>‹ {tab==='chores'?'やること':tab==='guides'&&listViews.guides?.status==='guide-cost'?'お金':'暮らし'}に戻る</button>}
       {!(concept&&['home','menu'].includes(kind))&&['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>{setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}>画像からまとめて登録</button></div>}
-      {tab === 'home' ? (concept?<ConceptHome stage={conceptStage} setStage={setConceptStage} rows={visible} meta={settings} disabled={busy||!canWrite} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onImage={()=>{if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}} onManual={()=>{if(select('items'))edit('items')}} onDate={()=>edit('meta',meta)} add={addConcept}/>:<Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
+      {tab === 'home' ? (concept?<ConceptHome portal={portal} stage={conceptStage} setStage={setConceptStage} rows={visible} meta={settings} disabled={busy||!canWrite} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onImage={()=>{if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}} onManual={()=>{if(select('items'))edit('items')}} onDate={()=>edit('meta',meta)} add={addConcept}/>:<Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
         if(select(next,filter)&&row)edit(next,row);
       }} />) : concept&&kind==='actions'?<ConceptActions rows={visible} meta={settings} view={listViews.actions??{}} patch={patch=>patchList('actions',patch)} add={addConcept} disabled={busy||!canWrite} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}}/> : concept&&kind==='money'?<ConceptMoney rows={visible} meta={settings} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}}/> : kind === 'menu' ? null : kind === 'settings'
         ? <><p className="muted">表示中のアプリ：{appBuildLabel(document.querySelector('script[type="module"][src]')?.getAttribute('src'))}</p>{concept?<><p className="muted">比較試作ではナビゲーションを固定しています。</p><button className="button secondary" onClick={()=>select('feedback')}>アプリ改善要望</button></>:<LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/>}{demo?<section className="section"><h2>レビュー用デモ</h2><p>本番には接続していません。バックアップの入出力・家計簿連携は利用できません。</p><button type="button" className="button secondary" onClick={()=>location.reload()}>架空データを初期状態に戻す</button><button type="button" className="button secondary" onClick={logout}>デモを終了</button></section>:<Settings online={canWrite && !busy} busy={busy} saveBatch={saveBatch} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
@@ -344,7 +345,7 @@ function App() {
 
 const root = createRoot(document.getElementById('root'));
 if (reviewDemo) {
-  root.render(<Notebook reviewStore={createReviewStore(undefined,new URLSearchParams(location.search).get('concept')==='plan',new URLSearchParams(location.search).get('concept')==='plan'&&new URLSearchParams(location.search).get('empty')==='1')} online={true} logout={()=>location.replace('/')} />);
+  root.render(<Notebook reviewStore={createReviewStore(undefined,['plan','portal'].includes(new URLSearchParams(location.search).get('concept')),['plan','portal'].includes(new URLSearchParams(location.search).get('concept'))&&new URLSearchParams(location.search).get('empty')==='1')} online={true} logout={()=>location.replace('/')} />);
 } else {
   root.render(<App />);
 }
