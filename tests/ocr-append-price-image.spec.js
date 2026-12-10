@@ -43,6 +43,12 @@ test('一括OCRの確認中に金額用の画像だけを追加で読める', as
   await source.setInputFiles({name:'replacement.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')});
   await expect(retry).toBeVisible();
   expect(await page.evaluate(()=>window.numericModes)).toEqual(['11']);
+  const discard=dialog.getByRole('button',{name:'再試行待ちの金額画像を破棄',exact:true});
+  page.once('dialog',async prompt=>{expect(prompt.message()).toContain('金額画像を破棄');await prompt.dismiss()});
+  await discard.click();
+  await expect(retry).toBeVisible();
+  await expect(checked).toBeChecked();
+  expect(await page.evaluate(()=>window.numericModes)).toEqual(['11']);
   await retry.click();
   await expect(dialog.getByText('金額を判別できませんでした。商品候補は保持しています。',{exact:true})).toBeVisible();
   await expect(retry).toBeVisible();
