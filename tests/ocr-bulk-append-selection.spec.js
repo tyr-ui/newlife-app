@@ -260,3 +260,26 @@ test('部分登録後は旧全文を再抽出せず残りの候補と新規入�
  await expect(dialog.getByRole('checkbox',{name:'連絡先：架空電気'})).toBeVisible();
  await expect(dialog.getByRole('checkbox',{name:'連絡先：架空設備'})).toHaveCount(0);
 });
+
+test('部分登録後に残りを除外しても登録済み金額や旧文字を復活させない',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/tests/ocr-bulk-append-selection-fixture.html?save=capture');
+ const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
+ const raw=dialog.getByLabel('一括認識テキスト（貼り付け可）');
+ await raw.fill('商品名: 架空照明\n型番: LIGHT-001\n税込価格: 5000円\n\n商品名: 架空冷蔵庫\n型番: FRIDGE-001\n税込価格: 8990円');
+ await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+ const light=dialog.locator('article.bulk-candidate').filter({hasText:'架空照明'}),fridge=dialog.locator('article.bulk-candidate').filter({hasText:'架空冷蔵庫'});
+ await expect(light).toHaveCount(1);await expect(fridge).toHaveCount(1);
+ await light.getByRole('button',{name:'この候補を登録する'}).click();
+ await expect(light).toHaveCount(0);await expect(fridge).toBeVisible();
+ await fridge.getByText('候補を修正・元の文字を確認').click();
+ await fridge.getByRole('button',{name:'この候補を除外'}).click();
+ await expect(dialog.locator('article.bulk-candidate')).toHaveCount(0);
+ await expect(dialog.getByRole('region',{name:'読み取れた金額'})).toHaveCount(0);
+ await expect(raw).toHaveJSProperty('readOnly',true);
+ await dialog.getByText('候補を手動で追加',{exact:true}).click();
+ await dialog.getByRole('button',{name:'連絡先候補を手動追加'}).click();
+ await expect(dialog.getByText(/自動分類できなかったテキスト/)).toHaveCount(0);
+ await expect(dialog.getByRole('region',{name:'読み取れた金額'})).toHaveCount(0);
+ await expect.poll(()=>page.evaluate(()=>window.fixtureSavedBulk?.map(change=>change.record.data.name))).toEqual(['架空照明']);
+});

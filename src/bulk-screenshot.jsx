@@ -71,13 +71,13 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const priceHints=useMemo(()=>{
     if(!['auto','items','price'].includes(mode))return [];
     // Once the parser has separated unassigned text, never surface prices from already registered candidates again.
-    const text=rawPending?(unassigned.length?unassigned.join('\n'):candidates.length?'':raw):'';
+    const text=rawPending?(unassigned.length?unassigned.join('\n'):candidates.length||rawContainsRegistered?'':raw):'';
     const merged=new Map();
     for(const hint of [...extractPriceHints(text,{priceOnly:mode==='price'}),...retryPrices]){
       if(!merged.has(hint.amount)||merged.get(hint.amount).uncertain&&!hint.uncertain)merged.set(hint.amount,hint);
     }
     return [...merged.values()].sort((a,b)=>Number(a.uncertain)-Number(b.uncertain)).slice(0,12);
-  },[mode,rawPending,raw,candidates.length,unassigned,retryPrices]);
+  },[mode,rawPending,raw,rawContainsRegistered,candidates.length,unassigned,retryPrices]);
   // Metadata-only updates keep the same immutable snapshot; reuse its preview.
   const currentPlan=useMemo(()=>rows===baseRows?plan:previewBulk(candidates,rows),[candidates,baseRows,rows,plan]);
   const changed=currentPlan!==plan&&bulkSignature(plan)!==bulkSignature(currentPlan);
@@ -153,7 +153,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     const controller=new AbortController();running.current=controller;setProgress('');setReading(true);setError('');setNotice('');
     let nextRaw=rawPending?raw:'',nextCandidates=[...candidates],nextUnassigned=[...unassigned];
     // Keep typed but not yet analyzed text as well, rather than discarding it.
-    if(rawPending&&!candidates.length&&!unassigned.length)nextUnassigned.push(...nonemptyLines(raw));
+    if(rawPending&&!rawContainsRegistered&&!candidates.length&&!unassigned.length)nextUnassigned.push(...nonemptyLines(raw));
     const failures=[],failedFiles=[],unclassified=[],retried=[];
     let successes=0,extractedPrices=0,session,nextIndex=0;
     try{
@@ -274,7 +274,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     reviewChangedCandidate(next,index);
   }
   function preserveUnparsedText(){
-    if(!candidates.length&&rawPending&&!unassigned.length&&raw.trim())setUnassigned(nonemptyLines(raw));
+    if(!candidates.length&&rawPending&&!rawContainsRegistered&&!unassigned.length&&raw.trim())setUnassigned(nonemptyLines(raw));
   }
   function add(kind){
     if(candidates.length>=BULK_LIMIT)return;
