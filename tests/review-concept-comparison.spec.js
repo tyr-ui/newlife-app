@@ -62,9 +62,13 @@ for(const width of [320,390]){
    else await chore.click(nav.getByRole('button',{name:'家事',exact:true}));
    const record=page.locator('article.record').filter({has:page.getByRole('heading',{name:'架空の定期掃除',exact:true})});
    await chore.click(record.getByRole('button',{name:'今日の完了を記録',exact:true}));
+   await expect(page.getByTestId('chore-action-notice')).toContainText('「架空の定期掃除」の完了を記録しました。次回予定：2026-12-17。');
+   metrics.push({width,height:700,variant,scenario:'chore-complete',...chore.result});
+   // The due filter legitimately hides a newly completed recurring chore.
+   // Verification of the persisted next date is outside the measured route.
+   if(concept)await page.getByLabel('表示する家事').selectOption('all');
    await expect(record.getByRole('button',{name:'今日は完了済み',exact:true})).toBeDisabled();
    await expect(record).toContainText('次回：2026-12-17');
-   metrics.push({width,height:700,variant,scenario:'chore-complete',...chore.result});
   }
   console.log('CONCEPT_COMPARISON '+JSON.stringify(metrics));
  });
