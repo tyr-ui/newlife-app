@@ -256,7 +256,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await choose(partner,'買い物');
     await partner.getByLabel('状態',{exact:true}).selectOption('');
     await partner.getByLabel('並び順').selectOption('updated');
-    await partner.getByRole('button',{name:'全分類の項目を表示',exact:true}).click();
+    await expect(partner.getByRole('button',{name:'分類一覧を表示',exact:true})).toBeVisible();
+    await expect(partner.locator('.record-list')).toBeVisible();
     await partner.getByRole('button',{name:'次の20件'}).click();
     await partner.getByRole('button',{name:'架空の商品',exact:true}).first().click();
     const peerBulkEdit=partner.getByRole('dialog');
