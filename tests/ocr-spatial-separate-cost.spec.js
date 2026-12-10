@@ -42,3 +42,37 @@ test('希望小売価格に近い金額だけを除外し、別列や明示販�
  expect(spatialPriceHints(candidates,at('メーカー希望小売価格','税込価格',150))).toEqual(expected);
  expect(spatialPriceHints(candidates,at('メーカー希望小売価格','販売価格'))).toEqual(expected);
 });
+
+test('税込・税別の注記がある通常価格や参考価格は商品価格にしない',()=>{
+ for(const label of ['通常価格（税込）','参 考 価 格 (税抜)','メーカー希望小売価格（税別）']){
+  for(const prior of [label+'\n12,980円',label+'\n税込価格\n12,980円',label+': 12,980円']){
+   const direct='商品名: 架空冷蔵庫\n'+prior;
+   const retail='架空冷蔵庫\n商品コード: 12345678\n'+prior;
+   expect(parseScreenshot('items',direct).price,prior).toBeNull();
+   expect(parseRetailProduct(retail)?.price,prior).toBeNull();
+   expect(extractPriceHints(direct,{priceOnly:true}),prior).toEqual([]);
+   const sale='\n販売価格\n9,990円';
+   expect(parseScreenshot('items',direct+sale).price,prior).toBe(9990);
+   expect(parseRetailProduct(retail+sale)?.price,prior).toBe(9990);
+   expect(extractPriceHints(direct+sale,{priceOnly:true}).map(h=>h.amount),prior).toEqual([9990]);
+  }
+  expect(spatialPriceHints(candidates,at(label,'税込価格')),label).toEqual([]);
+  expect(spatialPriceHints(candidates,at(label,'販売価格')),label).toEqual(expected);
+  expect(spatialPriceHints(candidates,at(label,'税込価格',150)),label).toEqual(expected);
+ }
+});
+
+test('一括取り込みに参考価格しかなければ、購入候補の価格は未認識と表示する',async({page})=>{
+ await page.goto('/tests/ocr-bulk-append-selection-fixture.html');
+ const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
+ await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill([
+  '商品名: 架空冷蔵庫\n通常価格（税込）\n税込価格\n12,980円',
+  '商品名: 架空照明\n参考価格（税込）\n8,980円\n販売価格\n6,990円',
+ ].join('\n\n'));
+ await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+ const noPrice=dialog.locator('article.bulk-candidate').filter({hasText:'架空冷蔵庫'});
+ const hasPrice=dialog.locator('article.bulk-candidate').filter({hasText:'架空照明'});
+ await expect(noPrice.getByText(/価格未認識/)).toBeVisible({timeout:2500});
+ await expect(noPrice.locator('.bulk-quick-price')).toHaveCount(0);
+ await expect(hasPrice.locator('.bulk-quick-price')).toContainText('6,990円');
+});
