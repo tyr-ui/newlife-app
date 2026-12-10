@@ -19,6 +19,7 @@ import {watchAppUpdates,appBuildLabel} from './app-update.js';
 import {SharedFixedCosts} from './shared-fixed-costs.jsx';
 import {sharedCostsEnabled,sharedCostsReadOnly,connectSharedFixedCosts} from './shared-fixed-cost-connection.js';
 import {createReviewStore} from './review-demo.js';
+import {ConceptHome,ConceptDirectory,ConceptActions,ConceptMoney,conceptTabs,conceptActiveTab} from './review-concept.jsx';
 import './style.css';
 
 // Review mode is selected before authentication or production store initialization.
@@ -79,6 +80,10 @@ function LayoutSettings({layout,apply,notice}){
 
 function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedgerResume, reviewStore }) {
   const demo = Boolean(reviewStore);
+  const requestedConcept=demo?new URLSearchParams(location.search).get('concept'):null;
+  const concept=requestedConcept==='plan';
+  const [conceptStage,setConceptStage]=useState('prep');
+  const navTabs=concept?conceptTabs():null;
   const uid = demo ? 'review-demo' : user.uid;
   const [layout,setLayout]=useState(()=>demo ? normalizeLayout(null) : readLayout(uid));
   const [layoutNotice,setLayoutNotice]=useState('');
@@ -163,9 +168,10 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     setError('');setBulkNotice('');setBulkSavedItems([]);setSavedItem(null);
     // An explicit home shortcut must show its promised set, not a hidden old search.
     if(next==='preparation'&&['all-open','due-soon','due-overdue'].includes(filter))patchList('preparation',{kind:'',status:'open',search:'',stage:'',area:'',assignee:'',deadline:filter==='due-overdue'?'overdue':filter==='due-soon'?'soon':'',duplicates:false,page:0});
+    if(concept&&next==='actions'&&filter==='all')patchList('actions',{period:'all',kind:''});
     if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter,page:0,layout:'flat'});
     if(['tasks','measurements'].includes(next)&&filter==='done')patchList(next,{search:'',group:'',status:'done',page:0});
-    if(next==='guides'&&filter==='guide-cost')patchList('guides',{search:'',group:'',status:filter,page:0});
+    if(next==='guides'&&(filter==='guide-cost'||concept&&filter==='guide-memo'))patchList('guides',{search:'',group:'',status:filter,page:0});
     if(['tasks','delivery'].includes(next)&&filter==='upcoming-open')patchList(next,{search:'',group:'',status:'open',sort:'due',layout:'flat',page:0});
     if(next==='chores'&&['due','soon','restock'].includes(filter))patchList('chores',{filter});
     if(target===screen){if(filter)window.scrollTo(0,0);return true;}
@@ -221,7 +227,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const editorLatest=editor?.row?view.rows.find(row=>row.key===editor.row.key):null;
   const editorStale=Boolean(editor?.row&&!view.cached&&(!editorLatest||editorLatest.deleted||editorLatest.revision!==editor.row.revision));
   return <>
-    {demo&&<p className="review-demo-banner" role="status">デモ（架空データ・再読み込みで初期化）</p>}
+    {demo&&<p className="review-demo-banner" role="status">デモ（架空データ・再読み込みで初期化）{concept&&' ／ 目的別構成試作'}</p>}
     <header className="header"><div className="header-inner">
       <div className="brand"><img src="/icon-192.png" alt="" width="42" height="42" /><h1>{settings.title || '新生活ノート'}</h1></div>
       <div className="header-actions">
@@ -248,12 +254,14 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
         <button type="button" className="button secondary" onClick={()=>setBulkSavedItems([])}>登録結果を閉じる</button>
       </section>}
       {kind==='items'&&savedItem&&<section className="data-card" aria-label="品目の登録結果"><p role="status">「{savedItem.name}」を{demo?'デモ':'共有ノート'}に登録しました。現在の絞り込み条件は保持しています。</p><div className="row"><button type="button" className="button secondary" disabled={!savedItemRow||busy} onClick={()=>edit('items',savedItemRow)}>登録した品目を確認</button><button type="button" className="button secondary" onClick={()=>setSavedItem(null)}>表示を閉じる</button></div></section>}
-      {tab === 'other' && <OtherNav section={other} select={select} rows={visible} disabled={busy} />}
-      {['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>{setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}>画像からまとめて登録</button></div>}
-      {tab === 'home' ? <Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
+      {tab === 'other' && (!concept||!['menu','actions','money'].includes(other)) && <OtherNav section={other} select={select} rows={visible} disabled={busy}/>}
+      {concept&&kind==='menu'&&<ConceptDirectory rows={visible} meta={settings} stage={conceptStage} query={listViews.conceptDirectory?.query??''} setQuery={query=>patchList('conceptDirectory',{query})} open={(next,row,filter)=>{if(select(next,filter)&&row)edit(next,row)}} disabled={busy||!canWrite} add={()=>{if(select('items'))edit('items')}}/>}
+      {concept&&['items','guides','chores'].includes(tab)&&<button className="button secondary" onClick={()=>select(tab==='chores'?'actions':tab==='guides'&&listViews.guides?.status==='guide-cost'?'money':'other')}>‹ {tab==='chores'?'やること':tab==='guides'&&listViews.guides?.status==='guide-cost'?'お金':'探す'}に戻る</button>}
+      {!(concept&&['home','menu'].includes(kind))&&['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>{setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}>画像からまとめて登録</button></div>}
+      {tab === 'home' ? (concept?<ConceptHome stage={conceptStage} setStage={setConceptStage} rows={visible} meta={settings} disabled={busy||!canWrite} open={(next,row,filter)=>{if(select(next,filter)&&row)edit(next,row)}} onImage={()=>{if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}} onManual={()=>{if(select('items'))edit('items')}} onDate={()=>edit('meta',meta)}/>:<Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
         if(select(next,filter)&&row)edit(next,row);
-      }} /> : kind === 'menu' ? null : kind === 'settings'
-        ? <><p className="muted">表示中のアプリ：{appBuildLabel(document.querySelector('script[type="module"][src]')?.getAttribute('src'))}</p><LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/>{demo?<section className="section"><h2>レビュー用デモ</h2><p>本番には接続していません。バックアップの入出力・家計簿連携は利用できません。</p><button type="button" className="button secondary" onClick={()=>location.reload()}>架空データを初期状態に戻す</button><button type="button" className="button secondary" onClick={logout}>デモを終了</button></section>:<Settings online={canWrite && !busy} busy={busy} saveBatch={saveBatch} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
+      }} />) : concept&&kind==='actions'?<ConceptActions rows={visible} meta={settings} view={listViews.actions??{}} patch={patch=>patchList('actions',patch)} open={(next,row,filter)=>{if(select(next,filter)&&row)edit(next,row)}}/> : concept&&kind==='money'?<ConceptMoney rows={visible} meta={settings} open={(next,row,filter)=>{if(select(next,filter)&&row)edit(next,row)}}/> : kind === 'menu' ? null : kind === 'settings'
+        ? <><p className="muted">表示中のアプリ：{appBuildLabel(document.querySelector('script[type="module"][src]')?.getAttribute('src'))}</p>{concept?<p className="muted">比較試作ではナビゲーションを固定しています。</p>:<LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/>}{demo?<section className="section"><h2>レビュー用デモ</h2><p>本番には接続していません。バックアップの入出力・家計簿連携は利用できません。</p><button type="button" className="button secondary" onClick={()=>location.reload()}>架空データを初期状態に戻す</button><button type="button" className="button secondary" onClick={logout}>デモを終了</button></section>:<Settings online={canWrite && !busy} busy={busy} saveBatch={saveBatch} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
           restore={(row) => saveBatch([{record:{...row,deleted:false},revision:row.revision}])} />}</>
         : kind === 'preparation' ? <Preparation rows={visible} meta={settings} view={listViews.preparation} patchView={patch=>patchList('preparation',patch)} open={select} add={(kind,draft)=>edit(kind,undefined,false,draft)} edit={row=>edit(row.kind,row)} remove={row=>{setError('');setDeleteRow(row)}} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)} enabled={canWrite&&!busy} busy={busy}/>
         : kind === 'floorplan' ? <Floorplan store={store} canWrite={canWrite && !busy} save={save} />
@@ -265,8 +273,8 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
             onDelete={(row) => { setError(''); setDeleteRow(row); }}
             change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
     </main>
-    <nav className="bottom-nav" aria-label="主な画面"><div>
-      {layout.tabs.map(id=>tabs.find(([key])=>key===id)).map(([key, icon, label]) => <button key={key} aria-current={tab === key ? 'page' : undefined} disabled={busy} onClick={() => select(key)}>
+    <nav className="bottom-nav" aria-label="主な画面"><div style={concept?{gridTemplateColumns:'repeat('+navTabs.length+', minmax(0, 1fr))'}:undefined}>
+      {(navTabs??layout.tabs.map(id=>tabs.find(([key])=>key===id))).map(([key, icon, label]) => <button key={key} aria-current={(concept?conceptActiveTab(screen,listViews.guides?.status)===key:tab===key) ? 'page' : undefined} disabled={busy} onClick={() => select(key)}>
         <span aria-hidden="true">{icon}</span>{label}
       </button>)}
     </div></nav>
@@ -331,7 +339,7 @@ function App() {
 
 const root = createRoot(document.getElementById('root'));
 if (reviewDemo) {
-  root.render(<Notebook reviewStore={createReviewStore()} online={true} logout={()=>location.replace('/')} />);
+  root.render(<Notebook reviewStore={createReviewStore(undefined,new URLSearchParams(location.search).get('concept')==='plan',new URLSearchParams(location.search).get('concept')==='plan'&&new URLSearchParams(location.search).get('empty')==='1')} online={true} logout={()=>location.replace('/')} />);
 } else {
   root.render(<App />);
 }

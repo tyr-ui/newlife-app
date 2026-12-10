@@ -24,9 +24,10 @@ function fixtures(today){
   {kind:'chores',data:{id:'review-chore',title:'架空の定期掃除',category:'キッチン',interval:7,mode:'fixed',nextDue:today,active:true,assignee:'',notes:'',url:'',history:[]}},
  ];
 }
-export function createReviewStore(today=todayIn('Asia/Tokyo')){
+export function createReviewStore(today=todayIn('Asia/Tokyo'),concept=false,empty=false){
  // Packed snapshots avoid accidental mutation and use the production schema validation.
- let rows=new Map(fixtures(today).map(record=>{const {key,...payload}=pack(record);return [key,{...payload,revision:1}]}));
+ const examples=concept?[{kind:'guides',data:{id:'review-guide-ac',title:'架空のエアコン説明書',topic:'設備',detail:'型番 REVIEW-AC、説明書は入居書類ファイルに保管。保証期限は原本を確認。',costBasis:'集計対象外'}},{kind:'guides',data:{id:'review-guide-insurance',title:'架空の火災保険',topic:'契約',detail:'契約条件と更新日は保険証券を参照。',costBasis:'集計対象外'}}]:[];
+ let rows=new Map((empty?[]:[...fixtures(today),...examples]).map(record=>{const {key,...payload}=pack(record);return [key,{...payload,revision:1}]}));
  const subscribers=new Set(),images=new Set();
  const read=(key,value)=>unpack(key,value);
  const list=()=>[...rows].map(([key,value])=>read(key,value));

@@ -1,0 +1,16 @@
+.concept-home{display:grid;gap:12px;max-width:672px;margin:auto;color:#17221d}
+.concept-intro{padding:12px 2px 2px}.concept-intro h2{font-size:1.55rem;letter-spacing:-.03em}.concept-intro p,.concept-muted{font-size:.82rem;color:#526259}
+.concept-card{background:#fff;border:1px solid #dde5df;border-radius:18px;padding:14px;display:grid;gap:9px;min-width:0}
+.concept-heading{display:flex;justify-content:space-between;align-items:center;gap:5px}.concept-heading h2{font-size:1.04rem}.concept-heading button,.concept-card p button{background:none;border:0;min-height:44px;padding:4px;color:#0a6b5c;font-size:.85rem;font-weight:600}
+.concept-entry,.concept-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.concept-entry button{border:1px solid #0a6b5c;border-radius:13px;min-height:50px;font-weight:700;background:#0a6b5c;color:#fff;padding:8px}
+.concept-entry button+button{background:#fff;color:#0a6b5c}
+.concept-line,.concept-urgent{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;background:#f5f7f5;border:1px solid #dde5df;border-radius:10px;min-height:44px;padding:8px;font-size:.86rem;overflow-wrap:anywhere}
+.concept-line time,.concept-line strong{flex-shrink:0;font-size:.82rem}.concept-line small{display:block;font-weight:400;color:#526259}.concept-urgent{background:#fff3cf;color:#805400;border-color:#e4d5a6;font-weight:700}
+.concept-total{font-size:1.65rem;color:#073f36}.concept-split>div{background:#f5f7f5;padding:8px;border-radius:10px;min-width:0}.concept-split small,.concept-split strong{display:block;overflow-wrap:anywhere}
+.concept-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.concept-counts button{border:1px solid #dde5df;border-radius:10px;background:#fff;min-height:60px;padding:5px;display:grid;place-items:center}.concept-counts strong{font-size:1.15rem}.concept-counts span{font-size:.74rem}
+
+.concept-count-inline{font-size:.85rem;line-height:1.4}.concept-count-inline strong{font-size:1rem}.concept-chips{display:flex;flex-wrap:wrap;gap:6px}.concept-chips button{border:1px solid #dde5df;background:white;border-radius:99px;padding:7px 10px;min-height:40px;font-size:.83rem}.concept-chips button[aria-pressed=true]{background:#e3f0ec;border-color:#0a6b5c;color:#073f36;font-weight:700}.concept-links{display:flex;flex-wrap:wrap;gap:8px}.concept-links a{display:inline-block;padding:10px;border:1px solid #dde5df;border-radius:10px}.concept-card h3{font-size:1rem}.concept-intro{padding-top:2px}.concept-card .concept-line{min-height:42px}.concept-card .concept-line span{min-width:0}
+
+/* Keep the first action and entry visible on short screens; all actions remain accessible. */
+@media (max-height:680px){.concept-next-extra{display:none}.concept-card{padding:10px;gap:6px}.concept-home{gap:8px}}
