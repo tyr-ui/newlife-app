@@ -1,6 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {boundedLedgerRead} from './shared-fixed-cost-timeout.js';
 import {previewSharedFixedCostMigration,planSharedFixedCostLink,planSharedFixedCostUnlink} from '../experiments/shared-fixed-cost-migration.js';
+const autoRefreshInterval=60_000;
 const yen=n=>Number(n).toLocaleString('ja-JP')+'円';
 const categories=[['housing','住居'],['food','食費'],['daily','日用品'],['utilities','光熱費'],['communication','通信'],['dining','外食'],['furniture','家具・家電'],['moving','引越し'],['transport','交通'],['leisure','娯楽'],['other','その他'],['unknown','未分類']];
 const paymentDetails=r=>{
@@ -18,7 +19,7 @@ export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,read
  const [session,setSession]=useState(null),[snapshot,setSnapshot]=useState(null),[draft,setDraft]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const editorHeading=useRef(null),draftId=draft?.id;
  useEffect(()=>{if(draftId){const heading=editorHeading.current;heading?.focus({preventScroll:true});heading?.scrollIntoView({block:'center'})}},[draftId]);
- const current=useRef(null),alive=useRef(false),lock=useRef(false),generation=useRef(0),resumed=useRef(false);
+ const current=useRef(null),alive=useRef(false),lock=useRef(false),generation=useRef(0),resumed=useRef(false),lastLoadAttempt=useRef(null);
  const dirty=Boolean(uncertain||draft&&JSON.stringify(draft.value)!==JSON.stringify(draft.old?editValue(draft.old):blank()));
  useLayoutEffect(()=>{
   if(!leaveGuard)return;
@@ -45,6 +46,7 @@ export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,read
  }
  async function reload(s,clear=true){
   const g=generation.current;
+  lastLoadAttempt.current=Date.now();
   if(clear)setSnapshot(null);
   let result;
   setStage('load');
@@ -65,6 +67,19 @@ export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,read
   });
  }
  useEffect(()=>{if(resumeRedirect&&enabled&&!resumed.current){resumed.current=true;onResume?.();void start(true)}},[resumeRedirect,enabled]);
+ // Refresh on returning to the visible page, never while editing or saving.
+ // Rate-limit attempts (including failures); no polling or new subscription.
+ useLayoutEffect(()=>{
+  if(!session||!enabled||draft||uncertain)return;
+  const onVisible=()=>{
+   if(document.visibilityState!=='visible'||!alive.current||lock.current||current.current!==session)return;
+   const last=lastLoadAttempt.current;
+   if(last!==null&&Date.now()-last<autoRefreshInterval)return;
+   void run(()=>reload(session,false));
+  };
+  document.addEventListener('visibilitychange',onVisible);
+  return()=>document.removeEventListener('visibilitychange',onVisible);
+ },[session,enabled,draft,uncertain]);
  async function disconnect(){
   if(draft&&!window.confirm(uncertain?'固定費の保存結果を確認できていません。確認せずに接続を解除しますか？':'編集中の固定費を破棄して接続を解除しますか？'))return;
   await run(async()=>{const s=current.current;generation.current++;current.current=null;setSession(null);setSnapshot(null);setDraft(null);setUncertain(null);if(s)await s.close()});
@@ -119,7 +134,7 @@ export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,read
  }
  const migration=snapshot?previewSharedFixedCostMigration(rows,snapshot.rows):null;
  return <section className="data-card" aria-label="家計簿の共用固定費">
-  <h3>家計簿の共用固定費</h3>{readOnly&&<p role="status">接続確認中：閲覧のみ。登録・編集・対応付けはまだできません。</p>}<p className="muted">{readOnly?'家計簿の最新の共用固定費を確認します。':'家計簿と同じ固定費を編集します。'}個人家計・支払明細は対象外です。既存の生活費見積もりは別に保持し、合算しません。</p>{session&&<p className="muted">家計簿側で変更した内容は「最新の固定費を取得」で反映します。自動更新ではありません。</p>}
+  <h3>家計簿の共用固定費</h3>{readOnly&&<p role="status">接続確認中：閲覧のみ。登録・編集・対応付けはまだできません。</p>}<p className="muted">{readOnly?'家計簿の最新の共用固定費を確認します。':'家計簿と同じ固定費を編集します。'}個人家計・支払明細は対象外です。既存の生活費見積もりは別に保持し、合算しません。</p>{session&&<p className="muted">接続中は画面に戻った際に自動で再取得します（前回の取得開始から1分以上・編集中を除く）。すぐに反映する場合は「最新の固定費を取得」を押してください。</p>}
   {!session?<button type="button" className="button primary" disabled={!enabled||busy} onClick={()=>void start()}>家計簿に接続</button>:<div className="record-actions"><button type="button" className="button secondary" disabled={!enabled||busy} onClick={()=>void refresh()}>最新の固定費を取得</button><button type="button" className="button secondary" disabled={!enabled||busy} onClick={()=>void disconnect()}>接続を解除</button></div>}
   {busy&&<p role="status">{({auth:beginRedirect?'Google再認証・家計簿への接続を確認中…':'Google認証を確認中…（最大45秒）',member:'家計簿の利用権限を確認中…',load:'家計簿の固定費を取得中…'})[stage]??'処理中…'}</p>}{error&&<p role="alert" className="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {session&&!snapshot&&<p className="muted">最新の固定費は未取得です。</p>}
