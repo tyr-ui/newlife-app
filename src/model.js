@@ -342,6 +342,13 @@ export function itemDisplayStatus(item) {
   if (ordered.includes(item.status)||ownsItem(item)) return 'owned';
   return 'consider';
 }
+// Only synchronize these legacy fields on an explicit completion/status action.
+// Reading, importing or editing an unrelated field never reinterprets old records.
+export function taskProgressPatch(data,key,value){
+  if(key==='status')return {status:value,completed:value==='完了'};
+  if(key==='completed')return {completed:value===true,status:value===true?'完了':data.status==='対応中'?'対応中':'未着手'};
+  throw Error('手続きの状態操作が不正です。');
+}
 export function listComplete(kind,data) {
   if(kind==='tasks')return data.completed===true;
   if(kind==='delivery')return ['受取済み','受取済','受取','受領済み'].includes(data.status);

@@ -1,4 +1,4 @@
-import {effectiveDay,listComplete,validDay} from './model.js';
+import {effectiveDay,listComplete,validDay,taskProgressPatch} from './model.js';
 import {tables} from './schema.js';
 import {feedbackMarker} from './offers.js';
 import {normalizeSearch,searchTerms} from './list-search.js';
@@ -106,6 +106,7 @@ export function filterPreparation(entries,{kind='',status='open',search='',stage
 }
 export function preparationPatch(kind,data){
   if(!preparationKinds.includes(kind)||kind==='delivery')return null;
+  if(kind==='tasks')return taskProgressPatch(data,'completed',!listComplete(kind,data));
   return {[tables[kind].completion]:!listComplete(kind,data)};
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
 import {linkedFixedCostId} from './list-organize.js';
-import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget } from './model.js';
+import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget, taskProgressPatch } from './model.js';
 import { OfferEditor } from './offers.jsx';
 import { DimensionCheck } from './dimensions.jsx';
 import { PurchaseHandoff } from './purchase-handoff.jsx';
@@ -143,8 +143,13 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
       setChanged(previous=>({...previous,estimatedPrice:true,purchasePlanned:true}));
     }:undefined}
     set={value => {
-      setValues(previous => ({ ...previous, [key]:value }));
-      setChanged(previous => ({ ...previous, [key]:true }));
+      if(kind==='tasks'&&['status','completed'].includes(key)){
+        setValues(previous=>({...previous,...taskProgressPatch(previous,key,value)}));
+        setChanged(previous=>({...previous,status:true,completed:true}));
+      }else{
+        setValues(previous => ({ ...previous, [key]:value }));
+        setChanged(previous => ({ ...previous, [key]:true }));
+      }
     }} />;
   // Reveal a hidden invalid field before native constraint validation focuses it.
   const revealInvalid = event => {
@@ -220,6 +225,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
           return true;
         }}/>}
         {linkedGuide&&<p className="muted">家計簿で管理中の固定費です。名称・金額・支払周期は共用固定費画面で変更してください。元の記録は対応付け解除のため保持しています。</p>}
+        {kind==='tasks'&&Boolean(values.completed)!==(values.status==='完了')&&<p className="notice">以前の状況と完了記録が一致していません。状況または完了チェックを選び直すと、両方を揃えて保存できます。ほかの項目だけ編集する場合は既存の完了記録を変更しません。</p>}
         <fieldset className="editor-fields" disabled={busy}>
           {kind==='items' ? purchaseGroups.map(group => group.key==='basic' ?
             <section className="purchase-edit-section" key={group.key} aria-label={group.label}>

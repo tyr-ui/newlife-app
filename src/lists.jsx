@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {normalizeOrder,homeSections} from './layout-preferences.js';
-import { budget, budgetBreakdown, effectiveDay, offsetLabel, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus } from './model.js';
+import { budget, budgetBreakdown, effectiveDay, offsetLabel, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, taskProgressPatch } from './model.js';
 import { itemStatuses, tables } from './schema.js';
 import {preparationRows,preparationDeadlineMatches} from './preparation.js';
 import { OfferComparison } from './offers.jsx';
@@ -193,11 +193,11 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category })
         <option value="">購入状況</option>
         {picker.map((option) => <option key={option}>{option}</option>)}
       </select>}
-      {kind !== 'items' && data.status && <span className="tag">{data.status}</span>}
+      {kind !== 'items' && data.status && <span className="tag">{kind==='tasks'&&(data.status==='完了')!==Boolean(completed)?'状態要確認':data.status}</span>}
       {table.completion && <button className={completed ? 'button completed' : 'button secondary'}
         aria-label={`${label}の${table.completion === 'checked' ? '確認' : '完了'}を切り替え`}
         aria-pressed={Boolean(completed)} disabled={!enabled||quickSaving}
-        onClick={() => void quickChange({ [table.completion]: !completed })}>
+        onClick={() => void quickChange(kind==='tasks'?taskProgressPatch(data,'completed',!completed):{ [table.completion]: !completed })}>
         {completed ? '✓ ' : ''}{table.completion === 'checked' ? (completed?'確認済み':'未確認') : (completed?'完了済み':'未完了')}
       </button>}
       {kind === 'items' && <span className="tag">{broadStatusLabels[itemDisplayStatus(data)]}</span>}
