@@ -480,7 +480,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           {p.candidate.purchasePlanned===true&&!p.candidate.adoptBudget&&<p className="muted">仮予算は未入力のまま登録します。候補の価格は自動採用しません。</p>}
         </fieldset>}
         {p.kind==='items'&&offerBudget(p.data)!==null&&(!p.blocked||p.candidate.adoptBudget)&&<div className="bulk-values">
-          <label className="check-field"><input type="checkbox" checked={p.candidate.adoptBudget===true} disabled={disabled||changed||!enabled||(shoppingEntry&&p.action==='create'&&p.candidate.purchasePlanned!==true&&!p.candidate.adoptBudget)} onChange={e=>reviewChangedCandidate(candidates.map((c,i)=>i===p.index?{...c,adoptBudget:e.target.checked}:c),p.index)}/>この候補の金額を仮予算に採用する</label>
+          <label className="check-field"><input type="checkbox" checked={p.candidate.adoptBudget===true} disabled={disabled||changed||!enabled||(shoppingEntry&&p.action==='create'&&p.candidate.purchasePlanned!==true&&!p.candidate.adoptBudget)} onChange={e=>{setCandidates(old=>old.map((c,i)=>i===p.index?{...c,adoptBudget:e.target.checked}:c));setError('');setNotice('')}}/>この候補の金額を仮予算に採用する</label>
           <p>仮予算：{p.row?.data.estimatedPrice==null?'未入力':Number(p.row.data.estimatedPrice).toLocaleString('ja-JP')+'円'} → {offerBudget(p.data).amount.toLocaleString('ja-JP')}円{!offerBudget(p.data).complete?'（未確認費用を除く暫定額）':''}</p>
           <p className="muted">必要数量分の合計として採用します。ポイントは差し引かず、実額は変更しません。{!p.row?(shoppingEntry?'購入対象を選択したうえで採用すると、ホームの合計に含めます。':'購入対象に追加し、ホームの合計に含めます。'):'同一品目では1件だけ選択してください。'}</p>
         </div>}
