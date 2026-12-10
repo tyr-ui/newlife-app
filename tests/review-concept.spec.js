@@ -21,13 +21,13 @@ test('目的別構成の試作は架空データ・既存編集画面・独立�
   await expect(page.getByRole('heading',{name:'やること',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'家事',exact:true}).click();
   await expect(page.getByRole('button',{name:/架空の定期掃除/})).toBeVisible();
-  await nav.getByRole('button',{name:'探す',exact:true}).click();
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
   const search=page.getByRole('searchbox',{name:'暮らしの項目を検索'});
   await search.fill('エアコン');
   await page.getByRole('region',{name:'横断検索結果'}).getByRole('button',{name:/架空のエアコン説明書/}).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
-  await nav.getByRole('button',{name:'探す',exact:true}).click();
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
   await expect(search).toHaveValue('エアコン');
   await nav.getByRole('button',{name:'お金',exact:true}).click();
   await expect(page.getByRole('region',{name:'買い物予算'})).toContainText('実額入力済み 1/27件');
@@ -49,16 +49,17 @@ test('空の試作も登録入口を持ち、検索0件を解除できる',async
  await expect(page.getByText('直近の期限付き予定はありません。')).toBeVisible();
  await expect(page.getByText('購入品未登録')).toBeVisible();
  const nav=page.getByRole('navigation',{name:'主な画面'});
- await nav.getByRole('button',{name:'探す',exact:true}).click();
+ await nav.getByRole('button',{name:'暮らし',exact:true}).click();
  const search=page.getByRole('searchbox',{name:'暮らしの項目を検索'});
  await search.fill('架空の検索語');
  const results=page.getByRole('region',{name:'横断検索結果'});
  await expect(results).toContainText('検索結果 0件');
- await results.getByRole('button',{name:'商品を新規登録',exact:true}).click();
+ await results.getByText('登録先を選んで追加',{exact:true}).click();
+ await results.getByRole('button',{name:'購入品を追加',exact:true}).click();
  const editor=page.getByRole('dialog');
  await expect(editor.getByLabel('商品名',{exact:true})).toHaveValue('');
  await editor.getByRole('button',{name:'閉じる',exact:true}).click();
- await nav.getByRole('button',{name:'探す',exact:true}).click();
+ await nav.getByRole('button',{name:'暮らし',exact:true}).click();
  await expect(search).toHaveValue('架空の検索語');
  await results.getByRole('button',{name:'検索を解除・登録先を選ぶ',exact:true}).click();
  await expect(search).toHaveValue('');
@@ -68,4 +69,41 @@ test('空の試作も登録入口を持ち、検索0件を解除できる',async
  console.log('CONCEPT_ENTRY_LARGE_FONT '+JSON.stringify({width:320,height:568,...metric}));
  await page.getByRole('button',{name:'商品を画像から登録',exact:true}).click();
  await expect(page.getByRole('dialog',{name:'画像からまとめて登録'})).toBeVisible();
+});
+
+test('暮らしの用途別入口、横断検索、商品以外の追加',async({page})=>{
+ await page.setViewportSize({width:390,height:700});
+ await page.goto('/?demo=1&concept=plan');
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'その他の管理機能'})).toHaveCount(0);
+ const search=page.getByRole('searchbox',{name:'暮らしの項目を検索'});
+ await search.fill('架空の電気契約');
+ await expect(page.getByRole('region',{name:'横断検索結果'})).toContainText('架空の電気契約');
+ await search.fill('架空の未登録契約');
+ const results=page.getByRole('region',{name:'横断検索結果'});
+ await results.getByText('登録先を選んで追加',{exact:true}).click();
+ await results.getByRole('button',{name:'契約・設備メモを追加',exact:true}).click();
+ await expect(page.getByRole('dialog').getByLabel('項目名',{exact:true})).toHaveValue('');
+ await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
+ await expect(search).toHaveValue('架空の未登録契約');
+ await nav.getByRole('button',{name:'やること',exact:true}).click();
+ await page.getByText('やることを追加',{exact:true}).click();
+ await page.getByRole('button',{name:'手続きを追加',exact:true}).click();
+ await expect(page.getByRole('dialog').getByLabel('手続き名',{exact:true})).toBeVisible();
+ await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
+ await page.getByRole('button',{name:'住まいの未確認記録（旧ネット・防犯）',exact:true}).click();
+ await expect(nav.getByRole('button',{name:'やること',exact:true})).toHaveAttribute('aria-current','page');
+ await expect(page.getByLabel('状態',{exact:true})).toHaveValue('open');
+});
+
+test('確認済みの住まいの記録は暮らしの現在地を維持する',async({page})=>{
+ await page.goto('/?demo=1&concept=plan');
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+ await page.getByRole('button',{name:/確認済みの住まいの記録/}).click();
+ await expect(nav.getByRole('button',{name:'暮らし',exact:true})).toHaveAttribute('aria-current','page');
+ await expect(page.getByLabel('状態',{exact:true})).toHaveValue('done');
+ await page.getByRole('button',{name:'‹ 暮らしに戻る',exact:true}).click();
+ await expect(page.getByRole('searchbox',{name:'暮らしの項目を検索'})).toBeVisible();
 });
