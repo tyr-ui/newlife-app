@@ -27,7 +27,7 @@ test('手続きの状況と完了を一度の保存で揃え、集約画面に�
 });
 test('横断検索からの編集は検索結果と検索語を保持する',async({page})=>{
  await page.goto('/?demo=1&concept=plan');
- await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'探す',exact:true}).click();
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true}).click();
  const search=page.getByRole('searchbox',{name:'暮らしの項目を検索'});
  await search.fill('エアコン');
  const results=page.getByRole('region',{name:'横断検索結果'});
