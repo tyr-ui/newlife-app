@@ -289,7 +289,15 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
             change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
     </main>
     <nav className="bottom-nav" aria-label="主な画面"><div style={concept?{gridTemplateColumns:'repeat('+navTabs.length+', minmax(0, 1fr))'}:undefined}>
-      {(navTabs??layout.tabs.map(id=>tabs.find(([key])=>key===id))).map(([key, icon, label]) => <button key={key} aria-current={(concept?conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status)===key:tab===key) ? 'page' : undefined} disabled={busy} onClick={() => select(key)}>
+      {(navTabs??layout.tabs.map(id=>tabs.find(([key])=>key===id))).map(([key, icon, label]) => <button key={key} aria-current={(concept?conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status)===key:tab===key) ? 'page' : undefined} disabled={busy} onClick={() => {
+        // Re-selecting the current root tab is a scroll action, not a new list
+        // selection. Keep filters, saved notices and unsaved in-screen state.
+        if ((key==='other'?'menu':key)===screen) {
+          if(!busy&&!writing.current)window.scrollTo(0,0);
+          return;
+        }
+        select(key);
+      }}>
         <span aria-hidden="true">{icon}</span>{label}
       </button>)}
     </div></nav>
