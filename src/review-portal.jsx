@@ -4,6 +4,7 @@ import {preparationRows} from './preparation.js';
 import {choreOverview,restockNeededRows} from './chores.js';
 import {normalizeOrder,moveItem} from './layout-preferences.js';
 import './review-portal.css';
+import {ReviewEventView} from './review-event-view.jsx';
 
 // Demo-only category registry. Entry points are references, not new records or permissions.
 export const categories=[
@@ -29,19 +30,21 @@ export function normalizePortalLayout(value){
 }
 function read(){try{return normalizePortalLayout(JSON.parse(localStorage.getItem(storageKey)))}catch{return normalizePortalLayout(null)}}
 export function PortalCategories({rows,meta,open,onDate,disabled}){
+ const eventPreview=new URLSearchParams(location.search).get('events')==='1';
  const [layout,setLayout]=useState(read),[all,setAll]=useState(false),[notice,setNotice]=useState(''),[planned,setPlanned]=useState(null);
  const apply=value=>{const next=normalizePortalLayout(value);setLayout(next);try{localStorage.setItem(storageKey,JSON.stringify(next));setNotice('このブラウザのデモ表示設定を保存しました。')}catch{setNotice('端末へ保存できないため、今回の表示だけ変更しました。')}};
  const today=todayIn(meta.timezone),prep=preparationRows(rows,meta).filter(e=>!e.done),purchase=purchaseOverview(rows),chores=choreOverview(rows,today),restock=restockNeededRows(rows);
  const statuses={housing:'準備 未完了 '+prep.length+'件',goods:'未注文 '+purchase.buy.length+'件',finance:'家計簿へ（本番）',food:'献立アプリへ（本番）',chores:'今日・期限超過 '+(chores.overdue+chores.today)+'件／買い足し '+restock.length+'件',actions:'期限付き作業・家事',contracts:'参照メモ '+rows.filter(r=>r.kind==='guides'&&listMatchesStatus('guides',r.data,'guide-memo')).length+'件・更新管理未実装'};
  const ordered=layout.order.map(k=>categories.find(c=>c.id===k));
  const shown=all?ordered:ordered.filter(c=>layout.visible.includes(c.id));
- const tile=c=><><span className={'portal-symbol '+c.color} aria-hidden="true">{c.icon}</span><strong>{c.name}</strong><small>{c.planned?'準備中':statuses[c.id]}</small></>;
+ const tile=c=><><span className={'portal-symbol '+c.color} aria-hidden="true">{c.icon}</span><strong>{c.name}</strong><small>{c.id==='wedding'&&eventPreview?'イベント管理試作':c.planned?'準備中':statuses[c.id]}</small></>;
  return <section className="concept-card portal-categories" aria-label="生活カテゴリ">
  <div className="concept-heading"><h2>カテゴリから見る</h2><button type="button" onClick={()=>setAll(v=>!v)}>{all?'ホーム表示に戻す':'すべてのカテゴリ'}</button></div>
  <p className="concept-muted">{all?'非表示のカテゴリも含めて表示中':'ホームに表示するカテゴリ '+layout.visible.length+'件'}。他アプリのデータは取得していません。</p>
  <div className="portal-grid">{shown.map(c=>c.href?<a className="portal-tile" key={c.id} href={c.href} target="_blank" rel="noreferrer">{tile(c)}</a>:<button type="button" className="portal-tile" key={c.id} onClick={()=>c.planned?setPlanned(c.id):open(c.target,undefined,c.filter)}>{tile(c)}</button>)}</div>
  {!shown.length&&<p>表示中のカテゴリがありません。すべてのカテゴリから開けます。</p>}
- {planned&&<section className="portal-planned" aria-label="準備中の機能"><h3>{categories.find(c=>c.id===planned).name}（準備中）</h3><p>{categories.find(c=>c.id===planned).planned}</p><p>入口の試作のみ。登録・共有・通知はまだできません。</p><button type="button" className="button secondary" onClick={()=>setPlanned(null)}>閉じる</button></section>}
+ {planned==='wedding'&&eventPreview&&<ReviewEventView today={today} close={()=>setPlanned(null)}/>}
+ {planned&&!(planned==='wedding'&&eventPreview)&&<section className="portal-planned" aria-label="準備中の機能"><h3>{categories.find(c=>c.id===planned).name}（準備中）</h3><p>{categories.find(c=>c.id===planned).planned}</p><p>入口の試作のみ。登録・共有・通知はまだできません。</p><button type="button" className="button secondary" onClick={()=>setPlanned(null)}>閉じる</button></section>}
  <details className="portal-settings"><summary>ホームの表示・並び順を変更</summary><p>ホームから隠してもデータは削除されません。本人限定の共有設定とは別です。デモの表示設定だけをこのブラウザに保存します。</p>
  {ordered.map((c,i)=><div className="portal-setting" key={c.id}><label><input type="checkbox" checked={layout.visible.includes(c.id)} onChange={e=>apply({...layout,visible:e.target.checked?[...layout.visible,c.id]:layout.visible.filter(k=>k!==c.id)})}/>{c.name}</label><button type="button" aria-label={c.name+'を上へ'} disabled={i===0} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,-1)})}>↑</button><button type="button" aria-label={c.name+'を下へ'} disabled={i===ordered.length-1} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,1)})}>↓</button></div>)}
  <button type="button" className="button secondary" onClick={()=>apply(normalizePortalLayout(null))}>初期表示に戻す</button>{notice&&<p role="status">{notice}</p>}</details>
