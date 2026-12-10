@@ -186,3 +186,23 @@ test('更新項目を変更しても、無関係な連絡先の選択は残る',
  await expect(dialog.getByRole('button',{name:'選択した 1 件を登録',exact:true})).toBeEnabled();
  await expect(dialog.getByText('保持する入力済み項目：電話番号',{exact:true})).toBeVisible();
 });
+
+
+test('手動候補を追加しても別の確認済み候補は選択を保持する',async({page})=>{
+ const {dialog,a,b}=await openFixture(page);
+ await dialog.getByRole('button',{name:'連絡先候補を手動追加',exact:true}).click();
+ await expect(a).toBeChecked();await expect(b).toBeChecked();
+ await expect(dialog.getByRole('checkbox',{name:'連絡先：名前未入力'})).not.toBeChecked();
+ await expect(dialog.getByRole('button',{name:'選択した 2 件を登録',exact:true})).toBeEnabled();
+});
+
+test('金額だけの候補を追加しても無関係な連絡先の選択は残る',async({page})=>{
+ const {dialog,a,b}=await openFixture(page);
+ await dialog.getByText('別のページの文字を追加',{exact:true}).click();
+ await dialog.getByLabel('追加するページの文字').fill('税込 18,490円');
+ await dialog.getByRole('button',{name:'候補に追加する'}).click();
+ await dialog.getByRole('button',{name:/^18,490円を使う/}).click();
+ await expect(a).toBeChecked();await expect(b).toBeChecked();
+ await expect(dialog.getByRole('checkbox',{name:'購入候補：名前未入力'})).not.toBeChecked();
+ await expect(dialog.getByRole('button',{name:'選択した 2 件を登録',exact:true})).toBeEnabled();
+});
