@@ -217,6 +217,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('buy');
     await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(20);
     await page.getByLabel('状態',{exact:true}).selectOption('');
+    await expect(page.locator('.record-list')).toBeVisible();
+    await page.getByRole('button',{name:'分類一覧を表示',exact:true}).click();
     await expect(page.getByLabel('分類一覧',{exact:true})).toBeVisible();
     // Compare the same viewport and records with the collapsed checklist in its
     // former location, then restore the DOM before React handles further events.
@@ -254,7 +256,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await choose(partner,'買い物');
     await partner.getByLabel('状態',{exact:true}).selectOption('');
     await partner.getByLabel('並び順').selectOption('updated');
-    await partner.getByRole('button',{name:'全分類の項目を表示',exact:true}).click();
+    await expect(partner.getByRole('button',{name:'分類一覧を表示',exact:true})).toBeVisible();
+    await expect(partner.locator('.record-list')).toBeVisible();
     await partner.getByRole('button',{name:'次の20件'}).click();
     await partner.getByRole('button',{name:'架空の商品',exact:true}).first().click();
     const peerBulkEdit=partner.getByRole('dialog');
