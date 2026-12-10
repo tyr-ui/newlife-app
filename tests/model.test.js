@@ -1724,3 +1724,41 @@ test('review demo is isolated, validates revisions and resets with a new store',
  assert.equal((await store.readAll()).find(row=>row.key===first.key).data.name,'架空の編集');
  stop();
 });
+
+
+test('手動品目だけ商品名・型番の空欄を品目名で補完しOCRの検証を維持する',async()=>{
+ const manual={kind:'items',manualItem:true,data:{name:'架空の手動照明'}};
+ const plan=previewBulk([manual],[]);
+ assert.equal(plan[0].blocked,undefined);
+ assert.equal(plan[0].data.product,'架空の手動照明');
+ assert.equal((await bulkChanges(plan,[0]))[0].record.data.offers[0].product,'架空の手動照明');
+ assert.equal(previewBulk([{...manual,manualItem:false}],[])[0].blocked,'商品名・型番を入力してください。');
+ assert.equal(previewBulk([{...manual,data:{name:'',product:'架空型番'}}],[])[0].blocked,'名前を入力してください。');
+ const explicit=previewBulk([{...manual,data:{...manual.data,product:'REVIEW-123'}}],[]);
+ assert.equal(explicit[0].data.product,'REVIEW-123');
+});
+
+test('新規品の購入対象化を価格採用から分離し金額未入力を保つ',async()=>{
+ const candidate={kind:'items',manualItem:true,data:{name:'架空の金額未定照明'}};
+ const [comparison]=await bulkChanges(previewBulk([candidate],[]),[0]);
+ assert.equal(comparison.record.data.purchasePlanned,false);
+ const [planned]=await bulkChanges(previewBulk([{...candidate,purchasePlanned:true}],[]),[0]);
+ assert.equal(planned.record.data.purchasePlanned,true);
+ assert.equal(hasEstimate(planned.record.data),false);
+ assert.equal(missingEstimateCount([planned.record.data]),1);
+ assert.equal(planned.record.data.actualPrice,null);
+ const priced={...candidate,purchasePlanned:true,data:{...candidate.data,price:12000}};
+ const [notAdopted]=await bulkChanges(previewBulk([priced],[]),[0]);
+ assert.equal(hasEstimate(notAdopted.record.data),false);
+ const [adopted]=await bulkChanges(previewBulk([{...priced,adoptBudget:true}],[]),[0]);
+ assert.equal(adopted.record.data.estimatedPrice,12000);
+ assert.equal(adopted.record.data.purchasePlanned,true);
+ assert.ok(previewBulk([{...priced,purchasePlanned:false,adoptBudget:true}],[])[0].blocked);
+ const row=bulkRow('items','existing',{name:candidate.data.name,category:'家電',status:'検討中',purchasePlanned:true,estimatedPrice:9999,qty:1,actualPrice:null});
+ const [updated]=await bulkChanges(previewBulk([{...priced,purchasePlanned:false}],[row]),[0]);
+ assert.equal(updated.record.data.purchasePlanned,true);
+ assert.equal(updated.record.data.estimatedPrice,9999);
+ assert.equal(updated.record.data.category,'家電');
+ const second={...priced,purchasePlanned:false,data:{...priced.data,product:'別の商品',price:20000}};
+ await assert.rejects(()=>bulkChanges(previewBulk([priced,second],[]),[0,1]),/購入対象の選択が一致/);
+});
