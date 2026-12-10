@@ -95,6 +95,8 @@ test('買い物の認識結果に金額がない場合と候補ゼロ時の手�
  await dialog.getByRole('button',{name:'商品名・価格を手入力する',exact:true}).click();
  await expect(card.getByLabel('名前',{exact:true})).toBeFocused();
  await card.getByLabel('名前',{exact:true}).fill('架空手入力商品');
+ await expect(card.getByText('名前と商品名・型番は必須です。型番が不明なら商品名を入力できます。価格は不明でも登録できます。',{exact:true})).toBeVisible();
+ await card.getByLabel('商品名・型番',{exact:true}).fill('架空手入力商品');
  await card.getByLabel('価格を直接入力（円）',{exact:true}).fill('23456');
  await expect(card.getByRole('button',{name:'この候補を登録する'})).toBeEnabled();
  await card.getByRole('button',{name:'この候補を登録する'}).click();

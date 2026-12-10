@@ -357,7 +357,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const priceDestinations=candidates.map((c,i)=>({c,i})).filter(({c})=>c.kind==='items'&&!c.priceOnly&&c.data.name&&(c.data.price==null||c.data.price===''));
   const priceTargetRequired=priceDestinations.length>0&&priceDestination==='';
   const addingStandalonePrice=priceDestination===''||priceDestination==='new';
-  const modeControl=<><label>読み取り対象<select disabled={disabled} value={mode} onChange={e=>{if(!confirmReplacement())return;setMode(e.target.value);reset();if(rawContainsRegistered){setRaw('');setRawPending(false);setRawContainsRegistered(false)}else setRawPending(Boolean(raw.trim()))}}>
+  const modeControl=<><label>読み取り対象<select aria-label="読み取り対象" disabled={disabled} value={mode} onChange={e=>{if(!confirmReplacement())return;setMode(e.target.value);reset();if(rawContainsRegistered){setRaw('');setRawPending(false);setRawContainsRegistered(false)}else setRawPending(Boolean(raw.trim()))}}>
       <option value="auto">自動判別（すべて）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option><option value="price">金額だけ（値札・価格部分）</option><option value="tasks">手続きのみ</option><option value="measurements">採寸のみ</option><option value="delivery">配送のみ</option><option value="guides">生活情報のみ</option>
     </select></label>
     {mode==='items'&&<p className="muted">商品が横に並ぶ画像も読み取りやすい方式を使用します。価格は元の画像と照合してください。</p>}
@@ -469,6 +469,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         <div className="bulk-values">{keys[p.kind].filter(k=>k!=='name'&&p.candidate.data[k]!=null&&p.candidate.data[k]!=='').map(k=><p key={k}>{fieldLabel(p.kind,k)}：{p.candidate.data[k]}</p>)}</div>
         <details id={priceReviewId+'-edit-'+p.index}><summary>候補を修正・元の文字を確認</summary><fieldset className="editor-fields" disabled={disabled}>
           <legend>{p.index+1}件目の{displayKind(p.kind)}</legend>
+          {shoppingEntry&&p.kind==='items'&&!p.candidate.priceOnly&&<p className="muted">名前と商品名・型番は必須です。型番が不明なら商品名を入力できます。価格は不明でも登録できます。</p>}
           {keys[p.kind].filter(k=>p.kind!=='items'||k!=='category').map(k=><label key={k}>{fieldLabel(p.kind,k)}{['notes','detail','impact'].includes(k)?<textarea rows={3} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>:<input inputMode={k==='phone'?'tel':['price','shipping','fees','discount','points','cost','amount'].includes(k)?'numeric':k==='url'?'url':undefined} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>}</label>)}
         </fieldset>{p.candidate.evidence&&<pre className="bulk-evidence">{p.candidate.evidence}</pre>}
         <button type="button" className="button secondary" disabled={disabled} onClick={()=>excludeCandidate(p.index)}>この候補を除外</button></details>
