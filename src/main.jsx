@@ -311,6 +311,7 @@ function App() {
   const [user, setUser] = useState(undefined);
   const [ledgerResumeUid,setLedgerResumeUid]=useState(null);
   const [working, setWorking] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState('');
   const online = useNetwork();
   const [updateAvailable,setUpdateAvailable]=useState(false);
@@ -334,13 +335,21 @@ function App() {
     }
   }
   async function logout() {
+    if(loggingOut)return;
+    // Auth may emit null before signOut resolves and the document reloads.
+    // Do not expose a login action in that transient document.
+    setLoggingOut(true);
     setError('');
     try {
       await firebase.logout();
       location.replace('/');
     } catch (issue) {
+      setLoggingOut(false);
       setError(errorMessage(issue));
     }
+  }
+  if (loggingOut&&!user) {
+    return <main className="gate"><h1>新生活ノート</h1><p role="status">ログアウト中…</p></main>;
   }
   if (firebase.issue || !user) {
     return <Gate error={firebase.issue || error} login={firebase.issue ? undefined : login} loading={!firebase.issue && user === undefined}

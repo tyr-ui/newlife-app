@@ -1480,10 +1480,22 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       throw issue;
     }
     await settings(page);
+    // A new login must use the post-logout document, not a transient auth-null view.
+    await page.evaluate(()=>{window.__logoutDocumentMarker=true});
     await page.getByRole('button', { name: 'ログアウト' }).click();
     await expect(page.getByRole('button', { name: 'Googleでログイン' })).toBeVisible();
+    expect(await page.evaluate(()=>window.__logoutDocumentMarker)).toBeUndefined();
     await signIn(page, 'one', true);
-    await synced(page);
+    try {
+      await synced(page);
+    }catch(issue){
+      const state=await page.evaluate(()=>{
+        const known=['ログインを確認中…','ログアウト中…','ログイン中…','共有ノートを確認中…','再接続中','オフライン','同期済み','保存中'];
+        return {online:navigator.onLine,gate:Boolean(document.querySelector('main.gate')),navigation:Boolean(document.querySelector('nav.bottom-nav')),statuses:[...document.querySelectorAll('[role="status"]')].map(e=>e.textContent.trim()).filter(s=>known.includes(s)),login:Boolean([...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Googleでログイン')),alertCount:document.querySelectorAll('[role="alert"]').length};
+      }).catch(()=>({unavailable:true}));
+      console.log('RELOGIN_EVIDENCE '+JSON.stringify(state));
+      throw issue;
+    }
     await expect(page.getByText('エミュレーターのノート')).toBeVisible();
   } finally {
     await second.close();
