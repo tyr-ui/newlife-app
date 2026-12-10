@@ -2,6 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {boundedLedgerRead} from './shared-fixed-cost-timeout.js';
 import {previewSharedFixedCostMigration,planSharedFixedCostLink,planSharedFixedCostUnlink} from '../experiments/shared-fixed-cost-migration.js';
 const autoRefreshInterval=60_000;
+const checkedTime=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const yen=n=>Number(n).toLocaleString('ja-JP')+'円';
 const categories=[['housing','住居'],['food','食費'],['daily','日用品'],['utilities','光熱費'],['communication','通信'],['dining','外食'],['furniture','家具・家電'],['moving','引越し'],['transport','交通'],['leisure','娯楽'],['other','その他'],['unknown','未分類']];
 const paymentDetails=r=>{
@@ -52,7 +53,7 @@ export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,read
   setStage('load');
   try{result=await boundedLedgerRead(()=>s.store.load(),20000,'ledger/load-timeout')}catch(cause){if(alive.current&&current.current===s&&generation.current===g)setSnapshot(null);throw cause}
   if(!alive.current||current.current!==s||generation.current!==g)return;
-  setSnapshot(result);
+  setSnapshot({...result,checkedAt:Date.now()});
   return result;
  }
  async function start(resume=false){
@@ -138,7 +139,7 @@ export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,read
   {!session?<button type="button" className="button primary" disabled={!enabled||busy} onClick={()=>void start()}>家計簿に接続</button>:<div className="record-actions"><button type="button" className="button secondary" disabled={!enabled||busy} onClick={()=>void refresh()}>最新の固定費を取得</button><button type="button" className="button secondary" disabled={!enabled||busy} onClick={()=>void disconnect()}>接続を解除</button></div>}
   {busy&&<p role="status">{({auth:beginRedirect?'Google再認証・家計簿への接続を確認中…':'Google認証を確認中…（最大45秒）',member:'家計簿の利用権限を確認中…',load:'家計簿の固定費を取得中…'})[stage]??'処理中…'}</p>}{error&&<p role="alert" className="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {session&&!snapshot&&<p className="muted">最新の固定費は未取得です。</p>}
-  {snapshot&&<><dl><dt>月払い合計</dt><dd>{yen(snapshot.monthly)}/月</dd><dt>年払い合計</dt><dd>{yen(snapshot.annualFees)}/年</dd><dt>月平均</dt><dd>{yen(snapshot.monthlyAverage)}/月</dd></dl>
+  {snapshot&&<><p className="muted">{busy&&stage==='load'?'再取得中・表示は前回取得時点：':'最終取得：'}{checkedTime.format(snapshot.checkedAt)}（日本時間）</p><dl><dt>月払い合計</dt><dd>{yen(snapshot.monthly)}/月</dd><dt>年払い合計</dt><dd>{yen(snapshot.annualFees)}/年</dd><dt>月平均</dt><dd>{yen(snapshot.monthlyAverage)}/月</dd></dl>
     {!readOnly&&<button type="button" className="button primary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>setDraft({id:crypto.randomUUID(),old:null,value:blank()})}>共用固定費を追加</button>}
     <ul className="upcoming">{snapshot.rows.map(r=><li key={r.id}>{readOnly?<p>{r.name}{!r.active?'（停止中）':''} {yen(r.amount)}{r.cycle==='annual'?'/年':'/月'}</p>:<button type="button" disabled={!enabled||busy||Boolean(draft)} onClick={()=>setDraft({id:r.id,old:r,value:editValue(r)})}><span>{r.name}{!r.active?'（停止中）':''}</span><span>{yen(r.amount)}{r.cycle==='annual'?'/年':'/月'} 編集</span></button>}<p className="muted">{paymentDetails(r)}</p></li>)}</ul>
     {migration?.requiresReview&&<details><summary>既存の確定費の照合候補 {migration.entries.length}件</summary><p className="muted">同じ費用を二重登録しないよう比較してください。既存記録の削除・自動対応付け・合算はしません。金額と周期が一致する候補だけ明示的に対応付けできます。</p><ul>{migration.entries.map(e=><li key={e.key}><strong>{e.title}：{labels[e.status]}</strong><p>{e.linked?'新生活（移行前の記録）：':'新生活：'}{yen(e.amount)}{e.cycle==='annual'?'/年':'/月'}</p>{e.candidates.map(c=><p key={c.id}>家計簿：{c.name} {yen(c.amount)}{c.cycle==='annual'?'/年':'/月'}{!c.active?'（停止中）':''}</p>)}{!readOnly&&saveLinks&&e.status==='possible-match'&&<button type="button" className="button secondary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>void linkEntry(e)}>「{e.title}」を家計簿と対応付け</button>}{!readOnly&&saveLinks&&e.linked&&<button type="button" className="button secondary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>void unlinkEntry(e)}>「{e.title}」の対応付けを解除</button>}{!readOnly&&e.status==='not-found'&&<button type="button" className="button secondary" disabled={!enabled||busy||Boolean(draft)} onClick={()=>setDraft({id:crypto.randomUUID(),old:null,value:{...blank(),name:e.title,amount:String(e.amount),cycle:e.cycle}})}>「{e.title}」の登録案を作成</button>}</li>)}</ul></details>}
