@@ -168,7 +168,10 @@ export function cleanBulkCandidate(candidate) {
   if(data.url&&!safeUrl(data.url))throw Error('URLを確認してください。');
   if(candidate.kind==='contacts'&&!['phone','hours','url','notes','reference'].some(k=>data[k]))throw Error('連絡先の情報を1つ以上入力してください。');
   if(candidate.kind==='contacts'&&data.phone&&numbers(data.phone).length===0)throw Error('電話番号を確認してください。');
-  if(candidate.kind==='items'&&!data.product)throw Error('商品名・型番を入力してください。');
+  if(candidate.kind==='items'&&!data.product){
+    if(candidate.manualItem===true)data.product=data.name;
+    else throw Error('商品名・型番を入力してください。');
+  }
   if(extraKinds.includes(candidate.kind))validateExtra(candidate.kind,data);
   return data;
 }
@@ -281,6 +284,13 @@ export function previewBulk(candidates, rows) {
     if(!patch.offers?.length)return {...result,row,blocked:'登録済みの購入候補、または候補数上限'};
     const estimate=candidate.adoptBudget===true?offerBudget(data):null;
     if(candidate.adoptBudget===true&&!estimate)return {...result,row,data,blocked:'仮予算に採用する金額を確認してください。'};
+    // Explicit purchase membership is independent of the candidate price, and only
+    // applies to new items. Existing item membership is preserved unless the
+    // existing explicit budget adoption action is used.
+    if(!row&&typeof candidate.purchasePlanned==='boolean'){
+      if(candidate.purchasePlanned===false&&estimate)return {...result,row,data,blocked:'比較候補のみと仮予算への採用は同時に選択できません。'};
+      patch.purchasePlanned=candidate.purchasePlanned;
+    }
     if(estimate){patch.estimatedPrice=estimate.amount;patch.purchasePlanned=true;}
     return {...result,row,data,patch,kept:[],action:row?(patch.offers.length===(row.data.offers?.length??0)?'supplement':'offer'):'create'};
   });
@@ -364,6 +374,11 @@ export async function bulkChanges(plan, selected) {
         offers=patch.offers;
       }
       next.offers=offers;
+    }
+    if(p.kind==='items'&&!p.row){
+      const choices=new Set(group.flatMap(q=>typeof q.patch.purchasePlanned==='boolean'?[q.patch.purchasePlanned]:[]));
+      if(choices.size>1)throw Error('同じ品目の購入対象の選択が一致しません。');
+      if(choices.size)next.purchasePlanned=[...choices][0];
     }
     if(estimates.length){next.estimatedPrice=estimates[0].patch.estimatedPrice;next.purchasePlanned=true;}
     // Stable offer IDs avoid collisions with offers added by earlier imports.
