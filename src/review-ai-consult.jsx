@@ -38,7 +38,7 @@ export function ReviewAIConsult({rows,meta}){
  <div className="portal-ai-list">{candidates.map(r=><label key={r.key}><input type="checkbox" checked={selected.includes(r.key)} disabled={!selected.includes(r.key)&&selected.length>=20} onChange={e=>{setSelected(old=>e.target.checked?[...old,r.key]:old.filter(k=>k!==r.key));invalidate()}}/>{types[r.kind]}：{r.data[tables[r.kind].title]}</label>)}</div>
  {!candidates.length&&<p>選択できる記録がありません。</p>}
  <button className="button secondary" disabled={!draft} onClick={()=>{setPreview(draft);setNotice('')}}>内容をプレビュー</button>
- {current&&<><label>相談用テキスト<textarea readOnly value={preview} rows={8} onFocus={e=>e.target.select()}/></label><button className="button secondary" onClick={copy}>相談用テキストをコピー</button></>}
+ {current&&<><label>相談用テキスト<textarea aria-label="相談用テキスト" readOnly value={preview} rows={8} onFocus={e=>e.target.select()}/></label><button className="button secondary" onClick={copy}>相談用テキストをコピー</button></>}
  {notice&&<p role="status">{notice}</p>}
  </details></section>;
 }
