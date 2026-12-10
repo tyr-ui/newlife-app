@@ -89,22 +89,30 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       if(!result.candidates.length)setNotice(hasLoosePrice(text,kind)?loosePriceNotice:kind==='price'?'金額を判別できませんでした。価格部分だけの画像でお試しください。':'自動で分類できる候補がありません。認識テキストを整えるか、候補を手動追加してください。');
     }catch(e){setError(e.message)}
   }
-  // Only use this for changes that preserve indices. Keep checks when their exact
-  // action, target revision and patch still agree with both comparison views.
-  function retainStableSelection(nextCandidates,editedIndex=-1){
+  // Keep checks only when their exact action, target revision and patch
+  // still match both comparison views. Excluding one candidate shifts indices.
+  function retainStableSelection(nextCandidates,editedIndex=-1,removedIndex=-1){
     if(!selected.length)return '';
     const next=previewBulk(nextCandidates,baseRows);
     const live=baseRows===latest.current?next:previewBulk(nextCandidates,latest.current);
-    const kept=selected.filter(index=>{
-      if(index===editedIndex)return false;
-      const before=plan[index],after=next[index],current=live[index];
-      if(!before||before.blocked||!after||after.blocked||!current||current.blocked)return false;
-      const signature=bulkSignature([before]);
-      return signature===bulkSignature([after])&&signature===bulkSignature([current]);
+    const previousSelection=selected.filter(index=>index!==removedIndex);
+    const kept=previousSelection.flatMap(index=>{
+      if(index===editedIndex)return [];
+      const nextIndex=removedIndex>=0&&index>removedIndex?index-1:index;
+      const before=plan[index],after=next[nextIndex],current=live[nextIndex];
+      if(!before||before.blocked||!after||after.blocked||!current||current.blocked)return [];
+      const signature=bulkSignature([{...before,index:nextIndex}]);
+      return signature===bulkSignature([after])&&signature===bulkSignature([current])?[nextIndex]:[];
     });
-    if(kept.length===selected.length)return '';
-    setSelected(kept);
-    return ' 内容の確認が必要になった候補'+(selected.length-kept.length)+'件の選択を解除しました。';
+    if(kept.length!==selected.length||kept.some((index,i)=>index!==selected[i]))setSelected(kept);
+    const changedCount=previousSelection.length-kept.length;
+    return changedCount?' 内容の確認が必要になった候補'+changedCount+'件の選択を解除しました。':'';
+  }
+  function excludeCandidate(index){
+    if(disabled||locked.current)return;
+    const next=candidates.filter((_,i)=>i!==index);
+    const selectionNotice=retainStableSelection(next,-1,index);
+    setCandidates(next);setNotice(selectionNotice.trim());setError('');setSaveIssue('');
   }
   function appendText(){
     const text=extraText.trim();
@@ -427,7 +435,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           <legend>{p.index+1}件目の{displayKind(p.kind)}</legend>
           {keys[p.kind].filter(k=>p.kind!=='items'||k!=='category').map(k=><label key={k}>{fieldLabel(p.kind,k)}{['notes','detail','impact'].includes(k)?<textarea rows={3} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>:<input inputMode={k==='phone'?'tel':['price','shipping','fees','discount','points','cost','amount'].includes(k)?'numeric':k==='url'?'url':undefined} value={p.candidate.data[k]??''} onChange={e=>edit(p.index,k,e.target.value)}/>}</label>)}
         </fieldset>{p.candidate.evidence&&<pre className="bulk-evidence">{p.candidate.evidence}</pre>}
-        <button type="button" className="button secondary" disabled={disabled} onClick={()=>{setCandidates(old=>old.filter((_,i)=>i!==p.index));setSelected([])}}>この候補を除外</button></details>
+        <button type="button" className="button secondary" disabled={disabled} onClick={()=>excludeCandidate(p.index)}>この候補を除外</button></details>
         {!p.blocked&&<button type="button" className="button primary bulk-register" disabled={disabled||!enabled||changed} onClick={()=>void apply([p.index])}>この候補を登録する</button>}
       </article>)}
     </>}

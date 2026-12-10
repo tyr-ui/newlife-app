@@ -4,8 +4,8 @@ import {syntheticJapanesePng} from './ocr-fixture.js';
 const first='会社名: 架空設備\nTEL: 03-0000-1000';
 const second='会社名: 架空清掃\nTEL: 03-0000-2000';
 const third='会社名: 架空電気\nTEL: 03-0000-3000';
-async function openFixture(page){
- await page.goto('/tests/ocr-bulk-append-selection-fixture.html');
+async function openFixture(page,query=''){
+ await page.goto('/tests/ocr-bulk-append-selection-fixture.html'+query);
  const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
  await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill(first+'\n'+second);
  await dialog.getByRole('button',{name:'候補を抽出する'}).click();
@@ -206,4 +206,24 @@ test('金額だけの候補を追加しても無関係な連絡先の選択は�
  await expect(a).toBeChecked();await expect(b).toBeChecked();
  await expect(dialog.getByRole('checkbox',{name:'購入候補：名前未入力'})).not.toBeChecked();
  await expect(dialog.getByRole('button',{name:'選択した 2 件を登録',exact:true})).toBeEnabled();
+});
+
+test('途中の候補を除外しても、内容が変わらない他の候補の選択を保持する',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ const {dialog,a,b}=await openFixture(page,'?save=capture');
+ await dialog.getByText('別のページの文字を追加',{exact:true}).click();
+ await dialog.getByLabel('追加するページの文字').fill(third);
+ await dialog.getByRole('button',{name:'候補に追加する'}).click();
+ const c=dialog.getByRole('checkbox',{name:'連絡先：架空電気'});
+ await c.check();
+ const middle=dialog.locator('article.bulk-candidate').filter({hasText:'架空清掃'});
+ await middle.getByText('候補を修正・元の文字を確認').click();
+ await middle.getByRole('button',{name:'この候補を除外'}).click();
+ await expect(b).toHaveCount(0);
+ await expect(a).toBeChecked({timeout:1500});
+ await expect(c).toBeChecked();
+ const save=dialog.getByRole('button',{name:'選択した 2 件を登録',exact:true});
+ await expect(save).toBeEnabled();
+ await save.click();
+ await expect.poll(()=>page.evaluate(()=>window.fixtureSavedBulk?.map(change=>change.record.data.name).sort())).toEqual(['架空設備','架空電気'].sort());
 });
