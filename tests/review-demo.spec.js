@@ -117,3 +117,19 @@ test('買い物の金額だけの結果は金額を再入力せずに品目を�
  await dialog.getByLabel('品目名（新規の場合）').fill('架空金額から追加');
  await expect(dialog.getByRole('button',{name:'この候補を登録する'})).toBeEnabled();
 });
+
+test('デモで削除する前に本番のゴミ箱ではなく初期化で戻ることを示す',async({page})=>{
+ await page.goto('/?demo=1');
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ await nav.getByRole('button',{name:'家事',exact:true}).click();
+ const sample=page.locator('article').filter({hasText:'架空の定期掃除'});
+ await sample.getByRole('button',{name:'削除',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'項目をゴミ箱へ移動'});
+ await expect(dialog).toContainText('デモでは個別に復元できません。',{timeout:2000});
+ await expect(dialog).not.toContainText('設定画面のゴミ箱から復元できます。');
+ await dialog.getByRole('button',{name:'ゴミ箱へ移動',exact:true}).click();
+ await expect(sample).toHaveCount(0);
+ await page.reload();
+ await nav.getByRole('button',{name:'家事',exact:true}).click();
+ await expect(sample).toBeVisible();
+});

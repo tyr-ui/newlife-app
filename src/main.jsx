@@ -289,7 +289,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       save={async (record, revision) => { if (await save(record, revision)) {closeEditor();if(record.kind==='tasks')setEditorNotice('「'+record.data.title+'」を保存しました。'+(record.data.completed?'完了済み':'未完了')+'です。');if(record.kind==='items'&&!editor.row&&kind==='items'){setSavedItem({id:record.data.id,name:record.data.name,category:categoryName('items',record.data,settings),planned:includesPurchase(record.data)});window.scrollTo(0,0)}} }} />}
     {deleteRow && <Modal title="項目をゴミ箱へ移動" close={closeDelete} busy={busy}>
       <p>「{deleteRow.data[tables[deleteRow.kind].title]||'無題'}」（{tables[deleteRow.kind].label}）をゴミ箱へ移動します。</p>
-      <p>設定画面のゴミ箱から復元できます。</p>
+      <p>{demo?'デモでは個別に復元できません。再読み込みで架空データ全体が初期状態に戻ります。':'設定画面のゴミ箱から復元できます。'}</p>
       {error && <p className="alert" role="alert">{error}</p>}
       <div className="dialog-foot"><button className="button text-danger" disabled={busy || !canWrite} onClick={async () => {
         if (await save({ ...deleteRow, deleted: true }, deleteRow.revision)) closeDelete();
