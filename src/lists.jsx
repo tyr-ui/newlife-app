@@ -2,6 +2,7 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {normalizeOrder,homeSections} from './layout-preferences.js';
 import { budget, budgetBreakdown, effectiveDay, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus } from './model.js';
 import { itemStatuses, tables } from './schema.js';
+import {preparationDeadlineMatches} from './preparation.js';
 import { OfferComparison } from './offers.jsx';
 import { choreOverview, restockNeededRows } from './chores.js';
 import { EssentialCheck } from './essentials.jsx';
@@ -76,6 +77,7 @@ export function Home({ visible, meta, open, settings, order }) {
     (kind === 'tasks' || kind === 'delivery') && !listComplete(kind,data),
   ).map((row) => ({ ...row, day: effectiveDay(row.kind, row.data, meta) }))
     .filter((row) => row.day).sort((a, b) => a.day.localeCompare(b.day));
+  const urgentCount=upcoming.filter(row=>preparationDeadlineMatches(row,'soon',today)).length;
   const sections={
     move: <section key="move" className="move-card">
         <div>
@@ -90,6 +92,7 @@ export function Home({ visible, meta, open, settings, order }) {
     upcoming: <section key="upcoming" className="section">
         <h2>期限のある予定</h2>
         <button type="button" className="button primary" onClick={()=>open('preparation',undefined,'all-open')}>引っ越し準備チェックリストを開く</button>
+        {urgentCount>0&&<button type="button" className="button secondary" onClick={()=>open('preparation',undefined,'due-soon')}>期限超過・7日以内 {urgentCount}件を確認</button>}
         {upcoming.length ? <ul className="upcoming">
           {upcoming.slice(0,5).map((row) => <li key={row.key}><button onClick={() => open(row.kind, row)}>
             <span>{row.data[tables[row.kind].title] || '無題'}</span>

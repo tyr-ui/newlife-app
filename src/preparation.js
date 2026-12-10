@@ -68,9 +68,24 @@ export function preparationSuggestions(entries){
  }));
 }
 
-export function filterPreparation(entries,{kind='',status='open',search='',stage='',area=''}={}){
+// Deadline filters use only a resolved calendar date, never an inferred deadline.
+export function preparationDeadlineMatches(entry,deadline='',today=''){
+  if(!deadline)return true;
+  if(deadline==='unset')return !entry.day;
+  if(!validDay(entry.day)||!validDay(today))return false;
+  if(deadline==='overdue')return entry.day<today;
+  if(deadline==='soon'){
+    const delta=(Date.parse(entry.day)-Date.parse(today))/86400000;
+    return delta<=7;
+  }
+  return false;
+}
+export function filterPreparation(entries,{kind='',status='open',search='',stage='',area='',deadline='',today=''}={}){
+
   const terms=searchTerms(normalizeSearch(search));
-  return entries.filter(({row,done,stage:rowStage,area:rowArea})=>{
+  return entries.filter(entry=>{
+    const {row,done,stage:rowStage,area:rowArea}=entry;
+    if(!preparationDeadlineMatches(entry,deadline,today))return false;
     if(area==='unset'?rowArea:area&&area!==('place:'+rowArea))return false;
     if(stage&&rowStage!==stage)return false;
     if(kind&&row.kind!==kind)return false;

@@ -9,7 +9,7 @@ function entryContext(entry){
   return [data[table.group],k==='delivery'?entry.area:'',data.assignee,data.phase||data.when,k==='measurements'&&data.answer?[data.answer,data.unit].filter(Boolean).join(' '):'',k==='delivery'?data.status:'',data.carryIn].filter(Boolean).join(' ・ ');
 }
 export function Preparation({rows,meta,view,patchView,open,add,edit,remove,change,enabled,busy}){
-  const {kind='',status='open',search='',stage='',area='',duplicates=false,page=0}=view??{};
+  const {kind='',status='open',search='',stage='',area='',deadline='',duplicates=false,page=0}=view??{};
   const [notice,setNotice]=useState('');
   const [failure,setFailure]=useState(null);
   const resultsSummary=useRef(null);
@@ -26,15 +26,15 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
   const groups=useMemo(()=>preparationOverlapGroups(entries),[entries]);
   const candidateEntries=useMemo(()=>{const keys=new Set(groups.flatMap(group=>group.items.map(entry=>entry.row.key)));return entries.filter(entry=>keys.has(entry.row.key))},[entries,groups]);
   const related=useMemo(()=>{const map=new Map();for(const group of groups)for(const entry of group.items){const key=entry.row.key,info=map.get(key)??{labels:new Set(),items:new Map()};info.labels.add(group.label);for(const other of group.items)if(other.row.key!==key)info.items.set(other.row.key,other);map.set(key,info)}return map},[groups]);
-  const filtered=useMemo(()=>filterPreparation(duplicates?candidateEntries:entries,{kind,status,search,stage,area}),[entries,candidateEntries,duplicates,kind,status,search,stage,area]);
+  const today=todayIn(meta.timezone);
+  const filtered=useMemo(()=>filterPreparation(duplicates?candidateEntries:entries,{kind,status,search,stage,area,deadline,today}),[entries,candidateEntries,duplicates,kind,status,search,stage,area,deadline,today]);
   const unknownCount=useMemo(()=>stage&&stage!=='unknown'&&!filtered.length
-    ?filterPreparation(duplicates?candidateEntries:entries,{kind,status,search,stage:'unknown',area}).length
-    :0,[entries,candidateEntries,duplicates,kind,status,search,stage,area,filtered.length]);
+    ?filterPreparation(duplicates?candidateEntries:entries,{kind,status,search,stage:'unknown',area,deadline,today}).length
+    :0,[entries,candidateEntries,duplicates,kind,status,search,stage,area,deadline,today,filtered.length]);
   const remaining=entries.filter(e=>!e.done).length;
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const current=Math.min(Math.max(0,page),pages-1);
   const displayed=filtered.slice(current*pageSize,(current+1)*pageSize);
-  const today=todayIn(meta.timezone);
   const focusPage=useRef(false);
   useEffect(()=>{
     if(!focusPage.current)return;
@@ -65,9 +65,10 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
       <input type="search" aria-label="準備項目を検索" value={search} placeholder="項目名・場所・担当など" onChange={e=>filter({search:e.target.value})}/>
       <select aria-label="準備の種類" value={kind} onChange={e=>filter({kind:e.target.value})}><option value="">すべての種類</option>{preparationKinds.map(k=><option key={k} value={k}>{tables[k].label}</option>)}</select>
     </div>
-    <div className="filters"><select aria-label="準備の時期" value={stage} onChange={e=>filter({stage:e.target.value})}><option value="">すべての時期</option>{preparationStages.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select><button type="button" className="button secondary" onClick={()=>filter({kind:'',status:'open',search:'',stage:'',area:'',duplicates:false})}>絞り込みをリセット</button></div>
+    <div className="filters"><select aria-label="準備の時期" value={stage} onChange={e=>filter({stage:e.target.value})}><option value="">すべての時期</option>{preparationStages.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select><button type="button" className="button secondary" onClick={()=>filter({kind:'',status:'open',search:'',stage:'',area:'',deadline:'',duplicates:false})}>絞り込みをリセット</button></div>
     <div className="filters"><select aria-label="準備の場所" value={area} onChange={e=>filter({area:e.target.value})}><option value="">すべての場所</option><option value="unset">場所未設定・対象外</option>{areas.map(name=><option key={name} value={'place:'+name}>{name}</option>)}{area.startsWith('place:')&&!areas.includes(area.slice(6))&&<option value={area}>{area.slice(6)}（該当なし）</option>}</select></div>
-    <button type="button" className="button secondary" aria-pressed={duplicates} onClick={()=>filter({kind:'',status:duplicates?'open':'',search:'',stage:'',area:'',duplicates:!duplicates})}>{duplicates?'重複候補の表示を解除':'重複・関連候補を確認（'+groups.length+'組・'+candidateEntries.length+'件）'}</button>
+    <div className="filters"><select aria-label="準備の期限" value={deadline} onChange={e=>filter({deadline:e.target.value})}><option value="">すべての期限</option><option value="soon">期限超過・7日以内</option><option value="overdue">期限超過のみ</option><option value="unset">期限未設定・未確定</option></select></div>
+    <button type="button" className="button secondary" aria-pressed={duplicates} onClick={()=>filter({kind:'',status:duplicates?'open':'',search:'',stage:'',area:'',deadline:'',duplicates:!duplicates})}>{duplicates?'重複候補の表示を解除':'重複・関連候補を確認（'+groups.length+'組・'+candidateEntries.length+'件）'}</button>
     {duplicates&&<p className="muted">同名の項目と、手続き・採寸で内容が重なる可能性がある項目を表示します。場所・期限・担当・採寸内容が異なる場合は別項目です。自動削除・統合はしません。必要な情報を残して、不要と判断した項目だけゴミ箱へ移動してください。</p>}
     <details className="data-card"><summary>＋ 準備項目を追加</summary><div className="filters"><select aria-label="追加する準備の種類" value={addKind} onChange={e=>setAddKind(e.target.value)}>{preparationKinds.map(k=><option key={k} value={k}>{tables[k].label}</option>)}</select><button type="button" className="button primary" disabled={!enabled||busy} onClick={()=>add(addKind)}>追加する</button></div></details>
     <details className="data-card"><summary>不足しやすい準備項目から追加</summary><p className="muted">必要な項目だけ選び、内容を確認して保存してください。同名・代表的な別名で登録済みの候補は追加できません。名称が違う既存項目は検索で確認してください。</p>{suggestions.map(s=><div key={s.id} className="row"><div><strong>{s.data.title}</strong><p className="muted">{tables[s.kind].label} ／ {s.data.phase||s.data.when}</p></div><button type="button" className="button secondary" disabled={!enabled||busy||s.registered} aria-label={s.data.title+'を追加候補として開く'} onClick={()=>add(s.kind,s.data)}>{s.registered?'登録候補あり':'内容を確認'}</button></div>)}</details>

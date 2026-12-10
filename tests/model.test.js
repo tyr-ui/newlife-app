@@ -1667,3 +1667,23 @@ test('残金を全額と取り違えず、通常の販売価格や他列を保�
  const base=[l('商品名：架空洗濯機',0,0),l('商品名：架空冷蔵庫',150,0),l('残 金',0,30)];
  assert.deepEqual(spatialPriceHints(c,[...base,l('価格：',0,47),l('34,800円',0,65),l('24,000円',150,65)]),[{index:1,amount:24000,uncertain:true}]);
 });
+
+test('準備の期限絞り込みは超過・当日・7日後・未確定を区別し、完了条件と組み合わせる',()=>{
+ const rows=[
+  {kind:'tasks',key:'late',data:{title:'架空超過',due:'2028-02-28'}},
+  {kind:'delivery',key:'today',data:{target:'架空当日',date:'2028-02-29'}},
+  {kind:'tasks',key:'week',data:{title:'架空7日後',due:'2028-03-07'}},
+  {kind:'tasks',key:'later',data:{title:'架空8日後',due:'2028-03-08'}},
+  {kind:'tasks',key:'done',data:{title:'架空完了',due:'2028-02-28',completed:true}},
+  {kind:'tasks',key:'relative',data:{title:'架空未確定',dueOffsetDays:-1}},
+  {kind:'measurements',key:'measure',data:{title:'架空採寸'}},
+ ];
+ const meta={moveInDate:'2028-03-01',moveInConfirmed:false},today='2028-02-29';
+ const keys=(entries,deadline,status='open')=>filterPreparation(entries,{deadline,status,today}).map(e=>e.row.key);
+ const entries=preparationRows(rows,meta);
+ assert.deepEqual(keys(entries,'soon'),['late','today','week']);
+ assert.deepEqual(keys(entries,'overdue'),['late']);
+ assert.deepEqual(keys(entries,'unset'),['relative','measure']);
+ assert.deepEqual(keys(entries,'overdue','done'),['done']);
+ assert.deepEqual(keys(preparationRows(rows,{...meta,moveInConfirmed:true}),'soon'),['late','relative','today','week']);
+});
