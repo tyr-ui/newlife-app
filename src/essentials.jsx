@@ -1,3 +1,4 @@
+import {useMemo} from 'react';
 import {essentialSuggestions} from './essentials.js';
 import {itemDisplayStatus} from './model.js';
 
@@ -11,12 +12,16 @@ function groupByCategory(suggestions){
  return [...groups];
 }
 export function EssentialCheck({rows,enabled,add,edit}){
- const suggestions=essentialSuggestions(rows),unmatched=suggestions.filter(x=>!x.matches.length),matched=suggestions.filter(x=>x.matches.length);
+ const {groups,registeredGroups,matched,unmatched}=useMemo(()=>{
+  const suggestions=essentialSuggestions(rows);
+  const registered=suggestions.filter(x=>x.matches.length);
+  return {groups:groupByCategory(suggestions),registeredGroups:groupByCategory(registered),matched:registered.length,unmatched:suggestions.length-registered.length};
+ },[rows]);
  return <details className="essential-check">
-   <summary>生活必需品の登録確認 <span className="essential-counts">未登録候補 {unmatched.length} / 登録済み候補 {matched.length}</span></summary>
+   <summary>生活必需品の登録確認 <span className="essential-counts">未登録候補 {unmatched} / 登録済み候補 {matched}</span></summary>
    <p className="muted">一般的な品目と登録名を照合します。未登録候補は不足・未所有とは限りません。必要なものは追加、不要なものは見送りとして記録できます。件数は品目候補数で、登録済み候補には見送りも含みます。</p>
    <div className="essential-groups" aria-label="未登録候補">
-    {groupByCategory(suggestions).map(([category,items])=>{
+    {groups.map(([category,items])=>{
      const missing=items.filter(x=>!x.matches.length);
      return <details key={category} className="essential-group">
       <summary>{category} <span className="muted">未登録候補 {missing.length} / {items.length}</span></summary>
@@ -25,9 +30,9 @@ export function EssentialCheck({rows,enabled,add,edit}){
     })}
    </div>
    <details className="essential-registered">
-    <summary>登録済み候補を確認（{matched.length}件）</summary>
-    {groupByCategory(matched).map(([category,items])=><section key={category}><h3>{category}</h3>{items.map(s=><div className="essential-row essential-matched" key={s.name}><strong>{s.name}</strong><div>{s.matches.map(row=><button type="button" className="button secondary" key={row.key} onClick={()=>edit(row)}>{row.data.name}を確認 <span className="muted">（{statusLabel[itemDisplayStatus(row.data)]}）</span></button>)}</div></div>)}</section>)}
-    {!matched.length&&<p className="muted">登録名と一致する候補はありません。</p>}
+    <summary>登録済み候補を確認（{matched}件）</summary>
+    {registeredGroups.map(([category,items])=><section key={category}><h3>{category}</h3>{items.map(s=><div className="essential-row essential-matched" key={s.name}><strong>{s.name}</strong><div>{s.matches.map(row=><button type="button" className="button secondary" key={row.key} onClick={()=>edit(row)}>{row.data.name}を確認 <span className="muted">（{statusLabel[itemDisplayStatus(row.data)]}）</span></button>)}</div></div>)}</section>)}
+    {matched===0&&<p className="muted">登録名と一致する候補はありません。</p>}
    </details>
  </details>
 }

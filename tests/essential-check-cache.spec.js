@@ -1,0 +1,34 @@
+import {expect,test} from '@playwright/test';
+
+test('買い物フィルターでは必需品の再照合をせず、同期した項目の更新は反映する',async({page})=>{
+ await page.goto('/tests/essential-check-cache-fixture.html');
+ const summary=page.getByText('生活必需品の登録確認',{exact:false}).first();
+ await expect(summary).toContainText('登録済み候補 0');
+ const reads=page.getByTestId('read-count');
+ await reads.click();
+ const initial=Number(await reads.textContent());
+ expect(initial).toBe(200);
+ const filter=page.getByRole('searchbox',{name:'買い物の検索'});
+ await filter.fill('椅子');
+ await filter.fill('鍋');
+ await summary.click();
+ await filter.fill('閲覧のみ');
+ await reads.click();
+ expect(Number(await reads.textContent())-initial).toBe(0);
+ const group=page.getByText('家具・家電',{exact:false}).first();
+ await group.click();
+ const add=page.getByRole('button',{name:'冷蔵庫を登録候補にする'});
+ await expect(add).toBeDisabled();
+ await filter.clear();
+ await expect(add).toBeEnabled();
+ await add.click();
+ await expect(page.getByTestId('picked')).toHaveText('冷蔵庫');
+ await page.getByRole('button',{name:'同期で冷蔵庫に更新'}).click();
+ await expect(summary).toContainText('登録済み候補 1');
+ await expect(add).toHaveCount(0);
+ await page.getByText('登録済み候補を確認（1件）').click();
+ await page.getByRole('button',{name:/冷蔵庫を確認/}).click();
+ await page.getByRole('button',{name:'同期でゴミ箱に移動'}).click();
+ await expect(summary).toContainText('登録済み候補 0');
+ await expect(add).toBeVisible();
+});
