@@ -199,7 +199,10 @@ dialog::backdrop { background: #0b241db0; }
 .dialog-head { top: 0; padding-block: .75rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .dialog-foot { bottom: -.1rem; padding-top: .75rem; }
 .dialog-foot button { width: 100%; }
-.editor-fields, .store-field { display: grid; gap: .75rem; }
+.editor-fields, .store-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; min-inline-size: 0; }
+.editor-fields label, .store-field label { min-inline-size: 0; grid-template-columns: minmax(0, 1fr); }
+.editor-fields input[type="date"] { min-inline-size: 0; max-inline-size: 100%; inline-size: 100%; }
+.editor-fields input[type="date"]::-webkit-date-and-time-value { min-inline-size: 0; text-align: start; }
 .editor-fields { margin-bottom: .6rem; }
 .editor-fields legend { margin-bottom: .4rem; }
 .store-field { border: 1px solid var(--border); border-radius: 12px; padding: .65rem; }
