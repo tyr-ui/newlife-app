@@ -21,6 +21,7 @@ import {sharedCostsEnabled,sharedCostsReadOnly,connectSharedFixedCosts} from './
 import {createReviewStore} from './review-demo.js';
 import {ConceptHome,ConceptDirectory,ConceptActions,ConceptMoney,conceptTabs,conceptActiveTab} from './review-concept.jsx';
 import './style.css';
+import './review-dark.css';
 
 // Review mode is selected before authentication or production store initialization.
 const reviewDemo = new URLSearchParams(location.search).get('demo') === '1';
@@ -83,6 +84,14 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const requestedConcept=demo?new URLSearchParams(location.search).get('concept'):null;
   const portal=requestedConcept==='portal';
   const concept=requestedConcept==='plan'||portal;
+  // Opt-in review only; live household preferences and records are untouched.
+  const darkReview=demo&&new URLSearchParams(location.search).get('theme')==='dark';
+  useLayoutEffect(()=>{
+    if(!darkReview)return;
+    const root=document.documentElement;
+    root.dataset.reviewTheme='dark';
+    return ()=>{delete root.dataset.reviewTheme};
+  },[darkReview]);
   const [conceptStage,setConceptStage]=useState('prep');
   const navTabs=concept?conceptTabs():null;
   const uid = demo ? 'review-demo' : user.uid;
