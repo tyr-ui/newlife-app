@@ -102,7 +102,8 @@ test('買い物の認識結果に金額がない場合と候補ゼロ時の手�
  await card.getByRole('button',{name:'この候補を登録する'}).click();
  await expect(dialog.getByText(/1件を共有ノートに反映しました。/)).toBeVisible();
  await dialog.getByText('自動分類できなかったテキスト（1行）',{exact:true}).click();
- await expect(dialog.getByText('認識できない架空の文字列',{exact:true})).toBeVisible();
+ await expect(dialog.locator('pre.bulk-evidence').filter({hasText:'認識できない架空の文字列'})).toBeVisible();
+ await expect(raw).toHaveValue('認識できない架空の文字列');
 });
 
 test('買い物の金額だけの結果は金額を再入力せずに品目を作成できる',async({page})=>{
