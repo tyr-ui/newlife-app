@@ -1,0 +1,16 @@
+/* Scoped dark palette, only for the new portal home. Existing editors remain unchanged. */
+.concept-portal{color:#e7f0eb;background:#111c19;border-radius:18px;padding:10px;--portal-border:#3b5148;--portal-card:#1d2b26}
+.concept-portal .concept-muted,.concept-portal .concept-intro p{color:#b8c9c0}
+.concept-portal .concept-card,.concept-portal .concept-add{background:var(--portal-card);border-color:var(--portal-border)}
+.concept-portal .concept-line,.concept-portal .concept-add-grid button{background:#263b32;color:#edf5ef;border-color:var(--portal-border)}
+.concept-portal .concept-line small{color:#c1d2c7}
+.concept-portal .concept-urgent{background:#493724;color:#ffe2ad;border-color:#795a35}
+.concept-portal .concept-heading button,.concept-portal .concept-more{color:#94e1c7}
+.concept-portal .concept-entry button{background:#93dec5;color:#12281f;border-color:#93dec5}
+.concept-portal .concept-entry button+button{background:#263b32;color:#b9efda;border-color:var(--portal-border)}
+.portal-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.portal-tile{background:#263b32;color:#edf5ef;min-width:0;min-height:100px;border:1px solid #3b5148;border-radius:12px;padding:8px 5px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-decoration:none;overflow-wrap:anywhere}
+.portal-tile strong{font-size:.82rem}.portal-tile small{font-size:.68rem;color:#bfd0c7}.portal-symbol{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#30594a;color:#b7f6db;font-weight:700;font-size:1.15rem}
+.portal-symbol.blue{background:#304861;color:#c4e0ff}.portal-symbol.gold{background:#534622;color:#f5dfa1}.portal-symbol.orange{background:#5a3e2c;color:#ffd0ac}.portal-symbol.pink{background:#50394c;color:#f6cee9}
+.portal-settings{border-top:1px solid #3b5148}.portal-settings p,.portal-planned p{font-size:.82rem;color:#c1d2c7}.portal-setting{display:flex;align-items:center;gap:6px;min-height:48px}.portal-setting label{flex:1;display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}.portal-setting input{width:20px;min-height:20px;accent-color:#93dec5}.portal-setting button{background:#263b32;border:1px solid #3b5148;border-radius:8px;color:#edf5ef;min-width:42px;min-height:44px}.portal-planned{background:#263b32;border-radius:12px;padding:10px;display:grid;gap:6px}.concept-portal .button.secondary{background:#263b32;color:#edf5ef;border-color:#3b5148}
+@media(max-width:360px){.portal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
