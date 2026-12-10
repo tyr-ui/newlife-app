@@ -3,7 +3,12 @@ import {boundedLedgerRead} from './shared-fixed-cost-timeout.js';
 import {previewSharedFixedCostMigration,planSharedFixedCostLink,planSharedFixedCostUnlink} from '../experiments/shared-fixed-cost-migration.js';
 const yen=n=>Number(n).toLocaleString('ja-JP')+'円';
 const categories=[['housing','住居'],['food','食費'],['daily','日用品'],['utilities','光熱費'],['communication','通信'],['dining','外食'],['furniture','家具・家電'],['moving','引越し'],['transport','交通'],['leisure','娯楽'],['other','その他'],['unknown','未分類']];
-const paymentDetails=r=>`${r.cycle==='annual'?`毎年${r.paymentMonth}月`:'毎月'}${r.day}日${r.day>28?'（短い月は月末）':''} ・ ${categories.find(([key])=>key===r.category)?.[1]??'未分類'}`;
+const paymentDetails=r=>{
+ const annual=r.cycle==='annual';
+ const monthEnd=annual&&r.day>[31,28,31,30,31,30,31,31,30,31,30,31][r.paymentMonth-1];
+ const date=monthEnd?`毎年${r.paymentMonth}月末（${r.day}日設定）`:`${annual?`毎年${r.paymentMonth}月`:'毎月'}${r.day}日${!annual&&r.day>28?'（短い月は月末）':''}`;
+ return `${date} ・ ${categories.find(([key])=>key===r.category)?.[1]??'未分類'}`;
+};
 const blank=()=>({name:'',amount:'',day:'',category:'',active:true,cycle:'monthly',paymentMonth:''});
 const editValue=r=>({...blank(),name:r.name,amount:String(r.amount),day:String(r.day),category:r.category,active:r.active,cycle:r.cycle??'monthly',paymentMonth:r.paymentMonth?String(r.paymentMonth):''});
 const labels={invalid:'入力要確認',ambiguous:'複数候補・要確認','not-found':'家計簿に同名なし','possible-match':'対応付け候補','needs-review':'金額・周期・停止状態を確認',linked:'家計簿で管理中','linked-missing':'対応先が見つかりません','linked-duplicate':'対応付けが重複しています','already-linked':'別の記録と対応付け済み'};
