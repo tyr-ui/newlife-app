@@ -294,15 +294,21 @@ export function offsetLabel(offset) {
   return offset === 0 ? '入居日当日' : `入居日 ${Math.abs(offset)}日${offset < 0 ? '前' : '後'}`;
 }
 
-export function effectiveDay(kind, data, meta) {
-  const explicit = kind === 'delivery' ? data.date : data.due;
-  if (validDay(explicit)) return explicit;
-  if (!meta.moveInConfirmed || !validDay(meta.moveInDate) || !Number.isSafeInteger(data.dueOffsetDays)) return '';
-  const day = new Date(meta.moveInDate + 'T00:00:00Z');
-  day.setUTCDate(day.getUTCDate() + data.dueOffsetDays);
+// Calendar-day arithmetic, independent of timezone and daylight-saving time.
+export function shiftCalendarDay(date, offset) {
+  if (!validDay(date) || !Number.isSafeInteger(offset)) return '';
+  const day = new Date(date + 'T00:00:00Z');
+  day.setUTCDate(day.getUTCDate() + offset);
   if (!Number.isFinite(+day)) return '';
   const shifted = day.toISOString().slice(0, 10);
   return validDay(shifted) ? shifted : '';
+}
+
+export function effectiveDay(kind, data, meta) {
+  const explicit = kind === 'delivery' ? data.date : data.due;
+  if (validDay(explicit)) return explicit;
+  if (!meta.moveInConfirmed) return '';
+  return shiftCalendarDay(meta.moveInDate, data.dueOffsetDays);
 }
 
 // Compute the sort key once per filtered row. Equal dates keep input order.
