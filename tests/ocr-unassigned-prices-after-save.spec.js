@@ -45,12 +45,12 @@ test('最後の商品を登録した後も未分類の金額だけを提示す�
   await expect(prices.getByRole('button',{name:'8,990円を使う',exact:true})).toBeVisible();
   const raw=dialog.getByLabel('一括認識テキスト（貼り付け可）');
   const before=await raw.inputValue();
+  await expect(raw).toHaveJSProperty('readOnly',true);
+  await expect(dialog.getByRole('button',{name:'候補を抽出する'})).toBeDisabled();
   page.once('dialog',prompt=>prompt.dismiss());
-  await raw.fill('新しい入力');
+  await dialog.getByRole('button',{name:'認識全文を破棄して新しい入力を始める'}).click();
   await expect(raw).toHaveValue(before);
   await expect(prices.getByRole('button',{name:'8,990円を使う',exact:true})).toBeVisible();
-  page.once('dialog',prompt=>prompt.dismiss());
-  await dialog.getByRole('button',{name:'候補を抽出する'}).click();
   await expect(dialog.locator('article.bulk-candidate')).toHaveCount(0);
   await expect(prices.getByRole('button',{name:'8,990円を使う',exact:true})).toBeVisible();
   // Genuine pending content stays protected when using the ordinary close button.

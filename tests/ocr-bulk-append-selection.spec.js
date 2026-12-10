@@ -227,3 +227,36 @@ test('途中の候補を除外しても、内容が変わらない他の候補�
  await save.click();
  await expect.poll(()=>page.evaluate(()=>window.fixtureSavedBulk?.map(change=>change.record.data.name).sort())).toEqual(['架空設備','架空電気'].sort());
 });
+
+test('部分登録後は旧全文を再抽出せず残りの候補と新規入力を保護する',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ const {dialog}=await openFixture(page,'?save=capture');
+ await dialog.locator('article.bulk-candidate').filter({hasText:'架空設備'}).getByRole('button',{name:'この候補を登録する'}).click();
+ await expect(dialog.getByText(/1件を共有ノートに反映しました/)).toBeVisible();
+ await expect(dialog.getByRole('checkbox',{name:'連絡先：架空設備'})).toHaveCount(0);
+ await expect(dialog.getByRole('checkbox',{name:'連絡先：架空清掃'})).toBeVisible();
+ await dialog.getByText('Webページの文字を貼り付け・認識結果を修正',{exact:true}).click();
+ const raw=dialog.getByLabel('一括認識テキスト（貼り付け可）');
+ await expect(raw).toHaveJSProperty('readOnly',true);
+ await expect(raw).toHaveValue(first+'\n'+second);
+ await expect(dialog.getByRole('button',{name:'候補を抽出する'})).toBeDisabled();
+ const reset=dialog.getByRole('button',{name:'認識全文を破棄して新しい入力を始める'});
+ page.once('dialog',d=>d.dismiss());await reset.click();
+ await expect(dialog.getByRole('checkbox',{name:'連絡先：架空清掃'})).toBeVisible();
+ await expect(raw).toHaveJSProperty('readOnly',true);
+ await dialog.getByText('別のページの文字を追加',{exact:true}).click();
+ await dialog.getByLabel('追加するページの文字').fill(third);
+ await dialog.getByRole('button',{name:'候補に追加する'}).click();
+ await expect(dialog.getByRole('checkbox',{name:'連絡先：架空電気'})).toBeVisible();
+ await expect(dialog.getByRole('checkbox',{name:'連絡先：架空設備'})).toHaveCount(0);
+ // Changing classification is an explicit reset, never a reclassification of saved evidence.
+ const mode=dialog.getByRole('combobox',{name:/読み取り対象/});
+ page.once('dialog',d=>d.dismiss());await mode.selectOption('contacts');
+ await expect(mode).toHaveValue('auto');await expect(dialog.getByRole('checkbox',{name:'連絡先：架空電気'})).toBeVisible();
+ page.once('dialog',d=>d.accept());await mode.selectOption('contacts');
+ await expect(raw).toHaveJSProperty('readOnly',false);await expect(raw).toHaveValue('');
+ await expect(dialog.locator('article.bulk-candidate')).toHaveCount(0);
+ await raw.fill(third);await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+ await expect(dialog.getByRole('checkbox',{name:'連絡先：架空電気'})).toBeVisible();
+ await expect(dialog.getByRole('checkbox',{name:'連絡先：架空設備'})).toHaveCount(0);
+});

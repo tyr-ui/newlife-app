@@ -24,6 +24,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const [saveIssue,setSaveIssue]=useState('');
   const [engine,setEngine]=useState('standard');
   const [rawPending,setRawPending]=useState(false);
+  // A partially saved batch retains its original text as evidence, not as a fresh import.
+  const [rawContainsRegistered,setRawContainsRegistered]=useState(false);
   const [extraText,setExtraText]=useState('');
   const [progress,setProgress]=useState('');
   const registerButton=useRef(null),resultHeading=useRef(null),revealResults=useRef(false);
@@ -82,6 +84,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const reset=()=>{setFailedBatchImages([]);setRetryPriceImage(null);setRetryPrices([]);setCandidates([]);setSelected([]);setUnassigned([]);setError('');setSaveIssue('');setNotice('')};
   const confirmReplacement=()=>!(candidates.length||unassigned.length||retryPrices.length||retryPriceImage||failedBatchImages.length)||window.confirm('未登録の候補・金額・文字・再試行待ちの画像と修正内容を破棄して置き換えますか？');
   function analyze(text=raw,kind=mode,confirmed=false){
+    if(rawContainsRegistered)return;
     try{
       const result=parseForMode(text,kind);
       if(!confirmed&&!confirmReplacement())return;
@@ -332,6 +335,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       setRetryPrices(remainingRetry);setUnassigned(remainingUnassigned);
       setCandidates(remaining);setSelected([]);setBaseRows(previous=>savedBulkBaseline(previous,changes));
       setRawPending(remaining.length>0||remainingUnassigned.length>0);
+      if(raw.trim())setRawContainsRegistered(true);
       setNotice(message+(remaining.length?'残り'+remaining.length+'件は候補に保持しました。続けて確認・登録できます。':'未登録の文字・金額が残っています。確認するか、不要なら終了してください。')+(failedBatchImages.length?' 再試行待ちの画像が'+failedBatchImages.length+'枚あります。':'')+(retryPriceImage?' 再試行待ちの金額画像があります。':''));
     }catch(e){setSaveIssue(e?.message||'登録を確認できませんでした。候補は保持しています。')}finally{locked.current=false;setSaving(false)}
   }
@@ -342,7 +346,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   return <Modal title="画像からまとめて登録" close={requestClose} busy={busy||saving}>
     <p className="muted">画像・認識全文は保存せず、確認した候補だけ共有ノートに登録します。</p>
     <h3>1. 画像を選ぶ</h3>
-    <label>読み取り対象<select disabled={disabled} value={mode} onChange={e=>{if(!confirmReplacement())return;setMode(e.target.value);reset();setRawPending(Boolean(raw.trim()))}}>
+    <label>読み取り対象<select disabled={disabled} value={mode} onChange={e=>{if(!confirmReplacement())return;setMode(e.target.value);reset();if(rawContainsRegistered){setRaw('');setRawPending(false);setRawContainsRegistered(false)}else setRawPending(Boolean(raw.trim()))}}>
       <option value="auto">自動判別（すべて）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option><option value="price">金額だけ（値札・価格部分）</option><option value="tasks">手続きのみ</option><option value="measurements">採寸のみ</option><option value="delivery">配送のみ</option><option value="guides">生活情報のみ</option>
     </select></label>
     {mode==='items'&&<p className="muted">商品が横に並ぶ画像も読み取りやすい方式を使用します。価格は元の画像と照合してください。</p>}
@@ -441,12 +445,13 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     </>}
     <OcrPasteGuide/>
     <details open={candidates.length===0}><summary>Webページの文字を貼り付け・認識結果を修正</summary>
-      <label>一括認識テキスト（貼り付け可）<textarea ref={rawInput} rows={6} maxLength={20000} value={raw} disabled={disabled} onChange={e=>{if(!confirmReplacement())return;setRaw(e.target.value);setRawPending(Boolean(e.target.value.trim()));reset()}}/></label>
-      <p className="muted">Webページの文字を貼り付けて「候補を抽出する」を押してください。手続き・採寸・配送・生活情報は明示の見出しが必要です。</p>
-      <button type="button" className="button primary" disabled={disabled||!raw.trim()} onClick={()=>analyze()}>候補を抽出する</button>
+      <label>一括認識テキスト（貼り付け可）<textarea ref={rawInput} rows={6} maxLength={20000} value={raw} disabled={disabled} readOnly={rawContainsRegistered} onChange={e=>{if(rawContainsRegistered||!confirmReplacement())return;setRaw(e.target.value);setRawPending(Boolean(e.target.value.trim()));reset()}}/></label>
+      {rawContainsRegistered?<><p className="muted">元の認識全文には登録済みの情報が含まれています。二重登録を防ぐため再抽出はできません。残りの候補を修正するか、別のページの文字・画像を追加してください。</p>
+        <button type="button" className="button secondary" disabled={disabled} onClick={()=>{if(!window.confirm('登録済みの情報を含む認識全文と、未登録の候補・金額・文字・再試行待ちの画像を破棄して新しい入力を始めますか？ 共有ノートに登録済みの情報は残ります。'))return;reset();setRaw('');setRawPending(false);setRawContainsRegistered(false);setExtraText('');rawInput.current?.focus()}}>認識全文を破棄して新しい入力を始める</button></>:<p className="muted">Webページの文字を貼り付けて「候補を抽出する」を押してください。手続き・採寸・配送・生活情報は明示の見出しが必要です。</p>}
+      <button type="button" className="button primary" disabled={disabled||rawContainsRegistered||!raw.trim()} onClick={()=>analyze()}>候補を抽出する</button>
     </details>
 
-    {(candidates.length>0||unassigned.length>0||Boolean(extraText))&&<details>
+    {(candidates.length>0||unassigned.length>0||rawContainsRegistered||Boolean(extraText))&&<details>
       <summary>別のページの文字を追加</summary>
       <label>追加するページの文字<textarea ref={extraInput} rows={4} maxLength={20000} value={extraText} disabled={disabled} onChange={e=>setExtraText(e.target.value)}/></label>
       <p className="muted">追加した文字だけを分類します。これまでの候補と修正内容は残ります。</p>
