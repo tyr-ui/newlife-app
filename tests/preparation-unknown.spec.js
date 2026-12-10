@@ -137,3 +137,29 @@ test('担当と期限の組み合わせで必要な手続きだけ確認でき�
  await expect(page.getByRole('article')).toHaveCount(1);
  await expect(page.getByRole('heading',{name:'架空未確定',exact:true})).toBeVisible();
 });
+
+test('320pxでも準備の条件をコンパクトに並べ、期限とリセットは横幅を確保する',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/tests/preparation-unknown-fixture.html?deadlines');
+ const group=page.getByRole('group',{name:'準備項目の絞り込み'});
+ const kind=group.getByRole('combobox',{name:'準備の種類'});
+ const stage=group.getByRole('combobox',{name:'準備の時期'});
+ const area=group.getByRole('combobox',{name:'準備の場所'});
+ const assignee=group.getByRole('combobox',{name:'手続きの担当'});
+ const deadline=group.getByRole('combobox',{name:'準備の期限'});
+ const reset=group.getByRole('button',{name:'絞り込みをリセット'});
+ await expect(kind).toBeVisible();
+ const [k,s,a,p,d,r,g]=await Promise.all([kind,stage,area,assignee,deadline,reset,group].map(el=>el.boundingBox()));
+ expect(Math.abs(k.y-s.y)).toBeLessThan(2);
+ expect(Math.abs(a.y-p.y)).toBeLessThan(2);
+ expect(d.width).toBeGreaterThan(k.width);
+ expect(Math.abs(d.width-g.width)).toBeLessThan(2);
+ expect(Math.abs(r.width-g.width)).toBeLessThan(2);
+ for(const item of [k,s,a,p,d,r])expect(item.height).toBeGreaterThanOrEqual(44);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await assignee.selectOption('person:架空担当A');
+ await expect(page.getByRole('article')).toHaveCount(2);
+ await reset.click();
+ await expect(assignee).toHaveValue('');
+ await expect(page.getByRole('article')).toHaveCount(5);
+});

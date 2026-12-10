@@ -390,3 +390,9 @@ h3 {font-weight:650;}
 }
 .purchase-category-return > .button { flex: none; }
 .purchase-category-return > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; font-weight: 700; }
+
+/* Keep increasingly useful preparation filters together on narrow screens.
+   The deadline and reset remain full width to avoid clipped long labels. */
+.preparation-filters {grid-template-columns:repeat(2,minmax(0,1fr));}
+.preparation-filters .preparation-deadline-filter,.preparation-filters > .button {grid-column:1/-1;}
+.preparation-filters > select,.preparation-filters > .button {min-width:0;min-height:44px;}
