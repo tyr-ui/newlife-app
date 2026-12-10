@@ -190,6 +190,7 @@ test('更新項目を変更しても、無関係な連絡先の選択は残る',
 
 test('手動候補を追加しても別の確認済み候補は選択を保持する',async({page})=>{
  const {dialog,a,b}=await openFixture(page);
+ await dialog.getByText('候補を手動で追加',{exact:true}).click();
  await dialog.getByRole('button',{name:'連絡先候補を手動追加',exact:true}).click();
  await expect(a).toBeChecked();await expect(b).toBeChecked();
  await expect(dialog.getByRole('checkbox',{name:'連絡先：名前未入力'})).not.toBeChecked();
