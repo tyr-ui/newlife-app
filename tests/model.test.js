@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { parseScreenshot,intakePatch,extractPriceHints } from '../src/screenshot-intake.js';
 import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
 import { checkScreenshotImage, ocrImageSize, screenshotImageType } from '../src/screenshot-ocr.js';
-import { hasEstimate, missingEstimateCount, canAdoptOfferBudget, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, sortByEffectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
+import { taskProgressPatch, hasEstimate, missingEstimateCount, canAdoptOfferBudget, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, sortByEffectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
 import {normalizeLayout,moveItem,defaultTabs,homeSections} from '../src/layout-preferences.js';
 import { suggestedPurchaseCategory, formatPurchaseHandoff } from '../src/purchase-transfer.js';
@@ -1354,7 +1354,7 @@ test('準備チェックリストは既存5種類を統合しゴミ箱・改善�
   assert.deepEqual(filterPreparation(entries,{search:'電気'}).map(e=>e.row.key),['a','d']);
   assert.deepEqual(filterPreparation(entries,{status:'done'}).map(e=>e.row.key),['b']);
   assert.deepEqual(filterPreparation(entries,{kind:'delivery'}).map(e=>e.row.key),['c']);
-  assert.deepEqual(preparationPatch('tasks',rows[0].data),{completed:true});
+  assert.deepEqual(preparationPatch('tasks',rows[0].data),{completed:true,status:'完了'});
   assert.deepEqual(preparationPatch('measurements',rows[1].data),{checked:false});
   assert.equal(preparationPatch('delivery',rows[2].data),null);
   assert.equal(JSON.stringify(rows),before);
@@ -1761,4 +1761,13 @@ test('新規品の購入対象化を価格採用から分離し金額未入力�
  assert.equal(updated.record.data.category,'家電');
  const second={...priced,purchasePlanned:false,data:{...priced.data,product:'別の商品',price:20000}};
  await assert.rejects(()=>bulkChanges(previewBulk([priced,second],[]),[0,1]),/購入対象の選択が一致/);
+});
+
+ test('手続きの明示操作は状況と完了を同時に更新し、既存の不整合を勝手に解釈しない',()=>{
+ const legacy={status:'完了',completed:false};
+ assert.equal(listComplete('tasks',legacy),false);
+ assert.deepEqual(taskProgressPatch(legacy,'status','完了'),{status:'完了',completed:true});
+ assert.deepEqual(taskProgressPatch({status:'完了',completed:true},'status','対応中'),{status:'対応中',completed:false});
+ assert.deepEqual(taskProgressPatch({status:'完了',completed:true},'completed',false),{completed:false,status:'未着手'});
+ assert.deepEqual(legacy,{status:'完了',completed:false});
 });

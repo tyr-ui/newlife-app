@@ -12,8 +12,8 @@ import {Chores} from './chores.jsx';
 import {Preparation} from './preparation.jsx';
 import {PurchaseReview} from './purchase-review.jsx';
 import {BulkScreenshot} from './bulk-screenshot.jsx';
-import {todayIn} from './model.js';
-import {categoryEntries,categoryKinds,categoryLayoutKey} from './list-organize.js';
+import {todayIn,includesPurchase} from './model.js';
+import {categoryEntries,categoryKinds,categoryLayoutKey,categoryName} from './list-organize.js';
 import {defaultTabs,homeSections,readLayout,writeLayout,normalizeLayout,moveItem} from './layout-preferences.js';
 import {watchAppUpdates,appBuildLabel} from './app-update.js';
 import {SharedFixedCosts} from './shared-fixed-costs.jsx';
@@ -117,6 +117,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     return [...byId.values()];
   });
   const [savedItem,setSavedItem]=useState(null);
+  const [editorNotice,setEditorNotice]=useState('');
   const [busy, setBusy] = useState(false);
   const writing=useRef(false);
   useEffect(()=>{
@@ -165,7 +166,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     if(busy||writing.current)return false;
     const target=next==='other'?'menu':next;
     if(target!==screen&&!canLeaveLedger())return false;
-    setError('');setBulkNotice('');setBulkSavedItems([]);setSavedItem(null);
+    setError('');setBulkNotice('');setBulkSavedItems([]);setSavedItem(null);setEditorNotice('');
     // An explicit home shortcut must show its promised set, not a hidden old search.
     if(next==='preparation'&&['all-open','due-soon','due-overdue'].includes(filter))patchList('preparation',{kind:'',status:'open',search:'',stage:'',area:'',assignee:'',deadline:filter==='due-overdue'?'overdue':filter==='due-soon'?'soon':'',duplicates:false,page:0});
     if(concept&&next==='actions'&&filter==='all')patchList('actions',{period:'all',kind:''});
@@ -182,7 +183,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     else {setTab('other');setOther(next);}
     return true;
   };
-  const edit = (kind, row, feedback = false, draft) => { setError(''); setSavedItem(null); setEditor({ kind, row, feedback, draft }); };
+  const edit = (kind, row, feedback = false, draft) => { setError(''); setSavedItem(null); setEditorNotice(''); setEditor({ kind, row, feedback, draft }); };
   const closeEditor = () => { setEditor(null); setError(''); };
   const closeDelete = () => { setDeleteRow(null); setError(''); };
 
@@ -240,6 +241,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       {!canWrite && <p className="offline-note" role="status">最後に同期した内容を表示しています。編集・保存は通信の再開後にできます。</p>}
       {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
       {bulkNotice&&<p role="status">{bulkNotice}</p>}
+      {editorNotice&&<p role="status">{editorNotice}</p>}
       {!bulkOpen&&bulkSavedItems.length>0&&<section className="data-card" aria-label="画像・手入力の登録結果">
         <h2>登録した品目</h2>
         <p role="status">{bulkSavedItems.length}品目に反映しました。保存時点の分類・購入対象を表示しています。</p>
@@ -253,14 +255,14 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
         })}
         <button type="button" className="button secondary" onClick={()=>setBulkSavedItems([])}>登録結果を閉じる</button>
       </section>}
-      {kind==='items'&&savedItem&&<section className="data-card" aria-label="品目の登録結果"><p role="status">「{savedItem.name}」を{demo?'デモ':'共有ノート'}に登録しました。現在の絞り込み条件は保持しています。</p><div className="row"><button type="button" className="button secondary" disabled={!savedItemRow||busy} onClick={()=>edit('items',savedItemRow)}>登録した品目を確認</button><button type="button" className="button secondary" onClick={()=>setSavedItem(null)}>表示を閉じる</button></div></section>}
+      {kind==='items'&&savedItem&&<section className="data-card" aria-label="品目の登録結果"><p role="status">「{savedItem.name}」を{demo?'デモ':'共有ノート'}に登録しました。現在の絞り込み条件は保持しています。</p><p className="muted">登録先：買い物／{savedItem.category}／{savedItem.planned?'購入対象':'予算対象外'}（保存時点）</p><div className="row"><button type="button" className="button secondary" disabled={!savedItemRow||busy} onClick={()=>edit('items',savedItemRow)}>登録した品目を確認</button><button type="button" className="button secondary" onClick={()=>setSavedItem(null)}>表示を閉じる</button></div></section>}
       {tab === 'other' && (!concept||!['menu','actions','money'].includes(other)) && <OtherNav section={other} select={select} rows={visible} disabled={busy}/>}
-      {concept&&kind==='menu'&&<ConceptDirectory rows={visible} meta={settings} stage={conceptStage} query={listViews.conceptDirectory?.query??''} setQuery={query=>patchList('conceptDirectory',{query})} open={(next,row,filter)=>{if(select(next,filter)&&row)edit(next,row)}} disabled={busy||!canWrite} add={()=>{if(select('items'))edit('items')}}/>}
+      {concept&&kind==='menu'&&<ConceptDirectory rows={visible} meta={settings} stage={conceptStage} query={listViews.conceptDirectory?.query??''} setQuery={query=>patchList('conceptDirectory',{query})} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} disabled={busy||!canWrite} add={()=>{if(select('items'))edit('items')}}/>}
       {concept&&['items','guides','chores'].includes(tab)&&<button className="button secondary" onClick={()=>select(tab==='chores'?'actions':tab==='guides'&&listViews.guides?.status==='guide-cost'?'money':'other')}>‹ {tab==='chores'?'やること':tab==='guides'&&listViews.guides?.status==='guide-cost'?'お金':'探す'}に戻る</button>}
       {!(concept&&['home','menu'].includes(kind))&&['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>{setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}>画像からまとめて登録</button></div>}
-      {tab === 'home' ? (concept?<ConceptHome stage={conceptStage} setStage={setConceptStage} rows={visible} meta={settings} disabled={busy||!canWrite} open={(next,row,filter)=>{if(select(next,filter)&&row)edit(next,row)}} onImage={()=>{if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}} onManual={()=>{if(select('items'))edit('items')}} onDate={()=>edit('meta',meta)}/>:<Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
+      {tab === 'home' ? (concept?<ConceptHome stage={conceptStage} setStage={setConceptStage} rows={visible} meta={settings} disabled={busy||!canWrite} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onImage={()=>{if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}} onManual={()=>{if(select('items'))edit('items')}} onDate={()=>edit('meta',meta)}/>:<Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
         if(select(next,filter)&&row)edit(next,row);
-      }} />) : concept&&kind==='actions'?<ConceptActions rows={visible} meta={settings} view={listViews.actions??{}} patch={patch=>patchList('actions',patch)} open={(next,row,filter)=>{if(select(next,filter)&&row)edit(next,row)}}/> : concept&&kind==='money'?<ConceptMoney rows={visible} meta={settings} open={(next,row,filter)=>{if(select(next,filter)&&row)edit(next,row)}}/> : kind === 'menu' ? null : kind === 'settings'
+      }} />) : concept&&kind==='actions'?<ConceptActions rows={visible} meta={settings} view={listViews.actions??{}} patch={patch=>patchList('actions',patch)} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}}/> : concept&&kind==='money'?<ConceptMoney rows={visible} meta={settings} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}}/> : kind === 'menu' ? null : kind === 'settings'
         ? <><p className="muted">表示中のアプリ：{appBuildLabel(document.querySelector('script[type="module"][src]')?.getAttribute('src'))}</p>{concept?<p className="muted">比較試作ではナビゲーションを固定しています。</p>:<LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/>}{demo?<section className="section"><h2>レビュー用デモ</h2><p>本番には接続していません。バックアップの入出力・家計簿連携は利用できません。</p><button type="button" className="button secondary" onClick={()=>location.reload()}>架空データを初期状態に戻す</button><button type="button" className="button secondary" onClick={logout}>デモを終了</button></section>:<Settings online={canWrite && !busy} busy={busy} saveBatch={saveBatch} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
           restore={(row) => saveBatch([{record:{...row,deleted:false},revision:row.revision}])} />}</>
         : kind === 'preparation' ? <Preparation rows={visible} meta={settings} view={listViews.preparation} patchView={patch=>patchList('preparation',patch)} open={select} add={(kind,draft)=>edit(kind,undefined,false,draft)} edit={row=>edit(row.kind,row)} remove={row=>{setError('');setDeleteRow(row)}} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)} enabled={canWrite&&!busy} busy={busy}/>
@@ -280,7 +282,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     </div></nav>
     {bulkOpen&&<BulkScreenshot initialMode={kind==='items'?'items':'auto'} rows={view.rows} itemCategories={categoryEntries('items',visible,settings).map(e=>e.name)} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} onSavedItems={rememberBulkItems} close={message=>{setBulkOpen(false);if(message)setBulkNotice(message);window.scrollTo(0,0)}}/>}
     {editor && <Editor {...editor} reviewDemo={demo} stale={editorStale} categories={categoryKinds.includes(editor.kind)?categoryEntries(editor.kind,visible,settings).map(e=>e.name).filter(n=>n!=='未分類'):[]} measurements={visible.filter(row=>row.kind==='measurements')} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor}
-      save={async (record, revision) => { if (await save(record, revision)) {closeEditor();if(record.kind==='items'&&!editor.row&&kind==='items'){setSavedItem({id:record.data.id,name:record.data.name});window.scrollTo(0,0)}} }} />}
+      save={async (record, revision) => { if (await save(record, revision)) {closeEditor();if(record.kind==='tasks')setEditorNotice('「'+record.data.title+'」を保存しました。'+(record.data.completed?'完了済み':'未完了')+'です。');if(record.kind==='items'&&!editor.row&&kind==='items'){setSavedItem({id:record.data.id,name:record.data.name,category:categoryName('items',record.data,settings),planned:includesPurchase(record.data)});window.scrollTo(0,0)}} }} />}
     {deleteRow && <Modal title="項目をゴミ箱へ移動" close={closeDelete} busy={busy}>
       <p>「{deleteRow.data[tables[deleteRow.kind].title]||'無題'}」（{tables[deleteRow.kind].label}）をゴミ箱へ移動します。</p>
       <p>設定画面のゴミ箱から復元できます。</p>

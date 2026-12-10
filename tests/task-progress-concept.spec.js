@@ -1,0 +1,38 @@
+import {test,expect} from '@playwright/test';
+test('手続きの状況と完了を一度の保存で揃え、集約画面に戻る',async({page})=>{
+ await page.setViewportSize({width:390,height:700});
+ await page.goto('/?demo=1&concept=plan');
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ await nav.getByRole('button',{name:'やること',exact:true}).click();
+ const task=page.getByRole('button',{name:/架空の手続き（期限超過）/});
+ await task.click();
+ const dialog=page.getByRole('dialog');
+ await dialog.getByLabel('状況',{exact:true}).selectOption('完了');
+ await expect(dialog.getByLabel('完了',{exact:true})).toBeChecked();
+ await dialog.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ await expect(page.getByRole('heading',{name:'やること',exact:true})).toBeVisible();
+ await expect(task).toHaveCount(0);
+ await expect(page.getByText('「架空の手続き（期限超過）」を保存しました。完了済みです。',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'準備の追加・確認・完了履歴',exact:true}).click();
+ await page.getByRole('button',{name:'完了・確認済み',exact:true}).click();
+ await page.getByRole('button',{name:'架空の手続き（期限超過）',exact:true}).click();
+ await expect(dialog.getByLabel('状況',{exact:true})).toHaveValue('完了');
+ await dialog.getByLabel('完了',{exact:true}).uncheck();
+ await expect(dialog.getByLabel('状況',{exact:true})).toHaveValue('未着手');
+ await dialog.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ await nav.getByRole('button',{name:'やること',exact:true}).click();
+ await expect(task).toBeVisible();
+});
+test('横断検索からの編集は検索結果と検索語を保持する',async({page})=>{
+ await page.goto('/?demo=1&concept=plan');
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'探す',exact:true}).click();
+ const search=page.getByRole('searchbox',{name:'暮らしの項目を検索'});
+ await search.fill('エアコン');
+ const results=page.getByRole('region',{name:'横断検索結果'});
+ await results.getByRole('button',{name:/架空のエアコン説明書/}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
+ await expect(search).toHaveValue('エアコン');
+ await expect(results).toBeVisible();
+});
