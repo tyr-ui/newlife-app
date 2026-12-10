@@ -121,3 +121,25 @@ test('ゴミ箱の長い一覧でも復元に失敗した品目のそばで分�
   await expect(list.getByRole('listitem')).toHaveCount(11);
   expect(await page.evaluate(()=>window.fixtureSaves)).toBe(2);
 });
+
+test('ゴミ箱は検索・追加表示のたびに並べ直さず、同期したら新しい順を更新する',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/tests/settings-import-navigation-fixture.html?trash=large');
+ const readCount=()=>page.evaluate(()=>window.fixtureTrashTimeReads);
+ expect(await readCount()).toBe(0);
+ await page.getByRole('button',{name:'ゴミ箱（24件）を開く'}).click();
+ const list=page.locator('ul.trash').getByRole('listitem');
+ await expect(list).toHaveCount(20);
+ await expect(list.first()).toContainText('架空の品目 23');
+ const openingReads=await readCount();
+ const search=page.getByRole('searchbox',{name:'ゴミ箱内を検索'});
+ await search.fill('買い物　品目');
+ await expect(list.first()).toContainText('架空の品目 23');
+ await page.getByRole('button',{name:'さらに4件表示'}).click();
+ await expect(list).toHaveCount(24);
+ expect(await readCount()).toBe(openingReads);
+ expect(openingReads).toBe(24);
+ await page.evaluate(()=>window.fixtureTouchFirstTrash());
+ await expect(list.first()).toContainText('架空の品目 0');
+ expect(await readCount()).toBe(openingReads+24);
+});

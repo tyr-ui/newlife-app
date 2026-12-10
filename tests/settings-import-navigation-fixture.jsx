@@ -35,10 +35,15 @@ function FloorplanFixture(){
   }
   return <Floorplan store={fixtureStore} canWrite={true} save={save}/>;
 }
+window.fixtureTrashTimeReads=0;
+const fixtureTrashTime=value=>({toMillis:()=>{window.fixtureTrashTimeReads++;return value}});
 function TrashFixture(){
-  const [rows,setRows]=useState(()=>Array.from({length:12},(_,index)=>({
-    kind:'items',key:'fixture-trash-'+index,data:{name:index===11?'架空の照明':'架空の品目 '+index},deleted:true,revision:1,
+  const large=new URLSearchParams(location.search).get('trash')==='large';
+  const [rows,setRows]=useState(()=>Array.from({length:large?24:12},(_,index)=>({
+    kind:'items',key:'fixture-trash-'+index,data:{name:!large&&index===11?'架空の照明':'架空の品目 '+index},deleted:true,revision:1,
+    ...(large?{updatedAt:fixtureTrashTime(index)}:{}),
   })));
+  window.fixtureTouchFirstTrash=()=>setRows(current=>current.map((row,index)=>index===0?{...row,updatedAt:fixtureTrashTime(100)}:row));
   async function restore(row){
     if(++window.fixtureSaves===1)return false;
     setRows(current=>current.filter(candidate=>candidate.key!==row.key));

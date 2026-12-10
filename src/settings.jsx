@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from './editor.jsx';
 import { errorMessage } from './firebase.js';
 import { backupFiles, checkImageDecodes, IMAGE_BYTES, IMPORT_BYTES, parseImport, recordKey } from './model.js';
@@ -124,15 +124,20 @@ export function Settings({ online, busy, saveBatch, store, rows, editMeta, resto
   const [trashRestore,setTrashRestore]=useState(null);
   const mounted=useRef(false);
   useLayoutEffect(()=>{mounted.current=true;return ()=>{mounted.current=false}},[]);
-  const trash = rows.filter((row) => row.deleted);
-  const trashTerms=trashOpen?searchTerms(normalizeSearch(trashSearch)):[];
-  const changedAt=row=>row.updatedAt?.toMillis?.()??0;
-  const visibleTrash=trashOpen?trash.filter(row=>{
-    if(!trashTerms.length)return true;
-    const table=tables[row.kind];
-    const text=normalizeSearch(table.label+' '+(row.data[table.title]||'無題'));
-    return trashTerms.every(term=>text.includes(term));
-  }).sort((a,b)=>changedAt(b)-changedAt(a)):[];
+  const trash = useMemo(()=>rows.filter(row=>row.deleted),[rows]);
+  // Sort only when opening or receiving new rows. Searching and showing
+  // more results can reuse the same order and avoid repeated timestamp work.
+  const sortedTrash=useMemo(()=>trashOpen?trash.map(row=>({row,updated:row.updatedAt?.toMillis?.()??0}))
+    .sort((a,b)=>b.updated-a.updated).map(({row})=>row):[],[trashOpen,trash]);
+  const visibleTrash=useMemo(()=>{
+    const terms=searchTerms(normalizeSearch(trashSearch));
+    if(!terms.length)return sortedTrash;
+    return sortedTrash.filter(row=>{
+      const table=tables[row.kind];
+      const text=normalizeSearch(table.label+' '+(row.data[table.title]||'無題'));
+      return terms.every(term=>text.includes(term));
+    });
+  },[sortedTrash,trashSearch]);
 
   const shownTrash=visibleTrash.slice(0,trashLimit);
   const inlineTrashFailure=trashRestore?.failed&&shownTrash.some(row=>row.key===trashRestore.key);
