@@ -16,9 +16,15 @@ test('20件以下でも分類に戻り、状態を維持して別分類へ移れ
  await expect(page.getByRole('button',{name:'架空品2',exact:true})).toBeVisible();
  await page.getByLabel('状態',{exact:true}).selectOption('owned');
  await page.getByRole('button',{name:'分類一覧に戻る'}).click();
- await expect(overview).toContainText('条件に一致する項目がありません。');
+ await expect(overview).toBeVisible();
+ const empty=page.getByRole('region',{name:'買い物の検索結果'});
+ await expect(empty).toContainText('条件に一致する項目がありません。');
+ await expect(empty.getByRole('button',{name:'絞り込みを解除',exact:true})).toBeVisible();
  await expect(page.getByLabel('状態',{exact:true})).toHaveValue('owned');
  await page.getByLabel('状態',{exact:true}).selectOption('consider');
+ await expect(overview).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'架空品0',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'分類一覧を表示',exact:true}).click();
  await overview.getByRole('button',{name:'家具 2件 ›'}).click();
  await page.getByRole('searchbox').fill('架空品2');
  await page.getByRole('button',{name:'全分類で検索する'}).click();
