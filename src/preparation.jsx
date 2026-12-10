@@ -1,9 +1,15 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {preparationKinds,preparationStages,preparationAreas,preparationAssignees,preparationOverlapGroups,preparationSuggestions,preparationRows,filterPreparation,preparationPatch} from './preparation.js';
 import {tables} from './schema.js';
-import {todayIn} from './model.js';
+import {todayIn,offsetLabel} from './model.js';
 
 const pageSize=20;
+function entryDeadline(entry){
+  if(entry.day)return entry.day.replaceAll('-','/');
+  if(!['tasks','delivery'].includes(entry.row.kind))return '';
+  const offset=entry.row.data.dueOffsetDays;
+  return Number.isSafeInteger(offset)?offsetLabel(offset)+'（期限未確定）':'';
+}
 function entryContext(entry){
   const {row}=entry,{kind:k,data}=row,table=tables[k];
   return [data[table.group],k==='delivery'?entry.area:'',data.assignee,data.phase||data.when,k==='measurements'&&data.answer?[data.answer,data.unit].filter(Boolean).join(' '):'',k==='delivery'?data.status:'',data.carryIn].filter(Boolean).join(' ・ ');
@@ -83,12 +89,12 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
     {unknownCount>0&&<button type="button" className="button secondary" onClick={()=>{focusResults.current=true;filter({stage:'unknown'});}}>時期未整理の{unknownCount}件を見る</button>}
     {displayed.map(entry=>{
       const {row,done,day}=entry,{kind:k,data}=row,table=tables[k],name=data[table.title]||'無題';
-      const context=entryContext(entry);
+      const context=entryContext(entry),deadlineLabel=entryDeadline(entry);
       return <article className="record" key={row.key}>
-        <p className="record-category">{table.label} ／ {preparationStages.find(([key])=>key===entry.stage)?.[1]}{day?' ／ '+day.replaceAll('-','/')+(!done&&day<today?'（期限超過）':''):''}</p>
+        <p className="record-category">{table.label} ／ {preparationStages.find(([key])=>key===entry.stage)?.[1]}{deadlineLabel?' ／ '+deadlineLabel+(day&&!done&&day<today?'（期限超過）':''):''}</p>
         <h3><button className="text-button" disabled={busy} onClick={()=>edit(row)}>{name}</button></h3>
         {context&&<p className="record-summary">{context}</p>}
-        {related.has(row.key)&&<details className="record-more" open={duplicates?true:undefined}><summary>重複・関連候補 {related.get(row.key).items.size}件</summary><p className="muted">{[...related.get(row.key).labels].join(' ／ ')}。同じ項目とは限りません。</p><ul>{[...related.get(row.key).items.values()].map(other=><li key={other.row.key}><button type="button" className="text-button" disabled={busy} onClick={()=>edit(other.row)}>{tables[other.row.kind].label}：{other.row.data[tables[other.row.kind].title]||'無題'}</button> <small>{other.done?'確認・完了済み':'未確認・未完了'}</small>{(entryContext(other)||other.day)&&<p className="muted">{[other.day?'期限 '+other.day.replaceAll('-','/'):'',entryContext(other)].filter(Boolean).join(' ／ ')}</p>}</li>)}</ul></details>}
+        {related.has(row.key)&&<details className="record-more" open={duplicates?true:undefined}><summary>重複・関連候補 {related.get(row.key).items.size}件</summary><p className="muted">{[...related.get(row.key).labels].join(' ／ ')}。同じ項目とは限りません。</p><ul>{[...related.get(row.key).items.values()].map(other=><li key={other.row.key}><button type="button" className="text-button" disabled={busy} onClick={()=>edit(other.row)}>{tables[other.row.kind].label}：{other.row.data[tables[other.row.kind].title]||'無題'}</button> <small>{other.done?'確認・完了済み':'未確認・未完了'}</small>{(entryContext(other)||entryDeadline(other))&&<p className="muted">{[entryDeadline(other)?'期限 '+entryDeadline(other):'',entryContext(other)].filter(Boolean).join(' ／ ')}</p>}</li>)}</ul></details>}
         {failure?.key===row.key&&<p className="alert" role="alert">この項目を更新できませんでした。最新の状態と通信を確認し、もう一度操作してください。</p>}
         <div className="record-actions">{k==='delivery'?<button type="button" className="button secondary" disabled={busy} onClick={()=>edit(row)}>{done?'受取済み・詳細':'配送・受取状況を確認'}</button>:<button type="button" className={done?'button completed':'button secondary'} aria-label={name+'の準備チェック'} aria-pressed={done} disabled={!enabled||busy} onClick={()=>void toggle(entry)}>{done?'✓ '+(k==='tasks'?'完了済み':'確認済み'):k==='tasks'?'完了にする':'確認済みにする'}</button>}</div>
         <details className="record-more"><summary>詳細・整理</summary><div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>edit(row)}>内容を確認・編集</button><button type="button" className="button text-danger" disabled={!enabled||busy||!remove} onClick={()=>remove(row)}>ゴミ箱へ移動</button></div><p className="muted">不要な項目は完了扱いにせず、ゴミ箱へ移動できます。</p></details>

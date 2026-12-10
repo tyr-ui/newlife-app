@@ -289,6 +289,11 @@ export function budgetBreakdown(rows,meta={}) {
   }));
 }
 
+export function offsetLabel(offset) {
+  if (!Number.isInteger(offset)) return '';
+  return offset === 0 ? '入居日当日' : `入居日 ${Math.abs(offset)}日${offset < 0 ? '前' : '後'}`;
+}
+
 export function effectiveDay(kind, data, meta) {
   const explicit = kind === 'delivery' ? data.date : data.due;
   if (validDay(explicit)) return explicit;

@@ -163,3 +163,22 @@ test('320pxでも準備の条件をコンパクトに並べ、期限とリセッ
  await expect(assignee).toHaveValue('');
  await expect(page.getByRole('article')).toHaveCount(5);
 });
+
+test('入居日未確定でも相対期限を表示し、入居日確定後は確定期限で絞り込める',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.clock.setFixedTime(new Date('2028-02-29T03:00:00Z'));
+ await page.goto('/tests/preparation-unknown-fixture.html?deadlines&confirmMove');
+ const card=page.getByRole('article').filter({has:page.getByRole('heading',{name:'架空未確定',exact:true})});
+ await expect(card).toContainText('入居日 1日前（期限未確定）');
+ const deadline=page.getByRole('combobox',{name:'準備の期限'});
+ await deadline.selectOption('soon');
+ await expect(card).toHaveCount(0);
+ await deadline.selectOption('unset');
+ await expect(card).toContainText('入居日 1日前（期限未確定）');
+ await page.getByRole('button',{name:'架空の入居日を確定'}).click();
+ await expect(card).toHaveCount(0);
+ await deadline.selectOption('soon');
+ await expect(card).toContainText('2028/02/29');
+ await expect(card.getByText(/期限未確定/)).toHaveCount(0);
+ await expect(page.getByRole('article')).toHaveCount(4);
+});
