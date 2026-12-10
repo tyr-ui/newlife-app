@@ -1,9 +1,20 @@
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
+// Embed the checked-out source revision in the running bundle, never fetch latest main.
+function buildRevision(command) {
+  if (command !== 'build') return '';
+  try {
+    const sha = execFileSync('git', ['rev-parse', 'HEAD'], {encoding:'utf8', stdio:['ignore','pipe','ignore']}).trim();
+    return /^[0-9a-f]{40}$/.test(sha) ? sha.slice(0, 12) : '';
+  } catch { return ''; }
+}
+
+export default defineConfig(({command}) => ({
+  define: { __APP_BUILD_SHA__: JSON.stringify(buildRevision(command)) },
   plugins: [
     react(),
     {
@@ -50,4 +61,4 @@ self.addEventListener('fetch', (event) => {
       },
     },
   ],
-});
+}));
