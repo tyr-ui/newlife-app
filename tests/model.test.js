@@ -1707,3 +1707,20 @@ test('準備の担当は明示登録した手続きだけで絞り込み、採�
  assert.deepEqual(keys('person:B',{status:'done'}),['c']);
  assert.equal(keys('').length,5);
 });
+
+import {createReviewStore} from '../src/review-demo.js';
+test('review demo is isolated, validates revisions and resets with a new store',async()=>{
+ const store=createReviewStore('2026-12-10');
+ const first=(await store.readAll()).find(row=>row.kind==='items');
+ const other=createReviewStore('2026-12-10');
+ let seen=[];
+ const stop=store.subscribeRows(rows=>{seen=rows});
+ await store.save([{record:{...first,data:{...first.data,name:'架空の編集'}},revision:first.revision}]);
+ assert.equal(seen.find(row=>row.key===first.key).data.name,'架空の編集');
+ assert.equal((await other.readAll()).find(row=>row.key===first.key).data.name,first.data.name);
+ await assert.rejects(store.save([{record:first,revision:first.revision}]));
+ const current=(await store.readAll()).find(row=>row.key===first.key);
+ await assert.rejects(store.save([{record:{...current,data:{...current.data,name:'変更しない'}},revision:current.revision},{record:first,revision:0}]));
+ assert.equal((await store.readAll()).find(row=>row.key===first.key).data.name,'架空の編集');
+ stop();
+});
