@@ -1,0 +1,22 @@
+// Device-local opt-in for the signed-in notebook. Never modifies layout order,
+// shared records, or a demo's URL parameters. Unknown values fail closed to legacy.
+const key=uid=>'newlife-home-mode-v1:'+uid;
+const validUid=uid=>typeof uid==='string'&&uid.trim().length>0;
+const validMode=mode=>mode==='legacy'||mode==='portal';
+
+export function readHomeMode(uid,storage){
+ if(!validUid(uid))return 'legacy';
+ try{
+  const mode=(storage??globalThis.localStorage).getItem(key(uid));
+  return validMode(mode)?mode:'legacy';
+ }catch{return 'legacy'}
+}
+
+export function writeHomeMode(uid,mode,storage){
+ if(!validUid(uid)||!validMode(mode))return false;
+ try{
+  const target=storage??globalThis.localStorage;
+  target.setItem(key(uid),mode);
+  return target.getItem(key(uid))===mode;
+ }catch{return false}
+}
