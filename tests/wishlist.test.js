@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {wishlistDraft,isWishlistItem,includesPurchase,budget,listMatchesStatus,pack} from '../src/model.js';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {wishlistDraft,isWishlistItem,isBoughtItem,safeThumbnail,includesPurchase,budget,listMatchesStatus,pack} from '../src/model.js';
 test('explicit candidates preserve existing budgets and do not reclassify old records',()=>{
  const old={id:'old',name:'既存品',purchasePlanned:false,status:'検討中',estimatedPrice:100};
  const wish=wishlistDraft({id:'wish',name:'候補',estimatedPrice:200});
@@ -16,4 +16,11 @@ test('旧クライアントが候補フラグを残して購入対象にして�
  assert.equal(includesPurchase(stale),true);assert.equal(budget([stale]).pending,200);
  const converted={...stale,purchasePlanned:false};
  assert.equal(listMatchesStatus('items',converted,'wishlist'),true);assert.equal(budget([converted]).pending,0);
+});
+
+test('購入済み表示は注文待ちや所有のみと区別し、写真は安全な縮小JPEGに限定',()=>{
+ for(const item of [{status:'注文済み'},{status:'所有',owned:true},{status:'見送り',actualPrice:100},{status:'検討中'}])assert.equal(isBoughtItem(item),false);
+ for(const item of [{status:'受取済み'},{status:'購入済み'},{actualPrice:100}])assert.equal(isBoughtItem(item),true);
+ for(const input of ['https://example.invalid/photo.jpg','data:image/svg+xml;base64,AAAA','data:image/jpeg;base64,AAAA','data:image/jpeg;base64,'+'A'.repeat(20000)])assert.equal(safeThumbnail(input),'');
+ assert.throws(()=>pack({kind:'items',data:{id:'bad',thumbnail:'https://example.invalid/photo.jpg'}}),/商品写真/);
 });
