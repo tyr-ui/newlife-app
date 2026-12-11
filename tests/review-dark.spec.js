@@ -14,7 +14,7 @@ test('全画面ダーク試作はナビ・既存一覧・入力ダイアログ�
   await expect(page.locator('.concept-home')).toHaveCSS('color','rgb(240, 241, 244)');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
- await page.goto('/?demo=1&theme=dark');
+ await page.goto('/?demo=1&ui=legacy&theme=dark');
  await nav.getByRole('button',{name:'買い物',exact:true}).click();
  await expect(page.locator('.list-controls')).toHaveCSS('background-color','rgb(36, 38, 42)');
  await page.getByRole('button',{name:'＋ 買い物に追加'}).click();
@@ -25,7 +25,7 @@ test('全画面ダーク試作はナビ・既存一覧・入力ダイアログ�
  await field.fill('架空のダーク試作');
  await dialog.getByRole('button',{name:'保存',exact:true}).click();
  await expect(page.getByRole('region',{name:'品目の登録結果'})).toContainText('架空のダーク試作');
- await page.goto('/?demo=1');
+ await page.goto('/?demo=1&ui=legacy');
  await expect(root).not.toHaveAttribute('data-review-theme','dark');
  await expect(page.locator('.header')).toHaveCSS('background-color','rgb(255, 255, 255)');
  expect(remote).toEqual([]);

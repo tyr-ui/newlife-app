@@ -6,7 +6,7 @@ test('review demo uses the normal screens without login or production requests a
   if(url.origin==='http://localhost:4173')return route.continue();
   remote.push(url.origin);return route.abort();
  });
- await page.goto('/?demo=1&uid=ignored&household=ignored');
+ await page.goto('/?demo=1&ui=legacy&uid=ignored&household=ignored');
  await expect(page.getByText('デモ（架空データ・再読み込みで初期化）',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Googleでログイン'})).toHaveCount(0);
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物'}).click();
@@ -29,7 +29,7 @@ test('compact home preserves checklist and purchase definitions at narrow widths
  await page.clock.setFixedTime(new Date('2026-12-10T03:00:00Z'));
  for(const width of [320,390]){
   await page.setViewportSize({width,height:700});
-  await page.goto('/?demo=1');
+  await page.goto('/?demo=1&ui=legacy');
   const section=page.getByRole('heading',{name:'期限のある予定',exact:true}).locator('..');
   await expect(section.getByRole('button',{name:'期限超過 1件を確認'})).toBeVisible();
   await expect(section.locator('ul.upcoming > li')).toHaveCount(1);
@@ -53,7 +53,7 @@ test('compact home preserves checklist and purchase definitions at narrow widths
 
 test('買い物の画像登録は対象・方式を折りたたみ、手動変更を次回へ持ち越さない',async({page})=>{
  await page.setViewportSize({width:320,height:700});
- await page.goto('/?demo=1');
+ await page.goto('/?demo=1&ui=legacy');
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物'}).click();
  const open=page.getByRole('button',{name:'画像からまとめて登録',exact:true});
  await open.click();
@@ -77,7 +77,7 @@ test('買い物の画像登録は対象・方式を折りたたみ、手動変�
 
 test('買い物の認識結果に金額がない場合と候補ゼロ時の手入力を既存候補で行う',async({page})=>{
  await page.setViewportSize({width:390,height:700});
- await page.goto('/?demo=1');
+ await page.goto('/?demo=1&ui=legacy');
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物'}).click();
  await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
@@ -106,7 +106,7 @@ test('買い物の認識結果に金額がない場合と候補ゼロ時の手�
 });
 
 test('買い物の金額だけの結果は金額を再入力せずに品目を作成できる',async({page})=>{
- await page.goto('/?demo=1');
+ await page.goto('/?demo=1&ui=legacy');
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物'}).click();
  await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
@@ -119,7 +119,7 @@ test('買い物の金額だけの結果は金額を再入力せずに品目を�
 });
 
 test('デモで削除する前に本番のゴミ箱ではなく初期化で戻ることを示す',async({page})=>{
- await page.goto('/?demo=1');
+ await page.goto('/?demo=1&ui=legacy');
  const nav=page.getByRole('navigation',{name:'主な画面'});
  await nav.getByRole('button',{name:'家事',exact:true}).click();
  const sample=page.locator('article').filter({hasText:'架空の定期掃除'});

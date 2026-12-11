@@ -25,7 +25,7 @@ for(const width of [320,390]){
   await page.clock.setFixedTime(new Date('2026-12-10T03:00:00Z'));
   const metrics=[];
   for(const concept of [false,true]){
-   const url=concept?'/?demo=1&concept=plan':'/?demo=1',variant=concept?'concept':'current';
+   const url=concept?'/?demo=1&concept=plan':'/?demo=1&ui=legacy',variant=concept?'concept':'current';
    const nav=page.getByRole('navigation',{name:'主な画面'});
    const start=async()=>{await page.goto(url);await expect(nav).toBeVisible()};
    await start();

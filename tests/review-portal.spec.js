@@ -7,7 +7,7 @@ test('カテゴリ型試作は既存入口・未実装の明示・非表示と�
  const section=page.getByRole('region',{name:'生活カテゴリ'});
  const grid=section.locator('.portal-grid');
  await expect(grid.locator('.portal-tile')).toHaveCount(6);
- await expect(grid.getByRole('link',{name:/献立・食材/})).toHaveAttribute('href','https://meallife.web.app/?demo=1');
+ await expect(grid.getByRole('link',{name:/献立・食材/})).toHaveAttribute('href','https://meallife.web.app/?demo=1&ui=legacy');
  await expect(grid.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/?demo=1&balance=1');
  await section.getByRole('button',{name:'すべてのカテゴリ',exact:true}).click();
  await expect(grid.locator('.portal-tile')).toHaveCount(12);
@@ -162,7 +162,7 @@ test('ホームのカード比較案は旧版を保持し、主要入口とカ�
  await page.getByRole('button',{name:'商品を画像から登録',exact:true}).click();
  await expect(page.getByRole('dialog',{name:'画像からまとめて登録'})).toBeVisible();
  await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
- await page.goto('/?demo=1');
+ await page.goto('/?demo=1&ui=legacy');
  await expect(page.locator('.portal-dashboard')).toHaveCount(0);
  expect(remote).toEqual([]);
 });
