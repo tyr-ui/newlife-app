@@ -1,0 +1,19 @@
+import {createRoot} from 'react-dom/client';
+import {initializeApp} from 'firebase/app';
+import {initializeFirestore,connectFirestoreEmulator,memoryLocalCache} from 'firebase/firestore';
+import {SharedNotebook} from '../src/shared-notebook.jsx';
+import {createTrialNotebook} from './notebook-trial.js';
+import '../src/style.css';
+// A separate Vite dev entry, not part of the production build. Fail closed before initializing Firebase.
+const root=createRoot(document.getElementById('root'));
+const allowed=import.meta.env.DEV&&import.meta.env.VITE_USE_EMULATORS==='true'&&['localhost','127.0.0.1'].includes(location.hostname);
+const uid=new URLSearchParams(location.search).get('actor');
+if(!allowed||!['trial-a','trial-b','outsider'].includes(uid)){
+ root.render(<p>隔離試験専用です。</p>);
+}else{
+ const projectId='demo-newlife-notebook-ui';
+ const app=initializeApp({apiKey:'demo-notebook-ui',projectId});
+ const db=initializeFirestore(app,{localCache:memoryLocalCache()});
+ connectFirestoreEmulator(db,'127.0.0.1',8088,{mockUserToken:{sub:uid,user_id:uid,firebase:{sign_in_provider:'google.com'}}});
+ root.render(<SharedNotebook store={createTrialNotebook(db,uid)} uid={uid} trial/>);
+}
