@@ -4,7 +4,7 @@ import './shared-notebook.css';
 const newId=()=>crypto.randomUUID();
 const stamp=value=>{const date=value?.toDate?.()??(value instanceof Date?value:null);return date&&!Number.isNaN(+date)?new Intl.DateTimeFormat('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tokyo'}).format(date):'時刻確認中';};
 // Dependency-injected view: a real authorized store can be connected after approval.
-export function SharedNotebook({store,uid,onToDo,disabled=false,trial=false}){
+export function SharedNotebook({store,uid,onToDo,leaveGuard,disabled=false,trial=false}){
  const [topics,setTopics]=useState([]),[selected,setSelected]=useState(null),[messages,setMessages]=useState([]),[name,setName]=useState(''),[body,setBody]=useState(''),[search,setSearch]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[reload,setReload]=useState(0),[cached,setCached]=useState(false);
  const pending=useRef(null),lock=useRef(false);
  useEffect(()=>{
@@ -20,6 +20,7 @@ export function SharedNotebook({store,uid,onToDo,disabled=false,trial=false}){
   return()=>{current=false;stop()};
  },[store,selected,reload]);
  useEffect(()=>{const guard=e=>{if(name.trim()||body.trim()||lock.current){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard)},[name,body]);
+ useEffect(()=>{if(!leaveGuard)return;const guard=()=>!lock.current&&(!(name.trim()||body.trim())||window.confirm('未送信の入力を破棄しますか？'));leaveGuard.current=guard;return()=>{if(leaveGuard.current===guard)leaveGuard.current=null}},[leaveGuard,name,body]);
  function leave(){if(lock.current)return;if(body.trim()&&!window.confirm('未送信のメッセージを破棄しますか？'))return;setSelected(null);setBody('');pending.current=null;setMessages([]);setError('');}
  async function write(kind){
   const value=(kind==='topic'?name:body).trim(),target=kind==='topic'?'topic':selected?.id;
