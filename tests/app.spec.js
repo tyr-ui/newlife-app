@@ -101,7 +101,20 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.locator('.portal-compact')).toBeVisible();
     await expect(page.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/');
     await expect(page.getByRole('link',{name:/献立・食材/})).toHaveAttribute('href','https://meallife.web.app/');
-    await expect(page.getByRole('region',{name:'AIに相談する'})).toHaveCount(0);
+    const ai=page.getByRole('region',{name:'AIに相談する'});
+    await ai.getByText('AIに相談する',{exact:true}).click();
+    await ai.getByLabel('相談目的',{exact:true}).selectOption('budget');
+    await expect(ai.getByRole('button',{name:'内容をプレビュー'})).toBeDisabled();
+    await ai.locator('.portal-ai-list input').first().check();
+    await ai.getByRole('button',{name:'内容をプレビュー'}).click();
+    await expect(ai.getByLabel('相談用テキスト',{exact:true})).toHaveValue(/項目番号/);
+    await expect(ai.getByLabel('相談用テキスト',{exact:true})).not.toHaveValue(/"名称"/);
+    await expect(ai.getByRole('button',{name:'相談用テキストをコピー'})).toBeDisabled();
+    await ai.getByLabel('内容と外部共有の可否を確認した').check();
+    await expect(ai.getByRole('button',{name:'相談用テキストをコピー'})).toBeEnabled();
+    await ai.getByLabel('項目名も含める',{exact:false}).check();
+    await expect(ai.getByRole('button',{name:'相談用テキストをコピー'})).toHaveCount(0);
+    await ai.getByText('AIに相談する',{exact:true}).click();
     await expect(page.locator('.portal-compact.portal-neutral')).toBeVisible();
     await expect(page.locator('.bottom-nav.portal-neutral-nav')).toBeVisible();
     await choose(page,'カテゴリ');
@@ -109,8 +122,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'カテゴリ',exact:true})).toHaveAttribute('aria-current','page');
     await choose(page,'ホーム');
     await expect(partner.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true})).toBeVisible();
-    await page.reload();await synced(page);
+    await page.reload();
+    // Allow the normal server snapshot to arrive after auth restoration; still require sync.
+    await expect(page.getByText('同期済み',{exact:true})).toBeVisible({timeout:15000});
     await expect(page.locator('.portal-compact')).toBeVisible();
+    await expect(page.getByRole('region',{name:'AIに相談する'}).getByRole('button',{name:'相談用テキストをコピー'})).toHaveCount(0);
     await settings(page);
     await page.getByRole('button',{name:'従来の画面に戻す',exact:true}).click();
     await choose(page,'ホーム');
