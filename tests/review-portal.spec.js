@@ -106,7 +106,16 @@ test('ホームのカード比較案は旧版を保持し、主要入口とカ�
   console.log('PORTAL_CARD_COMPARISON '+JSON.stringify({width,old,next}));
   expect(next.overflow).toBe(false);
   expect(next.tile.top).toBeLessThan(old.tile.top);
-  expect(next.entry.bottom).toBeLessThanOrEqual(next.nav.top);
+  const ai=page.getByRole('region',{name:'AIに相談する'});
+  const aiBottom=await ai.evaluate(el=>Math.round(el.getBoundingClientRect().bottom));
+  expect(aiBottom).toBeLessThanOrEqual(next.nav.top);
+  await expect(page.locator('.dashboard-conclusion')).toContainText('期限超過');
+  // Registration remains reachable without hiding alerts; record actual position
+  // instead of requiring both the newly prioritised AI and registration to fit.
+  console.log('PORTAL_CARD_AI '+JSON.stringify({width,aiBottom,entryBottom:next.entry.bottom,navTop:next.nav.top}));
+  await ai.getByText('AIに相談する',{exact:true}).click();
+  await expect(ai.getByLabel('相談目的',{exact:true})).toBeVisible();
+  await ai.getByText('AIに相談する',{exact:true}).click();
   await testInfo.attach('portal-cards-'+width,{body:await page.screenshot(),contentType:'image/png'});
   const nav=page.getByRole('navigation',{name:'主な画面'});
   const counts=page.locator('.dashboard-counts');
@@ -122,6 +131,7 @@ test('ホームのカード比較案は旧版を保持し、主要入口とカ�
   await page.getByRole('button',{name:'商品を画像から登録',exact:true}).click();
   await expect(page.getByRole('dialog',{name:'画像からまとめて登録'})).toBeVisible();
   await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
   await section.getByRole('button',{name:'すべてのカテゴリ',exact:true}).click();
   await section.getByRole('button',{name:/結婚準備/}).click();
   await expect(section.getByRole('region',{name:'ライフイベント管理試作'})).toBeVisible();

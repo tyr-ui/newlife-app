@@ -66,3 +66,10 @@
 :root:not([data-review-theme="dark"]) .portal-dashboard .dashboard-counts button:first-child strong{color:#89500c}
 :root:not([data-review-theme="dark"]) .portal-dashboard .portal-tile{background:var(--portal-card)}
 @media(min-width:380px){.portal-dashboard .portal-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.portal-dashboard .portal-tile{padding:9px 7px}}
+
+.portal-dashboard .dashboard-conclusion{font-size:.91rem;font-weight:650;line-height:1.4;color:inherit}
+.portal-dashboard .portal-ai-compact{padding:0 10px;gap:0}
+.portal-dashboard .portal-ai-compact details{display:block}
+.portal-dashboard .portal-ai-compact summary{min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700;color:inherit;cursor:pointer}
+.portal-dashboard .portal-ai-compact summary:before{content:'✦';font-size:1.15rem;color:#0a6b5c}
+:root[data-review-theme="dark"] .portal-dashboard .portal-ai-compact summary:before{color:#94e1c7}

@@ -41,7 +41,8 @@ export function PortalCategories({rows,meta,open,onDate,disabled,dashboard=false
  const statuses={housing:'準備 未完了 '+prep.length+'件',goods:'未注文 '+purchase.buy.length+'件',finance:'別アプリ・架空デモ',food:'別アプリ・架空デモ',chores:'今日・期限超過 '+(chores.overdue+chores.today)+'件／買い足し '+restock.length+'件',actions:'期限付き作業・家事',contracts:'参照メモ '+rows.filter(r=>r.kind==='guides'&&listMatchesStatus('guides',r.data,'guide-memo')).length+'件・更新管理未実装'};
  const ordered=layout.order.map(k=>categories.find(c=>c.id===k));
  const shown=all?ordered:ordered.filter(c=>layout.visible.includes(c.id));
- const tile=c=><><span className={'portal-symbol '+c.color} aria-hidden="true">{dashboard?<PortalIcon id={c.id}/>:c.icon}</span><strong>{c.name}</strong><small>{c.id==='wedding'&&eventPreview?'イベント管理試作':c.planned?'準備中':statuses[c.id]}</small>{all&&!layout.visible.includes(c.id)&&<small className="portal-hidden-label">ホームに非表示</small>}</>;
+ const dashboardStatuses={housing:'準備を確認',goods:'購入・比較',finance:'別アプリ',food:'別アプリ',chores:'家事・買い足し',actions:'期限・手続き',contracts:'契約・設備メモ'};
+ const tile=c=><><span className={'portal-symbol '+c.color} aria-hidden="true">{dashboard?<PortalIcon id={c.id}/>:c.icon}</span><strong>{c.name}</strong><small>{c.id==='wedding'&&eventPreview?'イベント管理試作':c.planned?'準備中':dashboard?dashboardStatuses[c.id]:statuses[c.id]}</small>{all&&!layout.visible.includes(c.id)&&<small className="portal-hidden-label">ホームに非表示</small>}</>;
  return <section className="concept-card portal-categories" aria-label="生活カテゴリ">
  <div className="concept-heading"><h2>{dashboard?'暮らしのメニュー':'カテゴリから見る'}</h2><button type="button" onClick={()=>setAll(v=>!v)}>{all?'ホーム表示に戻す':'すべてのカテゴリ'}</button></div>
  <p className="concept-muted">{all?'非表示のカテゴリも含めて表示中':'ホームに表示するカテゴリ '+layout.visible.length+'件'}。他アプリのデータは取得していません。</p>

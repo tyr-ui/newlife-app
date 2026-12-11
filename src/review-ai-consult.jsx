@@ -19,7 +19,7 @@ export function buildConsultation({purpose,scope,rows,selected,meta}){
  });
  return '以下は架空のレビュー用データです。実在の個人情報ではありません。\n相談目的：'+purposes[purpose]+'\n未確定値を推測せず、提案と事実を区別してください。登録は利用者が確認して行います。\n'+JSON.stringify(records,null,2);
 }
-export function ReviewAIConsult({rows,meta}){
+export function ReviewAIConsult({rows,meta,compact=false}){
  const [purpose,setPurpose]=useState(''),[scope,setScope]=useState(''),[selected,setSelected]=useState([]),[preview,setPreview]=useState(''),[notice,setNotice]=useState('');
  const candidates=rows.filter(r=>!r.deleted&&Object.hasOwn(types,r.kind));
  const invalidate=()=>{setPreview('');setNotice('')};
@@ -30,8 +30,8 @@ export function ReviewAIConsult({rows,meta}){
   try{await navigator.clipboard.writeText(preview);setNotice('コピーしました。ChatGPT・Museへの貼り付けはご自身で行ってください。')}
   catch{setNotice('自動コピーできませんでした。下のテキストを選択してコピーしてください。')}
  }
- return <section className="concept-card portal-ai" aria-label="AIに相談する"><h2>AIに相談する</h2><p>選んだ架空の記録だけを相談用テキストにします。自動送信・自動登録は行いません。</p>
- <details><summary>相談内容を作成</summary>
+ return <section className={'concept-card portal-ai'+(compact?' portal-ai-compact':'')} aria-label="AIに相談する">{!compact&&<><h2>AIに相談する</h2><p>選んだ架空の記録だけを相談用テキストにします。自動送信・自動登録は行いません。</p></>}
+ <details><summary>{compact?'AIに相談する':'相談内容を作成'}</summary>{compact&&<p>選んだ架空の記録だけを相談用テキストにします。自動送信・自動登録は行いません。</p>}
  <label>相談目的<select aria-label="相談目的" value={purpose} onChange={e=>{setPurpose(e.target.value);invalidate()}}><option value="">選択してください</option>{Object.entries(purposes).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
  <label>対象範囲<select aria-label="対象範囲" value={scope} onChange={e=>{setScope(e.target.value);invalidate()}}><option value="">選択してください</option><option value="review-demo">架空デモの選択した記録のみ</option></select></label>
  <p>対象 {selected.length}/20件。名称・期限・完了・購入対象・仮予算のみ。個人情報やメモは含めません。</p>
