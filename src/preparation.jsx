@@ -1,3 +1,4 @@
+import {networkCheckGroups} from './network-check-groups.js';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {preparationKinds,preparationStages,preparationAreas,preparationAssignees,preparationOverlapGroups,preparationSuggestions,preparationRows,filterPreparation,preparationPatch} from './preparation.js';
 import {tables} from './schema.js';
@@ -88,6 +89,7 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
     </div>
     <button type="button" className="button secondary" aria-pressed={duplicates} onClick={()=>filter({kind:'',status:duplicates?'open':'',search:'',stage:'',area:'',assignee:'',deadline:'',duplicates:!duplicates})}>{duplicates?'重複候補の表示を解除':'重複・関連候補を確認（'+groups.length+'組・'+candidateEntries.length+'件）'}</button>
     {duplicates&&<p className="muted">同名の項目と、手続き・採寸で内容が重なる可能性がある項目を表示します。場所・期限・担当・採寸内容が異なる場合は別項目です。自動削除・統合はしません。必要な情報を残して、不要と判断した項目だけゴミ箱へ移動してください。</p>}
+    {live&&<details className="data-card" aria-label="住まいの未確認項目"><summary>住まいの確認</summary>{networkCheckGroups(rows).map(group=><details key={group.id} className="network-check-group"><summary>{group.name} {group.rows.length}件</summary>{group.rows.length?group.rows.map(row=><button key={row.key} type="button" className="concept-line" onClick={()=>edit(row)}><span>{row.data.title||'無題'}</span>›</button>):<p className="concept-muted">未確認の項目なし</p>}</details>)}<button className="button secondary" onClick={()=>open('network','open')}>すべての住まい確認</button></details>}
     <details className="data-card"><summary>＋ 準備項目を追加</summary><div className="filters"><select aria-label="追加する準備の種類" value={addKind} onChange={e=>setAddKind(e.target.value)}>{preparationKinds.map(k=><option key={k} value={k}>{tables[k].label}</option>)}</select><button type="button" className="button primary" disabled={!enabled||busy} onClick={()=>add(addKind)}>追加する</button></div></details>
     <details className="data-card"><summary>不足しやすい準備項目から追加</summary><p className="muted">必要な項目だけ選び、内容を確認して保存してください。同名・代表的な別名で登録済みの候補は追加できません。名称が違う既存項目は検索で確認してください。</p>{suggestions.map(s=><div key={s.id} className="row"><div><strong>{s.data.title}</strong><p className="muted">{tables[s.kind].label} ／ {s.data.phase||s.data.when}</p></div><button type="button" className="button secondary" disabled={!enabled||busy||s.registered} aria-label={s.data.title+'を追加候補として開く'} onClick={()=>add(s.kind,s.data)}>{s.registered?'登録候補あり':'内容を確認'}</button></div>)}</details>
     {notice&&<p role="status">{notice}</p>}

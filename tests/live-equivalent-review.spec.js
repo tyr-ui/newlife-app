@@ -21,8 +21,16 @@ test('通常新版と同じUIを架空データで確認し本番に接続しな
   await expect(page.getByRole('button',{name:'期限超過',exact:true})).not.toBeVisible();
   await page.getByText(/詳細フィルター/).click();
   await expect(page.getByRole('button',{name:'期限超過',exact:true})).toBeVisible();
+  await expect(page.getByRole('region',{name:'住まいの未確認項目'})).toHaveCount(0);
   await page.getByRole('button',{name:'引っ越し準備',exact:true}).click();
   const prep=page.getByRole('region',{name:'引っ越し準備チェックリスト'});
+  const network=page.locator('details[aria-label="住まいの未確認項目"]');
+  await network.getByText('住まいの確認',{exact:true}).click();
+  await expect(network.getByText('ネット回線 1件',{exact:true})).toBeVisible();
+  await expect(network.getByText('防犯・安全設備 0件',{exact:true})).toBeVisible();
+  await network.getByText('ネット回線 1件',{exact:true}).click();
+  await expect(network.getByRole('button',{name:/架空の通信環境確認/})).toBeVisible();
+  await expect(network.getByRole('button',{name:'すべての住まい確認'})).toBeVisible();
   await expect(prep.getByLabel('準備の時期')).not.toBeVisible();
   await prep.getByText(/詳細フィルター/).click();
   await expect(prep.getByLabel('準備の時期')).toBeVisible();
