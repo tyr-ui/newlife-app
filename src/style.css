@@ -73,6 +73,11 @@ summary { padding-block: .75rem; }
   min-height: calc(100svh - 66px);
   padding: 1rem max(1rem, env(safe-area-inset-right)) calc(8.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
 }
+/* Compact home has no floating add button. Preserve navigation and safe area. */
+.content.compact-home-content { padding-bottom: calc(var(--nav-height) + 1.25rem + env(safe-area-inset-bottom)); }
+.app-update-note { margin-bottom:.5rem;padding:.3rem .5rem;border:1px solid var(--border);border-radius:8px;background:var(--paper);font-size:.8rem; }
+.app-update-note summary { cursor:pointer;min-height:32px;align-content:center; }
+.app-update-note p {margin:.3rem 0;}
 .bottom-nav {
   position: fixed; z-index: 2; inset: auto 0 0;
   background: var(--paper);
