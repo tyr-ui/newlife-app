@@ -24,6 +24,7 @@ export function summarizeEventBudget(event,items){
  }
  const totals={budget:0,quote:0,contract:0,forecast:0};
  const counts={budget:0,quote:0,contract:0,forecast:0,referenceOnly:0};
+ let undecidedForecast=0;
  for(const item of included){
   const low=optionalMoney(item.referenceLow,'参考価格下限'),high=optionalMoney(item.referenceHigh,'参考価格上限');
   if(low!==null&&high!==null&&low>high)throw Error('参考価格の範囲を確認してください。');
@@ -33,11 +34,16 @@ export function summarizeEventBudget(event,items){
   }
   // The most concrete known amount wins, including a genuine zero.
   const forecast=contract??quote??budget;
+  if(item.undecided!==undefined&&typeof item.undecided!=='boolean')throw Error('金額未定の指定を確認してください。');
+  if(item.undecided===true){
+   if(forecast!==null)throw Error('金額未定と入力済み金額を同時に指定できません。');
+   undecidedForecast++;
+  }
   if(forecast!==null){totals.forecast=add(totals.forecast,forecast);counts.forecast++;}
   else if(low!==null||high!==null)counts.referenceOnly++;
  }
  const missingForecast=included.length-counts.forecast;
- return {eventId:event.id,goal,included:included.length,excluded:ids.size-included.length,totals,counts,missingForecast,
+ return {eventId:event.id,goal,included:included.length,excluded:ids.size-included.length,totals,counts,missingForecast,undecidedForecast,
   // Partial sums remain useful, but are not a complete spending forecast.
   remaining:goal!==null&&missingForecast===0?goal-totals.forecast:null,
   paid:null,paymentStatus:'not-linked'};
