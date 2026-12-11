@@ -130,6 +130,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const [editor, setEditor] = useState(null);
   const [deleteRow, setDeleteRow] = useState(null);
   const [bulkOpen,setBulkOpen]=useState(false);
+  const [bulkOriginMode,setBulkOriginMode]=useState(null);
   const [bulkNotice,setBulkNotice]=useState('');
   const [bulkSavedItems,setBulkSavedItems]=useState([]);
   const rememberBulkItems=items=>setBulkSavedItems(previous=>{
@@ -164,7 +165,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       window.clearTimeout(timeout);
       setEditor(null);
       setDeleteRow(null);
-      setBulkOpen(false);
+      setBulkOpen(false);setBulkOriginMode(null);
       setView({ rows: [], ready: false, cached: true, error: errorMessage(issue) });
     });
     return () => {
@@ -206,7 +207,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     return true;
   };
   const edit = (kind, row, feedback = false, draft) => { setError(''); setSavedItem(null); setEditorNotice(''); setEditor({ kind, row, feedback, draft }); };
-  const addConcept = kind => {if(busy||!canWrite)return;if(kind==='chores'){select('chores','all');return;}if(kind==='items'){if(select('items'))edit('items');return;}edit(kind,undefined,false,kind==='guides'?{costBasis:'集計対象外'}:undefined);};
+  const addConcept = kind => {if(busy||!canWrite)return;if(kind==='chores'){select('chores','all');return;}if(kind==='items'){if(compactCards)edit('items');else if(select('items'))edit('items');return;}edit(kind,undefined,false,kind==='guides'?{costBasis:'集計対象外'}:undefined);};
   const closeEditor = () => { setEditor(null); setError(''); };
   const closeDelete = () => { setDeleteRow(null); setError(''); };
 
@@ -279,7 +280,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
         })}
         <button type="button" className="button secondary" onClick={()=>setBulkSavedItems([])}>登録結果を閉じる</button>
       </section>}
-      {kind==='items'&&savedItem&&<section className="data-card" aria-label="品目の登録結果"><p role="status">「{savedItem.name}」を{demo?'デモ':'共有ノート'}に登録しました。現在の絞り込み条件は保持しています。</p><p className="muted">登録先：買い物／{savedItem.category}／{savedItem.planned?'購入対象':'予算対象外'}（保存時点）</p><div className="row"><button type="button" className="button secondary" disabled={!savedItemRow||busy} onClick={()=>edit('items',savedItemRow)}>登録した品目を確認</button><button type="button" className="button secondary" onClick={()=>setSavedItem(null)}>表示を閉じる</button></div></section>}
+      {(kind==='items'||compactCards)&&savedItem&&<section className="data-card" aria-label="品目の登録結果"><p role="status">「{savedItem.name}」を{demo?'デモ':'共有ノート'}に登録しました。現在の絞り込み条件は保持しています。</p><p className="muted">登録先：買い物／{savedItem.category}／{savedItem.planned?'購入対象':'予算対象外'}（保存時点）</p><div className="row"><button type="button" className="button secondary" disabled={!savedItemRow||busy} onClick={()=>edit('items',savedItemRow)}>登録した品目を確認</button><button type="button" className="button secondary" onClick={()=>setSavedItem(null)}>表示を閉じる</button></div></section>}
       {tab==='other'&&!concept&&<OtherNav section={other} select={select} rows={visible} disabled={busy}/>}
       {concept&&tab==='other'&&!['menu','actions','money'].includes(other)&&<button className="button secondary" disabled={busy} onClick={()=>select((other==='network'&&listViews.network?.status==='done')?'other':['tasks','measurements','delivery','questions','network','preparation'].includes(other)?'actions':other==='feedback'?'settings':'other')}>‹ {(other==='network'&&listViews.network?.status==='done')?'暮らし':['tasks','measurements','delivery','questions','network','preparation'].includes(other)?'やること':other==='feedback'?'設定':'暮らし'}に戻る</button>}
       {compactCards&&kind==='items'&&<button className="button secondary" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button>}
@@ -323,12 +324,12 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
           ['画像から記録',[['image','画像からまとめて登録','スクショ・値札などから候補を抽出']]],
           ['買い物・準備',[['items','購入品を登録','商品・価格・購入候補'],['tasks','手続きを登録','やること・期限'],['delivery','配送予定を登録','受取日・配送品'],['measurements','採寸を登録','家具・家電の設置寸法']]],
           ['暮らしの情報',[['questions','確認事項を登録','確認したいこと・メモ'],['guides','契約・設備メモを登録','契約先・固定費・参照情報'],['contacts','連絡先を登録','窓口・連絡方法'],['chores','家事・消耗品の管理を開く','家事・買い足しの管理画面へ']]]
-        ].map(([group,entries])=><section key={group} aria-label={group}><h3>{group}</h3><div className="portal-quick-grid">{entries.map(([key,label,description])=><button key={key} type="button" aria-label={label} disabled={busy||!canWrite} onClick={()=>{setQuickAdd(false);if(key==='image'){if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}else addConcept(key)}}><strong>{label}</strong><small>{description}</small></button>)}</div></section>)}
+        ].map(([group,entries])=><section key={group} aria-label={group}><h3>{group}</h3><div className="portal-quick-grid">{entries.map(([key,label,description])=><button key={key} type="button" aria-label={label} disabled={busy||!canWrite} onClick={()=>{setQuickAdd(false);if(key==='image'){if(compactCards){setBulkOriginMode(kind==='items'?'items':'auto');setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}else if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}else addConcept(key)}}><strong>{label}</strong><small>{description}</small></button>)}</div></section>)}
       </div>
     </Modal>}
-    {bulkOpen&&<BulkScreenshot initialMode={kind==='items'?'items':'auto'} rows={view.rows} itemCategories={categoryEntries('items',visible,settings).map(e=>e.name)} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} onSavedItems={rememberBulkItems} close={message=>{setBulkOpen(false);if(message)setBulkNotice(message);window.scrollTo(0,0)}}/>}
+    {bulkOpen&&<BulkScreenshot initialMode={bulkOriginMode??(kind==='items'?'items':'auto')} rows={view.rows} itemCategories={categoryEntries('items',visible,settings).map(e=>e.name)} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} onSavedItems={rememberBulkItems} close={message=>{setBulkOpen(false);setBulkOriginMode(null);if(message)setBulkNotice(message);if(!bulkOriginMode||message)window.scrollTo(0,0)}}/>}
     {editor && <Editor {...editor} reviewDemo={demo} stale={editorStale} categories={categoryKinds.includes(editor.kind)?categoryEntries(editor.kind,visible,settings).map(e=>e.name).filter(n=>n!=='未分類'):[]} measurements={visible.filter(row=>row.kind==='measurements')} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor}
-      save={async (record, revision) => { if (await save(record, revision)) {closeEditor();if(record.kind==='tasks')setEditorNotice('「'+record.data.title+'」を保存しました。'+(record.data.completed?'完了済み':'未完了')+'です。');if(record.kind==='items'&&!editor.row&&kind==='items'){setSavedItem({id:record.data.id,name:record.data.name,category:categoryName('items',record.data,settings),planned:includesPurchase(record.data)});window.scrollTo(0,0)}} }} />}
+      save={async (record, revision) => { if (await save(record, revision)) {closeEditor();if(record.kind==='tasks')setEditorNotice('「'+record.data.title+'」を保存しました。'+(record.data.completed?'完了済み':'未完了')+'です。');if(record.kind==='items'&&!editor.row&&(kind==='items'||compactCards)){setSavedItem({id:record.data.id,name:record.data.name,category:categoryName('items',record.data,settings),planned:includesPurchase(record.data)});window.scrollTo(0,0)}} }} />}
     {deleteRow && <Modal title="項目をゴミ箱へ移動" close={closeDelete} busy={busy}>
       <p>「{deleteRow.data[tables[deleteRow.kind].title]||'無題'}」（{tables[deleteRow.kind].label}）をゴミ箱へ移動します。</p>
       <p>{demo?'デモでは個別に復元できません。再読み込みで架空データ全体が初期状態に戻ります。':'設定画面のゴミ箱から復元できます。'}</p>

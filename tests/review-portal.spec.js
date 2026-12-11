@@ -203,3 +203,31 @@ test('短縮ホームは記録入口をナビに集約しカテゴリ先頭を�
   await testInfo.attach('compact-neutral-dark-'+width,{body:await page.screenshot(),contentType:'image/png'});
  }
 });
+
+
+test('短縮ホームの記録シートは元の画面の上に開き取消で元の表示を維持する',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});
+  await page.goto('/?demo=1&concept=portal&events=1&home=cards&density=compact');
+  const nav=page.getByRole('navigation',{name:'主な画面'}),home=nav.getByRole('button',{name:'ホーム',exact:true}),add=nav.getByRole('button',{name:'記録する',exact:true}),sheet=page.getByRole('dialog',{name:'何を記録しますか？'});
+  const region=page.getByRole('region',{name:'生活カテゴリ'});
+  await region.getByRole('button',{name:'すべてのカテゴリ',exact:true}).click();
+  const before=await page.evaluate(()=>window.scrollY);
+  await add.click();await sheet.getByRole('button',{name:'購入品を登録',exact:true}).click();
+  const editor=page.getByRole('dialog');await expect(editor).toBeVisible();
+  await editor.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(home).toHaveAttribute('aria-current','page');
+  await expect(region.locator('.portal-tile')).toHaveCount(12);
+  expect(Math.abs(await page.evaluate(()=>window.scrollY)-before)).toBeLessThanOrEqual(4);
+  await add.click();await sheet.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+  const ocr=page.getByRole('dialog',{name:'画像からまとめて登録'});await expect(ocr.getByLabel('読み取り対象',{exact:true})).toHaveValue('auto');
+  await ocr.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(home).toHaveAttribute('aria-current','page');
+  await expect(region.locator('.portal-tile')).toHaveCount(12);
+  expect(Math.abs(await page.evaluate(()=>window.scrollY)-before)).toBeLessThanOrEqual(4);
+  await nav.getByRole('button',{name:'カテゴリ',exact:true}).click();
+  await add.click();await sheet.getByRole('button',{name:'購入品を登録',exact:true}).click();
+  await editor.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(nav.getByRole('button',{name:'カテゴリ',exact:true})).toHaveAttribute('aria-current','page');
+ }
+});
