@@ -9,10 +9,12 @@ test('通常新版と同じUIを架空データで確認し本番に接続しな
   await expect(nav.getByRole('button',{name:'ToDo',exact:true})).toBeVisible();
   await expect(nav.getByRole('button',{name:'記録する',exact:true})).toBeVisible();
   await expect(page.getByRole('region',{name:'要対応'}).getByRole('heading',{name:/要対応 \d+件/})).toBeVisible();
-  await expect(page.getByRole('region',{name:'生活費と入居日'})).toContainText('入居日：');
+  await expect(page.getByText(/入居日：/)).toBeVisible();
+  await expect(page.getByRole('region',{name:'生活費と入居日'})).toHaveCount(0);
   await expect(page.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/?demo=1&balance=1');
   await expect(page.getByText('ホームの表示・並び順を変更',{exact:true})).toHaveCount(0);
-  await page.getByRole('region',{name:'生活費と入居日'}).getByRole('button',{name:/購入予算/}).click();
+  await page.getByRole('region',{name:'生活カテゴリ'}).getByRole('button',{name:/家具・家電/}).click();
+  await page.getByRole('region',{name:'購入予算の概要'}).getByRole('button',{name:'分類別の内訳を見る ›'}).click();
   await expect(page.getByRole('heading',{name:'購入予算',exact:true})).toBeVisible();
   await nav.getByRole('button',{name:'ToDo',exact:true}).click();
   await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();
@@ -36,4 +38,5 @@ test('通常新版相当の空データでは要対応0件をコンパクト表�
  await page.goto('/?demo=1&ui=live&empty=1');
  await expect(page.getByRole('region',{name:'要対応'}).getByRole('heading',{name:'要対応 0件',exact:true})).toBeVisible();
  await expect(page.locator('.dashboard-counts')).toHaveCount(0);
+ for(const label of ['期限超過 0','今日 0','近日 0'])await expect(page.getByRole('region',{name:'要対応'}).getByRole('button',{name:label,exact:true})).toBeVisible();
 });
