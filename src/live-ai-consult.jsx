@@ -14,7 +14,7 @@ export function LiveAIConsult({rows,meta}){
  }
  return <section className="concept-card portal-ai portal-ai-compact" aria-label="AIに相談する">
  <details><summary>AIに相談する</summary>
- <p>選んだ記録だけから相談文を作ります。AIへの自動送信・自動登録はありません。共有相手の情報を含む場合は本人の了承を得てください。</p>
+ <p>選んだ記録から相談文を作成します。自動送信・自動登録なし。相手の情報は了承を得てから共有してください。</p>
  <label>相談目的<select aria-label="相談目的" value={purpose} onChange={e=>{setPurpose(e.target.value);invalidate()}}><option value="">選択してください</option>{Object.entries(liveConsultPurposes).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
  <p>対象 {selected.length}/20件。期限・完了・購入対象・仮予算を含めます。連絡先、メモ、画像、リンク、IDは含めません。</p>
  <label><input type="checkbox" checked={includeNames} onChange={e=>{setIncludeNames(e.target.checked);invalidate()}}/>項目名も含める（氏名などが含まれないか確認）</label>
@@ -24,5 +24,5 @@ export function LiveAIConsult({rows,meta}){
  <button type="button" className="button secondary" disabled={!draft} onClick={()=>{setPreview(draft);setApproved(false);setNotice('')}}>内容をプレビュー</button>
  {current&&<><label>相談用テキスト<textarea aria-label="相談用テキスト" readOnly value={preview} rows={8}/></label><label><input type="checkbox" checked={approved} onChange={e=>{setApproved(e.target.checked);setNotice('')}}/>内容と外部共有の可否を確認した</label><button type="button" className="button secondary" disabled={!approved} onClick={copy}>相談用テキストをコピー</button></>}
  {notice&&<p role="status">{notice}</p>}
- </details></section>;
+ </details><p className="concept-muted">例：購入予算の見直し・準備の優先順位</p></section>;
 }
