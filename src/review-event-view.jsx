@@ -40,7 +40,10 @@ export function ReviewEventView({today,close,rows=[],meta={}}){
   projectEventLinks(eventId,next,rows,meta,primary,events);
   setLinks(next);setLinkKey('');
  };
- const detach=key=>setLinks(prev=>prev.filter(l=>l.eventId!==eventId||recordKey(l.kind,l.recordId)!==key));
+ const detach=key=>{
+  setLinks(prev=>prev.filter(l=>l.eventId!==eventId||recordKey(l.kind,l.recordId)!==key));
+  setPrimary(prev=>{if(prev.get(key)!==eventId)return prev;const next=new Map(prev);next.delete(key);return next});
+ };
  const event=events.find(e=>e.id===eventId),summary=summarizeEventBudget(event,event.costs);
  const update=fn=>setEvents(prev=>prev.map(e=>e.id===eventId?fn(e):e));
  const changeAnchor=(id,patch)=>update(e=>({...e,anchors:e.anchors.map(a=>a.id===id?{...a,...patch}:a)}));

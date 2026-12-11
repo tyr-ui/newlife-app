@@ -112,6 +112,10 @@ test('既存記録を複数参照し、計上先を1つに限定して解除後�
  await item.getByRole('button',{name:'紐付けを解除'}).click();
  await links.getByLabel('参照する記録の種類').selectOption('items');
  await expect(select.locator('option').filter({hasText:'架空の洗濯機'})).toHaveCount(1);
+ await select.selectOption({label:'架空の洗濯機'});
+ await links.getByRole('button',{name:'イベントに紐付ける',exact:true}).click();
+ await expect(item).toContainText('計上先を確認');
+ await expect(totals).toContainText('0円');
  await panel.getByLabel('イベントを選択').selectOption('outing');
  await expect(item).toContainText('計上先を確認');
  await expect(totals).toContainText('計上先要確認 1件');
