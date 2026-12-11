@@ -1,3 +1,6 @@
+import './home-mode-preference.test.js';
+import './network-check-groups.test.js';
+import './wishlist.test.js';
 import assert from 'node:assert/strict';
 import {preparationRows,filterPreparation,preparationPatch,preparationStage,preparationAreas,preparationAssignees,preparationDuplicateNames,preparationSuggestions} from '../src/preparation.js';
 import {paddleResult,createPaddleSession} from '../src/paddle-ocr-adapter.js';
