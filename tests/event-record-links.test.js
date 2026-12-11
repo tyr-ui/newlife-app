@@ -43,3 +43,10 @@ test('hidden event never reveals its identity; unauthorized links must be remove
  const authorized=[task,item];
  assert.deepEqual(project('other',authorized),project('other',[task,item,privateTask].filter(r=>r.key!==privateTask.key)));
 });
+
+
+test('参照手続きの完了は正本の完了判定と一致する',()=>{
+ const inconsistent={...task,data:{...task.data,status:'完了',completed:false}};
+ assert.equal(project('e',[inconsistent,item]).tasks[0].completed,false);
+ assert.equal(project('other',[inconsistent,item]).uniquePending,1);
+});

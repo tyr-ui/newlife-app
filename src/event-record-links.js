@@ -1,6 +1,6 @@
 // Fictional prototype projection. Only authorized records, links and events
 // may be passed in by a future storage boundary; this is not authorization.
-import {recordKey,effectiveDay,hasActual,includesPurchase,hasEstimate} from './model.js';
+import {recordKey,effectiveDay,hasActual,includesPurchase,hasEstimate,listComplete} from './model.js';
 const allowed=new Set(['tasks','items']);
 const id=v=>typeof v==='string'&&v.trim()===v&&v.length>0;
 function fail(){throw Error('イベントの参照先・重複を確認してください。')}
@@ -30,7 +30,7 @@ export function projectEventLinks(eventId,links,records,meta={},primary=new Map(
   if(!row||row.deleted===true){unavailable.push({...link,reason:row?'deleted':'missing'});continue;}
   const d=row.data;
   if(link.kind==='tasks'){
-   tasks.push({key:link.key,title:d.title,completed:d.completed===true||d.status==='完了',due:effectiveDay('tasks',d,meta)||''});
+   tasks.push({key:link.key,title:d.title,completed:listComplete('tasks',d),due:effectiveDay('tasks',d,meta)||''});
   }else{
    const included=includesPurchase(d);
    const actual=included&&hasActual(d)?d.actualPrice:null;
@@ -45,6 +45,6 @@ export function projectEventLinks(eventId,links,records,meta={},primary=new Map(
  let forecast=0;
  for(const cost of totals){if(cost.forecast!==null)forecast+=cost.forecast;if(!Number.isSafeInteger(forecast))fail()}
  const missingForecast=totals.filter(c=>c.forecast===null).length,unassigned=costs.filter(c=>c.allocation==='review').length;
- const uniquePending=[...related.keys()].filter(key=>{const row=byKey.get(key);return row?.kind==='tasks'&&!row.deleted&&row.data.completed!==true&&row.data.status!=='完了'}).length;
+ const uniquePending=[...related.keys()].filter(key=>{const row=byKey.get(key);return row?.kind==='tasks'&&!row.deleted&&!listComplete('tasks',row.data)}).length;
  return {tasks,costs,unavailable,forecast,missingForecast,unassigned,uniquePending,complete:unavailable.length===0&&missingForecast===0&&unassigned===0,paid:null};
 }
