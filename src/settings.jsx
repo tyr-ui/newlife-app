@@ -110,7 +110,7 @@ function downloadFile(contents, index, total) {
   }
 }
 
-export function Settings({ online, busy, saveBatch, store, rows, editMeta, restore, logout, actor }) {
+export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlocked, online, busy, saveBatch, store, rows, editMeta, restore, logout, actor }) {
   const [working, setWorking] = useState(false);
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState('');
@@ -245,6 +245,7 @@ export function Settings({ online, busy, saveBatch, store, rows, editMeta, resto
 
   return <section className="section">
     <h2>設定・バックアップ</h2>
+    {switchHomeMode&&<div className="data-card" aria-label="ホームの画面構成"><h3>ホームの画面構成</h3><p>この端末だけ変更します。共有データと従来の表示順はそのままです。</p><button type="button" className="button secondary" disabled={working||busy||Boolean(preview)||Boolean(trashRestore?.pending)||homeModeBlocked} onClick={switchHomeMode}>{homeMode==='portal'?'従来の画面に戻す':'新しいホームを使う'}</button>{homeModeNotice&&<p role="status">{homeModeNotice}</p>}</div>}
     <div className="data-card">
       <h3>共有ノート</h3>
       <button className="button secondary" disabled={working||busy} onClick={editMeta}>入居日・ノート名を編集</button>
