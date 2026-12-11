@@ -402,3 +402,7 @@ h3 {font-weight:650;}
 
 /* A review-only label remains visible while scrolling; normal app layout is unchanged. */
 .review-demo-banner {position:sticky;top:0;z-index:3;background:#fff3cf;color:#694400;text-align:center;font-size:.8rem;font-weight:700;padding:.3rem .6rem;}
+
+/* Live home registration is a primary action, while other nav entries stay secondary. */
+.bottom-nav button.live-quick-add{background:var(--green-soft);color:var(--green);font-weight:700;border:1px solid var(--border)}
+.bottom-nav button.live-quick-add>span{font-weight:800}
