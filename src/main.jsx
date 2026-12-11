@@ -313,7 +313,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
             onDelete={(row) => { setError(''); setDeleteRow(row); }}
             change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
     </main>
-    <nav className={'bottom-nav'+(compactCards&&new URLSearchParams(location.search).get('palette')==='neutral'?' portal-neutral-nav':'')} aria-label="主な画面"><div style={concept?{gridTemplateColumns:'repeat('+navTabs.length+', minmax(0, 1fr))'}:undefined}>
+    <nav className={'bottom-nav'+(compactCards&&(livePortal||new URLSearchParams(location.search).get('palette')==='neutral')?' portal-neutral-nav':'')} aria-label="主な画面"><div style={concept?{gridTemplateColumns:'repeat('+navTabs.length+', minmax(0, 1fr))'}:undefined}>
       {(navTabs??layout.tabs.map(id=>tabs.find(([key])=>key===id))).map(([key, icon, label]) => <button key={key} aria-current={(concept?(cards&&conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status)==='money'?'other':conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status))===key:tab===key) ? 'page' : undefined} disabled={busy} onClick={() => {
         if(key==='quick-add'){if(!busy&&!writing.current&&canWrite&&canLeaveLedger())setQuickAdd(true);return;}
         // Re-selecting the current root tab is a scroll action, not a new list
