@@ -60,3 +60,16 @@ test('通常新版相当の空データでは要対応0件をコンパクト表�
  await expect(page.locator('.dashboard-counts')).toHaveCount(0);
  for(const label of ['期限超過 0','今日 0','近日 0'])await expect(page.getByRole('region',{name:'要対応'}).getByRole('button',{name:label,exact:true})).toBeVisible();
 });
+
+test('新版の記録は主要3項目を先出しし、他の登録も選択できる',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live');
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'記録する',exact:true}).click();
+ const dialog=page.getByRole('dialog');
+ for(const label of ['画像からまとめて登録','購入品を登録','ToDoを登録'])await expect(dialog.getByRole('button',{name:label,exact:true})).toBeVisible();
+ await expect(dialog.getByRole('button',{name:'採寸を登録',exact:true})).not.toBeVisible();
+ await dialog.getByText('その他の記録',{exact:true}).click();
+ await expect(dialog.getByRole('button',{name:'採寸を登録',exact:true})).toBeVisible();
+ await dialog.getByRole('button',{name:'採寸を登録',exact:true}).click();
+ await expect(page.getByRole('dialog').getByLabel('採寸箇所',{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
