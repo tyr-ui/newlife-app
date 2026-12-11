@@ -58,10 +58,12 @@ test('イベントとタスク・費用を追加し、他イベントと分離�
  const task=panel.getByRole('article',{name:'架空の手続き'});
  await panel.getByLabel('表示するやること').selectOption('unset');
  await expect(task).toBeVisible();
- await task.getByRole('checkbox',{name:'完了',exact:true}).check();
+ // The completed task immediately leaves the filtered list; check() would wait on a removed input.
+ await task.getByRole('checkbox',{name:'完了',exact:true}).click();
  await expect(task).toHaveCount(0);
  await panel.getByLabel('表示するやること').selectOption('completed');
  await expect(task).toBeVisible();
+ await expect(task.getByRole('checkbox',{name:'完了',exact:true})).toBeChecked();
  await add('費用項目を追加','架空の費用');
  const cost=panel.getByRole('article',{name:'架空の費用'});
  await cost.getByLabel('採用予算',{exact:true}).fill('3000');
