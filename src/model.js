@@ -245,6 +245,9 @@ export function canAdoptOfferBudget(item){
   return Boolean(item)&&!hasActual(item)&&!ownsItem(item)&&item.completed!==true&&provisionalPurchaseStatuses.has(item.status??'');
 }
 
+// Only explicitly registered candidates qualify. Legacy non-budget/owned records do not.
+export const isWishlistItem=item=>item.wishCandidate===true&&item.purchasePlanned===false&&canAdoptOfferBudget(item);
+export const wishlistDraft=(draft={})=>({...draft,wishCandidate:true,purchasePlanned:false,status:'検討中',owned:false,completed:false});
 export function includesPurchase(item) {
   if (skipped.includes(item.status)) return false;
   if (typeof item.purchasePlanned === 'boolean') return item.purchasePlanned;
@@ -370,6 +373,8 @@ export function listMatchesStatus(kind,data,status) {
     return status==='guide-cost'?fixed:status==='guide-memo'?!fixed:false;
   }
   if(kind==='items'){
+    if(status==='wishlist')return isWishlistItem(data);
+    if(status==='goods')return !isWishlistItem(data);
     if(['consider','owned','skipped'].includes(status))return itemDisplayStatus(data)===status;
     return ['buy','receive','amount'].includes(status)&&purchaseIssues(data).includes(status);
   }
