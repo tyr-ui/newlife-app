@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
 import {linkedFixedCostId} from './list-organize.js';
 import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget, isWishlistItem, taskProgressPatch } from './model.js';
+import { ItemThumbnail } from './item-thumbnail.jsx';
 import { OfferEditor } from './offers.jsx';
 import { DimensionCheck } from './dimensions.jsx';
 import { PurchaseHandoff } from './purchase-handoff.jsx';
@@ -117,6 +118,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [validation, setValidation] = useState('');
   const [initialSignature] = useState(() => JSON.stringify(values));
   const [ocrPending,setOcrPending] = useState(false);
+  const [thumbnailPending,setThumbnailPending]=useState(false);
   const [handoffPending,setHandoffPending] = useState(false);
   const [handoffCopying,setHandoffCopying] = useState(false);
   const [expanded,setExpanded] = useState({ product:false, delivery:false });
@@ -130,7 +132,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     target.scrollIntoView({block:'center'});
   };
   const jumpToOffers = () => focusOffers(offerHeading.current);
-  const dirty = JSON.stringify(values) !== initialSignature || ocrPending;
+  const dirty = JSON.stringify(values) !== initialSignature || ocrPending || thumbnailPending;
   const requestClose = useUnsavedClose(dirty||handoffPending, close);
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
@@ -160,7 +162,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   };
   const submit = async (event) => {
     event.preventDefault();
-    if(stale||busy||!online||ocrPending||handoffCopying)return;
+    if(stale||busy||!online||ocrPending||thumbnailPending||handoffCopying)return;
     // Viewing an existing item should not make another member's draft stale.
     if(row&&!dirty){requestClose();return;}
     if(handoffPending&&!window.confirm('家計簿連携用の未コピー入力があります。品目を保存して連携用の入力を破棄しますか？'))return;
@@ -219,7 +221,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     }, row?.revision ?? 0);
   };
   return (
-    <Modal title={feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : `${tables[kind].label}に追加`} close={requestClose} busy={busy||handoffCopying}>
+    <Modal title={feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : kind==='items'&&initial.wishCandidate===true?'ほしい物に追加':`${tables[kind].label}に追加`} close={requestClose} busy={busy||handoffCopying||thumbnailPending}>
       <form onSubmit={submit} onInvalidCapture={revealInvalid}>
         {dirty&&<p className="muted" role="status">未保存の入力があります。</p>}
         {stale&&<p className="alert" role="alert">別の編集が先に保存されました。入力内容は保持しています。必要な内容を控え、閉じて最新の項目を開き直してください。</p>}
@@ -249,8 +251,9 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
               </div>
               <div className="purchase-flags" role="group" aria-label="購入対象・確認状況">
                 {['purchasePlanned','wishCandidate','owned','completed'].map(key=>renderField(key,fields[key]))}
-                {values.wishCandidate&&<p className="muted">ほしい物は購入予算の対象外です。購入計画へ移すには「今回の購入に含める」をオンにします。</p>}
+                {values.wishCandidate&&<p className="muted">ほしい物は購入予算の対象外です。購入計画へ移すには「今回の購入に含める」をオンにします。所有・完了・実額ありは候補から外れます。</p>}
               </div>
+              {initial.wishCandidate===true&&<>{renderField('url',fields.url)}<ItemThumbnail value={values.thumbnail} onPending={setThumbnailPending} disabled={busy||!online} onChange={value=>{setValues(old=>({...old,thumbnail:value}));setChanged(old=>({...old,thumbnail:true}))}}/></>}
               {renderField('notes',fields.notes)}
             </section> :
             <details className="purchase-edit-section" key={group.key} data-purchase-group={group.key} ref={group.key==='product'?productSection:null}
@@ -259,7 +262,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
                 setExpanded(previous=>previous[group.key]===open?previous:{...previous,[group.key]:open});
               }}>
               <summary>{group.label}{group.key==='product'&&values.offers.length>0&&`（候補${values.offers.length}件）`}</summary>
-              <div className="editor-fields">{group.keys.map(key=>renderField(key,fields[key]))}</div>
+              <div className="editor-fields">{group.keys.filter(key=>!(initial.wishCandidate===true&&key==='url')).map(key=>renderField(key,fields[key]))}{group.key==='product'&&initial.wishCandidate!==true&&<ItemThumbnail value={values.thumbnail} onPending={setThumbnailPending} disabled={busy||!online} onChange={value=>{setValues(old=>({...old,thumbnail:value}));setChanged(old=>({...old,thumbnail:true}))}}/>}</div>
             </details>
           ) : Object.entries(fields).filter(([key])=>!lockedGuideField(key)&&!(kind==='tasks'&&initial.dailyTask===true&&key==='dueOffsetDays')).map(([key,field])=>renderField(key,field))}
         </fieldset>
@@ -272,7 +275,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {(validation || error) && <p className="alert" role="alert">{validation || error}</p>}
         {!online && <p className="muted">通信が戻ると保存できます。</p>}
         {ocrPending&&<p className="muted" role="status">画像の読み取り中、または未反映の文字・金額の選択があります。取り込みを完了するか、未反映の内容を取り消してから保存してください。</p>}
-        <div className="dialog-foot"><button className="button primary" disabled={busy || !online || stale || ocrPending || handoffCopying}>{busy ? '保存中…' : '保存'}</button></div>
+        <div className="dialog-foot"><button className="button primary" disabled={busy || !online || stale || ocrPending || thumbnailPending || handoffCopying}>{busy ? '保存中…' : '保存'}</button></div>
       </form>
     </Modal>
   );
