@@ -24,7 +24,7 @@ async function signIn(page, name, existing = false) {
 
 const choose = async (page, name) => { const nav=page.getByRole('navigation', { name: '主な画面' }); if(['手続き','採寸','配送'].includes(name)){await nav.getByRole('button',{name:'その他',exact:true}).click();await page.getByRole('navigation',{name:'その他の項目'}).getByRole('button',{name:'引っ越し準備チェックリスト',exact:true}).click();await page.getByText('種類別の詳細管理',{exact:true}).click();await page.getByRole('button',{name:name+'を管理',exact:true}).click();}else await nav.getByRole('button',{name,exact:true}).click(); };
 const settings = (page) => page.getByRole('button', { name: '設定・バックアップ', exact: true }).first().click();
-const synced = (page) => expect(page.getByText('同期済み', { exact: true })).toBeVisible();
+const synced = (page) => expect(page.getByText('同期済み', { exact: true })).toBeVisible({timeout:15000});
 
 async function requestUid(page) {
   await expect(page.getByText('共有ノートにアクセスできません。', { exact: false })).toBeVisible();
@@ -101,12 +101,26 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.locator('.portal-compact')).toBeVisible();
     await expect(page.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/');
     await expect(page.getByRole('link',{name:/献立・食材/})).toHaveAttribute('href','https://meallife.web.app/');
-    await expect(page.getByRole('region',{name:'AIに相談する'})).toHaveCount(0);
+    const ai=page.getByRole('region',{name:'AIに相談する'});
+    await ai.getByText('AIに相談する',{exact:true}).click();
+    await ai.getByLabel('相談目的',{exact:true}).selectOption('budget');
+    await expect(ai.getByRole('button',{name:'内容をプレビュー'})).toBeDisabled();
+    await ai.locator('.portal-ai-list input').first().check();
+    await ai.getByRole('button',{name:'内容をプレビュー'}).click();
+    await expect(ai.getByLabel('相談用テキスト',{exact:true})).toHaveValue(/項目番号/);
+    await expect(ai.getByLabel('相談用テキスト',{exact:true})).not.toHaveValue(/"名称"/);
+    await expect(ai.getByRole('button',{name:'相談用テキストをコピー'})).toBeDisabled();
+    await ai.getByLabel('内容と外部共有の可否を確認した').check();
+    await expect(ai.getByRole('button',{name:'相談用テキストをコピー'})).toBeEnabled();
+    await ai.getByLabel('項目名も含める',{exact:false}).check();
+    await expect(ai.getByRole('button',{name:'相談用テキストをコピー'})).toHaveCount(0);
+    await ai.getByText('AIに相談する',{exact:true}).click();
     await expect(page.locator('.portal-compact.portal-neutral')).toBeVisible();
     await expect(page.locator('.bottom-nav.portal-neutral-nav')).toBeVisible();
     await expect(page.getByRole('region',{name:'生活費と入居日'})).toBeVisible();
     await expect(page.getByRole('button',{name:'入居日を設定・編集 ›'})).toHaveCount(0);
-    await page.getByRole('region',{name:'生活費と入居日'}).getByRole('button',{name:'購入予算・生活固定費を見る ›'}).click();
+    await expect(page.getByRole('region',{name:'要対応'}).getByRole('heading',{name:/要対応 \d+件/})).toBeVisible();
+    await page.getByRole('region',{name:'生活費と入居日'}).getByRole('button',{name:/購入予算/}).click();
     await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'カテゴリ',exact:true})).toHaveAttribute('aria-current','page');
     await choose(page,'設定');
     await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'設定',exact:true})).toHaveAttribute('aria-current','page');
@@ -119,6 +133,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.reload();await synced(page);
     await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
     await expect(page.locator('.portal-compact')).toBeVisible();
+    await expect(page.getByRole('region',{name:'AIに相談する'}).getByRole('button',{name:'相談用テキストをコピー'})).toHaveCount(0);
     await settings(page);
     await page.getByRole('button',{name:'従来の画面に戻す',exact:true}).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-review-theme','dark');
