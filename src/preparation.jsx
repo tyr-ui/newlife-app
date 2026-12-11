@@ -14,7 +14,7 @@ function entryContext(entry){
   const {row}=entry,{kind:k,data}=row,table=tables[k];
   return [data[table.group],k==='delivery'?entry.area:'',data.assignee,data.phase||data.when,k==='measurements'&&data.answer?[data.answer,data.unit].filter(Boolean).join(' '):'',k==='delivery'?data.status:'',data.carryIn].filter(Boolean).join(' ・ ');
 }
-export function Preparation({rows,meta,view,patchView,open,add,edit,remove,change,enabled,busy}){
+export function Preparation({rows,meta,view,patchView,open,add,edit,remove,change,enabled,busy,live=false}){
   const {kind='',status='open',search='',stage='',area='',assignee='',deadline='',duplicates=false,page=0}=view??{};
   const [notice,setNotice]=useState('');
   const [failure,setFailure]=useState(null);
@@ -53,6 +53,8 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
     focusPage.current=true;
     patchView({page:next});
   }
+  const detailCount=[kind,stage,area,assignee,deadline].filter(Boolean).length;
+  const reset=()=>filter({kind:'',status:'open',search:'',stage:'',area:'',assignee:'',deadline:'',duplicates:false});
   const filter=next=>{setNotice('');setFailure(null);patchView({...next,page:0})};
   async function toggle(entry){
     if(!enabled||busy)return;
@@ -64,18 +66,25 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
   }
   return <section className="section" aria-label="引っ越し準備チェックリスト">
     <h2>引っ越し準備チェックリスト</h2>
-    <p>手続き・採寸・配送・確認事項をまとめて確認できます。元の項目と同じデータを表示し、二重登録はしません。</p>
+    {!live&&<p>手続き・採寸・配送・確認事項をまとめて確認できます。元の項目と同じデータを表示し、二重登録はしません。</p>}
     <p role="status">未完了・未確認 {remaining}件 ／ 完了・確認済み {entries.length-remaining}件</p>
     <progress value={entries.length-remaining} max={entries.length||1} aria-label="引っ越し準備の進捗"/>
     <div className="list-counts">{[['open','残りの準備'],['done','完了・確認済み'],['','すべて']].map(([key,label])=><button key={key} type="button" className="button secondary" aria-pressed={status===key} onClick={()=>filter({status:key})}>{label}</button>)}</div>
     <div className="filters preparation-filters" role="group" aria-label="準備項目の絞り込み">
       <input type="search" aria-label="準備項目を検索" value={search} placeholder="項目名・場所・担当など" onChange={e=>filter({search:e.target.value})}/>
-      <select aria-label="準備の種類" value={kind} onChange={e=>filter({kind:e.target.value})}><option value="">すべての種類</option>{preparationKinds.map(k=><option key={k} value={k}>{tables[k].label}</option>)}</select>
+      {live?<details className="compact-filter-details"><summary>詳細フィルター{detailCount?'（'+detailCount+'件指定中）':''}</summary><div className="filters">      <select aria-label="準備の種類" value={kind} onChange={e=>filter({kind:e.target.value})}><option value="">すべての種類</option>{preparationKinds.map(k=><option key={k} value={k}>{tables[k].label}</option>)}</select>
+      <select aria-label="準備の時期" value={stage} onChange={e=>filter({stage:e.target.value})}><option value="">すべての時期</option>{preparationStages.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select> 
+      <select aria-label="準備の場所" value={area} onChange={e=>filter({area:e.target.value})}><option value="">すべての場所</option><option value="unset">場所未設定・対象外</option>{areas.map(name=><option key={name} value={'place:'+name}>{name}</option>)}{area.startsWith('place:')&&!areas.includes(area.slice(6))&&<option value={area}>{area.slice(6)}（該当なし）</option>}</select>
+      {(assignees.length>0||assignee||entries.some(e=>e.row.kind==='tasks'))&&<select aria-label="手続きの担当" value={assignee} onChange={e=>filter({assignee:e.target.value})}><option value="">担当すべて</option><option value="unset">担当未設定の手続き</option>{assignees.map(name=><option key={name} value={'person:'+name}>{name}の手続き</option>)}{assignee.startsWith('person:')&&!assignees.includes(assignee.slice(7))&&<option value={assignee}>{assignee.slice(7)}（該当なし）</option>}</select>}
+      <select className="preparation-deadline-filter" aria-label="準備の期限" value={deadline} onChange={e=>filter({deadline:e.target.value})}><option value="">すべての期限</option><option value="soon">期限超過・7日以内</option><option value="overdue">期限超過のみ</option><option value="unset">期限未設定・未確定</option></select>
+      <button type="button" className="button secondary" onClick={reset}>絞り込みをリセット</button>
+</div></details>:<>      <select aria-label="準備の種類" value={kind} onChange={e=>filter({kind:e.target.value})}><option value="">すべての種類</option>{preparationKinds.map(k=><option key={k} value={k}>{tables[k].label}</option>)}</select>
       <select aria-label="準備の時期" value={stage} onChange={e=>filter({stage:e.target.value})}><option value="">すべての時期</option>{preparationStages.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select> 
       <select aria-label="準備の場所" value={area} onChange={e=>filter({area:e.target.value})}><option value="">すべての場所</option><option value="unset">場所未設定・対象外</option>{areas.map(name=><option key={name} value={'place:'+name}>{name}</option>)}{area.startsWith('place:')&&!areas.includes(area.slice(6))&&<option value={area}>{area.slice(6)}（該当なし）</option>}</select>
       {(assignees.length>0||assignee||entries.some(e=>e.row.kind==='tasks'))&&<select aria-label="手続きの担当" value={assignee} onChange={e=>filter({assignee:e.target.value})}><option value="">担当すべて</option><option value="unset">担当未設定の手続き</option>{assignees.map(name=><option key={name} value={'person:'+name}>{name}の手続き</option>)}{assignee.startsWith('person:')&&!assignees.includes(assignee.slice(7))&&<option value={assignee}>{assignee.slice(7)}（該当なし）</option>}</select>}
       <select className="preparation-deadline-filter" aria-label="準備の期限" value={deadline} onChange={e=>filter({deadline:e.target.value})}><option value="">すべての期限</option><option value="soon">期限超過・7日以内</option><option value="overdue">期限超過のみ</option><option value="unset">期限未設定・未確定</option></select>
       <button type="button" className="button secondary" onClick={()=>filter({kind:'',status:'open',search:'',stage:'',area:'',assignee:'',deadline:'',duplicates:false})}>絞り込みをリセット</button>
+</>}
     </div>
     <button type="button" className="button secondary" aria-pressed={duplicates} onClick={()=>filter({kind:'',status:duplicates?'open':'',search:'',stage:'',area:'',assignee:'',deadline:'',duplicates:!duplicates})}>{duplicates?'重複候補の表示を解除':'重複・関連候補を確認（'+groups.length+'組・'+candidateEntries.length+'件）'}</button>
     {duplicates&&<p className="muted">同名の項目と、手続き・採寸で内容が重なる可能性がある項目を表示します。場所・期限・担当・採寸内容が異なる場合は別項目です。自動削除・統合はしません。必要な情報を残して、不要と判断した項目だけゴミ箱へ移動してください。</p>}
@@ -83,9 +92,9 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
     <details className="data-card"><summary>不足しやすい準備項目から追加</summary><p className="muted">必要な項目だけ選び、内容を確認して保存してください。同名・代表的な別名で登録済みの候補は追加できません。名称が違う既存項目は検索で確認してください。</p>{suggestions.map(s=><div key={s.id} className="row"><div><strong>{s.data.title}</strong><p className="muted">{tables[s.kind].label} ／ {s.data.phase||s.data.when}</p></div><button type="button" className="button secondary" disabled={!enabled||busy||s.registered} aria-label={s.data.title+'を追加候補として開く'} onClick={()=>add(s.kind,s.data)}>{s.registered?'登録候補あり':'内容を確認'}</button></div>)}</details>
     {notice&&<p role="status">{notice}</p>}
     {failure&&!displayed.some(entry=>entry.row.key===failure.key)&&<p className="alert" role="alert">「{failure.name}」の更新を確認できませんでした。別の端末で変更された可能性があります。完了・確認済みなど、最新の一覧を確認してください。</p>}
-    <p className="muted" ref={resultsSummary} tabIndex={-1}>{filtered.length}件 ／ 期限が確定した項目を先に表示。時期は登録内容・確定日付に基づき、判断できないものは時期未整理にします。</p>
+    <p className="muted" ref={resultsSummary} tabIndex={-1}>{filtered.length}件{live?' ／ 期限順':' ／ 期限が確定した項目を先に表示。時期は登録内容・確定日付に基づき、判断できないものは時期未整理にします。'}</p>
     {pages>1&&<p className="muted" aria-live="polite">{filtered.length}件中 {current*pageSize+1}〜{Math.min((current+1)*pageSize,filtered.length)}件を表示</p>}
-    {!filtered.length&&<p className="empty">表示条件に一致する準備項目はありません。</p>}
+    {!filtered.length&&<div><p className="empty">表示条件に一致する準備項目はありません。</p>{live&&<button type="button" className="button secondary" onClick={reset}>条件をリセット</button>}</div>}
     {unknownCount>0&&<button type="button" className="button secondary" onClick={()=>{focusResults.current=true;filter({stage:'unknown'});}}>時期未整理の{unknownCount}件を見る</button>}
     {displayed.map(entry=>{
       const {row,done,day}=entry,{kind:k,data}=row,table=tables[k],name=data[table.title]||'無題';
