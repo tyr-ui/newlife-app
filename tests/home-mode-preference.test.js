@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {readHomeMode,writeHomeMode} from '../src/home-mode-preference.js';
+import {readHomeMode,writeHomeMode,readLiveTheme,writeLiveTheme} from '../src/home-mode-preference.js';
 
 function memoryStorage(){
  const values=new Map();
@@ -31,4 +31,17 @@ test('未知の設定・利用者なし・ストレージ障害では新版を�
  assert.equal(writeHomeMode('demo-a','portal',blocked),false);
  const ignored={getItem:()=>null,setItem:()=>{}};
  assert.equal(writeHomeMode('demo-a','portal',ignored),false);
+});
+
+test('通常版の配色は本人・端末単位で保存しホームモードとは独立する',()=>{
+ const device=memoryStorage();
+ assert.equal(readLiveTheme('a',device),'light');
+ assert.equal(writeHomeMode('a','portal',device),true);
+ assert.equal(writeLiveTheme('a','dark',device),true);
+ assert.equal(readLiveTheme('a',device),'dark');
+ assert.equal(readLiveTheme('b',device),'light');
+ assert.equal(readHomeMode('a',device),'portal');
+ assert.equal(writeLiveTheme('a','unknown',device),false);
+ assert.equal(writeLiveTheme('a','light',device),true);
+ assert.equal(readLiveTheme('a',device),'light');
 });

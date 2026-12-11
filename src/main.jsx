@@ -20,8 +20,8 @@ import {SharedFixedCosts} from './shared-fixed-costs.jsx';
 import {sharedCostsEnabled,sharedCostsReadOnly,connectSharedFixedCosts} from './shared-fixed-cost-connection.js';
 import {createReviewStore} from './review-demo.js';
 import {ConceptHome,ConceptDirectory,ConceptActions,ConceptMoney,conceptTabs,conceptActiveTab} from './review-concept.jsx';
-import {PortalCategories} from './review-portal.jsx';
-import {readHomeMode,writeHomeMode} from './home-mode-preference.js';
+import {PortalCategories,PortalLayoutSettings} from './review-portal.jsx';
+import {readHomeMode,writeHomeMode,readLiveTheme,writeLiveTheme} from './home-mode-preference.js';
 import './style.css';
 import './review-dark.css';
 
@@ -89,8 +89,12 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const requestedConcept=demo?new URLSearchParams(location.search).get('concept'):livePortal?'portal':null;
   const portal=requestedConcept==='portal';
   const concept=requestedConcept==='plan'||portal;
-  // Opt-in review only; live household preferences and records are untouched.
+  // Review URL and live device preference are independent.
   const [darkReview,setDarkReview]=useState(()=>demo&&new URLSearchParams(location.search).get('theme')==='dark');
+  const [liveTheme,setLiveTheme]=useState(()=>demo?'light':readLiveTheme(user.uid));
+  const [themeNotice,setThemeNotice]=useState('');
+  const darkTheme=demo?darkReview:livePortal&&liveTheme==='dark';
+  const changeTheme=()=>{if(!livePortal||busy||writing.current)return;const next=liveTheme==='dark'?'light':'dark';if(!writeLiveTheme(user.uid,next)){setThemeNotice('端末に保存できませんでした。');return;}setLiveTheme(next);setThemeNotice('この端末の配色を保存しました。');};
   const toggleReviewTheme=()=>{
     if(!demo||busy||writing.current)return;
     const next=!darkReview,url=new URL(location.href);
@@ -99,16 +103,16 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     setDarkReview(next);
   };
   useLayoutEffect(()=>{
-    if(!darkReview)return;
+    if(!darkTheme)return;
     const root=document.documentElement;
     root.dataset.reviewTheme='dark';
     return ()=>{delete root.dataset.reviewTheme};
-  },[darkReview]);
+  },[darkTheme]);
   const [conceptStage,setConceptStage]=useState('prep');
   const cards=livePortal||portal&&new URLSearchParams(location.search).get('home')==='cards';
   const compactCards=livePortal||cards&&new URLSearchParams(location.search).get('density')==='compact';
   const [quickAdd,setQuickAdd]=useState(false);
-  const navTabs=concept?conceptTabs(cards):null;
+  const navTabs=concept?conceptTabs(cards,livePortal):null;
   const uid = demo ? 'review-demo' : user.uid;
   const [layout,setLayout]=useState(()=>demo ? normalizeLayout(null) : readLayout(uid));
   const [layoutNotice,setLayoutNotice]=useState('');
@@ -294,14 +298,15 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       {tab==='other'&&!concept&&<OtherNav section={other} select={select} rows={visible} disabled={busy}/>}
       {concept&&tab==='other'&&!['menu','actions','money'].includes(other)&&<button className="button secondary" disabled={busy} onClick={()=>select((other==='network'&&listViews.network?.status==='done')?'other':['tasks','measurements','delivery','questions','network','preparation'].includes(other)?'actions':other==='feedback'?'settings':'other')}>‹ {(other==='network'&&listViews.network?.status==='done')?'暮らし':['tasks','measurements','delivery','questions','network','preparation'].includes(other)?'やること':other==='feedback'?'設定':'暮らし'}に戻る</button>}
       {compactCards&&kind==='items'&&<button className="button secondary" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button>}
-      {cards&&kind==='menu'&&<div className="concept-home concept-portal portal-dashboard"><PortalCategories liveUid={livePortal?uid:null} rows={visible} meta={settings} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onDate={()=>edit('meta',meta)} disabled={busy||!canWrite} dashboard showAll/><button className="concept-line" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button></div>}
-      {concept&&kind==='menu'&&<ConceptDirectory rows={visible} meta={settings} stage={conceptStage} query={listViews.conceptDirectory?.query??''} setQuery={query=>patchList('conceptDirectory',{query})} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} disabled={busy||!canWrite} add={addConcept}/>}
+      {cards&&!livePortal&&kind==='menu'&&<div className="concept-home concept-portal portal-dashboard"><PortalCategories liveUid={livePortal?uid:null} rows={visible} meta={settings} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onDate={()=>edit('meta',meta)} disabled={busy||!canWrite} dashboard showAll/><button className="concept-line" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button></div>}
+      {livePortal&&kind==='menu'&&<button className="button secondary" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button>}
+      {concept&&kind==='menu'&&<ConceptDirectory live={livePortal} rows={visible} meta={settings} stage={conceptStage} query={listViews.conceptDirectory?.query??''} setQuery={query=>patchList('conceptDirectory',{query})} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} disabled={busy||!canWrite} add={addConcept}/>}
       {concept&&['items','guides','chores'].includes(tab)&&<button className="button secondary" onClick={()=>select(tab==='chores'?'actions':tab==='guides'&&listViews.guides?.status==='guide-cost'?'money':'other')}>‹ {tab==='chores'?'やること':tab==='guides'&&listViews.guides?.status==='guide-cost'?'お金':'暮らし'}に戻る</button>}
       {!(concept&&['home','menu'].includes(kind))&&['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>{setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}>画像からまとめて登録</button></div>}
       {tab === 'home' ? (concept?<ConceptHome liveUid={livePortal?uid:null} portal={portal} stage={conceptStage} setStage={setConceptStage} rows={visible} meta={settings} disabled={busy||!canWrite} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onImage={()=>{if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}} onManual={()=>{if(select('items'))edit('items')}} onDate={()=>edit('meta',meta)} add={addConcept}/>:<Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
         if(select(next,filter)&&row)edit(next,row);
       }} />) : concept&&kind==='actions'?<ConceptActions cards={cards} rows={visible} meta={settings} view={listViews.actions??{}} patch={patch=>patchList('actions',patch)} add={addConcept} disabled={busy||!canWrite} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}}/> : concept&&kind==='money'?<ConceptMoney live={livePortal} rows={visible} meta={settings} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}}/> : kind === 'menu' ? null : kind === 'settings'
-        ? <><p className="muted">表示中のアプリ：{appBuildLabel(document.querySelector('script[type="module"][src]')?.getAttribute('src'))}</p>{concept?<><p className="muted">{demo?'比較試作ではナビゲーションを固定しています。':'新しい画面では下部ナビを固定しています。従来の表示順は保持しています。'}</p><button className="button secondary" onClick={()=>select('feedback')}>アプリ改善要望</button></>:<LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/>}{demo?<section className="section"><h2>レビュー用デモ</h2><p>本番には接続していません。バックアップの入出力・家計簿連携は利用できません。</p><button type="button" className="button secondary" onClick={()=>location.reload()}>架空データを初期状態に戻す</button><button type="button" className="button secondary" onClick={logout}>デモを終了</button></section>:<Settings homeMode={homeMode} homeModeNotice={homeModeNotice} switchHomeMode={switchHomeMode} homeModeBlocked={Boolean(editor||deleteRow||bulkOpen||quickAdd)} online={canWrite && !busy} busy={busy} saveBatch={saveBatch} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
+        ? <><p className="muted">表示中のアプリ：{appBuildLabel(document.querySelector('script[type="module"][src]')?.getAttribute('src'))}</p>{livePortal&&<section className="section" aria-label="画面の表示設定"><h2>画面の表示設定</h2><button type="button" className="button secondary" disabled={busy} onClick={changeTheme}>{darkTheme?'ライトモードにする':'ダークモードにする'}</button>{themeNotice&&<p role="status">{themeNotice}</p>}<div className={'concept-portal portal-neutral'}><PortalLayoutSettings liveUid={uid}/></div></section>}{concept?<><p className="muted">{demo?'比較試作ではナビゲーションを固定しています。':'新しい画面では下部ナビを固定しています。従来の表示順は保持しています。'}</p><button className="button secondary" onClick={()=>select('feedback')}>アプリ改善要望</button></>:<LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/>}{demo?<section className="section"><h2>レビュー用デモ</h2><p>本番には接続していません。バックアップの入出力・家計簿連携は利用できません。</p><button type="button" className="button secondary" onClick={()=>location.reload()}>架空データを初期状態に戻す</button><button type="button" className="button secondary" onClick={logout}>デモを終了</button></section>:<Settings homeMode={homeMode} homeModeNotice={homeModeNotice} switchHomeMode={switchHomeMode} homeModeBlocked={Boolean(editor||deleteRow||bulkOpen||quickAdd)} online={canWrite && !busy} busy={busy} saveBatch={saveBatch} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
           restore={(row) => saveBatch([{record:{...row,deleted:false},revision:row.revision}])} />}</>
         : kind === 'preparation' ? <Preparation rows={visible} meta={settings} view={listViews.preparation} patchView={patch=>patchList('preparation',patch)} open={select} add={(kind,draft)=>edit(kind,undefined,false,draft)} edit={row=>edit(row.kind,row)} remove={row=>{setError('');setDeleteRow(row)}} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)} enabled={canWrite&&!busy} busy={busy}/>
         : kind === 'floorplan' ? <Floorplan store={store} canWrite={canWrite && !busy} save={save} />
@@ -314,7 +319,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
             change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
     </main>
     <nav className={'bottom-nav'+(compactCards&&(livePortal||new URLSearchParams(location.search).get('palette')==='neutral')?' portal-neutral-nav':'')} aria-label="主な画面"><div style={concept?{gridTemplateColumns:'repeat('+navTabs.length+', minmax(0, 1fr))'}:undefined}>
-      {(navTabs??layout.tabs.map(id=>tabs.find(([key])=>key===id))).map(([key, icon, label]) => <button key={key} aria-current={(concept?(cards&&conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status)==='money'?'other':conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status))===key:tab===key) ? 'page' : undefined} disabled={busy} onClick={() => {
+      {(navTabs??layout.tabs.map(id=>tabs.find(([key])=>key===id))).map(([key, icon, label]) => <button key={key} className={livePortal&&key==='quick-add'?'live-quick-add':undefined} aria-current={(concept?(livePortal&&screen==='settings'?'settings':cards&&conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status)==='money'?'other':conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status))===key:tab===key) ? 'page' : undefined} disabled={busy} onClick={() => {
         if(key==='quick-add'){if(!busy&&!writing.current&&canWrite&&canLeaveLedger())setQuickAdd(true);return;}
         // Re-selecting the current root tab is a scroll action, not a new list
         // selection. Keep filters, saved notices and unsaved in-screen state.

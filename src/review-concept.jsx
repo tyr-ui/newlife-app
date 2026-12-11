@@ -1,3 +1,4 @@
+import {useState} from 'react';
 import {budget,hasActual,includesPurchase,missingEstimateCount,purchaseOverview,todayIn,validDay,listMatchesStatus,budgetBreakdown} from './model.js';
 import {preparationRows} from './preparation.js';
 import {restockNeededRows} from './chores.js';
@@ -10,7 +11,7 @@ import './review-concept.css';
 import {PortalCategories} from './review-portal.jsx';
 import {ReviewAIConsult} from './review-ai-consult.jsx';
 
-export const conceptTabs=(cards=false)=>cards?[['home','⌂','ホーム'],['actions','☷','やること'],['quick-add','＋','記録する'],['other','▦','カテゴリ']]:[['home','⌂','ホーム'],['actions','☷','やること'],['other','⌕','暮らし'],['money','¥','お金']];
+export const conceptTabs=(cards=false,live=false)=>cards?[['home','⌂','ホーム'],['actions','☷','やること'],['quick-add','＋','記録する'],['other','▦','カテゴリ'],...(live?[['settings','⚙','設定']]:[])]:[['home','⌂','ホーム'],['actions','☷','やること'],['other','⌕','暮らし'],['money','¥','お金']];
 export function conceptActiveTab(screen,status,networkStatus){
  if(screen==='home')return 'home';
  if(screen==='money'||screen==='guides'&&status==='guide-cost')return 'money';
@@ -57,6 +58,7 @@ export function ConceptHome({liveUid=null,portal=false,stage,setStage,rows,meta,
  {!dashboard&&urgent.length>1&&<button className="concept-more" onClick={()=>open('actions',undefined,'all')}>期限付き全{urgent.length}件を確認 ›</button>}
  {!compact&&entries.some(e=>e.group==='unset')&&<p className="concept-muted">期限なし・未確定 {count('unset')}件（全件から確認）</p>}
  </section>
+ {liveUid&&<section className="concept-card" aria-label="生活費と入居日"><button className="concept-line" onClick={()=>open('money')}>購入予算・生活固定費を見る ›</button><p className="concept-muted">入居日：{validDay(meta.moveInDate)?meta.moveInDate.replaceAll('-','/'):'未設定'}{validDay(meta.moveInDate)&&!meta.moveInConfirmed?'（未確定）':''}</p></section>}
  {dashboard&&!liveUid&&<ReviewAIConsult rows={rows} meta={meta} compact/>}
  {!compact&&<section className="concept-entry" aria-label="主登録入口"><button disabled={disabled} onClick={onImage}>商品を画像から登録</button><button disabled={disabled} onClick={onManual}>商品を手入力</button></section>}
  {!dashboard&&<AddRecords add={add} disabled={disabled} kinds={recordKinds.filter(([k])=>k!=='items')} />}
@@ -86,7 +88,8 @@ export function ConceptActions({cards=new URLSearchParams(location.search).get('
  </div>;
 }
 const searchKinds=['items','tasks','chores','delivery','measurements','questions','network','guides','contacts'];
-export function ConceptDirectory({rows,meta,stage,query,setQuery,open,disabled,add}){
+export function ConceptDirectory({live=false,rows,meta,stage,query,setQuery,open,disabled,add}){
+ const [directoryTab,setDirectoryTab]=useState('items');
  const terms=searchTerms(normalizeSearch(query)),records=rows.filter(r=>searchKinds.includes(r.kind)&&!(r.kind==='questions'&&r.data.to===feedbackMarker)),results=terms.length?records.filter(r=>matcher(r.data,categoryNameForList(r.kind,meta)(r.data),terms)):[];
  const count=(kind,filter='')=>records.filter(r=>r.kind===kind&&listMatchesStatus(kind,r.data,filter)).length;
  const go=row=>row.kind==='chores'?open('chores',undefined,'all'):open(row.kind,row,row.kind==='guides'&&listMatchesStatus('guides',row.data,'guide-cost')?'guide-cost':'');
@@ -95,9 +98,10 @@ export function ConceptDirectory({rows,meta,stage,query,setQuery,open,disabled,a
  <input aria-label="暮らしの項目を検索" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="品目・契約・手続き・家事など"/>
  <p className="concept-muted">保存済みの品目・手続き・家事・配送・採寸・確認・契約・連絡先を検索。間取り画像・改善要望は対象外。</p>
  {terms.length>0&&<section className="concept-card" aria-label="横断検索結果"><h3>検索結果 {results.length}件</h3>{results.slice(0,20).map(row=><button className="concept-line" key={row.key} onClick={()=>go(row)}><span><small>{type(row)}{row.kind==='chores'?'（家事一覧を開く）':'（確認・編集）'}</small>{title(row)}</span>›</button>)}{results.length>20&&<p>先頭20件。検索語を追加してください。</p>}{!results.length&&<><p>見つかりませんでした。</p><AddRecords add={add} disabled={disabled} query={query} label="登録先を選んで追加"/><button className="button secondary" onClick={()=>setQuery('')}>検索を解除・登録先を選ぶ</button></>}</section>}
- <section className="concept-card"><h3>購入品</h3>{link('items','購入品・比較・注文管理')}<button className="concept-line" disabled={disabled} onClick={()=>add('items')}>購入品を追加 ›</button></section>
- <section className="concept-card"><h3>契約・設備</h3>{link('guides','契約・設備メモ','guide-memo')}<button className="concept-line" disabled={disabled} onClick={()=>add('guides')}>契約・設備メモを追加 ›</button></section>
- <section className="concept-card"><h3>住まい・連絡先</h3>{link('contacts','連絡先')}<button className="concept-line" onClick={()=>open('floorplan')}>間取り ›</button>{link('network','確認済みの住まいの記録','done')}<p className="concept-muted">未確認の住まい・採寸・配送の作業は「やること」にあります。</p></section>
+ {live&&<div className="concept-chips" role="group" aria-label="記録の種類">{[['items','購入品'],['guides','契約・設備'],['contacts','住まい・連絡先']].map(([key,label])=><button key={key} type="button" aria-pressed={directoryTab===key} onClick={()=>setDirectoryTab(key)}>{label}</button>)}</div>}
+ {(!live||directoryTab==='items')&&<section className="concept-card"><h3>購入品</h3>{link('items','購入品・比較・注文管理')}<button className="concept-line" disabled={disabled} onClick={()=>add('items')}>購入品を追加 ›</button></section>}
+ {(!live||directoryTab==='guides')&&<section className="concept-card"><h3>契約・設備</h3>{link('guides','契約・設備メモ','guide-memo')}<button className="concept-line" disabled={disabled} onClick={()=>add('guides')}>契約・設備メモを追加 ›</button></section>}
+ {(!live||directoryTab==='contacts')&&<section className="concept-card"><h3>住まい・連絡先</h3>{link('contacts','連絡先')}<button className="concept-line" onClick={()=>open('floorplan')}>間取り ›</button>{link('network','確認済みの住まいの記録','done')}<p className="concept-muted">未確認の住まい・採寸・配送の作業は「やること」にあります。</p></section>}
  </div>;
 }
 export function ConceptMoney({live=false,rows,meta,open}){

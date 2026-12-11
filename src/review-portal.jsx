@@ -52,9 +52,21 @@ export function PortalCategories({liveUid=null,rows,meta,open,onDate,disabled,da
  {!shown.length&&<p>表示中のカテゴリがありません。すべてのカテゴリから開けます。</p>}
  {planned==='wedding'&&eventPreview&&(dashboard?<Modal title="イベント管理（架空デモ）" close={()=>setPlanned(null)} busy={false}><div className="concept-portal portal-event-detail"><ReviewEventView today={today} rows={rows} meta={meta} close={()=>setPlanned(null)}/></div></Modal>:<ReviewEventView today={today} rows={rows} meta={meta} close={()=>setPlanned(null)}/>)} 
  {planned&&!(planned==='wedding'&&eventPreview)&&<section className="portal-planned" aria-label="準備中の機能"><h3>{categories.find(c=>c.id===planned).name}（準備中）</h3><p>{categories.find(c=>c.id===planned).planned}</p><p>入口の試作のみ。登録・共有・通知はまだできません。</p><button type="button" className="button secondary" onClick={()=>setPlanned(null)}>閉じる</button></section>}
- <details className="portal-settings"><summary>ホームの表示・並び順を変更</summary><p>ホームから隠してもデータは削除されません。個人・共用のアクセス権限とは別です。{liveUid?'この端末の本人用表示設定だけを保存します。':'デモの表示設定だけをこのブラウザに保存します。'}</p>
- {ordered.map((c,i)=><div className="portal-setting" key={c.id}><label><input type="checkbox" checked={layout.visible.includes(c.id)} onChange={e=>apply({...layout,visible:e.target.checked?[...layout.visible,c.id]:layout.visible.filter(k=>k!==c.id)})}/>{c.name}</label><button type="button" aria-label={c.name+'を上へ'} disabled={i===0} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,-1)})}>↑</button><button type="button" aria-label={c.name+'を下へ'} disabled={i===ordered.length-1} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,1)})}>↓</button></div>)}
- <button type="button" className="button secondary" onClick={()=>apply(normalizePortalLayout(null))}>初期表示に戻す</button>{notice&&<p role="status">{notice}</p>}</details>
- <button type="button" className="concept-line" disabled={disabled} onClick={onDate}>入居日を設定・編集 ›</button>
+ {!liveUid&&<PortalLayoutControls layout={layout} apply={apply} notice={notice} liveUid={null}/>}
+
+ {!liveUid&&<button type="button" className="concept-line" disabled={disabled} onClick={onDate}>入居日を設定・編集 ›</button>}
  </section>;
+}
+
+function PortalLayoutControls({layout,apply,notice,liveUid}){
+ const ordered=layout.order.map(k=>categories.find(c=>c.id===k));
+ return <details className="portal-settings"><summary>ホームの表示・並び順を変更</summary><p>ホームから隠してもデータは削除されません。個人・共用のアクセス権限とは別です。{liveUid?'この端末の本人用表示設定だけを保存します。':'デモの表示設定だけをこのブラウザに保存します。'}</p>
+ {ordered.map((c,i)=><div className="portal-setting" key={c.id}><label><input type="checkbox" checked={layout.visible.includes(c.id)} onChange={e=>apply({...layout,visible:e.target.checked?[...layout.visible,c.id]:layout.visible.filter(k=>k!==c.id)})}/>{c.name}</label><button type="button" aria-label={c.name+'を上へ'} disabled={i===0} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,-1)})}>↑</button><button type="button" aria-label={c.name+'を下へ'} disabled={i===ordered.length-1} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,1)})}>↓</button></div>)}
+ <button type="button" className="button secondary" onClick={()=>apply(normalizePortalLayout(null))}>初期表示に戻す</button>{notice&&<p role="status">{notice}</p>}</details>;
+}
+export function PortalLayoutSettings({liveUid}){
+ const key='newlife-portal-layout-v1:'+liveUid;
+ const [layout,setLayout]=useState(()=>read(key)),[notice,setNotice]=useState('');
+ const apply=value=>{const next=normalizePortalLayout(value);try{localStorage.setItem(key,JSON.stringify(next));setLayout(next);setNotice('この端末の表示設定を保存しました。')}catch{setNotice('端末に保存できませんでした。変更していません。')}};
+ return <PortalLayoutControls layout={layout} apply={apply} notice={notice} liveUid={liveUid}/>;
 }
