@@ -109,7 +109,11 @@
 
 /* Review-only: retain the warning without covering content while scrolling. */
 .review-demo-banner.review-demo-banner-compact{position:static}
-.portal-compact .concept-card{padding:9px;gap:6px}
+.portal-compact .concept-card{padding:8px;gap:6px}
+/* Restore the collapsed AI card's original padding, lost to the generic compact-card selector. */
+.portal-compact .portal-ai-compact{padding:0 10px;gap:0}
+.portal-compact .portal-tile{padding:7px;gap:4px}
+.portal-compact .portal-symbol{width:32px;height:32px}
 .portal-compact .dashboard-priority time{font-size:.78rem;font-weight:500;white-space:nowrap}
 .portal-compact .dashboard-priority{padding:5px 7px}
 .bottom-nav.portal-neutral-nav{background:#f3f4f6;color:#202936;border-color:#c9d0d8}

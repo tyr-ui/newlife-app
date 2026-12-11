@@ -181,6 +181,7 @@ test('短縮ホームは記録入口をナビに集約しカテゴリ先頭を�
   expect(next.overflow).toBe(false);
   expect(next.firstRowBottom).toBeLessThanOrEqual(next.nav);
   expect(next.introBottom).toBeLessThan(next.aiTop);
+  expect(next.aiBottom-next.aiTop).toBeGreaterThanOrEqual(44);
   expect(next.aiBottom).toBeLessThanOrEqual(next.tile);
   await expect(page.locator('.review-demo-banner')).toHaveCSS('position','static');
   console.log('PORTAL_BUILD '+JSON.stringify({width,stamp:await page.locator('.review-build-id').textContent()}));
