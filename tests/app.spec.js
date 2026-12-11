@@ -105,6 +105,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await ai.getByText('AIに相談する',{exact:true}).click();
     await ai.getByLabel('相談目的',{exact:true}).selectOption('budget');
     await expect(ai.getByRole('button',{name:'内容をプレビュー'})).toBeDisabled();
+    await ai.getByText('対象の記録を選ぶ（0件）',{exact:true}).click();
     await ai.locator('.portal-ai-list input').first().check();
     await ai.getByRole('button',{name:'内容をプレビュー'}).click();
     await expect(ai.getByLabel('相談用テキスト',{exact:true})).toHaveValue(/項目番号/);
@@ -846,6 +847,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('button', { name: '復元', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: /ゴミ箱（\d+件）を開く/ }).click();
     await expect(page.getByRole('button', { name: '復元', exact: true })).toBeVisible();
+    await expect(page.getByLabel('ゴミ箱の概算容量')).toContainText('KiB');
     await page.getByRole('button', { name: /ゴミ箱（\d+件）を閉じる/ }).click();
     await expect(page.getByRole('button', { name: '復元', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: /ゴミ箱（\d+件）を開く/ }).click();
