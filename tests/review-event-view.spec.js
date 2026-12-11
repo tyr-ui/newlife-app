@@ -78,7 +78,7 @@ test('イベントとタスク・費用を追加し、他イベントと分離�
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
-test('既存記録を参照し、別イベントで重複登録せず解除後も元の記録を保持する',async({page})=>{
+test('既存記録を複数参照し、計上先を1つに限定して解除後も元の記録を保持する',async({page})=>{
  await page.setViewportSize({width:320,height:700});
  await page.goto('/?demo=1&concept=portal&events=1');
  const categories=page.getByRole('region',{name:'生活カテゴリ'});
@@ -94,15 +94,32 @@ test('既存記録を参照し、別イベントで重複登録せず解除後�
  await select.selectOption({label:'架空の洗濯機'});
  await links.getByRole('button',{name:'イベントに紐付ける',exact:true}).click();
  const totals=links.getByLabel('参照購入品の集計');
+ const item=links.getByRole('article',{name:'架空の洗濯機'});
+ await expect(item).toContainText('計上先を確認');
+ await item.getByRole('button',{name:'このイベントに計上',exact:true}).click();
  await expect(totals).toContainText('52,000円');
  await expect(panel.getByLabel('イベント予算集計')).toContainText('4,500円');
  await panel.getByLabel('イベントを選択').selectOption('outing');
- await expect(select.locator('option').filter({hasText:'架空の洗濯機'})).toHaveCount(0);
+ await select.selectOption({label:'架空の洗濯機'});
+ await links.getByRole('button',{name:'イベントに紐付ける',exact:true}).click();
+ await expect(item).toContainText('計上先：架空の式典準備');
  await expect(totals).toContainText('0円');
+ await links.getByLabel('参照する記録の種類').selectOption('tasks');
+ await select.selectOption({label:'架空の電気契約'});
+ await links.getByRole('button',{name:'イベントに紐付ける',exact:true}).click();
+ await expect(links.getByText('全イベントの参照した未完了手続き（重複除外） 1件',{exact:true})).toBeVisible();
  await panel.getByLabel('イベントを選択').selectOption('ceremony');
- await links.getByRole('article',{name:'架空の洗濯機'}).getByRole('button',{name:'紐付けを解除'}).click();
+ await item.getByRole('button',{name:'紐付けを解除'}).click();
+ await links.getByLabel('参照する記録の種類').selectOption('items');
  await expect(select.locator('option').filter({hasText:'架空の洗濯機'})).toHaveCount(1);
+ await select.selectOption({label:'架空の洗濯機'});
+ await links.getByRole('button',{name:'イベントに紐付ける',exact:true}).click();
+ await expect(item).toContainText('計上先を確認');
  await expect(totals).toContainText('0円');
- await expect(panel.getByLabel('イベント予算集計')).toContainText('4,500円');
+ await panel.getByLabel('イベントを選択').selectOption('outing');
+ await expect(item).toContainText('計上先を確認');
+ await expect(totals).toContainText('計上先要確認 1件');
+ await item.getByRole('button',{name:'このイベントに計上',exact:true}).click();
+ await expect(totals).toContainText('52,000円');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

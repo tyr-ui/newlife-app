@@ -28,17 +28,22 @@ export function ReviewEventView({today,close,rows=[],meta={}}){
  const [events,setEvents]=useState(()=>seed(today)),[eventId,setEventId]=useState('ceremony');
  const [taskFilter,setTaskFilter]=useState('all');
  const [links,setLinks]=useState([]),[linkKind,setLinkKind]=useState('tasks'),[linkKey,setLinkKey]=useState('');
- const assigned=new Map(links.map(l=>[recordKey(l.kind,l.recordId),l.eventId]));
+ const [primary,setPrimary]=useState(()=>new Map());
+ const assigned=new Set(links.filter(l=>l.eventId===eventId).map(l=>recordKey(l.kind,l.recordId)));
  const options=rows.filter(r=>r.kind===linkKind&&!r.deleted&&!assigned.has(r.key));
- const linked=projectEventLinks(eventId,links,rows,meta);
+ const linked=projectEventLinks(eventId,links,rows,meta,primary,events);
+ const allocate=(key,target)=>setPrimary(prev=>{const next=new Map(prev);next.set(key,target);return next});
  const attach=()=>{
   const row=options.find(r=>r.key===linkKey);
   if(!row)return;
   const next=[...links,{eventId,kind:row.kind,recordId:row.data.id}];
-  projectEventLinks(eventId,next,rows,meta);
+  projectEventLinks(eventId,next,rows,meta,primary,events);
   setLinks(next);setLinkKey('');
  };
- const detach=key=>setLinks(prev=>prev.filter(l=>l.eventId!==eventId||recordKey(l.kind,l.recordId)!==key));
+ const detach=key=>{
+  setLinks(prev=>prev.filter(l=>l.eventId!==eventId||recordKey(l.kind,l.recordId)!==key));
+  setPrimary(prev=>{if(prev.get(key)!==eventId)return prev;const next=new Map(prev);next.delete(key);return next});
+ };
  const event=events.find(e=>e.id===eventId),summary=summarizeEventBudget(event,event.costs);
  const update=fn=>setEvents(prev=>prev.map(e=>e.id===eventId?fn(e):e));
  const changeAnchor=(id,patch)=>update(e=>({...e,anchors:e.anchors.map(a=>a.id===id?{...a,...patch}:a)}));
@@ -67,15 +72,19 @@ export function ReviewEventView({today,close,rows=[],meta={}}){
  {event.costs.map(c=><article className="event-record" key={c.id} aria-label={c.name}><h4>{c.name}</h4><label className="event-check"><input type="checkbox" checked={c.included} onChange={e=>changeCost(c.id,{included:e.target.checked})}/>費用の集計対象</label>{c.referenceLow!=null&&<p>参考価格 {yen(c.referenceLow)}〜{yen(c.referenceHigh)}（集計外）</p>}{c.included&&<><MoneyInput label="採用予算" value={c.budget} onChange={budget=>changeCost(c.id,{budget})}/><MoneyInput label="見積額" value={c.quote} onChange={quote=>changeCost(c.id,{quote})}/><MoneyInput label="契約額" value={c.contract} onChange={contract=>changeCost(c.id,{contract})}/></>}</article>)}</details>
  <details open><summary>既存の手続き・購入品を参照</summary>
  <section aria-label="既存記録の参照">
- <p>既存の架空記録を複製せず参照します。元の項目は変更しません。別イベントに紐付いた記録は選べません。</p>
+ <p>既存の架空記録を複製せず参照します。元の項目は変更しません。複数イベントから参照できます。費用を計上する先は1つだけ選びます。参照解除で元の記録は削除しません。</p>
  <label>記録の種類<select aria-label="参照する記録の種類" value={linkKind} onChange={e=>{setLinkKind(e.target.value);setLinkKey('')}}><option value="tasks">手続き</option><option value="items">購入品</option></select></label>
  <label>既存の記録<select aria-label="参照する既存記録" value={linkKey} onChange={e=>setLinkKey(e.target.value)}><option value="">選択してください</option>{options.map(row=><option key={row.key} value={row.key}>{row.data.title??row.data.name}</option>)}</select></label>
  <button type="button" className="button secondary" disabled={!options.some(row=>row.key===linkKey)} onClick={attach}>イベントに紐付ける</button>
  {linked.tasks.map(t=><article className="event-record" key={t.key} aria-label={t.title}><h4>{t.title}</h4><p>{t.completed?'完了':'未完了'} ／ {t.due||'期限未設定'}</p><button type="button" className="button secondary" onClick={()=>detach(t.key)}>紐付けを解除</button></article>)}
- {linked.costs.map(c=><article className="event-record" key={c.key} aria-label={c.name}><h4>{c.name}</h4><p>{c.included?'見込み '+yen(c.forecast):'購入対象外'}</p><p>記録済み購入実額 {yen(c.recordedActual)}</p><button type="button" className="button secondary" onClick={()=>detach(c.key)}>紐付けを解除</button></article>)}
+ {linked.costs.map(c=><article className="event-record" key={c.key} aria-label={c.name}><h4>{c.name}</h4><p>{c.included?'見込み '+yen(c.forecast):'購入対象外（集計外）'}</p><p>記録済み購入実額 {yen(c.recordedActual)}</p>
+ <p>{c.allocation==='here'?'このイベントで計上中':c.allocation==='elsewhere'?'計上先：'+events.find(e=>e.id===c.primaryEventId)?.name:c.allocation==='review'?'計上先を確認':'計上対象外'}</p>
+ {c.included&&c.allocation!=='here'&&<button type="button" className="button secondary" onClick={()=>{if(c.allocation==='elsewhere'&&!window.confirm('このイベントへ計上先を変更しますか？'))return;allocate(c.key,eventId)}}>このイベントに計上</button>}
+ <button type="button" className="button secondary" onClick={()=>detach(c.key)}>紐付けを解除</button></article>)}
  {linked.unavailable.map(r=><article className="event-record" key={r.key}><p>参照先が確認できません。集計に含めていません。</p><button type="button" className="button secondary" onClick={()=>detach(r.key)}>紐付けを解除</button></article>)}
- <p aria-label="参照購入品の集計">参照した購入品の見込み（入力済み分） {yen(linked.forecast)} ／ 未入力 {linked.missingForecast}件 ／ 参照先未確認 {linked.unavailable.length}件</p>
- <p>既存の入居予算に含まれる可能性があるため、この金額は上のイベント費用にも入居費用にも加算しません。購入実額は支払済み額ではありません。</p>
+ <p aria-label="参照購入品の集計">このイベントに計上する購入品の見込み（入力済み分） {yen(linked.forecast)} ／ 未入力 {linked.missingForecast}件 ／ 計上先要確認 {linked.unassigned}件 ／ 参照先未確認 {linked.unavailable.length}件</p>
+ <p>全イベントの参照した未完了手続き（重複除外） {linked.uniquePending}件</p>
+ <p>この参照集計は試作のため、上のイベント費用や既存の入居予算には加算しません。購入実額は支払済み額ではありません。</p>
  </section></details>
  <p>入居費用と混ぜず、選択イベントだけを集計しています。参照の保存、一括取り込み、予約・画像・支払参照は次段階です。</p>
  </section>;
