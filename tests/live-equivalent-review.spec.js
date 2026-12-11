@@ -80,7 +80,7 @@ test('新版の記録は画像と購入品を先出しし、他の登録も選�
 });
 
 test('ほしい物は既存購入予算と分離し同じ品目を購入計画へ移す',async({page})=>{
- await page.setViewportSize({width:390,height:700});await page.goto('/?demo=1&ui=live');
+ await page.setViewportSize({width:390,height:700});await page.goto('/?demo=1&ui=live&empty=1');
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ホーム',exact:true}).click();
  await page.getByRole('button',{name:'すべての機能',exact:true}).click();
  await page.getByRole('region',{name:'すべての機能'}).getByRole('button',{name:/ほしい物/}).click();
