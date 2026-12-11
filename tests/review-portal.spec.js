@@ -246,3 +246,23 @@ test('短縮ホームの記録シートは元の画面の上に開き取消で�
   await expect(nav.getByRole('button',{name:'カテゴリ',exact:true})).toHaveAttribute('aria-current','page');
  }
 });
+
+test('短縮ホームはスクロール後もデモ帯と下部ナビが本文を隠さない',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});
+  await page.goto('/?demo=1&concept=portal&events=1&home=cards&density=compact');
+  await expect(page.locator('.portal-compact')).toBeVisible();
+  await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+  const bounds=await page.evaluate(()=>{
+   const nav=document.querySelector('.bottom-nav').getBoundingClientRect();
+   const tiles=[...document.querySelectorAll('.portal-tile')];
+   const last=tiles[tiles.length-1].getBoundingClientRect();
+   const banner=document.querySelector('.review-demo-banner');
+   return {navTop:Math.round(nav.top),lastTileBottom:Math.round(last.bottom),bannerPosition:getComputedStyle(banner).position,overflow:document.documentElement.scrollWidth>innerWidth};
+  });
+  console.log('PORTAL_SCROLL_OVERLAP '+JSON.stringify({width,...bounds}));
+  expect(bounds.overflow).toBe(false);
+  expect(bounds.bannerPosition).toBe('static');
+  expect(bounds.lastTileBottom).toBeLessThanOrEqual(bounds.navTop);
+ }
+});
