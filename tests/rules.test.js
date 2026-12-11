@@ -178,3 +178,38 @@ test('216件規模の総合購入計画を既存のトランザクションで�
  assert.equal(latest.filter(r=>r.kind==='items'&&r.data.name.startsWith('架空総合計画')).length,216);
  assert.equal(purchaseReviewPreview(latest,plan).filter(p=>p.change).length,0);
 });
+
+test('イベント保存の形式・個人共用分離・競合（試験用Rulesのみ）',async()=>{
+ const {encodeEvent,decodeEvent}=await import('../src/event-storage-contract.js');
+ const {saveTrialEvent}=await import('../experiments/event-storage-transaction.js');
+ const fragment=await readFile('experiments/event-storage.rules.fragment','utf8'),marker='    match /newlifeGroups/shared {';
+ assert.equal(rules.split(marker).length,2);
+ const trial=await initializeTestEnvironment({projectId:'demo-newlife-events',firestore:{rules:rules.replace(marker,()=>fragment+marker)}});
+ try{
+  await trial.clearFirestore();
+  await trial.withSecurityRulesDisabled(async c=>setDoc(doc(c.firestore(),groupPath),{memberUids:[uidA,uidB]}));
+  const db=uid=>trial.authenticatedContext(uid,google).firestore(),a=db(uidA),b=db(uidB),out=db(uidOutsider);
+  const event={id:'fixture-event',name:'架空イベント',budgetGoal:10000,anchors:[{id:'date',name:'実施日',day:'',confirmed:false}],tasks:[{id:'task',name:'確認',anchorId:'date',offsetDays:null,completed:false}],costs:[{id:'cost',eventId:'fixture-event',name:'費用',included:true,budget:0,quote:null,contract:null}]};
+  assert.deepEqual(decodeEvent(event.id,encodeEvent(event)),event);
+  assert.throws(()=>encodeEvent({...event,costs:[{...event.costs[0],eventId:'other'}]}));
+  assert.throws(()=>encodeEvent({...event,tasks:[{...event.tasks[0],anchorId:'missing'}]}));
+  assert.throws(()=>encodeEvent({...event,anchors:[{...event.anchors[0],confirmed:true}]}));
+  assert.throws(()=>encodeEvent({...event,costs:[{...event.costs[0],budget:-1,included:false}]}));
+  const save=(db,uid,scope,event,expectedRevision,isCurrent=()=>true)=>saveTrialEvent(db,{uid,scope,event,expectedRevision,isCurrent});
+  const shared=db=>doc(db,groupPath+'/eventTrial/'+event.id),personal=db=>doc(db,groupPath+'/privateEventTrial/'+uidA+'/events/'+event.id);
+  await assertSucceeds(save(a,uidA,'shared',event,0));
+  await assertSucceeds(save(a,uidA,'personal',{...event,name:'架空の個人イベント'},0));
+  await assertFails(getDoc(personal(b)));await assertFails(getDoc(shared(out)));
+  await assertFails(getDocs(collection(b,groupPath+'/privateEventTrial/'+uidA+'/events')));
+  await assertFails(getDoc(shared(trial.unauthenticatedContext().firestore())));
+  const result=await Promise.allSettled([save(a,uidA,'shared',{...event,name:'改訂A'},1),save(b,uidB,'shared',{...event,name:'改訂B'},1)]);
+  assert.equal(result.filter(x=>x.status==='fulfilled').length,1);
+  assert.equal((await getDoc(shared(b))).data().revision,2);
+  assert.equal(decodeEvent(event.id,(await getDoc(personal(a))).data().json).name,'架空の個人イベント');
+  await assertFails(deleteDoc(shared(a)));
+  await assert.rejects(save(a,uidA,'shared',event,2,()=>false),/context-changed/);
+  assert.equal((await getDocs(collection(a,groupPath+'/records'))).size,0);
+  // The unmodified production rules do not grant access to the trial paths.
+  await assertFails(getDoc(doc(user(uidA),groupPath+'/eventTrial/'+event.id)));
+ }finally{await trial.cleanup()}
+});

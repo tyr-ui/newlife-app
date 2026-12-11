@@ -1,0 +1,19 @@
+    // Experimental paths, excluded from the production Rules.
+    function trialEventWrite(id,personal) {
+      let d=request.resource.data;
+      let fields=['scope','json','revision','updatedBy','updatedAt'];
+      return d.keys().hasAll(fields) && d.keys().hasOnly(personal?fields.concat(['ownerUid']):fields)
+        && (personal?d.scope=='personal' && d.ownerUid==request.auth.uid:d.scope=='shared')
+        && id.matches('^[a-zA-Z0-9_-]{1,128}$') && d.json is string && d.json.size()>0 && d.json.size()<=64000
+        && d.updatedBy==request.auth.uid && d.updatedAt==request.time
+        && d.revision is int && d.revision>0 && d.revision<=9007199254740991
+        && (resource==null?d.revision==1:d.revision==resource.data.revision+1);
+    }
+    match /newlifeGroups/shared/eventTrial/{id} {
+      allow read: if canAccessRecords();
+      allow create,update: if canAccessRecords() && trialEventWrite(id,false);
+    }
+    match /newlifeGroups/shared/privateEventTrial/{uid}/events/{id} {
+      allow read: if canAccessRecords() && request.auth.uid==uid;
+      allow create,update: if canAccessRecords() && request.auth.uid==uid && trialEventWrite(id,true);
+    }
