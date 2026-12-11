@@ -9,6 +9,7 @@ import {tables} from './schema.js';
 import {feedbackMarker} from './offers.js';
 import './review-concept.css';
 import {PortalCategories} from './review-portal.jsx';
+import {networkCheckGroups} from './network-check-groups.js';
 import {ReviewAIConsult} from './review-ai-consult.jsx';
 import {LiveAIConsult} from './live-ai-consult.jsx';
 
@@ -90,7 +91,7 @@ export function ConceptActions({live=false,cards=new URLSearchParams(location.se
  {live&&kind==='tasks'&&<label>ToDoの分類<select aria-label="ToDoの分類" value={category} onChange={e=>patch({category:e.target.value})}><option value="">すべての分類</option>{taskCategories.map(n=><option key={n} value={n}>{n}</option>)}</select></label>}</>}
  {Object.entries(groups).map(([key,label])=>{const selected=entries.filter(e=>e.group===key&&matches(e));return selected.length>0&&<section className="concept-card" key={key}><h3>{label} {selected.length}件</h3>{selected.map(e=><ActionLine key={e.row.key} entry={e} open={open}/>)}</section>})}
  {!entries.some(matches)&&<section className="concept-card"><p>該当する予定はありません。</p>{live&&<button className="button primary" disabled={disabled} onClick={()=>add('free-task')}>ToDoを登録</button>}<button className="button secondary" onClick={()=>patch({period:'all',kind:'',category:''})}>全件を見る</button></section>}
- <button className="button secondary" onClick={()=>open('preparation')}>{live?'引っ越し準備':'準備の追加・確認・完了履歴'}</button><button className="button secondary" onClick={()=>open('network',undefined,'open')}>{live?'ネット・防犯の未確認項目':'住まいの未確認記録（旧ネット・防犯）'}</button><button className="button secondary" onClick={()=>open('chores')}>{live?'家事・履歴':'家事の追加・実施履歴'}</button>
+ <button className="button secondary" onClick={()=>open('preparation')}>{live?'引っ越し準備':'準備の追加・確認・完了履歴'}</button>{live?<section className="concept-card" aria-label="住まいの未確認項目"><h3>住まいの確認</h3>{networkCheckGroups(rows).map(group=><details key={group.id} className="network-check-group"><summary>{group.name} {group.rows.length}件</summary>{group.rows.length?group.rows.map(row=><button key={row.key} type="button" className="concept-line" onClick={()=>open('network',row)}><span>{title(row)}</span>›</button>):<p className="concept-muted">未確認の項目なし</p>}</details>)}<button className="button secondary" onClick={()=>open('network',undefined,'open')}>すべての住まい確認</button></section>:<button className="button secondary" onClick={()=>open('network',undefined,'open')}>住まいの未確認記録（旧ネット・防犯）</button>}<button className="button secondary" onClick={()=>open('chores')}>{live?'家事・履歴':'家事の追加・実施履歴'}</button>
  </div>;
 }
 const searchKinds=['items','tasks','chores','delivery','measurements','questions','network','guides','contacts'];
