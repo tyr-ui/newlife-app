@@ -116,3 +116,22 @@ test('ほしい物は既存購入予算と分離し同じ品目を購入計画�
  await page.getByLabel('項目を検索',{exact:true}).fill('架空の候補ライト');
  await expect(edit).toHaveCount(1);
 });
+
+test('新版ToDoはタイトルだけで追加し完了・取消でき引っ越し準備に混入しない',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live&empty=1');
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+ const form=page.getByRole('region',{name:'ToDoの直接追加'}).or(page.getByRole('form',{name:'ToDoの直接追加'}));
+ await form.getByLabel('やることを入力').fill('架空の病院予約');
+ await form.getByRole('button',{name:'追加',exact:true}).click();
+ const complete=page.getByRole('button',{name:'架空の病院予約を完了',exact:true});
+ await expect(complete).toBeVisible();
+ await expect(form.getByLabel('やることを入力')).toHaveValue('');
+ await complete.click();await expect(complete).toHaveCount(0);
+ await page.getByText('完了済みのToDo・手続き（1件）',{exact:true}).click();
+ await page.getByRole('button',{name:'架空の病院予約の完了を取り消す',exact:true}).click();
+ await expect(complete).toBeVisible();
+ await page.getByRole('button',{name:'引っ越し準備',exact:true}).click();
+ await expect(page.getByText('架空の病院予約',{exact:true})).toHaveCount(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
