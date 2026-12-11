@@ -18,7 +18,7 @@ export const tables = {
       actualPrice: number('実額（品目合計・円）', { nullable: true }),
       phase: '購入時期', delivery: '受取方法', buyer: '購入者', owner: '所有者',
       status: choice('購入状況', itemStatuses), owned: check('所有している'),
-      purchasePlanned: check('今回の購入に含める'), completed: check('完了'),
+      purchasePlanned: check('今回の購入に含める'), wishCandidate: check('ほしい物候補'), completed: check('完了'),
       check: '確認事項',
     },
   },
