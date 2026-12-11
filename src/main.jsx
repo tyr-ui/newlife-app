@@ -221,7 +221,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     return true;
   };
   const edit = (kind, row, feedback = false, draft) => { setError(''); setSavedItem(null); setEditorNotice(''); setEditor({ kind, row, feedback, draft }); };
-  const addConcept = kind => {if(busy||!canWrite)return;if(kind==='chores'){select('chores','all');return;}if(kind==='items'){if(compactCards)edit('items');else if(select('items'))edit('items');return;}edit(kind,undefined,false,kind==='guides'?{costBasis:'集計対象外'}:undefined);};
+  const addConcept = kind => {if(busy||!canWrite)return;if(kind==='free-task'){edit('tasks',undefined,false,{stage:'その他',status:'未着手',completed:false});return;}if(kind==='chores'){select('chores','all');return;}if(kind==='items'){if(compactCards)edit('items');else if(select('items'))edit('items');return;}edit(kind,undefined,false,kind==='guides'?{costBasis:'集計対象外'}:undefined);};
   const closeEditor = () => { setEditor(null); setError(''); };
   const closeDelete = () => { setDeleteRow(null); setError(''); };
 
@@ -337,7 +337,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
         <p className="muted">写真・買い物・手続き・暮らしの情報を記録できます。</p>
         {[
           ['画像から記録',[['image','画像からまとめて登録','スクショ・値札などから候補を抽出']]],
-          ['買い物・準備',[['items','購入品を登録','商品・価格・購入候補'],['tasks','手続きを登録','やること・期限'],['delivery','配送予定を登録','受取日・配送品'],['measurements','採寸を登録','家具・家電の設置寸法']]],
+          ['買い物・準備',[['items','購入品を登録','商品・価格・購入候補'],['tasks','手続きを登録','手続き・期限'],...(livePortal?[['free-task','TODOを登録','自由な分類・期限']]:[]),['delivery','配送予定を登録','受取日・配送品'],['measurements','採寸を登録','家具・家電の設置寸法']]],
           ['暮らしの情報',[['questions','確認事項を登録','確認したいこと・メモ'],['guides','契約・設備メモを登録','契約先・固定費・参照情報'],['contacts','連絡先を登録','窓口・連絡方法'],['chores','家事・消耗品の管理を開く','家事・買い足しの管理画面へ']]]
         ].map(([group,entries])=><section key={group} aria-label={group}><h3>{group}</h3><div className="portal-quick-grid">{entries.map(([key,label,description])=><button key={key} type="button" aria-label={label} disabled={busy||!canWrite} onClick={()=>{setQuickAdd(false);if(key==='image'){if(compactCards){setBulkOriginMode(kind==='items'?'items':'auto');setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}else if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}else addConcept(key)}}><strong>{label}</strong><small>{description}</small></button>)}</div></section>)}
       </div>
