@@ -30,7 +30,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const [rawContainsRegistered,setRawContainsRegistered]=useState(false);
   const [extraText,setExtraText]=useState('');
   const [progress,setProgress]=useState('');
-  const registerButton=useRef(null),resultHeading=useRef(null),batchRetryControls=useRef(null),revealResults=useRef(false);
+  const registerButton=useRef(null),resultHeading=useRef(null),batchRetryControls=useRef(null),readError=useRef(null),revealResults=useRef(false);
   const rawInput=useRef(null),extraInput=useRef(null);
   const priceReviewId=useId();
   // The shopping entrance already selects items. Keep advanced controls optional here only.
@@ -57,7 +57,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   }
   useEffect(()=>{
     if(reading||!revealResults.current)return;
-    const target=revealResults.current==='retry-batch'?batchRetryControls.current??resultHeading.current:resultHeading.current;
+    const target=revealResults.current==='retry-batch'?batchRetryControls.current??resultHeading.current:revealResults.current==='read-error'?readError.current:resultHeading.current;
     revealResults.current=false;
     target?.scrollIntoView({block:'start'});
   },[reading,candidates,notice]);
@@ -162,10 +162,14 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   async function read(files,readMode=mode){
     if(!files.length||!enabled||running.current||locked.current)return;
     if(files.length>5){setError('一度に選ぶ画像は5枚までです。');return;}
-    // If no selected file can be processed, keep the old retry queue and draft.
-    // Mixed batches retain the existing per-image success/failure behavior.
-    const rejected=files.flatMap((file,i)=>{try{checkScreenshotImage(file);return []}catch(error){return [(i+1)+'枚目：'+error.message]}});
-    if(rejected.length===files.length){setError(rejected.join(' / '));return;}
+    // Unsupported types and sizes cannot change on retry. Keep their error
+    // with the original position, but queue only images that can be retried.
+    const rejected=[],accepted=[];
+    files.forEach((file,index)=>{
+      try{checkScreenshotImage(file);accepted.push({file,index})}
+      catch(error){rejected.push((index+1)+'枚目（選び直しが必要）：'+error.message)}
+    });
+    if(!accepted.length){setError(rejected.join(' / '));return;}
     const priceForExisting=readMode==='price'&&mode!=='price';
     if(!priceForExisting&&failedBatchImages.length&&files!==failedBatchImages&&!window.confirm('再試行待ちの画像を破棄して、新しい画像を読み取りますか？'))return;
     if(priceForExisting&&retryPriceImage&&files[0]!==retryPriceImage&&!window.confirm('再試行待ちの金額画像を破棄して、新しい金額画像を読み取りますか？'))return;
@@ -174,12 +178,12 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     let nextRaw=rawPending?raw:'',nextCandidates=[...candidates],nextUnassigned=[...unassigned];
     // Keep typed but not yet analyzed text as well, rather than discarding it.
     if(rawPending&&!rawContainsRegistered&&!candidates.length&&!unassigned.length)nextUnassigned.push(...nonemptyLines(raw));
-    const failures=[],failedFiles=[],unclassified=[],retried=[];
+    const failures=[...rejected],failedFiles=[],unclassified=[],retried=[];
     let successes=0,extractedPrices=0,session,nextIndex=0;
     try{
       if(paddleEnabled&&engine==='paddle'&&readMode!=='price')session=openPaddleSession();
-      for(;nextIndex<files.length;nextIndex++){
-        const i=nextIndex;
+      for(;nextIndex<accepted.length;nextIndex++){
+        const {file,index:i}=accepted[nextIndex];
         if(controller.signal.aborted)break;
         const prefix=(i+1)+'/'+files.length+'枚目：';
         let stage='画像の準備・文字認識';
@@ -189,8 +193,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           let imageUsedRetry=false;
           const report=message=>{if(running.current===controller&&!controller.signal.aborted){stage=message.replace(/…$/,'');setProgress(prefix+message)}};
           let text;
-          if(session){const result=await session.recognize(files[i],controller.signal,report);text=result.text;layout=result.layout;}
-          else text=await recognizeScreenshotImage(files[i],controller.signal,report,{
+          if(session){const result=await session.recognize(file,controller.signal,report);text=result.text;layout=result.layout;}
+          else text=await recognizeScreenshotImage(file,controller.signal,report,{
             priceOnly:readMode==='price',
             sparseFirst:readMode==='items',
             onLayout:['auto','items'].includes(readMode)?lines=>{layout=lines}:undefined,
@@ -236,16 +240,17 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
           }
           if(imageUsedRetry)retried.push((i+1)+'枚目');
           if(imageRetryHints.length)setRetryPrices(old=>[...new Map([...old,...imageRetryHints].map(h=>[h.amount,h])).values()].slice(0,12));
-        }catch(e){if(controller.signal.aborted)break;failures.push((i+1)+'枚目（'+stage+'）：'+e.message);failedFiles.push(files[i]);if(session){failedFiles.push(...files.slice(i+1));failures.push('高精度読み取りを停止しました。残りの画像は未処理です。通常読み取りに切り替えて再試行できます。');break;}}
+        }catch(e){if(controller.signal.aborted)break;failures.push((i+1)+'枚目（'+stage+'）：'+e.message);failedFiles.push(file);if(session){failedFiles.push(...accepted.slice(nextIndex+1).map(entry=>entry.file));failures.push('高精度読み取りを停止しました。残りの画像は未処理です。通常読み取りに切り替えて再試行できます。');break;}}
       }
       if(running.current===controller){
         const selectionNotice=nextCandidates.length>candidates.length?retainStableSelection(nextCandidates):'';
         // Retry a single extra price image if it failed or yielded no amount.
         // Retry only failed images, without re-running successful images or changing their drafts.
         if(!priceForExisting){
-          const retryFiles=controller.signal.aborted?[...failedFiles,...files.slice(nextIndex)]:failedFiles;
+          const retryFiles=controller.signal.aborted?[...failedFiles,...accepted.slice(nextIndex).map(entry=>entry.file)]:failedFiles;
           setFailedBatchImages(retryFiles);
           if(successes&&retryFiles.length)revealResults.current='retry-batch';
+          else if(successes&&rejected.length)revealResults.current='read-error';
         }
         if(priceForExisting&&files.length===1&&!extractedPrices)setRetryPriceImage(files[0]);
         if(successes&&priceForExisting)setNotice(extractedPrices?loosePriceNotice+' 選ぶまでは商品に反映しません。':'金額を判別できませんでした。商品候補は保持しています。');
@@ -423,7 +428,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     {notice&&<p role="status">{notice}</p>}
     {lastSavedItems.length>0&&<section className="record" aria-label="今回保存した品目"><h3>保存済みの品目</h3><ul>{lastSavedItems.map(item=><li key={item.id}>{item.name}：{item.created?'新規登録':'既存品目に反映'}／{item.category}／{item.planned?'購入対象':'予算対象外'}</li>)}</ul><p className="muted">残りの候補を確認した後、この画面を閉じると登録先を直接確認できます。</p></section>}
     {notice&&plan.length===0&&failedBatchImages.length===0&&!retryPriceImage&&!reading&&notice.includes('共有ノートに反映しました。')&&<button type="button" className="button primary" disabled={disabled} onClick={()=>close(notice.split('未登録の文字・金額')[0])}>残りの未登録内容を破棄して終了</button>}
-    {error&&<div><p role="alert" className="alert">{error}</p><button type="button" className="button secondary" disabled={disabled} onClick={showPasteInput}>画像の代わりに文字を貼り付ける</button></div>}
+    {error&&<div><p ref={readError} role="alert" className="alert">{error}</p><button type="button" className="button secondary" disabled={disabled} onClick={showPasteInput}>画像の代わりに文字を貼り付ける</button></div>}
     {shoppingEntry&&['auto','items','price'].includes(mode)&&!hasItemCandidate&&!priceHints.length&&<button type="button" className="button secondary" disabled={disabled||!enabled||candidates.length>=BULK_LIMIT} onClick={()=>add('items',true)}>商品名・価格を手入力する</button>}
     {showManualFallback&&!hasItemCandidate&&priceHints.length>0&&<p className="muted">商品名が読み取れなくても、下の金額候補を選んで品目名を入力できます。金額の再入力は不要です。</p>}
     {showManualFallback&&manualPriceTarget&&<button type="button" className="button secondary" disabled={disabled||!enabled||changed} onClick={()=>focusManualPrice(manualPriceTarget.i)}>この商品の価格を手入力する</button>}
