@@ -413,3 +413,9 @@ h3 {font-weight:650;}
 .bottom-nav button.live-quick-add>span{font-weight:800}
 
 .settings-button.live-settings-button{width:auto;min-width:44px;padding-inline:.55rem;white-space:nowrap;font-size:.82rem}
+
+.live-custom-nav{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+.live-custom-nav::-webkit-scrollbar{display:none}
+.live-custom-nav>div{grid-auto-flow:column}
+.live-custom-nav button{min-width:0;overflow-wrap:anywhere;padding-inline:.15rem}
+.live-nav-settings summary{cursor:pointer}
