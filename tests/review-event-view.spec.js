@@ -155,3 +155,46 @@ test('イベント費用の未入力・金額未定・0円・対象外を区別�
  await expect(totals).toContainText('金額未定 1件');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+
+test('追加フォームの任意期限・明示的な金額種別と0円を確認する',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-10T03:00:00Z'));
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});
+  await page.goto('/?demo=1&concept=portal&events=1');
+  const categories=page.getByRole('region',{name:'生活カテゴリ'});
+  await categories.getByRole('button',{name:'すべてのカテゴリ',exact:true}).click();
+  await categories.getByRole('button',{name:/結婚準備/}).click();
+  const panel=page.getByRole('region',{name:'ライフイベント管理試作'});
+  await panel.locator('summary').filter({hasText:'やることを追加'}).click();
+  const task=panel.getByRole('form',{name:'やることを追加'});
+  await task.getByLabel('名称',{exact:true}).fill('架空の相対期限');
+  await task.getByLabel('期限の設定方法').selectOption('relative');
+  await expect(task.getByLabel('追加時の基準日').locator('option')).toContainText(['選択してください','申込日（2026-12-24）','実施日（未確定）']);
+  await task.getByLabel('追加時の基準日').selectOption('a');
+  await task.getByLabel('追加時の相対日数（前はマイナス）').fill('-1');
+  await task.getByRole('button',{name:'やることを追加',exact:true}).click();
+  await expect(panel.getByRole('article',{name:'架空の相対期限'})).toContainText('2026-12-23');
+  await task.getByLabel('名称',{exact:true}).fill('架空の手動期限');
+  await task.getByLabel('期限の設定方法').selectOption('manual');
+  await task.getByLabel('追加時の手動期限').fill('2027-01-01');
+  await task.getByRole('button',{name:'やることを追加',exact:true}).click();
+  await expect(panel.getByRole('article',{name:'架空の手動期限'})).toContainText('2027-01-01');
+  await panel.locator('summary').filter({hasText:'費用項目を追加'}).click();
+  const cost=panel.getByRole('form',{name:'費用項目を追加'});
+  await cost.getByLabel('名称',{exact:true}).fill('架空の無料費用');
+  await cost.getByLabel('追加時の金額状態').selectOption('known');
+  await expect(cost.getByLabel('金額の種別')).toHaveValue('');
+  await cost.getByLabel('追加時の金額（円）').fill('0');
+  await cost.getByRole('button',{name:'費用項目を追加',exact:true}).click();
+  await expect(panel.getByRole('article',{name:'架空の無料費用'})).toHaveCount(0);
+  await cost.getByLabel('金額の種別').selectOption('quote');
+  await cost.getByRole('button',{name:'費用項目を追加',exact:true}).click();
+  await expect(panel.getByRole('article',{name:'架空の無料費用'}).getByLabel('見積額',{exact:true})).toHaveValue('0');
+  await cost.getByLabel('名称',{exact:true}).fill('架空の未定費用');
+  await cost.getByLabel('追加時の金額状態').selectOption('undecided');
+  await cost.getByRole('button',{name:'費用項目を追加',exact:true}).click();
+  await expect(panel.getByRole('article',{name:'架空の未定費用'}).getByRole('checkbox',{name:'金額未定'})).toBeChecked();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+});
