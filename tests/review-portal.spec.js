@@ -258,9 +258,11 @@ test('短縮ホームはスクロール後もデモ帯と下部ナビが本文�
    const tiles=[...document.querySelectorAll('.portal-tile')];
    const last=tiles[tiles.length-1].getBoundingClientRect();
    const banner=document.querySelector('.review-demo-banner');
-   return {navTop:Math.round(nav.top),lastTileBottom:Math.round(last.bottom),bannerPosition:getComputedStyle(banner).position,overflow:document.documentElement.scrollWidth>innerWidth};
+   const scroller=document.scrollingElement, content=document.querySelector('main.content'), portal=document.querySelector('.portal-compact');
+   return {navTop:Math.round(nav.top),lastTileBottom:Math.round(last.bottom),bannerPosition:getComputedStyle(banner).position,overflow:document.documentElement.scrollWidth>innerWidth,scrollY:window.scrollY,maxScrollY:Math.max(0,scroller.scrollHeight-scroller.clientHeight),documentHeight:scroller.scrollHeight,viewportHeight:innerHeight,contentPaddingBottom:getComputedStyle(content).paddingBottom,portalPaddingBottom:getComputedStyle(portal).paddingBottom,bodyPaddingBottom:getComputedStyle(document.body).paddingBottom};
   });
   console.log('PORTAL_SCROLL_OVERLAP '+JSON.stringify({width,...bounds}));
+  expect(Math.abs(bounds.scrollY-bounds.maxScrollY)).toBeLessThanOrEqual(1);
   expect(bounds.overflow).toBe(false);
   expect(bounds.bannerPosition).toBe('static');
   expect(bounds.lastTileBottom).toBeLessThanOrEqual(bounds.navTop);
