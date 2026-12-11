@@ -1,6 +1,7 @@
 // Device-local opt-in for the signed-in notebook. Never modifies layout order,
 // shared records, or a demo's URL parameters. Unknown values fail closed to legacy.
 const key=uid=>'newlife-home-mode-v1:'+uid;
+const themeKey=uid=>'newlife-live-theme-v1:'+uid;
 const validUid=uid=>typeof uid==='string'&&uid.trim().length>0;
 const validMode=mode=>mode==='legacy'||mode==='portal';
 
@@ -19,4 +20,13 @@ export function writeHomeMode(uid,mode,storage){
   target.setItem(key(uid),mode);
   return target.getItem(key(uid))===mode;
  }catch{return false}
+}
+
+export function readLiveTheme(uid,storage){
+ if(!validUid(uid))return 'light';
+ try{return (storage??globalThis.localStorage).getItem(themeKey(uid))==='dark'?'dark':'light'}catch{return 'light'}
+}
+export function writeLiveTheme(uid,theme,storage){
+ if(!validUid(uid)||!['light','dark'].includes(theme))return false;
+ try{const target=storage??globalThis.localStorage;target.setItem(themeKey(uid),theme);return target.getItem(themeKey(uid))===theme}catch{return false}
 }
