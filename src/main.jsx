@@ -19,7 +19,7 @@ import {watchAppUpdates,appBuildLabel} from './app-update.js';
 import {SharedFixedCosts} from './shared-fixed-costs.jsx';
 import {sharedCostsEnabled,sharedCostsReadOnly,connectSharedFixedCosts} from './shared-fixed-cost-connection.js';
 import {createReviewStore} from './review-demo.js';
-import {ConceptHome,ConceptDirectory,ConceptActions,ConceptMoney,conceptTabs,conceptActiveTab} from './review-concept.jsx';
+import {ConceptHome,ConceptDirectory,ConceptActions,ConceptMoney,PurchaseBudgetOverview,conceptTabs,conceptActiveTab} from './review-concept.jsx';
 import {PortalCategories,PortalLayoutSettings} from './review-portal.jsx';
 import {readHomeMode,writeHomeMode,readLiveTheme,writeLiveTheme} from './home-mode-preference.js';
 import './style.css';
@@ -272,7 +272,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       <div className="header-actions">
         <span className={canWrite ? 'sync synced' : 'sync'} role="status">{busy ? '保存中' : demo ? 'デモ' : canWrite ? '同期済み' : online ? '再接続中' : 'オフライン'}</span>
         {demo&&concept&&<button type="button" className="settings-button review-theme-toggle" disabled={busy} onClick={toggleReviewTheme} aria-label={darkReview?'ライト配色に切替':'ダーク配色に切替'}>{darkReview?'明':'暗'}</button>}
-        <button className="settings-button" disabled={busy} onClick={() => select('settings')} aria-label="設定・バックアップ">⚙</button>
+        <button className={'settings-button'+(livePortal?' live-settings-button':'')} disabled={busy} onClick={() => select('settings')} aria-label="設定・バックアップ">{livePortal?'⚙ 設定':'⚙'}</button>
       </div>
     </div></header>
     <main className={'content'+(compactCards&&tab==='home'?' compact-home-content':'')}>
@@ -297,11 +297,11 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       {(kind==='items'||compactCards)&&savedItem&&<section className="data-card" aria-label="品目の登録結果"><p role="status">「{savedItem.name}」を{demo?'デモ':'共有ノート'}に登録しました。現在の絞り込み条件は保持しています。</p><p className="muted">登録先：買い物／{savedItem.category}／{savedItem.planned?'購入対象':'予算対象外'}（保存時点）</p><div className="row"><button type="button" className="button secondary" disabled={!savedItemRow||busy} onClick={()=>edit('items',savedItemRow)}>登録した品目を確認</button><button type="button" className="button secondary" onClick={()=>setSavedItem(null)}>表示を閉じる</button></div></section>}
       {tab==='other'&&!concept&&<OtherNav section={other} select={select} rows={visible} disabled={busy}/>}
       {concept&&tab==='other'&&!['menu','actions','money'].includes(other)&&<button className="button secondary" disabled={busy} onClick={()=>select((other==='network'&&listViews.network?.status==='done')?'other':['tasks','measurements','delivery','questions','network','preparation'].includes(other)?'actions':other==='feedback'?'settings':'other')}>‹ {(other==='network'&&listViews.network?.status==='done')?'暮らし':['tasks','measurements','delivery','questions','network','preparation'].includes(other)?'やること':other==='feedback'?'設定':'暮らし'}に戻る</button>}
-      {compactCards&&kind==='items'&&<button className="button secondary" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button>}
+      {compactCards&&kind==='items'&&(livePortal?<section className="data-card" aria-label="購入予算の概要"><h2>購入予算</h2><PurchaseBudgetOverview rows={visible}/><button className="button secondary" onClick={()=>select('money')}>分類別の内訳を見る ›</button></section>:<button className="button secondary" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button>)}
       {cards&&!livePortal&&kind==='menu'&&<div className="concept-home concept-portal portal-dashboard"><PortalCategories liveUid={livePortal?uid:null} rows={visible} meta={settings} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onDate={()=>edit('meta',meta)} disabled={busy||!canWrite} dashboard showAll/><button className="concept-line" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button></div>}
-      {livePortal&&kind==='menu'&&<button className="button secondary" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button>}
+      
       {concept&&kind==='menu'&&<ConceptDirectory live={livePortal} rows={visible} meta={settings} stage={conceptStage} query={listViews.conceptDirectory?.query??''} setQuery={query=>patchList('conceptDirectory',{query})} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} disabled={busy||!canWrite} add={addConcept}/>}
-      {concept&&['items','guides','chores'].includes(tab)&&<button className="button secondary" onClick={()=>select(tab==='chores'?'actions':tab==='guides'&&listViews.guides?.status==='guide-cost'?'money':'other')}>‹ {tab==='chores'?'やること':tab==='guides'&&listViews.guides?.status==='guide-cost'?'お金':'暮らし'}に戻る</button>}
+      {concept&&['items','guides','chores'].includes(tab)&&<button className="button secondary" onClick={()=>select(tab==='chores'?'actions':tab==='guides'&&listViews.guides?.status==='guide-cost'&&!livePortal?'money':'other')}>‹ {tab==='chores'?'やること':tab==='guides'&&listViews.guides?.status==='guide-cost'&&!livePortal?'お金':'暮らし'}に戻る</button>}
       {!(concept&&['home','menu'].includes(kind))&&['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>{setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}>画像からまとめて登録</button></div>}
       {tab === 'home' ? (concept?<ConceptHome liveUid={livePortal?uid:null} portal={portal} stage={conceptStage} setStage={setConceptStage} rows={visible} meta={settings} disabled={busy||!canWrite} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onImage={()=>{if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}} onManual={()=>{if(select('items'))edit('items')}} onDate={()=>edit('meta',meta)} add={addConcept}/>:<Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
         if(select(next,filter)&&row)edit(next,row);
