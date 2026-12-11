@@ -1838,7 +1838,27 @@ test('イベント追加時の任意期限・金額種別を厳格に検証す�
  assert.throws(()=>appendReviewCost(e,'c','費用',{amountState:'known',amountType:'quote',amount:'-1'}));
 });
 
-// Keep the established npm test entrypoint and execute all event contract regressions.
-import './event-record-links.test.js';
-import './event-budget-undecided.test.js';
-import './event-reference-envelope.test.js';
+// Discover all unit-test files under tests/ while keeping the reviewed npm entry.
+// The two direct runners must not be imported twice; rules.test.js requires the
+// separately executed Firestore emulator. Playwright .spec.js is also separate.
+const {readdirSync}=await import('node:fs');
+const {join}=await import('node:path');
+const {fileURLToPath,pathToFileURL}=await import('node:url');
+const testDir=fileURLToPath(new URL('./',import.meta.url));
+const separate=new Set(['model.test.js','purchase-transfer.test.js','rules.test.js']);
+function discoverUnitTests(dir,prefix=''){
+ return readdirSync(dir,{withFileTypes:true}).flatMap(entry=>{
+  const relative=prefix+entry.name;
+  if(entry.isDirectory())return discoverUnitTests(join(dir,entry.name),relative+'/');
+  if(entry.isFile()&&entry.name.endsWith('.test.js')&&!separate.has(relative))return [relative];
+  return [];
+ }).sort();
+}
+const discovered=discoverUnitTests(testDir);
+assert.ok(discovered.length>=3,'Expected the existing event regression files');
+for(const path of discovered)await import(pathToFileURL(join(testDir,path)).href);
+console.log('UNIT_TEST_DISCOVERY direct=2 discovered='+discovered.length+' files='+discovered.join(','));
+test('既存イベント回帰試験と新規単体ファイルを自動発見する',()=>{
+ for(const path of ['event-record-links.test.js','event-budget-undecided.test.js','event-reference-envelope.test.js'])assert.ok(discovered.includes(path),path);
+ assert.equal(new Set(discovered).size,discovered.length);
+});
