@@ -16,3 +16,28 @@
 @media(max-width:360px){.portal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .portal-hidden-label{border:1px solid currentColor;border-radius:5px;padding:2px 4px}.portal-ai details{display:grid;gap:8px}.portal-ai details[open]> *{margin-bottom:8px}.portal-ai label{display:grid;gap:4px;min-width:0}.portal-ai select,.portal-ai textarea{background:#263b32;color:#edf5ef;border-color:#3b5148;max-width:100%;min-width:0}.portal-ai-list{max-height:230px;overflow:auto;border:1px solid #3b5148;border-radius:8px;padding:8px}.portal-ai-list label{display:flex;align-items:center;gap:8px;min-height:40px;overflow-wrap:anywhere}.portal-ai-list input{width:20px;min-height:20px;accent-color:#93dec5;flex-shrink:0}.portal-ai textarea{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* The light comparison has the same layout and interaction as dark. */
+:root:not([data-review-theme="dark"]) .concept-portal{color:#17221d;background:#f5f7f5;--portal-border:#aabdb2;--portal-card:#fff}
+:root:not([data-review-theme="dark"]) .concept-portal .concept-muted,
+:root:not([data-review-theme="dark"]) .concept-portal .concept-intro p,
+:root:not([data-review-theme="dark"]) .concept-portal .concept-line small,
+:root:not([data-review-theme="dark"]) .concept-portal .portal-settings p,
+:root:not([data-review-theme="dark"]) .concept-portal .portal-planned p,
+:root:not([data-review-theme="dark"]) .concept-portal .portal-tile small{color:#526259}
+:root:not([data-review-theme="dark"]) .concept-portal .concept-line,
+:root:not([data-review-theme="dark"]) .concept-portal .concept-add-grid button,
+:root:not([data-review-theme="dark"]) .concept-portal .portal-tile,
+:root:not([data-review-theme="dark"]) .concept-portal .portal-setting button,
+:root:not([data-review-theme="dark"]) .concept-portal .portal-planned,
+:root:not([data-review-theme="dark"]) .concept-portal .button.secondary{background:#f5f7f5;color:#17221d;border-color:var(--portal-border)}
+:root:not([data-review-theme="dark"]) .concept-portal .concept-urgent{background:#fff3cf;color:#805400;border-color:#b89b55}
+:root:not([data-review-theme="dark"]) .concept-portal .concept-heading button,
+:root:not([data-review-theme="dark"]) .concept-portal .concept-more{color:#0a6b5c}
+:root:not([data-review-theme="dark"]) .concept-portal .concept-entry button{background:#0a6b5c;color:#fff;border-color:#0a6b5c}
+:root:not([data-review-theme="dark"]) .concept-portal .concept-entry button+button{background:#fff;color:#0a6b5c}
+:root:not([data-review-theme="dark"]) .concept-portal .portal-ai select,
+:root:not([data-review-theme="dark"]) .concept-portal .portal-ai textarea,
+:root:not([data-review-theme="dark"]) .concept-portal .portal-ai-list{background:#fff;color:#17221d;border-color:var(--portal-border)}
+:root:not([data-review-theme="dark"]) .concept-portal .portal-settings{border-color:var(--portal-border)}
+:root:not([data-review-theme="dark"]) .concept-portal .portal-settings input{accent-color:#0a6b5c}

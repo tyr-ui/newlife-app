@@ -85,7 +85,14 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const portal=requestedConcept==='portal';
   const concept=requestedConcept==='plan'||portal;
   // Opt-in review only; live household preferences and records are untouched.
-  const darkReview=demo&&new URLSearchParams(location.search).get('theme')==='dark';
+  const [darkReview,setDarkReview]=useState(()=>demo&&new URLSearchParams(location.search).get('theme')==='dark');
+  const toggleReviewTheme=()=>{
+    if(!demo||busy||writing.current)return;
+    const next=!darkReview,url=new URL(location.href);
+    url.searchParams.set('theme',next?'dark':'light');
+    history.replaceState(history.state,'',url);
+    setDarkReview(next);
+  };
   useLayoutEffect(()=>{
     if(!darkReview)return;
     const root=document.documentElement;
@@ -245,6 +252,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       <div className="brand"><img src="/icon-192.png" alt="" width="42" height="42" /><h1>{settings.title || '新生活ノート'}</h1></div>
       <div className="header-actions">
         <span className={canWrite ? 'sync synced' : 'sync'} role="status">{busy ? '保存中' : demo ? 'デモ' : canWrite ? '同期済み' : online ? '再接続中' : 'オフライン'}</span>
+        {demo&&concept&&<button type="button" className="settings-button review-theme-toggle" disabled={busy} onClick={toggleReviewTheme} aria-label={darkReview?'ライト配色に切替':'ダーク配色に切替'}>{darkReview?'明':'暗'}</button>}
         <button className="settings-button" disabled={busy} onClick={() => select('settings')} aria-label="設定・バックアップ">⚙</button>
       </div>
     </div></header>

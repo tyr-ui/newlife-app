@@ -10,7 +10,7 @@ import {ReviewEventView} from './review-event-view.jsx';
 export const categories=[
  {id:'housing',name:'住まい・引っ越し',icon:'⌂',color:'mint',target:'preparation',filter:'all-open'},
  {id:'goods',name:'家具・家電',icon:'▤',color:'blue',target:'items'},
- {id:'finance',name:'家計・資産',icon:'¥',color:'gold',href:'https://futarikakeibo-f281b.web.app/?demo=1'},
+ {id:'finance',name:'家計・資産',icon:'¥',color:'gold',href:'https://futarikakeibo-f281b.web.app/?demo=1&balance=1'},
  {id:'food',name:'献立・食材',icon:'♨',color:'orange',href:'https://meallife.web.app/?demo=1'},
  {id:'chores',name:'家事・消耗品',icon:'✓',color:'mint',target:'chores',filter:'all'},
  {id:'actions',name:'予定・やること',icon:'☷',color:'blue',target:'actions',filter:'all'},

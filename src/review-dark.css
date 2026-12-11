@@ -49,3 +49,7 @@
 :root[data-review-theme="dark"] .portal-ai select,
 :root[data-review-theme="dark"] .portal-ai textarea,
 :root[data-review-theme="dark"] .portal-ai-list{border-color:var(--border)}
+
+/* Use a readable labelled control on both palettes, including narrow phones. */
+.review-theme-toggle{min-width:36px;font-size:.85rem}
+@media(max-width:360px){.header-inner:has(.review-theme-toggle){flex-wrap:wrap;gap:4px}.header-inner:has(.review-theme-toggle) .brand{min-width:0}.header-inner:has(.review-theme-toggle) .header-actions{margin-left:auto}}

@@ -8,7 +8,7 @@ test('カテゴリ型試作は既存入口・未実装の明示・非表示と�
  const grid=section.locator('.portal-grid');
  await expect(grid.locator('.portal-tile')).toHaveCount(6);
  await expect(grid.getByRole('link',{name:/献立・食材/})).toHaveAttribute('href','https://meallife.web.app/?demo=1');
- await expect(grid.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/?demo=1');
+ await expect(grid.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/?demo=1&balance=1');
  await section.getByRole('button',{name:'すべてのカテゴリ',exact:true}).click();
  await expect(grid.locator('.portal-tile')).toHaveCount(12);
  await grid.getByRole('button',{name:/結婚準備/}).click();
@@ -62,4 +62,25 @@ test('AI相談は明示選択とプレビューを必須にし自動送信しな
  await expect(section.getByRole('button',{name:'相談用テキストをコピー',exact:true})).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(remote).toEqual([]);
+});
+
+test('ライト・ダークの切替は架空の入力とカテゴリ表示を維持し再読み込みしない',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.goto('/?demo=1&concept=portal&events=1');
+ const root=page.locator('html'),section=page.getByRole('region',{name:'生活カテゴリ'});
+ await expect(root).not.toHaveAttribute('data-review-theme','dark');
+ await expect(page.locator('.concept-portal')).toHaveCSS('background-color','rgb(245, 247, 245)');
+ await section.getByRole('button',{name:'すべてのカテゴリ',exact:true}).click();
+ await expect(section.locator('.portal-tile')).toHaveCount(12);
+ await page.evaluate(()=>{window.__themeDocumentMarker=true});
+ await page.getByRole('button',{name:'ダーク配色に切替'}).click();
+ await expect(root).toHaveAttribute('data-review-theme','dark');
+ await expect(page.locator('.concept-portal')).toHaveCSS('background-color','rgb(17, 28, 25)');
+ await expect(section.locator('.portal-tile')).toHaveCount(12);
+ expect(await page.evaluate(()=>window.__themeDocumentMarker)).toBe(true);
+ expect(new URL(page.url()).searchParams.get('events')).toBe('1');
+ await page.getByRole('button',{name:'ライト配色に切替'}).click();
+ await expect(root).not.toHaveAttribute('data-review-theme','dark');
+ await expect(section.locator('.portal-tile')).toHaveCount(12);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
