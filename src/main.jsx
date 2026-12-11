@@ -102,6 +102,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   },[darkReview]);
   const [conceptStage,setConceptStage]=useState('prep');
   const cards=portal&&new URLSearchParams(location.search).get('home')==='cards';
+  const compactCards=cards&&new URLSearchParams(location.search).get('density')==='compact';
   const [quickAdd,setQuickAdd]=useState(false);
   const navTabs=concept?conceptTabs(cards):null;
   const uid = demo ? 'review-demo' : user.uid;
@@ -250,7 +251,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const editorLatest=editor?.row?view.rows.find(row=>row.key===editor.row.key):null;
   const editorStale=Boolean(editor?.row&&!view.cached&&(!editorLatest||editorLatest.deleted||editorLatest.revision!==editor.row.revision));
   return <>
-    {demo&&<p className="review-demo-banner" role="status"><span>{portal?'デモ（架空の記録は再読み込みで初期化） ／ カテゴリ型ホーム試作・表示設定は端末に保持':'デモ（架空データ・再読み込みで初期化）'+(concept?' ／ 目的別構成試作':'')}</span><span className="review-build-id"> ／ ビルド元：{__APP_BUILD_SHA__ || '開発・識別子なし'}</span></p>}
+    {demo&&<p className="review-demo-banner" role="status"><span>{compactCards?'短縮ホームの比較デモ（記録は再読み込みで初期化）':portal?'デモ（架空の記録は再読み込みで初期化） ／ カテゴリ型ホーム試作・表示設定は端末に保持':'デモ（架空データ・再読み込みで初期化）'+(concept?' ／ 目的別構成試作':'')}</span><span className="review-build-id"> ／ ビルド元：{__APP_BUILD_SHA__ || '開発・識別子なし'}</span></p>}
     <header className="header"><div className="header-inner">
       <div className="brand"><img src="/icon-192.png" alt="" width="42" height="42" /><h1>{settings.title || '新生活ノート'}</h1></div>
       <div className="header-actions">
@@ -281,6 +282,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       {kind==='items'&&savedItem&&<section className="data-card" aria-label="品目の登録結果"><p role="status">「{savedItem.name}」を{demo?'デモ':'共有ノート'}に登録しました。現在の絞り込み条件は保持しています。</p><p className="muted">登録先：買い物／{savedItem.category}／{savedItem.planned?'購入対象':'予算対象外'}（保存時点）</p><div className="row"><button type="button" className="button secondary" disabled={!savedItemRow||busy} onClick={()=>edit('items',savedItemRow)}>登録した品目を確認</button><button type="button" className="button secondary" onClick={()=>setSavedItem(null)}>表示を閉じる</button></div></section>}
       {tab==='other'&&!concept&&<OtherNav section={other} select={select} rows={visible} disabled={busy}/>}
       {concept&&tab==='other'&&!['menu','actions','money'].includes(other)&&<button className="button secondary" disabled={busy} onClick={()=>select((other==='network'&&listViews.network?.status==='done')?'other':['tasks','measurements','delivery','questions','network','preparation'].includes(other)?'actions':other==='feedback'?'settings':'other')}>‹ {(other==='network'&&listViews.network?.status==='done')?'暮らし':['tasks','measurements','delivery','questions','network','preparation'].includes(other)?'やること':other==='feedback'?'設定':'暮らし'}に戻る</button>}
+      {compactCards&&kind==='items'&&<button className="button secondary" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button>}
       {cards&&kind==='menu'&&<div className="concept-home concept-portal portal-dashboard"><PortalCategories rows={visible} meta={settings} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onDate={()=>edit('meta',meta)} disabled={busy||!canWrite} dashboard showAll/><button className="concept-line" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button></div>}
       {concept&&kind==='menu'&&<ConceptDirectory rows={visible} meta={settings} stage={conceptStage} query={listViews.conceptDirectory?.query??''} setQuery={query=>patchList('conceptDirectory',{query})} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} disabled={busy||!canWrite} add={addConcept}/>}
       {concept&&['items','guides','chores'].includes(tab)&&<button className="button secondary" onClick={()=>select(tab==='chores'?'actions':tab==='guides'&&listViews.guides?.status==='guide-cost'?'money':'other')}>‹ {tab==='chores'?'やること':tab==='guides'&&listViews.guides?.status==='guide-cost'?'お金':'暮らし'}に戻る</button>}

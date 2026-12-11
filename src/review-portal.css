@@ -87,3 +87,17 @@
 .portal-quick-grid button strong{font-size:.86rem;line-height:1.4}
 .portal-quick-grid button small{font-size:.73rem;line-height:1.4;font-weight:400}
 .portal-quick-grid button:focus-visible{outline:2px solid #0a6b5c;outline-offset:2px}
+
+/* Compact comparison keeps the same records; only duplicate entrances and explanatory rows are removed. */
+.portal-compact{gap:8px!important}
+.portal-compact .concept-intro{padding:2px 2px 0;gap:4px}
+.portal-compact .concept-intro h2{font-size:1.35rem}
+.portal-compact .dashboard-counts button{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:4px 6px;gap:3px}
+.portal-compact .dashboard-counts button strong{font-size:1rem}
+.portal-compact .portal-categories{gap:6px}
+.portal-compact .portal-tile{min-height:98px}
+.portal-compact .portal-ai-compact summary{min-height:44px}
+:root:not([data-review-theme="dark"]) .concept-portal.portal-neutral{background:#f3f4f6;--portal-card:#fff;--portal-border:#c9d0d8;color:#202936}
+:root[data-review-theme="dark"] .concept-portal.portal-neutral{background:#171b23;--portal-card:#252b36;--portal-border:#45505e;color:#eff2f8}
+.portal-neutral .portal-symbol{background:#e0e7f0;color:#344a68}
+:root[data-review-theme="dark"] .portal-neutral .portal-symbol{background:#38485f;color:#dce9ff}
