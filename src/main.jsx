@@ -27,6 +27,7 @@ import './review-dark.css';
 
 // Review mode is selected before authentication or production store initialization.
 const reviewDemo = new URLSearchParams(location.search).get('demo') === '1';
+const parityDemo=reviewDemo&&new URLSearchParams(location.search).get('ui')==='live';
 const firebase = reviewDemo ? null : setupFirebase();
 const tabs=defaultTabs;
 
@@ -85,8 +86,8 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const demo = Boolean(reviewStore);
   const [homeMode,setHomeMode]=useState(()=>demo?'legacy':readHomeMode(user.uid));
   const [homeModeNotice,setHomeModeNotice]=useState('');
-  const livePortal=!demo&&homeMode==='portal';
-  const requestedConcept=demo?new URLSearchParams(location.search).get('concept'):livePortal?'portal':null;
+  const livePortal=demo?parityDemo:homeMode==='portal';
+  const requestedConcept=livePortal?'portal':demo?new URLSearchParams(location.search).get('concept'):null;
   const portal=requestedConcept==='portal';
   const concept=requestedConcept==='plan'||portal;
   // Review URL and live device preference are independent.
@@ -94,7 +95,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const [liveTheme,setLiveTheme]=useState(()=>demo?'light':readLiveTheme(user.uid));
   const [themeNotice,setThemeNotice]=useState('');
   const darkTheme=demo?darkReview:livePortal&&liveTheme==='dark';
-  const changeTheme=()=>{if(!livePortal||busy||writing.current)return;const next=liveTheme==='dark'?'light':'dark';if(!writeLiveTheme(user.uid,next)){setThemeNotice('端末に保存できませんでした。');return;}setLiveTheme(next);setThemeNotice('この端末の配色を保存しました。');};
+  const changeTheme=()=>{if(!livePortal||busy||writing.current)return;if(demo){toggleReviewTheme();return;}const next=liveTheme==='dark'?'light':'dark';if(!writeLiveTheme(user.uid,next)){setThemeNotice('端末に保存できませんでした。');return;}setLiveTheme(next);setThemeNotice('この端末の配色を保存しました。');};
   const toggleReviewTheme=()=>{
     if(!demo||busy||writing.current)return;
     const next=!darkReview,url=new URL(location.href);
@@ -113,7 +114,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const compactCards=livePortal||cards&&new URLSearchParams(location.search).get('density')==='compact';
   const [quickAdd,setQuickAdd]=useState(false);
   const navTabs=concept?conceptTabs(cards,livePortal):null;
-  const uid = demo ? 'review-demo' : user.uid;
+  const uid = demo ? parityDemo?'review-live-ui':'review-demo' : user.uid;
   const [layout,setLayout]=useState(()=>demo ? normalizeLayout(null) : readLayout(uid));
   const [layoutNotice,setLayoutNotice]=useState('');
   const applyLayout=next=>{setLayout(next);setLayoutNotice(demo ? 'デモの表示順を変更しました。' : writeLayout(uid,next)?'この端末の表示順を保存しました。':'端末に保存できないため、今回の表示だけ変更しました。')};
@@ -271,7 +272,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       <div className="brand"><img src="/icon-192.png" alt="" width="42" height="42" /><h1>{settings.title || '新生活ノート'}</h1></div>
       <div className="header-actions">
         <span className={canWrite ? 'sync synced' : 'sync'} role="status">{busy ? '保存中' : demo ? 'デモ' : canWrite ? '同期済み' : online ? '再接続中' : 'オフライン'}</span>
-        {demo&&concept&&<button type="button" className="settings-button review-theme-toggle" disabled={busy} onClick={toggleReviewTheme} aria-label={darkReview?'ライト配色に切替':'ダーク配色に切替'}>{darkReview?'明':'暗'}</button>}
+        {demo&&!parityDemo&&concept&&<button type="button" className="settings-button review-theme-toggle" disabled={busy} onClick={toggleReviewTheme} aria-label={darkReview?'ライト配色に切替':'ダーク配色に切替'}>{darkReview?'明':'暗'}</button>}
         <button className={'settings-button'+(livePortal?' live-settings-button':'')} disabled={busy} onClick={() => select('settings')} aria-label="設定・バックアップ">{livePortal?'⚙ 設定':'⚙'}</button>
       </div>
     </div></header>
@@ -300,13 +301,13 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       {compactCards&&kind==='items'&&(livePortal?<section className="data-card" aria-label="購入予算の概要"><h2>購入予算</h2><PurchaseBudgetOverview rows={visible}/><button className="button secondary" onClick={()=>select('money')}>分類別の内訳を見る ›</button></section>:<button className="button secondary" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button>)}
       {cards&&!livePortal&&kind==='menu'&&<div className="concept-home concept-portal portal-dashboard"><PortalCategories liveUid={livePortal?uid:null} rows={visible} meta={settings} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onDate={()=>edit('meta',meta)} disabled={busy||!canWrite} dashboard showAll/><button className="concept-line" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button></div>}
       
-      {concept&&kind==='menu'&&<ConceptDirectory live={livePortal} liveUid={livePortal?uid:null} rows={visible} meta={settings} stage={conceptStage} query={listViews.conceptDirectory?.query??''} setQuery={query=>patchList('conceptDirectory',{query})} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} disabled={busy||!canWrite} add={addConcept}/>}
+      {concept&&kind==='menu'&&<ConceptDirectory live={livePortal} liveUid={livePortal?uid:null} reviewDemo={demo} rows={visible} meta={settings} stage={conceptStage} query={listViews.conceptDirectory?.query??''} setQuery={query=>patchList('conceptDirectory',{query})} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} disabled={busy||!canWrite} add={addConcept}/>}
       {concept&&['items','guides','chores'].includes(tab)&&<button className="button secondary" onClick={()=>select(tab==='chores'?'actions':tab==='guides'&&listViews.guides?.status==='guide-cost'&&!livePortal?'money':'other')}>‹ {tab==='chores'?'やること':tab==='guides'&&listViews.guides?.status==='guide-cost'&&!livePortal?'お金':'暮らし'}に戻る</button>}
       {!(concept&&['home','menu'].includes(kind))&&['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>{setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}>画像からまとめて登録</button></div>}
-      {tab === 'home' ? (concept?<ConceptHome liveUid={livePortal?uid:null} portal={portal} stage={conceptStage} setStage={setConceptStage} rows={visible} meta={settings} disabled={busy||!canWrite} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onImage={()=>{if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}} onManual={()=>{if(select('items'))edit('items')}} onDate={()=>edit('meta',meta)} add={addConcept}/>:<Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
+      {tab === 'home' ? (concept?<ConceptHome liveUid={livePortal?uid:null} reviewDemo={demo} portal={portal} stage={conceptStage} setStage={setConceptStage} rows={visible} meta={settings} disabled={busy||!canWrite} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onImage={()=>{if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}} onManual={()=>{if(select('items'))edit('items')}} onDate={()=>edit('meta',meta)} add={addConcept}/>:<Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
         if(select(next,filter)&&row)edit(next,row);
       }} />) : concept&&kind==='actions'?<ConceptActions live={livePortal} cards={cards} rows={visible} meta={settings} view={listViews.actions??{}} patch={patch=>patchList('actions',patch)} add={addConcept} disabled={busy||!canWrite} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}}/> : concept&&kind==='money'?<ConceptMoney live={livePortal} rows={visible} meta={settings} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}}/> : kind === 'menu' ? null : kind === 'settings'
-        ? <><p className="muted">表示中のアプリ：{appBuildLabel(document.querySelector('script[type="module"][src]')?.getAttribute('src'))}</p>{livePortal&&<section className="section" aria-label="画面の表示設定"><h2>画面の表示設定</h2><button type="button" className="button secondary" disabled={busy} onClick={changeTheme}>{darkTheme?'ライトモードにする':'ダークモードにする'}</button>{themeNotice&&<p role="status">{themeNotice}</p>}<div className={'concept-portal portal-neutral'}><PortalLayoutSettings liveUid={uid}/></div></section>}{concept?<><p className="muted">{demo?'比較試作ではナビゲーションを固定しています。':'新しい画面では下部ナビを固定しています。従来の表示順は保持しています。'}</p><button className="button secondary" onClick={()=>select('feedback')}>アプリ改善要望</button></>:<LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/>}{demo?<section className="section"><h2>レビュー用デモ</h2><p>本番には接続していません。バックアップの入出力・家計簿連携は利用できません。</p><button type="button" className="button secondary" onClick={()=>location.reload()}>架空データを初期状態に戻す</button><button type="button" className="button secondary" onClick={logout}>デモを終了</button></section>:<Settings homeMode={homeMode} homeModeNotice={homeModeNotice} switchHomeMode={switchHomeMode} homeModeBlocked={Boolean(editor||deleteRow||bulkOpen||quickAdd)} online={canWrite && !busy} busy={busy} saveBatch={saveBatch} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
+        ? <><p className="muted">表示中のアプリ：{appBuildLabel(document.querySelector('script[type="module"][src]')?.getAttribute('src'))}</p>{livePortal&&<section className="section" aria-label="画面の表示設定"><h2>画面の表示設定</h2><button type="button" className="button secondary" disabled={busy} onClick={changeTheme}>{darkTheme?'ライトモードにする':'ダークモードにする'}</button>{themeNotice&&<p role="status">{themeNotice}</p>}<div className={'concept-portal portal-neutral'}><PortalLayoutSettings liveUid={uid}/></div></section>}{concept?<><p className="muted">{demo?'比較試作ではナビゲーションを固定しています。':'新しい画面では下部ナビを固定しています。従来の表示順は保持しています。'}</p><button className="button secondary" onClick={()=>select('feedback')}>アプリ改善要望</button></>:<LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/>}{demo?<section className="section"><h2>レビュー用デモ</h2><p>本番には接続していません。バックアップの入出力・家計簿連携は利用できません。</p>{parityDemo&&<button className="button secondary" onClick={()=>edit('meta',meta)}>入居日を設定・編集</button>}<button type="button" className="button secondary" onClick={()=>location.reload()}>架空データを初期状態に戻す</button><button type="button" className="button secondary" onClick={logout}>デモを終了</button></section>:<Settings homeMode={homeMode} homeModeNotice={homeModeNotice} switchHomeMode={switchHomeMode} homeModeBlocked={Boolean(editor||deleteRow||bulkOpen||quickAdd)} online={canWrite && !busy} busy={busy} saveBatch={saveBatch} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
           restore={(row) => saveBatch([{record:{...row,deleted:false},revision:row.revision}])} />}</>
         : kind === 'preparation' ? <Preparation rows={visible} meta={settings} view={listViews.preparation} patchView={patch=>patchList('preparation',patch)} open={select} add={(kind,draft)=>edit(kind,undefined,false,draft)} edit={row=>edit(row.kind,row)} remove={row=>{setError('');setDeleteRow(row)}} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)} enabled={canWrite&&!busy} busy={busy}/>
         : kind === 'floorplan' ? <Floorplan store={store} canWrite={canWrite && !busy} save={save} />
@@ -412,7 +413,7 @@ function App() {
 
 const root = createRoot(document.getElementById('root'));
 if (reviewDemo) {
-  root.render(<Notebook reviewStore={createReviewStore(undefined,['plan','portal'].includes(new URLSearchParams(location.search).get('concept')),['plan','portal'].includes(new URLSearchParams(location.search).get('concept'))&&new URLSearchParams(location.search).get('empty')==='1')} online={true} logout={()=>location.replace('/')} />);
+  root.render(<Notebook reviewStore={createReviewStore(undefined,parityDemo||['plan','portal'].includes(new URLSearchParams(location.search).get('concept')),(parityDemo||['plan','portal'].includes(new URLSearchParams(location.search).get('concept')))&&new URLSearchParams(location.search).get('empty')==='1')} online={true} logout={()=>location.replace('/')} />);
 } else {
   root.render(<App />);
 }
