@@ -10,7 +10,7 @@ import './review-concept.css';
 import {PortalCategories} from './review-portal.jsx';
 import {ReviewAIConsult} from './review-ai-consult.jsx';
 
-export const conceptTabs=(cards=false)=>cards?[['home','⌂','ホーム'],['actions','☷','やること'],['quick-add','＋','追加'],['other','▦','カテゴリ']]:[['home','⌂','ホーム'],['actions','☷','やること'],['other','⌕','暮らし'],['money','¥','お金']];
+export const conceptTabs=(cards=false)=>cards?[['home','⌂','ホーム'],['actions','☷','やること'],['quick-add','＋','記録する'],['other','▦','カテゴリ']]:[['home','⌂','ホーム'],['actions','☷','やること'],['other','⌕','暮らし'],['money','¥','お金']];
 export function conceptActiveTab(screen,status,networkStatus){
  if(screen==='home')return 'home';
  if(screen==='money'||screen==='guides'&&status==='guide-cost')return 'money';

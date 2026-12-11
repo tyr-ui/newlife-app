@@ -314,9 +314,15 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
         <span aria-hidden="true">{icon}</span>{label}
       </button>)}
     </div></nav>
-    {quickAdd&&<Modal title="記録を追加" close={()=>setQuickAdd(false)} busy={busy}>
-      <p>登録先を選択してください。</p>
-      <div className="concept-add-grid">{[['image','画像からまとめて登録'],['items','購入品'],['tasks','手続き'],['delivery','配送'],['measurements','採寸'],['questions','確認事項'],['guides','契約・設備メモ'],['contacts','連絡先'],['chores','家事・消耗品']].map(([key,label])=><button key={key} type="button" disabled={busy||!canWrite} onClick={()=>{setQuickAdd(false);if(key==='image'){if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}else addConcept(key)}}>{label}</button>)}</div>
+    {quickAdd&&<Modal title="何を記録しますか？" close={()=>setQuickAdd(false)} busy={busy}>
+      <div className="portal-quick-add">
+        <p className="muted">写真・買い物・手続き・暮らしの情報を記録できます。</p>
+        {[
+          ['画像から記録',[['image','画像からまとめて登録','スクショ・値札などから候補を抽出']]],
+          ['買い物・準備',[['items','購入品を登録','商品・価格・購入候補'],['tasks','手続きを登録','やること・期限'],['delivery','配送予定を登録','受取日・配送品'],['measurements','採寸を登録','家具・家電の設置寸法']]],
+          ['暮らしの情報',[['questions','確認事項を登録','確認したいこと・メモ'],['guides','契約・設備メモを登録','契約先・固定費・参照情報'],['contacts','連絡先を登録','窓口・連絡方法'],['chores','家事・消耗品の管理を開く','家事・買い足しの管理画面へ']]]
+        ].map(([group,entries])=><section key={group} aria-label={group}><h3>{group}</h3><div className="portal-quick-grid">{entries.map(([key,label,description])=><button key={key} type="button" aria-label={label} disabled={busy||!canWrite} onClick={()=>{setQuickAdd(false);if(key==='image'){if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}else addConcept(key)}}><strong>{label}</strong><small>{description}</small></button>)}</div></section>)}
+      </div>
     </Modal>}
     {bulkOpen&&<BulkScreenshot initialMode={kind==='items'?'items':'auto'} rows={view.rows} itemCategories={categoryEntries('items',visible,settings).map(e=>e.name)} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} onSavedItems={rememberBulkItems} close={message=>{setBulkOpen(false);if(message)setBulkNotice(message);window.scrollTo(0,0)}}/>}
     {editor && <Editor {...editor} reviewDemo={demo} stale={editorStale} categories={categoryKinds.includes(editor.kind)?categoryEntries(editor.kind,visible,settings).map(e=>e.name).filter(n=>n!=='未分類'):[]} measurements={visible.filter(row=>row.kind==='measurements')} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor}

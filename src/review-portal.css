@@ -76,3 +76,14 @@
 
 .portal-event-detail{padding:0;border-radius:12px;min-width:0}
 .portal-event-detail .review-event{width:100%;box-sizing:border-box}
+
+/* The quick-record dialog is a list of destinations, not a fifth navigation screen. */
+.portal-quick-add{display:grid;gap:12px;min-width:0}
+.portal-quick-add section{display:grid;gap:6px;min-width:0}
+.portal-quick-add h3{font-size:.85rem;color:inherit;margin:0}
+.portal-quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.portal-quick-add section:first-of-type .portal-quick-grid{grid-template-columns:minmax(0,1fr)}
+.portal-quick-grid button{display:grid;gap:4px;min-height:58px;min-width:0;text-align:left;border:1px solid currentColor;border-radius:12px;background:transparent;color:inherit;padding:9px;overflow-wrap:anywhere}
+.portal-quick-grid button strong{font-size:.86rem;line-height:1.4}
+.portal-quick-grid button small{font-size:.73rem;line-height:1.4;font-weight:400}
+.portal-quick-grid button:focus-visible{outline:2px solid #0a6b5c;outline-offset:2px}
