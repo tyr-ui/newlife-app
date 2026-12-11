@@ -172,14 +172,22 @@ test('短縮ホームは記録入口をナビに集約しカテゴリ先頭を�
  for(const width of [320,390]){
   await page.setViewportSize({width,height:700});
   await page.goto('/?demo=1&concept=portal&events=1&home=cards');
-  const measure=()=>page.evaluate(()=>({tile:Math.round(document.querySelector('.portal-tile').getBoundingClientRect().top),nav:Math.round(document.querySelector('.bottom-nav').getBoundingClientRect().top),overflow:document.documentElement.scrollWidth>innerWidth}));
+  const measure=()=>page.evaluate(()=>({tile:Math.round(document.querySelector('.portal-tile').getBoundingClientRect().top),firstRowBottom:Math.round(Math.max(...Array.from(document.querySelectorAll('.portal-tile')).filter(el=>Math.abs(el.getBoundingClientRect().top-document.querySelector('.portal-tile').getBoundingClientRect().top)<2).map(el=>el.getBoundingClientRect().bottom))),nav:Math.round(document.querySelector('.bottom-nav').getBoundingClientRect().top),overflow:document.documentElement.scrollWidth>innerWidth}));
   const old=await measure();
   await page.goto('/?demo=1&concept=portal&events=1&home=cards&density=compact');
   await expect(page.locator('.portal-compact')).toBeVisible();
   const next=await measure();
   console.log('PORTAL_COMPACT '+JSON.stringify({width,height:700,old,next}));
   expect(next.overflow).toBe(false);
-  expect(next.tile).toBeLessThan(next.nav);
+  expect(next.firstRowBottom).toBeLessThanOrEqual(next.nav);
+  const priority=page.locator('.dashboard-priority');
+  await expect(priority).toContainText(/^期限超過：.+/);
+  await expect(priority).toBeInViewport();
+  await priority.click();
+  // A task opens its existing editor, a chore opens the existing due list.
+  if(await page.getByRole('dialog').count())await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
+  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ホーム',exact:true}).click();
+  await expect(priority).toBeVisible();
   await expect(page.locator('.concept-entry')).toHaveCount(0);
   await expect(page.getByRole('region',{name:'AIに相談する'})).toBeVisible();
   await testInfo.attach('compact-'+width,{body:await page.screenshot(),contentType:'image/png'});
