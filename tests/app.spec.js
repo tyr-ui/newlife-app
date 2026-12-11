@@ -121,9 +121,14 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('button',{name:'入居日を設定・編集 ›'})).toHaveCount(0);
     await expect(page.getByRole('region',{name:'要対応'}).getByRole('heading',{name:/要対応 \d+件/})).toBeVisible();
     await page.getByRole('region',{name:'生活費と入居日'}).getByRole('button',{name:/購入予算/}).click();
-    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'カテゴリ',exact:true})).toHaveAttribute('aria-current','page');
-    await choose(page,'設定');
-    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'設定',exact:true})).toHaveAttribute('aria-current','page');
+    await expect(page.getByRole('heading',{name:'購入予算',exact:true})).toBeVisible();
+    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true})).toHaveAttribute('aria-current','page');
+    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'設定',exact:true})).toHaveCount(0);
+    await choose(page,'暮らし');
+    await expect(page.getByRole('button',{name:'購入予算の内訳 ›',exact:true})).toBeVisible();
+    await page.getByRole('group',{name:'記録の種類'}).getByRole('button',{name:'契約・設備',exact:true}).click();
+    await expect(page.getByRole('button',{name:'生活固定費を確認 ›',exact:true})).toBeVisible();
+    await settings(page);
     await page.getByRole('button',{name:'ダークモードにする',exact:true}).click();
     await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
     await expect(page.getByText('ホームの表示・並び順を変更',{exact:true})).toBeVisible();

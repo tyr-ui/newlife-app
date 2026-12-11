@@ -12,7 +12,7 @@ import {PortalCategories} from './review-portal.jsx';
 import {ReviewAIConsult} from './review-ai-consult.jsx';
 import {LiveAIConsult} from './live-ai-consult.jsx';
 
-export const conceptTabs=(cards=false,live=false)=>cards?[['home','⌂','ホーム'],['actions','☷','やること'],['quick-add','＋','記録する'],['other','▦','カテゴリ'],...(live?[['settings','⚙','設定']]:[])]:[['home','⌂','ホーム'],['actions','☷','やること'],['other','⌕','暮らし'],['money','¥','お金']];
+export const conceptTabs=(cards=false,live=false)=>cards?[['home','⌂','ホーム'],['actions','☷','やること'],['quick-add','＋','記録する'],['other','▦',live?'暮らし':'カテゴリ']]:[['home','⌂','ホーム'],['actions','☷','やること'],['other','⌕','暮らし'],['money','¥','お金']];
 export function conceptActiveTab(screen,status,networkStatus){
  if(screen==='home')return 'home';
  if(screen==='money'||screen==='guides'&&status==='guide-cost')return 'money';
@@ -59,7 +59,7 @@ export function ConceptHome({liveUid=null,portal=false,stage,setStage,rows,meta,
  {!dashboard&&urgent.length>1&&<button className="concept-more" onClick={()=>open('actions',undefined,'all')}>期限付き全{urgent.length}件を確認 ›</button>}
  {!compact&&entries.some(e=>e.group==='unset')&&<p className="concept-muted">期限なし・未確定 {count('unset')}件（全件から確認）</p>}
  </section>
- {liveUid&&<section className="concept-card" aria-label="生活費と入居日"><button className="concept-line" onClick={()=>open('money')}><span>購入予算<small>見込み {yen(sums.actual+sums.pending)}</small></span><strong>›</strong></button><button className="concept-line" onClick={()=>open('guides',undefined,'guide-cost')}>生活固定費を確認 ›</button><p className="concept-muted">入居日：{validDay(meta.moveInDate)?meta.moveInDate.replaceAll('-','/'):'未設定'}{validDay(meta.moveInDate)&&!meta.moveInConfirmed?'（未確定）':''}{validDay(meta.moveInDate)&&meta.moveInDate>=today?' ／ あと'+Math.round((Date.parse(meta.moveInDate)-Date.parse(today))/86400000)+'日':''}</p></section>}
+ {liveUid&&<section className="concept-card" aria-label="生活費と入居日"><button className="concept-line" onClick={()=>open('money')}><span>購入予算<small>見込み {yen(sums.actual+sums.pending)} ／ 実額 {yen(sums.actual)} ／ 残り仮予算 {yen(sums.pending)}</small></span><strong>›</strong></button><button className="concept-line" onClick={()=>open('guides',undefined,'guide-cost')}>生活固定費を確認 ›</button><p className="concept-muted">入居日：{validDay(meta.moveInDate)?meta.moveInDate.replaceAll('-','/'):'未設定'}{validDay(meta.moveInDate)&&!meta.moveInConfirmed?'（未確定）':''}{validDay(meta.moveInDate)&&meta.moveInDate>=today?' ／ あと'+Math.round((Date.parse(meta.moveInDate)-Date.parse(today))/86400000)+'日':''}</p></section>}
  {dashboard&&(liveUid?<LiveAIConsult rows={rows} meta={meta}/>:<ReviewAIConsult rows={rows} meta={meta} compact/>)}
  {!compact&&<section className="concept-entry" aria-label="主登録入口"><button disabled={disabled} onClick={onImage}>商品を画像から登録</button><button disabled={disabled} onClick={onManual}>商品を手入力</button></section>}
  {!dashboard&&<AddRecords add={add} disabled={disabled} kinds={recordKinds.filter(([k])=>k!=='items')} />}
@@ -100,14 +100,18 @@ export function ConceptDirectory({live=false,rows,meta,stage,query,setQuery,open
  <p className="concept-muted">保存済みの品目・手続き・家事・配送・採寸・確認・契約・連絡先を検索。間取り画像・改善要望は対象外。</p>
  {terms.length>0&&<section className="concept-card" aria-label="横断検索結果"><h3>検索結果 {results.length}件</h3>{results.slice(0,20).map(row=><button className="concept-line" key={row.key} onClick={()=>go(row)}><span><small>{type(row)}{row.kind==='chores'?'（家事一覧を開く）':'（確認・編集）'}</small>{title(row)}</span>›</button>)}{results.length>20&&<p>先頭20件。検索語を追加してください。</p>}{!results.length&&<><p>見つかりませんでした。</p><AddRecords add={add} disabled={disabled} query={query} label="登録先を選んで追加"/><button className="button secondary" onClick={()=>setQuery('')}>検索を解除・登録先を選ぶ</button></>}</section>}
  {live&&<div className="concept-chips" role="group" aria-label="記録の種類">{[['items','購入品'],['guides','契約・設備'],['contacts','住まい・連絡先']].map(([key,label])=><button key={key} type="button" aria-pressed={directoryTab===key} onClick={()=>setDirectoryTab(key)}>{label}</button>)}</div>}
- {(!live||directoryTab==='items')&&<section className="concept-card"><h3>購入品</h3>{link('items','購入品・比較・注文管理')}<button className="concept-line" disabled={disabled} onClick={()=>add('items')}>購入品を追加 ›</button></section>}
- {(!live||directoryTab==='guides')&&<section className="concept-card"><h3>契約・設備</h3>{link('guides','契約・設備メモ','guide-memo')}<button className="concept-line" disabled={disabled} onClick={()=>add('guides')}>契約・設備メモを追加 ›</button></section>}
+ {(!live||directoryTab==='items')&&<section className="concept-card"><h3>購入品</h3>{live&&<><PurchaseBudgetOverview rows={rows}/><button className="concept-line" onClick={()=>open('money')}>購入予算の内訳 ›</button></>}{link('items','購入品・比較・注文管理')}<button className="concept-line" disabled={disabled} onClick={()=>add('items')}>購入品を追加 ›</button></section>}
+ {(!live||directoryTab==='guides')&&<section className="concept-card"><h3>契約・設備</h3>{live&&<><button className="concept-line" onClick={()=>open('guides',undefined,'guide-cost')}>生活固定費を確認 ›</button><p className="concept-muted">購入予算とは別管理。家計簿の支出と合算しません。</p></>}{link('guides','契約・設備メモ','guide-memo')}<button className="concept-line" disabled={disabled} onClick={()=>add('guides')}>契約・設備メモを追加 ›</button></section>}
  {(!live||directoryTab==='contacts')&&<section className="concept-card"><h3>住まい・連絡先</h3>{link('contacts','連絡先')}<button className="concept-line" onClick={()=>open('floorplan')}>間取り ›</button>{link('network','確認済みの住まいの記録','done')}<p className="concept-muted">未確認の住まい・採寸・配送の作業は「やること」にあります。</p></section>}
  </div>;
 }
+export function PurchaseBudgetOverview({rows}){
+ const items=rows.filter(r=>r.kind==='items').map(r=>r.data),sums=budget(items),missing=missingEstimateCount(items);
+ return <><p>支出見込み <strong>{yen(sums.actual+sums.pending)}</strong></p><div className="concept-split"><div>実額<strong>{yen(sums.actual)}</strong></div><div>残りの仮予算<strong>{yen(sums.pending)}</strong></div></div>{missing>0&&<p className="concept-muted">金額未入力の購入対象 {missing}件を除く</p>}</>;
+}
 export function ConceptMoney({live=false,rows,meta,open}){
  const items=rows.filter(r=>r.kind==='items').map(r=>r.data),sums=budget(items),targets=items.filter(includesPurchase),missing=missingEstimateCount(items);
- return <div className="concept-home"><h2>お金</h2>
+ return <div className="concept-home"><h2>{live?'購入予算':'お金'}</h2>
  <section className="concept-card" aria-label="買い物予算"><h3>家具・家電などの購入予算</h3><p>支出見込み</p><strong className="concept-total">{yen(sums.actual+sums.pending)}</strong>{missing>0&&<p className="concept-muted">金額未入力の購入対象 {missing}件を除く</p>}<div className="concept-split"><div>実額<strong>{yen(sums.actual)}</strong></div><div>残りの仮予算<strong>{yen(sums.pending)}</strong></div></div><p>実額入力済み {targets.filter(hasActual).length}/{targets.length}件（購入対象）{missing?' ／ 金額未入力 '+missing+'件を除く':''}</p><details><summary>分類別の内訳</summary>{budgetBreakdown(rows,meta).map(g=><p key={g.category}>{g.category}：{yen(g.sums.actual+g.sums.pending)}</p>)}</details><button className="button secondary" onClick={()=>open('items')}>購入管理を開く</button></section>
- <LivingCostSummary rows={rows} open={open} edit={row=>open('guides',row,'guide-cost')}/><section className="concept-card"><h3>献立・家計簿</h3><AppLinks live={live}/><p className="concept-muted">家計簿の支出・固定費の最新値はここでは取得しません。購入予算と固定費は合算しません。</p></section></div>;
+ {!live&&<><LivingCostSummary rows={rows} open={open} edit={row=>open('guides',row,'guide-cost')}/><section className="concept-card"><h3>献立・家計簿</h3><AppLinks live={live}/><p className="concept-muted">家計簿の支出・固定費の最新値はここでは取得しません。購入予算と固定費は合算しません。</p></section></>}</div>;
 }
