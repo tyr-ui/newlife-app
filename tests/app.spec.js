@@ -132,10 +132,10 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button',{name:'ダークモードにする',exact:true}).click();
     await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
     await expect(page.getByText('ホームの表示・並び順を変更',{exact:true})).toBeVisible();
-    await choose(page,'TODO');
-    await expect(page.getByRole('heading',{name:/TODOリスト/})).toBeVisible();
-    await page.getByText('TODOを追加',{exact:true}).click();
-    await page.getByRole('button',{name:'自由なTODOを追加',exact:true}).click();
+    await choose(page,'ToDo');
+    await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();
+    await page.getByText('ToDoを追加',{exact:true}).click();
+    await page.getByRole('button',{name:'自由なToDoを追加',exact:true}).click();
     await expect(page.getByRole('dialog').getByLabel('分類',{exact:true})).toHaveValue('その他');
     await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
     await choose(page,'ホーム');
