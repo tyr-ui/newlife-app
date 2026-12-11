@@ -102,6 +102,12 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/');
     await expect(page.getByRole('link',{name:/献立・食材/})).toHaveAttribute('href','https://meallife.web.app/');
     await expect(page.getByRole('region',{name:'AIに相談する'})).toHaveCount(0);
+    await expect(page.locator('.portal-compact.portal-neutral')).toBeVisible();
+    await expect(page.locator('.bottom-nav.portal-neutral-nav')).toBeVisible();
+    await choose(page,'カテゴリ');
+    await page.getByRole('button',{name:'購入予算・生活固定費を見る ›',exact:true}).click();
+    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'カテゴリ',exact:true})).toHaveAttribute('aria-current','page');
+    await choose(page,'ホーム');
     await expect(partner.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true})).toBeVisible();
     await page.reload();await synced(page);
     await expect(page.locator('.portal-compact')).toBeVisible();
