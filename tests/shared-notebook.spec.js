@@ -24,6 +24,13 @@ test('連絡帳の試験画面: テーマ・投稿・ToDoへの明示転記',asy
   await view.getByRole('button',{name:'‹ テーマ一覧',exact:true}).click();
   await view.getByRole('button',{name:/旅行/}).click();
   await expect(view.getByText('宿の候補を確認してほしい',{exact:true})).toBeVisible();
+  await view.getByLabel('メッセージ').fill('未送信の相談');
+  page.once('dialog',d=>d.dismiss());
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+  await expect(view.getByLabel('メッセージ')).toHaveValue('未送信の相談');
+  page.once('dialog',d=>d.accept());
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+  await expect(view).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
 });
