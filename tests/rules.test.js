@@ -213,3 +213,5 @@ test('イベント保存の形式・個人共用分離・競合（試験用Rules
   await assertFails(getDoc(doc(user(uidA),groupPath+'/eventTrial/'+event.id)));
  }finally{await trial.cleanup()}
 });
+
+import '../experiments/notebook-trial.test.js';

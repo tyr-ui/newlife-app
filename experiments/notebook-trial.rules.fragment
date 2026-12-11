@@ -1,0 +1,24 @@
+    // Trial only: separate paths, same two existing Google-authenticated members.
+    match /newlifeGroups/shared/notebookTrial/{topicId} {
+      allow get, list: if canAccessRecords();
+      allow create: if canAccessRecords()
+        && request.resource.data.keys().hasOnly(['name','createdBy','createdAt'])
+        && request.resource.data.keys().hasAll(['name','createdBy','createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      match /messages/{messageId} {
+        allow get, list: if canAccessRecords();
+        allow create: if canAccessRecords()
+          && exists(/databases/$(database)/documents/newlifeGroups/shared/notebookTrial/$(topicId))
+          && request.resource.data.keys().hasOnly(['body','author','createdAt'])
+          && request.resource.data.keys().hasAll(['body','author','createdAt'])
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0
+          && request.resource.data.body.size() <= 4000
+          && request.resource.data.author == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+      }
+    }
