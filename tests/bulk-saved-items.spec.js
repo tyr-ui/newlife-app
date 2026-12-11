@@ -109,7 +109,8 @@ test('短縮版の画像登録で部分成功後は失敗画像だけ再試行�
  await retry.click();
  await expect(cards).toHaveCount(1);
  await expect(cards.first()).toContainText('架空照明 LIGHT-202');
- await expect(cards.first()).not.toContainText('架空収納箱 BOX-101');
+ await expect(cards.locator('.check-field > strong')).toHaveText('購入候補：架空照明 LIGHT-202');
+ await expect(cards.locator('.check-field > strong')).not.toContainText('架空収納箱 BOX-101');
  expect(await page.evaluate(()=>window.mockOcrCalls)).toBe(3);
  await cards.first().getByRole('button',{name:'この候補を登録する',exact:true}).click();
  await expect(dialog).toHaveCount(0);
