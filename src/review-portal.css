@@ -73,3 +73,6 @@
 .portal-dashboard .portal-ai-compact summary{min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700;color:inherit;cursor:pointer}
 .portal-dashboard .portal-ai-compact summary:before{content:'✦';font-size:1.15rem;color:#0a6b5c}
 :root[data-review-theme="dark"] .portal-dashboard .portal-ai-compact summary:before{color:#94e1c7}
+
+.portal-event-detail{padding:0;border-radius:12px;min-width:0}
+.portal-event-detail .review-event{width:100%;box-sizing:border-box}

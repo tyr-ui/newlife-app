@@ -134,8 +134,20 @@ test('ホームのカード比較案は旧版を保持し、主要入口とカ�
   await nav.getByRole('button',{name:'ホーム',exact:true}).click();
   await section.getByRole('button',{name:'すべてのカテゴリ',exact:true}).click();
   await section.getByRole('button',{name:/結婚準備/}).click();
-  await expect(section.getByRole('region',{name:'ライフイベント管理試作'})).toBeVisible();
-  await section.getByRole('region',{name:'ライフイベント管理試作'}).getByRole('button',{name:'閉じる',exact:true}).click();
+  const eventDialog=page.getByRole('dialog',{name:'イベント管理（架空デモ）'});
+  await expect(eventDialog.getByRole('region',{name:'ライフイベント管理試作'})).toBeVisible();
+  await eventDialog.getByRole('region',{name:'ライフイベント管理試作'}).getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(eventDialog).toHaveCount(0);
+  await expect(section.getByRole('button',{name:/結婚準備/})).toBeVisible();
+  await nav.getByRole('button',{name:'追加',exact:true}).click();
+  const add=page.getByRole('dialog',{name:'記録を追加'});
+  await expect(add.getByRole('button',{name:'購入品',exact:true})).toBeVisible();
+  await add.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(nav.getByRole('button',{name:'ホーム',exact:true})).toHaveAttribute('aria-current','page');
+  await nav.getByRole('button',{name:'カテゴリ',exact:true}).click();
+  await expect(page.getByRole('region',{name:'生活カテゴリ'}).locator('.portal-tile')).toHaveCount(12);
+  await page.getByRole('button',{name:'購入予算・生活固定費を見る ›'}).click();
+  await expect(page.getByRole('region',{name:'買い物予算'})).toBeVisible();
  }
  await page.setViewportSize({width:320,height:568});
  await page.goto('/?demo=1&concept=portal&home=cards&empty=1');
