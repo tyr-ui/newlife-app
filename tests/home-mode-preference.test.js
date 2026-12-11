@@ -45,3 +45,6 @@ test('通常版の配色は本人・端末単位で保存しホームモード�
  assert.equal(writeLiveTheme('a','light',device),true);
  assert.equal(readLiveTheme('a',device),'light');
 });
+
+import {normalizeLiveNav,visibleLiveNav,readLiveNav,writeLiveNav} from '../src/live-nav-preference.js';
+test('新版タブの表示順と非表示を端末別に保存し、必須入口を保護する',()=>{const s=memoryStorage();assert.deepEqual(visibleLiveNav(null).map(x=>x[0]),['home','actions','quick-add','other']);const n=normalizeLiveNav({order:['money','home','money','unknown'],visible:['money','unknown']});assert.deepEqual(visibleLiveNav(n).map(x=>x[0]),['money','home','other']);assert.equal(writeLiveNav('a',n,s),true);assert.deepEqual(readLiveNav('a',s),n);assert.deepEqual(visibleLiveNav(readLiveNav('b',s)).map(x=>x[0]),['home','actions','quick-add','other']);});
