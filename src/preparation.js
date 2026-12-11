@@ -35,8 +35,8 @@ export function preparationAssignee(row){
 export function preparationAssignees(entries){
  return [...new Set(entries.map(e=>preparationAssignee(e.row)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
 }
-export function preparationRows(rows,meta={}){
-  return rows.filter(row=>!row.deleted&&preparationKinds.includes(row.kind)&&!(row.kind==='questions'&&row.data.to===feedbackMarker))
+export function preparationRows(rows,meta={},includeDaily=false){
+  return rows.filter(row=>!row.deleted&&(includeDaily||row.kind!=='tasks'||row.data.dailyTask!==true)&&preparationKinds.includes(row.kind)&&!(row.kind==='questions'&&row.data.to===feedbackMarker))
     .map(row=>({row,done:listComplete(row.kind,row.data),day:['tasks','delivery'].includes(row.kind)?effectiveDay(row.kind,row.data,meta):''}))
     .map(entry=>({...entry,stage:preparationStage(entry.row,meta,entry.day),area:preparationArea(entry.row)}))
     .sort((a,b)=>Number(!a.day)-Number(!b.day)||a.day.localeCompare(b.day)||preparationKinds.indexOf(a.row.kind)-preparationKinds.indexOf(b.row.kind));
