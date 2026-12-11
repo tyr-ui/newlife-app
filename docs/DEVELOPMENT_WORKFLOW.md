@@ -92,3 +92,6 @@ CIのChromium/WebKit端末エミュレーションやFirestore Emulatorは実iPh
 
 ## 公開ゲートと対象外費用の確認（2026-12-11）
 #362のテスト追加によるpackage.json変更は既存のHostingゲートで保護されるため、依存・package設定を公開済み基準へ戻し、既存のmodel.test.jsから同じ3ファイルをimportして実行する。テストの省略、ゲート変更は行わない。対象外の費用は保存済み採用予算・見積・契約・未定を読み取り表示し、再対象化で値が残ることをUI回帰試験する。CI未確認。
+
+## 単体テストの自動発見（2026-12-11）
+既存npm test入口を維持し、tests/配下の*.test.jsを再帰的に自動発見してimportする。直接実行されるmodel.test.jsとpurchase-transfer.test.js、および別のエミュレーター入口rules.test.jsは除外する。Playwrightの*.spec.jsは対象外。追加ファイルは手動登録不要、import失敗はCI失敗。発見件数とファイル名をUNIT_TEST_DISCOVERYに記録し、既存3ファイルの存在も試験する。ファイル命名規約は維持すること。CI未確認。
