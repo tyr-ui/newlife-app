@@ -46,7 +46,7 @@ test('通常新版と同じUIを架空データで確認し本番に接続しな
   await nav.getByRole('button',{name:'暮らし',exact:true}).click();
   const all=page.getByRole('region',{name:'すべての機能'});
   await expect(all.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/?demo=1&balance=1');
-  await expect(all.locator('.portal-tile')).toHaveCount(18);
+  await expect(all.locator('.portal-tile')).toHaveCount(19);
   await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();
   await page.getByRole('button',{name:'ダークモードにする',exact:true}).click();
   await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
@@ -72,4 +72,28 @@ test('新版の記録は主要3項目を先出しし、他の登録も選択で�
  await dialog.getByRole('button',{name:'採寸を登録',exact:true}).click();
  await expect(page.getByRole('dialog').getByLabel('採寸箇所',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('ほしい物は既存購入予算と分離し同じ品目を購入計画へ移す',async({page})=>{
+ await page.setViewportSize({width:390,height:700});await page.goto('/?demo=1&ui=live');
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true}).click();
+ await page.getByRole('region',{name:'すべての機能'}).getByRole('button',{name:/ほしい物/}).click();
+ await expect(page.getByRole('heading',{name:'ほしい物',exact:true})).toBeVisible();
+ await expect(page.getByRole('region',{name:'購入予算の概要'})).toHaveCount(0);
+ await page.getByRole('button',{name:'＋ ほしい物に追加',exact:true}).click();
+ const dialog=page.getByRole('dialog');await dialog.getByLabel('商品名',{exact:true}).fill('架空の候補ライト');
+ await expect(dialog.getByLabel('今回の購入に含める')).not.toBeChecked();
+ await dialog.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(page.getByRole('region',{name:'品目の登録結果'})).toContainText('予算対象外');
+ await page.getByRole('button',{name:'登録した品目を確認',exact:true}).click();
+ await dialog.getByLabel('今回の購入に含める').check();
+ await dialog.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'ほしい物',exact:true})).toBeVisible();
+ await expect(page.getByRole('region',{name:'買い物の検索結果'})).toContainText('条件に一致する項目がありません。');
+ await expect(page.locator('.record-list').getByText('架空の候補ライト',{exact:true})).toHaveCount(0);
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ホーム',exact:true}).click();
+ await page.getByRole('region',{name:'生活カテゴリ'}).getByRole('button',{name:/家具・家電/}).click();
+ await expect(page.getByRole('region',{name:'購入予算の概要'})).toBeVisible();
+ await page.getByLabel('項目を検索',{exact:true}).fill('架空の候補ライト');
+ await expect(page.locator('.record-list')).toContainText('架空の候補ライト');
 });
