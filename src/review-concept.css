@@ -22,3 +22,5 @@
 .concept-move-date{padding:0 .3rem}
 
 .compact-filter-details{grid-column:1/-1;min-width:0}.compact-filter-details summary{padding:.6rem 0;min-height:44px;cursor:pointer;font-size:.86rem}.compact-filter-details[open]>.concept-chips{margin-top:.4rem}.compact-filter-details[open]>.filters{margin-top:.35rem}
+
+.network-check-group summary{min-height:44px;padding:.6rem .2rem;cursor:pointer;font-size:.9rem}.network-check-group .concept-line{margin:.2rem 0}.network-check-group+.network-check-group{border-top:1px solid var(--border)}
