@@ -1,4 +1,4 @@
-import {collection,doc,getDocsFromServer,limit,orderBy,query,runTransaction,serverTimestamp} from 'firebase/firestore';
+import {collection,doc,getDocsFromServer,limit,onSnapshot,orderBy,query,runTransaction,serverTimestamp} from 'firebase/firestore';
 
 const idPattern=/^[a-zA-Z0-9_-]{1,100}$/;
 function checkedId(value){if(typeof value!=='string'||!idPattern.test(value))throw Error('識別子が不正です');return value;}
@@ -9,6 +9,10 @@ export function createTrialNotebook(db,uid){
  const topics=collection(db,'newlifeGroups/shared/notebookTrial');
  const topic=id=>doc(topics,checkedId(id));
  const messages=id=>collection(topic(id),'messages');
+ const recent=source=>query(source,orderBy('createdAt','desc'),limit(100));
+ const rows=snapshot=>snapshot.docs.map(d=>({id:d.id,...d.data()}));
+ // Do not present cache-only results as a completed server read.
+ function subscribe(source,callback,onError,reverse=false){return onSnapshot(recent(source),{includeMetadataChanges:true},snapshot=>{const entries=rows(snapshot);callback(reverse?entries.reverse():entries,{cached:snapshot.metadata.fromCache,pending:snapshot.metadata.hasPendingWrites});},onError);}
  async function insert(ref,fields,authorKey){
   return runTransaction(db,async tx=>{
    const current=await tx.get(ref);
@@ -24,7 +28,9 @@ export function createTrialNotebook(db,uid){
  return {
   createTopic:(id,name)=>insert(topic(id),{name:checkedText(name,80)},'createdBy'),
   send:(topicId,id,body)=>insert(doc(messages(topicId),checkedId(id)),{body:checkedText(body,4000)},'author'),
-  async readTopics(){const s=await getDocsFromServer(query(topics,orderBy('createdAt','desc'),limit(100)));return s.docs.map(d=>({id:d.id,...d.data()}));},
-  async readMessages(topicId){const s=await getDocsFromServer(query(messages(topicId),orderBy('createdAt','desc'),limit(100)));return s.docs.map(d=>({id:d.id,...d.data()})).reverse();}
+  async readTopics(){return rows(await getDocsFromServer(recent(topics)));},
+  async readMessages(topicId){return rows(await getDocsFromServer(recent(messages(topicId)))).reverse();},
+  subscribeTopics(callback,onError){return subscribe(topics,callback,onError);},
+  subscribeMessages(topicId,callback,onError){return subscribe(messages(topicId),callback,onError,true);}
  };
 }
