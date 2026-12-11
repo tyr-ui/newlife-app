@@ -84,3 +84,85 @@ test('ライト・ダークの切替は架空の入力とカテゴリ表示を�
  await expect(section.locator('.portal-tile')).toHaveCount(12);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+
+test('ホームのカード比較案は旧版を保持し、主要入口とカテゴリの視認性を測定する',async({page},testInfo)=>{
+ const remote=[];
+ await page.route('**/*',route=>{if(new URL(route.request().url()).origin==='http://localhost:4173')return route.continue();remote.push(route.request().url());return route.abort()});
+ const section=page.getByRole('region',{name:'生活カテゴリ'});
+ const measure=async()=>page.evaluate(()=>{
+  const bounds=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {top:Math.round(r.top),bottom:Math.round(r.bottom)}};
+  return {entry:bounds('.concept-entry'),tile:bounds('.portal-tile'),nav:bounds('.bottom-nav'),overflow:document.documentElement.scrollWidth>innerWidth};
+ });
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});
+  await page.goto('/?demo=1&concept=portal&events=1');
+  const old=await measure();
+  await page.goto('/?demo=1&concept=portal&events=1&home=cards');
+  await expect(page.getByRole('heading',{name:'今日の暮らし'})).toBeVisible();
+  await expect(section.locator('.portal-tile')).toHaveCount(6);
+  await expect(section.locator('.portal-symbol svg')).toHaveCount(6);
+  const next=await measure();
+  console.log('PORTAL_CARD_COMPARISON '+JSON.stringify({width,old,next}));
+  expect(next.overflow).toBe(false);
+  expect(next.tile.top).toBeLessThan(old.tile.top);
+  const ai=page.getByRole('region',{name:'AIに相談する'});
+  const aiBottom=await ai.evaluate(el=>Math.round(el.getBoundingClientRect().bottom));
+  expect(aiBottom).toBeLessThanOrEqual(next.nav.top);
+  await expect(page.locator('.dashboard-conclusion')).toContainText('期限超過');
+  // Registration remains reachable without hiding alerts; record actual position
+  // instead of requiring both the newly prioritised AI and registration to fit.
+  console.log('PORTAL_CARD_AI '+JSON.stringify({width,aiBottom,entryBottom:next.entry.bottom,navTop:next.nav.top}));
+  await ai.getByText('AIに相談する',{exact:true}).click();
+  await expect(ai.getByLabel('相談目的',{exact:true})).toBeVisible();
+  await ai.getByText('AIに相談する',{exact:true}).click();
+  await testInfo.attach('portal-cards-'+width,{body:await page.screenshot(),contentType:'image/png'});
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  const counts=page.locator('.dashboard-counts');
+  await counts.getByRole('button',{name:/期限超過/}).click();
+  await expect(page.getByRole('button',{name:'期限超過',exact:true})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'家事',exact:true}).click();
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+  await counts.getByRole('button',{name:/近日/}).click();
+  await expect(page.getByRole('button',{name:'近日',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'全種類',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('heading',{name:/^期限超過 [0-9]+件$/})).toHaveCount(0);
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+  await page.getByRole('button',{name:'商品を画像から登録',exact:true}).click();
+  await expect(page.getByRole('dialog',{name:'画像からまとめて登録'})).toBeVisible();
+  await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+  await section.getByRole('button',{name:'すべてのカテゴリ',exact:true}).click();
+  await section.getByRole('button',{name:/結婚準備/}).click();
+  const eventDialog=page.getByRole('dialog',{name:'イベント管理（架空デモ）'});
+  await expect(eventDialog.getByRole('region',{name:'ライフイベント管理試作'})).toBeVisible();
+  await eventDialog.getByRole('region',{name:'ライフイベント管理試作'}).getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(eventDialog).toHaveCount(0);
+  await expect(section.getByRole('button',{name:/結婚準備/})).toBeVisible();
+  await nav.getByRole('button',{name:'記録する',exact:true}).click();
+  const add=page.getByRole('dialog',{name:'何を記録しますか？'});
+  await expect(add.getByRole('region',{name:'画像から記録'}).getByRole('button',{name:'画像からまとめて登録'})).toBeVisible();
+  await expect(add.getByRole('region',{name:'買い物・準備'}).getByRole('button',{name:'購入品を登録',exact:true})).toBeVisible();
+  await expect(add.getByRole('region',{name:'暮らしの情報'}).getByRole('button',{name:'家事・消耗品の管理を開く'})).toBeVisible();
+  await add.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(nav.getByRole('button',{name:'ホーム',exact:true})).toHaveAttribute('aria-current','page');
+  await nav.getByRole('button',{name:'記録する',exact:true}).click();
+  await add.getByRole('button',{name:'手続きを登録',exact:true}).click();
+  await expect(page.getByRole('dialog').getByLabel('手続き名',{exact:true})).toBeVisible();
+  await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
+  await nav.getByRole('button',{name:'カテゴリ',exact:true}).click();
+  await expect(page.getByRole('region',{name:'生活カテゴリ'}).locator('.portal-tile')).toHaveCount(12);
+  await page.getByRole('button',{name:'購入予算・生活固定費を見る ›'}).click();
+  await expect(page.getByRole('region',{name:'買い物予算'})).toBeVisible();
+ }
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/?demo=1&concept=portal&home=cards&empty=1');
+ await page.evaluate(()=>document.documentElement.style.fontSize='150%');
+ expect((await measure()).overflow).toBe(false);
+ await page.getByRole('button',{name:'商品を画像から登録',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'画像からまとめて登録'})).toBeVisible();
+ await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
+ await page.goto('/?demo=1');
+ await expect(page.locator('.portal-dashboard')).toHaveCount(0);
+ expect(remote).toEqual([]);
+});
