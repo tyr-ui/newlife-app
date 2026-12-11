@@ -108,6 +108,17 @@ test('ホームのカード比較案は旧版を保持し、主要入口とカ�
   expect(next.tile.top).toBeLessThan(old.tile.top);
   expect(next.entry.bottom).toBeLessThanOrEqual(next.nav.top);
   await testInfo.attach('portal-cards-'+width,{body:await page.screenshot(),contentType:'image/png'});
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  const counts=page.locator('.dashboard-counts');
+  await counts.getByRole('button',{name:/期限超過/}).click();
+  await expect(page.getByRole('button',{name:'期限超過',exact:true})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'家事',exact:true}).click();
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+  await counts.getByRole('button',{name:/近日/}).click();
+  await expect(page.getByRole('button',{name:'近日',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'全種類',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('heading',{name:/^期限超過 [0-9]+件$/})).toHaveCount(0);
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
   await page.getByRole('button',{name:'商品を画像から登録',exact:true}).click();
   await expect(page.getByRole('dialog',{name:'画像からまとめて登録'})).toBeVisible();
   await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
