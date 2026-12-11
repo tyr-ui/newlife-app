@@ -8,3 +8,12 @@ test('explicit candidates preserve existing budgets and do not reclassify old re
  const promoted={...wish,purchasePlanned:true,wishCandidate:false};assert.equal(isWishlistItem(promoted),false);assert.equal(budget([old,promoted]).pending,200);
  for(const patch of [{owned:true},{completed:true},{status:'注文済み'},{status:'見送り'},{actualPrice:0,actualPriceRecorded:true}])assert.equal(isWishlistItem({...wish,...patch}),false);
 });
+
+test('旧クライアントが候補フラグを残して購入対象にしても品目と予算が一致する',()=>{
+ const stale={...wishlistDraft({name:'候補',estimatedPrice:200}),purchasePlanned:true};
+ assert.equal(listMatchesStatus('items',stale,'wishlist'),false);
+ assert.equal(listMatchesStatus('items',stale,'goods'),true);
+ assert.equal(includesPurchase(stale),true);assert.equal(budget([stale]).pending,200);
+ const converted={...stale,purchasePlanned:false};
+ assert.equal(listMatchesStatus('items',converted,'wishlist'),true);assert.equal(budget([converted]).pending,0);
+});
