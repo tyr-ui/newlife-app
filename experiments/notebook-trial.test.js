@@ -25,6 +25,16 @@ test('連絡帳試験: 2人の独立した投稿・重複再試行・第三者�
   assert.equal(rows.length,2);assert.deepEqual(new Set(rows.map(r=>r.author)),new Set([a,b]));
   assert.ok(rows.every(r=>r.createdAt?.toMillis()>0));
   assert.equal((await A.readMessages('insurance')).length,0);
+  let stop=()=>{},timer;
+  try{
+   const received=new Promise((resolve,reject)=>{
+    timer=setTimeout(()=>reject(Error('相手の投稿の購読がタイムアウト')),15000);
+    stop=B.subscribeMessages('travel',(entries,state)=>{if(!state.cached&&!state.pending&&entries.some(r=>r.id==='live-1'&&r.author===a&&r.body==='リアルタイム試験'))resolve(entries)},reject);
+   });
+   await A.send('travel','live-1','リアルタイム試験');
+   const updated=await received;assert.equal(updated.length,3);assert.ok(updated.some(r=>r.id==='b-1'));
+  }finally{clearTimeout(timer);stop();}
+  assert.equal((await B.readMessages('travel')).length,3);
   assert.equal((await A.readTopics()).length,2);
   assert.equal((await getDocs(collection(dbA,group+'/records'))).size,0);
   for(const db of [env.unauthenticatedContext().firestore(),env.authenticatedContext('outsider',google).firestore(),env.authenticatedContext(a,{firebase:{sign_in_provider:'password'}}).firestore()]){
