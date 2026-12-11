@@ -25,7 +25,8 @@ export function encodeEvent(event){
   bool(t.completed)&&(t.excluded===undefined||bool(t.excluded))&&!(t.completed&&t.excluded)&&
   (t.manualDue===undefined||date(t.manualDue))&&(t.completedDue===undefined||date(t.completedDue))&&
   (t.completed||!t.completedDue));
- rows(event.costs,c=>keys(c,['id','eventId','name','included','budget','quote','contract','referenceLow','referenceHigh'])&&c.eventId===event.id&&bool(c.included)&&
+ rows(event.costs,c=>keys(c,['id','eventId','name','included','budget','quote','contract','referenceLow','referenceHigh','undecided'])&&c.eventId===event.id&&bool(c.included)&&
+  (c.undecided===undefined||bool(c.undecided))&&(c.undecided!==true||['budget','quote','contract'].every(k=>c[k]==null))&&
   ['budget','quote','contract','referenceLow','referenceHigh'].every(k=>money(c[k]))&&(c.referenceLow==null||c.referenceHigh==null||c.referenceLow<=c.referenceHigh));
  summarizeEventBudget(event,event.costs);
  const json=JSON.stringify(event);

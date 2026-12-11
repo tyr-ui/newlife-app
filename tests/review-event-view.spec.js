@@ -123,3 +123,35 @@ test('既存記録を複数参照し、計上先を1つに限定して解除後�
  await expect(totals).toContainText('52,000円');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+
+test('イベント費用の未入力・金額未定・0円・対象外を区別する',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.goto('/?demo=1&concept=portal&events=1');
+ const categories=page.getByRole('region',{name:'生活カテゴリ'});
+ await categories.getByRole('button',{name:'すべてのカテゴリ',exact:true}).click();
+ await categories.getByRole('button',{name:/結婚準備/}).click();
+ const panel=page.getByRole('region',{name:'ライフイベント管理試作'});
+ const cost=panel.getByRole('article',{name:'架空の記念品'}),totals=panel.getByLabel('イベント予算集計');
+ const undecided=cost.getByRole('checkbox',{name:'金額未定',exact:true});
+ await expect(totals).toContainText('見込み未入力 1件');
+ await undecided.check();
+ await expect(totals).toContainText('見込み未入力 0件');
+ await expect(totals).toContainText('金額未定 1件');
+ await expect(totals).toContainText('算出できません');
+ await cost.getByLabel('採用予算',{exact:true}).fill('0');
+ await expect(undecided).not.toBeChecked();
+ await expect(undecided).toBeDisabled();
+ await expect(totals).toContainText('金額未定 0件');
+ await expect(totals).toContainText('15,500円');
+ await cost.getByLabel('採用予算',{exact:true}).fill('');
+ await expect(totals).toContainText('見込み未入力 1件');
+ await undecided.check();
+ await cost.getByRole('checkbox',{name:'費用の集計対象'}).uncheck();
+ await expect(totals).toContainText('対象外 1件');
+ await expect(totals).toContainText('金額未定 0件');
+ await cost.getByRole('checkbox',{name:'費用の集計対象'}).check();
+ await expect(undecided).toBeChecked();
+ await expect(totals).toContainText('金額未定 1件');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
