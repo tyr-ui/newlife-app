@@ -271,7 +271,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
         <button className="settings-button" disabled={busy} onClick={() => select('settings')} aria-label="設定・バックアップ">⚙</button>
       </div>
     </div></header>
-    <main className="content">
+    <main className={'content'+(compactCards&&tab==='home'?' compact-home-content':'')}>
       {updateAvailable&&<section className="data-card" aria-label="アプリの更新"><p role="status">新しいバージョンを利用できます。</p><p className="muted">編集中の内容を保存してから、このアプリとSafariで開いている新生活ノートの画面をすべて閉じ、開き直してください。自動では再読み込みしません。</p></section>}
       {!canWrite && <p className="offline-note" role="status">最後に同期した内容を表示しています。編集・保存は通信の再開後にできます。</p>}
       {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
