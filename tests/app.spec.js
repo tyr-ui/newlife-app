@@ -567,7 +567,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(priceBlock.getByRole('heading',{name:'予算・支払額'})).toBeVisible();
     await expect(priceBlock.getByLabel('仮予算（品目合計・円）')).toBeVisible();
     await expect(priceBlock.getByLabel('実額（品目合計・円）')).toBeVisible();
-    await expect(dialog.getByRole('group',{name:'購入対象・確認状況'}).getByRole('checkbox')).toHaveCount(3);
+    for(const label of ['今回の購入に含める','ほしい物候補','所有している','完了'])await expect(dialog.getByRole('group',{name:'購入対象・確認状況'}).getByLabel(label,{exact:true})).toBeVisible();
     await page.setViewportSize({width:320,height:700});
     expect(await dialog.locator('.purchase-price-block .purchase-field-pair').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(1);
     expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);

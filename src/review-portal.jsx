@@ -24,7 +24,8 @@ export const categories=[
 ];
 // Keep older comparison demos stable. Live home can expose every implemented shortcut.
 export const liveCategories=[
- ...categories.map(c=>c.id==='actions'?{...c,name:'ToDo'}:c),
+ ...categories.map(c=>c.id==='actions'?{...c,name:'ToDo'}:c.id==='goods'?{...c,filter:'goods'}:c),
+ {id:'wishlist',name:'ほしい物',icon:'♡',color:'pink',target:'items',filter:'wishlist',subtitle:'購入候補・比較・リンク'},
  {id:'budget',name:'購入予算',icon:'¥',color:'gold',target:'money',subtitle:'購入実額・残り仮予算'},
  {id:'fixed-cost',name:'固定費',icon:'¥',color:'gold',target:'guides',filter:'guide-cost',subtitle:'毎月・毎年の生活費'},
  {id:'contacts',name:'連絡先',icon:'☎',color:'blue',target:'contacts',subtitle:'窓口・電話番号'},

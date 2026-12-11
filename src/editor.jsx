@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
 import {linkedFixedCostId} from './list-organize.js';
-import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget, taskProgressPatch } from './model.js';
+import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget, isWishlistItem, taskProgressPatch } from './model.js';
 import { OfferEditor } from './offers.jsx';
 import { DimensionCheck } from './dimensions.jsx';
 import { PurchaseHandoff } from './purchase-handoff.jsx';
@@ -188,6 +188,13 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         } else next[key] = value;
       }
       if (kind === 'items' && (changed.actualPrice || !row)) next.actualPriceRecorded = next.actualPrice !== null;
+      // Promotion is an explicit purchase/ownership/status change. Preserve the record ID and comparison data.
+      if(kind==='items'&&next.wishCandidate===true){
+        if(changed.wishCandidate && values.wishCandidate===true){
+          if(!values.purchasePlanned)next.purchasePlanned=false;
+          if(!isWishlistItem(next))throw new Error('ほしい物にするには購入対象を外し、未購入・未所有・未完了で実額未入力の状態にしてください。');
+        }else if(!isWishlistItem(next))next.wishCandidate=false;
+      }
       if (kind !== 'meta' || changed.title) {
         if (!next[titleField]?.trim()) throw new Error(`${fieldSpec(fields[titleField]).label}を入力してください。`);
         next[titleField] = next[titleField].trim();
@@ -241,7 +248,8 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
                 {!values.purchasePlanned&&<p className="muted">現在は購入対象外のため、ホームの予算合計に含まれません。</p>}
               </div>
               <div className="purchase-flags" role="group" aria-label="購入対象・確認状況">
-                {['purchasePlanned','owned','completed'].map(key=>renderField(key,fields[key]))}
+                {['purchasePlanned','wishCandidate','owned','completed'].map(key=>renderField(key,fields[key]))}
+                {values.wishCandidate&&<p className="muted">ほしい物は購入予算の対象外です。購入計画へ移すには「今回の購入に含める」をオンにします。</p>}
               </div>
               {renderField('notes',fields.notes)}
             </section> :
