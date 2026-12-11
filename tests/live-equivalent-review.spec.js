@@ -135,3 +135,17 @@ test('新版ToDoはタイトルだけで追加し完了・取消でき引っ越�
  await expect(page.getByText('架空の病院予約',{exact:true})).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('AI相談は自由入力と選択記録を分離し、外部共有確認を必須にする',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live&empty=1');
+ const ai=page.getByRole('region',{name:'AIに相談する'});await ai.getByText('AIに相談する',{exact:true}).click();
+ await ai.getByLabel('相談目的').selectOption('travel');
+ await expect(ai.locator('.portal-ai-list')).not.toBeVisible();
+ await ai.getByLabel('相談したいこと').fill('架空の旅行計画');
+ await ai.getByRole('button',{name:'内容をプレビュー'}).click();
+ await expect(ai.getByLabel('相談用テキスト')).toHaveValue(/架空の旅行計画/);
+ await expect(ai.getByRole('button',{name:'相談用テキストをコピー'})).toBeDisabled();
+ await ai.getByLabel('内容と外部共有の可否を確認した').check();
+ await ai.getByLabel('相談したいこと').fill('変更した相談');
+ await expect(ai.getByRole('button',{name:'相談用テキストをコピー'})).toHaveCount(0);
+});
