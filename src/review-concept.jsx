@@ -9,6 +9,7 @@ import {feedbackMarker} from './offers.js';
 import './review-concept.css';
 import {PortalCategories} from './review-portal.jsx';
 import {ReviewAIConsult} from './review-ai-consult.jsx';
+import {LiveAIConsult} from './live-ai-consult.jsx';
 
 export const conceptTabs=(cards=false)=>cards?[['home','⌂','ホーム'],['actions','☷','やること'],['quick-add','＋','記録する'],['other','▦','カテゴリ']]:[['home','⌂','ホーム'],['actions','☷','やること'],['other','⌕','暮らし'],['money','¥','お金']];
 export function conceptActiveTab(screen,status,networkStatus){
@@ -57,7 +58,7 @@ export function ConceptHome({liveUid=null,portal=false,stage,setStage,rows,meta,
  {!dashboard&&urgent.length>1&&<button className="concept-more" onClick={()=>open('actions',undefined,'all')}>期限付き全{urgent.length}件を確認 ›</button>}
  {!compact&&entries.some(e=>e.group==='unset')&&<p className="concept-muted">期限なし・未確定 {count('unset')}件（全件から確認）</p>}
  </section>
- {dashboard&&!liveUid&&<ReviewAIConsult rows={rows} meta={meta} compact/>}
+ {dashboard&&(liveUid?<LiveAIConsult rows={rows} meta={meta}/>:<ReviewAIConsult rows={rows} meta={meta} compact/>)}
  {!compact&&<section className="concept-entry" aria-label="主登録入口"><button disabled={disabled} onClick={onImage}>商品を画像から登録</button><button disabled={disabled} onClick={onManual}>商品を手入力</button></section>}
  {!dashboard&&<AddRecords add={add} disabled={disabled} kinds={recordKinds.filter(([k])=>k!=='items')} />}
  {!rows.some(r=>r.kind!=='meta')&&<p className="concept-muted">まず必要な記録を追加しましょう。引っ越し予定があれば入居日も設定できます。</p>}
