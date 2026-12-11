@@ -166,3 +166,32 @@ test('ホームのカード比較案は旧版を保持し、主要入口とカ�
  await expect(page.locator('.portal-dashboard')).toHaveCount(0);
  expect(remote).toEqual([]);
 });
+
+
+test('短縮ホームは記録入口をナビに集約しカテゴリ先頭を初期表示に近づける',async({page},testInfo)=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});
+  await page.goto('/?demo=1&concept=portal&events=1&home=cards');
+  const measure=()=>page.evaluate(()=>({tile:Math.round(document.querySelector('.portal-tile').getBoundingClientRect().top),nav:Math.round(document.querySelector('.bottom-nav').getBoundingClientRect().top),overflow:document.documentElement.scrollWidth>innerWidth}));
+  const old=await measure();
+  await page.goto('/?demo=1&concept=portal&events=1&home=cards&density=compact');
+  await expect(page.locator('.portal-compact')).toBeVisible();
+  const next=await measure();
+  console.log('PORTAL_COMPACT '+JSON.stringify({width,height:700,old,next}));
+  expect(next.overflow).toBe(false);
+  expect(next.tile).toBeLessThan(next.nav);
+  await expect(page.locator('.concept-entry')).toHaveCount(0);
+  await expect(page.getByRole('region',{name:'AIに相談する'})).toBeVisible();
+  await testInfo.attach('compact-'+width,{body:await page.screenshot(),contentType:'image/png'});
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  await nav.getByRole('button',{name:'記録する',exact:true}).click();
+  await expect(page.getByRole('dialog',{name:'何を記録しますか？'}).getByRole('button',{name:'画像からまとめて登録'})).toBeVisible();
+  await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
+  await page.getByRole('region',{name:'生活カテゴリ'}).getByRole('button',{name:/家具・家電/}).click();
+  await page.getByRole('button',{name:'購入予算・生活固定費を見る ›'}).click();
+  await expect(page.getByRole('region',{name:'買い物予算'})).toBeVisible();
+  await page.goto('/?demo=1&concept=portal&home=cards&density=compact&palette=neutral&theme=dark');
+  await expect(page.locator('.portal-neutral')).toBeVisible();
+  await testInfo.attach('compact-neutral-dark-'+width,{body:await page.screenshot(),contentType:'image/png'});
+ }
+});
