@@ -12,8 +12,9 @@ import {PortalCategories} from './review-portal.jsx';
 import {ReviewAIConsult} from './review-ai-consult.jsx';
 import {LiveAIConsult} from './live-ai-consult.jsx';
 
-export const conceptTabs=(cards=false,live=false)=>cards?[['home','⌂','ホーム'],['actions','☷',live?'ToDo':'やること'],['quick-add','＋','記録する'],['other','▦',live?'暮らし':'カテゴリ']]:[['home','⌂','ホーム'],['actions','☷','やること'],['other','⌕','暮らし'],['money','¥','お金']];
-export function conceptActiveTab(screen,status,networkStatus){
+export const conceptTabs=(cards=false,live=false)=>cards?[['home','⌂','ホーム'],['actions','☷',live?'ToDo':'やること'],['quick-add','＋',live?'記録':'記録する'],['other','▦',live?'メモ':'カテゴリ']]:[['home','⌂','ホーム'],['actions','☷','やること'],['other','⌕','暮らし'],['money','¥','お金']];
+export function conceptActiveTab(screen,status,networkStatus,live=false){
+ if(live){if(screen==='settings')return 'settings';if(screen==='menu'||screen==='contacts'||screen==='guides'&&status!=='guide-cost'||screen==='network'&&networkStatus==='done')return 'other';if(['actions','tasks','delivery','measurements','questions','network','preparation'].includes(screen))return 'actions';return 'home';}
  if(screen==='home')return 'home';
  if(screen==='money'||screen==='guides'&&status==='guide-cost')return 'money';
  if(screen==='network'&&networkStatus==='done')return 'other';
@@ -101,20 +102,16 @@ export function ConceptActions({live=false,cards=new URLSearchParams(location.se
 }
 const searchKinds=['items','tasks','chores','delivery','measurements','questions','network','guides','contacts'];
 export function ConceptDirectory({live=false,liveUid=null,reviewDemo=false,rows,meta,stage,query,setQuery,open,disabled,add}){
- const [directoryTab,setDirectoryTab]=useState(live?'contacts':'items');
+ const memoRows=live?rows.filter(r=>r.kind==='guides'&&listMatchesStatus('guides',r.data,'guide-memo')):[];
  const terms=searchTerms(normalizeSearch(query)),records=rows.filter(r=>searchKinds.includes(r.kind)&&!(r.kind==='questions'&&r.data.to===feedbackMarker)),results=terms.length?records.filter(r=>matcher(r.data,categoryNameForList(r.kind,meta)(r.data),terms)):[];
  const count=(kind,filter='')=>records.filter(r=>r.kind===kind&&listMatchesStatus(kind,r.data,filter)).length;
  const go=row=>row.kind==='chores'?open('chores',undefined,'all'):open(row.kind,row,row.kind==='guides'&&listMatchesStatus('guides',row.data,'guide-cost')?'guide-cost':'');
  const link=(kind,label,filter='')=><button className="concept-line" onClick={()=>open(kind,undefined,filter)}><span>{label}</span><strong>{count(kind,filter)}件 ›</strong></button>;
- return <div className="concept-home"><h2>暮らし</h2>{!live&&<p className="concept-muted">購入品・契約・設備・住まいの記録</p>}
- <input aria-label="暮らしの項目を検索" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="品目・契約・手続き・家事など"/>
+ return <div className="concept-home"><h2>{live?'メモ':'暮らし'}</h2>{!live&&<p className="concept-muted">購入品・契約・設備・住まいの記録</p>}
+ <input aria-label={live?'保存済みの記録を検索':'暮らしの項目を検索'} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="品目・契約・手続き・家事など"/>
  {!live&&<p className="concept-muted">保存済みの品目・手続き・家事・配送・採寸・確認・契約・連絡先を検索。間取り画像・改善要望は対象外。</p>}
  {terms.length>0&&<section className="concept-card" aria-label="横断検索結果"><h3>検索結果 {results.length}件</h3>{results.slice(0,20).map(row=><button className="concept-line" key={row.key} onClick={()=>go(row)}><span><small>{type(row)}{row.kind==='chores'?'（家事一覧を開く）':'（確認・編集）'}</small>{title(row)}</span>›</button>)}{results.length>20&&<p>先頭20件。検索語を追加してください。</p>}{!results.length&&<><p>見つかりませんでした。</p><AddRecords add={add} disabled={disabled} query={query} label="登録先を選んで追加"/><button className="button secondary" onClick={()=>setQuery('')}>検索を解除・登録先を選ぶ</button></>}</section>}
- {live&&<div className="concept-chips" role="group" aria-label="記録の種類">{[['guides','契約・設備'],['contacts','住まい・連絡先']].map(([key,label])=><button key={key} type="button" aria-pressed={directoryTab===key} onClick={()=>setDirectoryTab(key)}>{label}</button>)}<button type="button" onClick={()=>open('guides',undefined,'guide-cost')}>固定費</button></div>}
- {!live&&<section className="concept-card"><h3>購入品</h3>{link('items','購入品・比較・注文管理')}<button className="concept-line" disabled={disabled} onClick={()=>add('items')}>購入品を追加 ›</button></section>}
- {(!live||directoryTab==='guides')&&<section className="concept-card"><h3>契約・設備</h3>{link('guides','契約・設備メモ','guide-memo')}<button className="concept-line" disabled={disabled} onClick={()=>add('guides')}>契約・設備メモを追加 ›</button></section>}
- {(!live||directoryTab==='contacts')&&<section className="concept-card"><h3>住まい・連絡先</h3>{link('contacts','連絡先')}<button className="concept-line" onClick={()=>open('floorplan')}>間取り ›</button>{link('network','確認済みの住まいの記録','done')}<p className="concept-muted">未確認の住まい・採寸・配送の作業は「やること」にあります。</p></section>}
- {live&&<div className="concept-portal portal-dashboard portal-neutral"><PortalCategories liveUid={liveUid} reviewDemo={reviewDemo} rows={rows} meta={meta} open={open} disabled={disabled} dashboard compact directory showAll/></div>}
+ {live?<><section className="concept-card" aria-label="メモ・リンク"><div className="concept-heading"><h3>メモ・リンク</h3><button type="button" disabled={disabled} onClick={()=>add('guides')}>＋ メモを追加</button></div>{memoRows.slice(0,5).map(row=><button type="button" className="concept-line" key={row.key} onClick={()=>open('guides',row,'guide-memo')}><span>{title(row)}<small>{row.data.topic||'未分類'}</small></span>›</button>)}{!memoRows.length&&<p className="concept-muted">メモや参照リンクを保存できます。</p>}{link('guides','メモ・リンク一覧','guide-memo')}</section><section className="concept-card"><h3>連絡先・住まいの記録</h3>{link('contacts','連絡先')}<button className="concept-line" disabled={disabled} onClick={()=>add('contacts')}>連絡先を追加 ›</button>{link('network','確認済みの住まいの記録','done')}</section><p className="concept-muted">固定費・間取り・購入予算などはホームの「すべての機能」から開けます。</p></>:<><section className="concept-card"><h3>購入品</h3>{link('items','購入品・比較・注文管理')}<button className="concept-line" disabled={disabled} onClick={()=>add('items')}>購入品を追加 ›</button></section><section className="concept-card"><h3>契約・設備</h3>{link('guides','契約・設備メモ','guide-memo')}<button className="concept-line" disabled={disabled} onClick={()=>add('guides')}>契約・設備メモを追加 ›</button></section><section className="concept-card"><h3>住まい・連絡先</h3>{link('contacts','連絡先')}<button className="concept-line" onClick={()=>open('floorplan')}>間取り ›</button>{link('network','確認済みの住まいの記録','done')}<p className="concept-muted">未確認の住まい・採寸・配送の作業は「やること」にあります。</p></section></>}
  </div>;
 }
 export function PurchaseBudgetOverview({rows}){

@@ -97,7 +97,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(partner.getByText('￥666,000', { exact: true }).first()).toBeVisible();
     await page.getByRole('button',{name:'新しいホームを使う',exact:true}).click();
     await choose(page,'ホーム');
-    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'記録する',exact:true})).toBeVisible();
+    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'記録',exact:true})).toBeVisible();
     await expect(page.locator('.portal-compact')).toBeVisible();
     await expect(page.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/');
     await expect(page.getByRole('link',{name:/献立・食材/})).toHaveAttribute('href','https://meallife.web.app/');
@@ -125,11 +125,14 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('region',{name:'生活カテゴリ'}).getByRole('button',{name:/家具・家電/}).click();
     await page.getByRole('region',{name:'購入予算の概要'}).getByRole('button',{name:'分類別の内訳を見る ›'}).click();
     await expect(page.getByRole('heading',{name:'購入予算',exact:true})).toBeVisible();
-    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true})).toHaveAttribute('aria-current','page');
+    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ホーム',exact:true})).toHaveAttribute('aria-current','page');
     await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'設定',exact:true})).toHaveCount(0);
-    await choose(page,'暮らし');
-    await expect(page.getByRole('button',{name:'購入予算の内訳 ›',exact:true})).toHaveCount(0);
-    await page.getByRole('group',{name:'記録の種類'}).getByRole('button',{name:'固定費',exact:true}).click();
+    await choose(page,'メモ');
+    await expect(page.getByRole('heading',{name:'メモ',exact:true})).toBeVisible();
+    await expect(page.getByRole('region',{name:'すべての機能'})).toHaveCount(0);
+    await choose(page,'ホーム');
+    await page.getByRole('button',{name:'すべての機能',exact:true}).click();
+    await page.getByRole('region',{name:'すべての機能'}).getByRole('button',{name:/^固定費/}).click();
     await expect(page.getByRole('heading',{name:'固定費',exact:true})).toBeVisible();
     await expect(page.getByRole('region',{name:'生活固定費の集計'})).toBeVisible();
     await expect(page.getByRole('region',{name:'生活情報の使い分け'})).toHaveCount(0);
@@ -145,7 +148,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(homeTiles.locator('.portal-tile')).toHaveCount(9);
     await expect(homeTiles.getByRole('button',{name:/家具・家電/})).toHaveCount(0);
     await expect(homeTiles.getByRole('button',{name:/購入予算/})).toBeVisible();
-    await choose(page,'暮らし');
+    await page.getByRole('button',{name:'すべての機能',exact:true}).click();
     const allTiles=page.getByRole('region',{name:'すべての機能'});
     await expect(allTiles.getByRole('button',{name:/家具・家電/})).toBeVisible();
     await allTiles.getByRole('button',{name:/家具・家電/}).click();
