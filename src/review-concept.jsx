@@ -22,11 +22,11 @@ export function conceptActiveTab(screen,status,networkStatus){
 }
 const yen=n=>new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
 const title=row=>row.data[tables[row.kind]?.title??'title']||'無題';
-const type=row=>row.kind==='chores'?'家事':row.kind==='delivery'?'配送':row.kind==='tasks'?'手続き':row.kind==='guides'?'契約・設備メモ':row.kind==='network'?'住まいの確認':tables[row.kind]?.label??row.kind;
+const type=row=>row.kind==='chores'?'家事':row.kind==='delivery'?'配送':row.kind==='tasks'?(row.data.dailyTask===true?'ToDo':'手続き'):row.kind==='guides'?'契約・設備メモ':row.kind==='network'?'住まいの確認':tables[row.kind]?.label??row.kind;
 const matcher=createListSearchMatcher();
 const addDays=(today,n)=>new Date(Date.parse(today+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
 export function conceptActions(rows,meta,today){
- return [...preparationRows(rows,meta).filter(e=>!e.done),...rows.filter(r=>r.kind==='chores'&&!r.deleted&&r.data.active).map(row=>({row,day:validDay(row.data.nextDue)?row.data.nextDue:'',done:false}))]
+ return [...preparationRows(rows,meta,true).filter(e=>!e.done),...rows.filter(r=>r.kind==='chores'&&!r.deleted&&r.data.active).map(row=>({row,day:validDay(row.data.nextDue)?row.data.nextDue:'',done:false}))]
  .map(e=>({...e,group:!e.day?'unset':e.day<today?'overdue':e.day===today?'today':e.day<=addDays(today,7)?'soon':'later'}))
  .sort((a,b)=>Number(!a.day)-Number(!b.day)||a.day.localeCompare(b.day)||type(a.row).localeCompare(type(b.row),'ja')||title(a.row).localeCompare(title(b.row),'ja')||a.row.key.localeCompare(b.row.key));
 }
@@ -76,20 +76,26 @@ export function ConceptHome({liveUid=null,reviewDemo=false,portal=false,stage,se
  <section className="concept-card"><button className="concept-line" onClick={()=>open('money')}><span>予算・固定費<small>{rows.some(r=>r.kind==='items')?'残りの仮予算 '+yen(sums.pending):'購入品未登録'}</small></span><strong>›</strong></button><AppLinks/><p className="concept-muted">他アプリの情報は未取得。リンクのみです。</p></section></>}
  </div>;
 }
-export function ConceptActions({live=false,cards=new URLSearchParams(location.search).get('home')==='cards',rows,meta,view,patch,open,add,disabled}){
- const entries=conceptActions(rows,meta,todayIn(meta.timezone)),period=view.period??'soon',kind=view.kind??'';
+export function ConceptActions({live=false,cards=new URLSearchParams(location.search).get('home')==='cards',rows,meta,view,patch,open,add,quickTask,toggleTask,disabled}){
+ const [draft,setDraft]=useState('');
+ const [submitting,setSubmitting]=useState(false);
+ const entries=conceptActions(rows,meta,todayIn(meta.timezone)),period=view.period??(live?'all':'soon'),kind=view.kind??'';
+ const completed=live?rows.filter(r=>r.kind==='tasks'&&r.data.completed===true):[];
+ async function submitTask(e){e.preventDefault();const name=draft.trim();if(!name||disabled||submitting||!quickTask)return;setSubmitting(true);try{if(await quickTask(name)){setDraft('');patch({period:'all',kind:'',category:''})}}finally{setSubmitting(false)}}
  const category=view.category??'';
  const taskCategories=[...new Set(entries.filter(e=>e.row.kind==='tasks').map(e=>String(e.row.data.stage??'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
  const matches=e=>(period==='all'||period==='soon'&&['overdue','today','soon'].includes(e.group)||period==='upcoming'&&e.group==='soon'||period===e.group)&&(!kind||e.row.kind===kind)&&(!live||kind!=='tasks'||!category||e.row.kind==='tasks'&&String(e.row.data.stage??'').trim()===category);
- return <div className="concept-home"><h2>{live?'ToDoリスト':'やること'}{live?` ${entries.filter(matches).length}件`:null}</h2>{live?<details><summary>表示・完了方法</summary><p className="concept-muted">期限の昇順、同日は種類・項目名順。完了・受取・家事の実施は各記録画面で行います。</p></details>:<p className="concept-muted">期限の昇順、同日は種類・項目名順（時刻は未管理）。完了・受取・家事の実施は既存画面で記録します。</p>}
- <AddRecords add={add} disabled={disabled} kinds={[...recordKinds.filter(([k])=>['tasks','delivery','measurements','questions','chores'].includes(k)),...(live?[['free-task','自由なToDo']]:[])]} label={live?'ToDoを追加':'やることを追加'}/>
+ return <div className="concept-home"><h2>{live?'ToDoリスト':'やること'}{live?` ${entries.filter(matches).length}件`:null}</h2>{live?<details><summary>表示・完了方法</summary><p className="concept-muted">期限の昇順、同日は種類・項目名順。ToDoはチェックで完了・取消できます。受取・家事の実施は各記録画面で行います。</p></details>:<p className="concept-muted">期限の昇順、同日は種類・項目名順（時刻は未管理）。完了・受取・家事の実施は既存画面で記録します。</p>}
+ {live&&<form className="concept-card" aria-label="ToDoの直接追加" onSubmit={submitTask}><label>やることを入力<input value={draft} onChange={e=>setDraft(e.target.value)} maxLength={200} disabled={disabled||submitting} placeholder="例：病院を予約する"/></label><button className="button primary" type="submit" disabled={disabled||submitting||!draft.trim()}>追加</button></form>}
+ <AddRecords add={add} disabled={disabled} kinds={[...recordKinds.filter(([k])=>['tasks','delivery','measurements','questions','chores'].includes(k)),...(live?[['free-task','自由なToDo（詳細入力）']]:[])]} label={live?'詳細・種類を指定して追加':'やることを追加'}/>
  {live?<><div className="concept-chips"><button type="button" aria-pressed={period==='soon'&&!kind&&!category} onClick={()=>patch({period:'soon',kind:'',category:''})}>今日・7日以内</button><button type="button" aria-pressed={period==='all'&&!kind&&!category} onClick={()=>patch({period:'all',kind:'',category:''})}>全件</button></div><details className="compact-filter-details"><summary>詳細フィルター{!['soon','all'].includes(period)||kind||category?'（指定中）':''}</summary> <div className="concept-chips">{[['overdue','期限超過'],['today','今日'],...(cards?[['upcoming','近日']]:[]),['unset','期限なし・未確定']].map(([key,label])=><button key={key} aria-pressed={period===key} onClick={()=>patch({period:key})}>{label}</button>)}</div>
  <div className="concept-chips">{[['','全種類'],['tasks','手続き'],['chores','家事'],['delivery','配送'],['measurements','採寸'],['questions','確認事項'],['network','住まいの確認']].map(([key,label])=><button key={key} aria-pressed={kind===key} onClick={()=>patch({kind:key,category:''})}>{label}</button>)}</div>
  {live&&kind==='tasks'&&<label>ToDoの分類<select aria-label="ToDoの分類" value={category} onChange={e=>patch({category:e.target.value})}><option value="">すべての分類</option>{taskCategories.map(n=><option key={n} value={n}>{n}</option>)}</select></label>}</details></>:<> <div className="concept-chips">{[['soon','今日・7日以内'],['overdue','期限超過'],['today','今日'],...(cards?[['upcoming','近日']]:[]),['unset','期限なし・未確定'],['all','全件']].map(([key,label])=><button key={key} aria-pressed={period===key} onClick={()=>patch({period:key})}>{label}</button>)}</div>
  <div className="concept-chips">{[['','全種類'],['tasks','手続き'],['chores','家事'],['delivery','配送'],['measurements','採寸'],['questions','確認事項'],['network','住まいの確認']].map(([key,label])=><button key={key} aria-pressed={kind===key} onClick={()=>patch({kind:key,category:''})}>{label}</button>)}</div>
  {live&&kind==='tasks'&&<label>ToDoの分類<select aria-label="ToDoの分類" value={category} onChange={e=>patch({category:e.target.value})}><option value="">すべての分類</option>{taskCategories.map(n=><option key={n} value={n}>{n}</option>)}</select></label>}</>}
- {Object.entries(groups).map(([key,label])=>{const selected=entries.filter(e=>e.group===key&&matches(e));return selected.length>0&&<section className="concept-card" key={key}><h3>{label} {selected.length}件</h3>{selected.map(e=><ActionLine key={e.row.key} entry={e} open={open}/>)}</section>})}
+ {Object.entries(groups).map(([key,label])=>{const selected=entries.filter(e=>e.group===key&&matches(e));return selected.length>0&&<section className="concept-card" key={key}><h3>{label} {selected.length}件</h3>{selected.map(e=>live&&e.row.kind==='tasks'?<div className="row" key={e.row.key}><button type="button" className="button secondary" aria-label={title(e.row)+'を完了'} disabled={disabled} onClick={()=>void toggleTask(e.row,true)}>✓</button><ActionLine entry={e} open={open}/></div>:<ActionLine key={e.row.key} entry={e} open={open}/>)}</section>})}
  {!entries.some(matches)&&<section className="concept-card"><p>該当する予定はありません。</p>{live&&<button className="button primary" disabled={disabled} onClick={()=>add('free-task')}>ToDoを登録</button>}<button className="button secondary" onClick={()=>patch({period:'all',kind:'',category:''})}>全件を見る</button></section>}
+ {live&&<details className="concept-card"><summary>完了済みのToDo・手続き（{completed.length}件）</summary>{completed.map(row=><div className="row" key={row.key}><button className="button secondary" type="button" disabled={disabled} aria-label={title(row)+'の完了を取り消す'} onClick={()=>void toggleTask(row,false)}>↶</button><button className="concept-line" type="button" onClick={()=>open('tasks',row)}>{title(row)}</button></div>)}</details>}
  <button className="button secondary" onClick={()=>open('preparation')}>{live?'引っ越し準備':'準備の追加・確認・完了履歴'}</button>{!live&&<button className="button secondary" onClick={()=>open('network',undefined,'open')}>住まいの未確認記録（旧ネット・防犯）</button>}<button className="button secondary" onClick={()=>open('chores')}>{live?'家事・履歴':'家事の追加・実施履歴'}</button>
  </div>;
 }
