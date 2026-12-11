@@ -1817,3 +1817,23 @@ test('ライフイベントは複数基準日・未確定・手動期限・日�
  assert.throws(()=>summarizeEventBudget({id:'event-a'},[{id:'x',eventId:'event-a',included:true,budget:Number.MAX_SAFE_INTEGER},{id:'y',eventId:'event-a',included:true,budget:1}]));
  assert.equal(items[0].budget,2000);
  });
+
+
+test('イベント追加時の任意期限・金額種別を厳格に検証する',async()=>{
+ const {makeReviewEvent,appendReviewTask,appendReviewCost}=await import('../src/event-review-records.js');
+ const {encodeEvent}=await import('../src/event-storage-contract.js');
+ const e=makeReviewEvent([],'e','架空');
+ assert.equal(appendReviewTask(e,'t','任意').tasks[0].anchorId,'');
+ assert.equal(appendReviewTask(e,'t','手動',{deadline:'manual',day:'2027-01-01'}).tasks[0].manualDue,'2027-01-01');
+ assert.equal(appendReviewTask(e,'t','相対',{deadline:'relative',anchorId:'date',offset:'0'}).tasks[0].offsetDays,0);
+ assert.throws(()=>appendReviewTask(e,'t','手動',{deadline:'manual',day:'2027-02-31'}));
+ assert.throws(()=>appendReviewTask(e,'t','相対',{deadline:'relative',anchorId:'date',offset:''}));
+ assert.throws(()=>appendReviewTask(e,'t','相対',{deadline:'relative',anchorId:'other',offset:'0'}));
+ const cost=appendReviewCost(e,'c','無料',{amountState:'known',amountType:'quote',amount:'0'});
+ assert.equal(cost.costs[0].quote,0);assert.equal(cost.costs[0].budget,null);
+ assert.doesNotThrow(()=>encodeEvent(cost));
+ assert.equal(appendReviewCost(e,'c','未定',{amountState:'undecided'}).costs[0].undecided,true);
+ assert.throws(()=>appendReviewCost(e,'c','費用',{amountState:'known',amount:''}));
+ assert.throws(()=>appendReviewCost(e,'c','費用',{amountState:'known',amount:'10'}));
+ assert.throws(()=>appendReviewCost(e,'c','費用',{amountState:'known',amountType:'quote',amount:'-1'}));
+});
