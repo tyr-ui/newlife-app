@@ -209,7 +209,7 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category })
   </article>;
 }
 
-export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout, saveBatch, sharedCosts }) {
+export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout, saveBatch, sharedCosts, live=false }) {
   const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState([]),[destination,setDestination]=useState(''),[moveError,setMoveError]=useState(''),[moving,setMoving]=useState(false);
   const [moveNotice,setMoveNotice]=useState('');
   const moveLock=useRef(false);
@@ -236,6 +236,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   const query = normalizeSearch(search).trim();
   const guideCounts=useMemo(()=>kind==='guides'?{memo:rows.filter(({data})=>listMatchesStatus(kind,data,'guide-memo')).length,cost:rows.filter(({data})=>listMatchesStatus(kind,data,'guide-cost')).length}:null,[kind,rows]);
   const guideDraft=status==='guide-memo'?{costBasis:'集計対象外'}:status==='guide-cost'?{topic:'固定費'}:undefined;
+  const fixedPage=live&&kind==='guides'&&status==='guide-cost';
   const guideAddLabel=status==='guide-memo'?'生活メモ':status==='guide-cost'?'固定費の見積もり':'生活情報';
   // Changes to selection, page, or save state must not repeat filtering and sorting.
   const filtered=useMemo(()=>{
@@ -294,10 +295,11 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
   }
   const bulkControls=kind==='items'&&<div className="row bulk-controls"><button type="button" className="button secondary" aria-pressed={selecting} disabled={!enabled||moving} onClick={()=>{if(categoryView)scrollAfterCategoryAction.current=true;setSelecting(!selecting);setSelected([]);setDestination('');setMoveError('');setMoveNotice('')}}>{selecting?'選択モードを終了':'複数選択・分類変更'}</button></div>;
   return <section>
-    <div className="section-title list-title"><h2>{table.label}</h2><span className="muted">{filtered.length} / {rows.length} 件</span><button className="button primary" onClick={()=>add(kind==='guides'?guideDraft:kind==='items'&&group&&groups.includes(group)?{category:group==='未分類'?'':group}:undefined)} disabled={!enabled}>＋ {kind==='guides'?guideAddLabel:table.label}に追加</button></div>
-    {listHelp[kind]&&<p className="muted">{listHelp[kind]}</p>}
+    <div className="section-title list-title"><h2>{fixedPage?'固定費':table.label}</h2><span className="muted">{filtered.length} / {rows.length} 件</span><button className="button primary" onClick={()=>add(kind==='guides'?guideDraft:kind==='items'&&group&&groups.includes(group)?{category:group==='未分類'?'':group}:undefined)} disabled={!enabled}>＋ {kind==='guides'?guideAddLabel:table.label}に追加</button></div>
+    {fixedPage&&<><LivingCostSummary rows={rows} edit={edit} compact/><>{sharedCosts}</></>}
+    {!fixedPage&&listHelp[kind]&&<p className="muted">{listHelp[kind]}</p>}
     {kind==='items'&&status==='buy'&&<p className="muted">{unplacedOrderHelp}</p>}
-    {kind==='guides'&&<section className="data-card" aria-label="生活情報の使い分け"><h3>暮らしの参照・見積もり</h3><p className="muted">入居後も見返す情報と、入居準備の費用見積もりを分けて管理します。</p><div className="list-counts" role="group" aria-label="用途">{[['guide-memo','生活メモ',guideCounts.memo],['guide-cost','固定費・見積もり',guideCounts.cost],['','すべて',rows.length]].map(([key,label,count])=><button type="button" key={key} className="button secondary" aria-pressed={status===key} onClick={()=>patchView({status:key,group:'',search:'',page:0})}>{label} {count}件</button>)}</div><p className="muted">{status==='guide-memo'?'設備の使い方、契約・利用のメモなど、後で見返す情報。期限付きの作業はその他の準備チェックリストへ。':status==='guide-cost'?'入居前後の費用見積もりを確認します。継続的な固定費は家計簿で管理します。対応付け済みの費用は旧金額を集計しません。実際の支出計上とは別です。':'生活メモは参照用、固定費は見積もり用です。連絡先・採寸・期限付き手続きはその他へ。'}</p></section>}
+    {kind==='guides'&&!fixedPage&&<section className="data-card" aria-label="生活情報の使い分け"><h3>暮らしの参照・見積もり</h3><p className="muted">入居後も見返す情報と、入居準備の費用見積もりを分けて管理します。</p><div className="list-counts" role="group" aria-label="用途">{[['guide-memo','生活メモ',guideCounts.memo],['guide-cost','固定費・見積もり',guideCounts.cost],['','すべて',rows.length]].map(([key,label,count])=><button type="button" key={key} className="button secondary" aria-pressed={status===key} onClick={()=>patchView({status:key,group:'',search:'',page:0})}>{label} {count}件</button>)}</div><p className="muted">{status==='guide-memo'?'設備の使い方、契約・利用のメモなど、後で見返す情報。期限付きの作業はその他の準備チェックリストへ。':status==='guide-cost'?'入居前後の費用見積もりを確認します。継続的な固定費は家計簿で管理します。対応付け済みの費用は旧金額を集計しません。実際の支出計上とは別です。':'生活メモは参照用、固定費は見積もり用です。連絡先・採寸・期限付き手続きはその他へ。'}</p></section>}
     {canComplete&&<div className="list-counts"><button type="button" className="button secondary" aria-pressed={status==='open'} onClick={()=>setStatus('open')}>未完了・未確認 {rows.length-doneCount}件</button><button type="button" className="button secondary" aria-pressed={status==='done'} onClick={()=>setStatus('done')}>完了・確認済み {doneCount}件</button></div>}
     {kind==='items'&&group&&<div className="purchase-category-return" aria-label="現在の買い物分類"><button type="button" className="button secondary" disabled={moving} onClick={returnToCategories}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button><span title={group}>{group}</span></div>}
     <div className="list-controls" aria-label="一覧の表示条件">
@@ -326,7 +328,7 @@ export function List({ kind, rows, meta, edit, add, change, enabled, onDelete, v
     {canChooseLayout&&<button type="button" className="button secondary" aria-pressed={layout==='flat'} disabled={moving} onClick={()=>patchView({layout:layout==='flat'?(kind==='items'?'categories':'auto'):'flat',page:0})}>{layout==='flat'?'分類一覧を表示':'全分類の項目を表示'}</button>}
     {kind!=='items'&&group&&<button className="button secondary" disabled={moving} onClick={returnToCategories}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button>}
     </div>
-    {kind==='guides'&&status!=='guide-memo'&&<>{sharedCosts}<LivingCostSummary rows={rows} edit={edit}/></>}
+    {kind==='guides'&&!fixedPage&&status!=='guide-memo'&&<>{sharedCosts}<LivingCostSummary rows={rows} edit={edit}/></>}
     {!categoryView&&bulkControls}
     {moveNotice&&<p role="status">{moveNotice}</p>}
     {kind==='items'&&selecting&&<section className="record" aria-label="分類の一括変更">
