@@ -1,0 +1,10 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {wishlistDraft,isWishlistItem,includesPurchase,budget,listMatchesStatus,pack} from '../src/model.js';
+test('explicit candidates preserve existing budgets and do not reclassify old records',()=>{
+ const old={id:'old',name:'既存品',purchasePlanned:false,status:'検討中',estimatedPrice:100};
+ const wish=wishlistDraft({id:'wish',name:'候補',estimatedPrice:200});
+ assert.equal(isWishlistItem(old),false);assert.equal(isWishlistItem(wish),true);assert.equal(includesPurchase(wish),false);
+ assert.equal(budget([old,wish]).pending,0);assert.equal(listMatchesStatus('items',wish,'wishlist'),true);assert.equal(listMatchesStatus('items',wish,'goods'),false);assert.equal(listMatchesStatus('items',old,'goods'),true);
+ assert.equal(JSON.parse(pack({kind:'items',data:wish}).json).wishCandidate,true);
+ const promoted={...wish,purchasePlanned:true,wishCandidate:false};assert.equal(isWishlistItem(promoted),false);assert.equal(budget([old,promoted]).pending,200);
+ for(const patch of [{owned:true},{completed:true},{status:'注文済み'},{status:'見送り'},{actualPrice:0,actualPriceRecorded:true}])assert.equal(isWishlistItem({...wish,...patch}),false);
+});
