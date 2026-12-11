@@ -1,0 +1,20 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {makeReviewEvent,appendReviewTask,appendReviewCost} from '../src/event-review-records.js';
+import {eventDeadline} from '../src/event-deadlines.js';
+import {summarizeEventBudget} from '../src/event-budget.js';
+test('new event does not assume deadline or budget; no duplicate records',()=>{
+ const e=makeReviewEvent([],'event',' 架空の記録 ');
+ assert.equal(e.name,'架空の記録');assert.equal(e.budgetGoal,null);
+ assert.throws(()=>makeReviewEvent([e],'other','架空の記録'));
+ const t=appendReviewTask(e,'t','確認');assert.equal(e.tasks.length,0);
+ assert.equal(eventDeadline(t.tasks[0],t.anchors).day,'');
+ assert.throws(()=>appendReviewTask(t,'other','確認'));
+ const c=appendReviewCost(t,'c','ＡＢＣ');
+ assert.throws(()=>appendReviewCost(c,'c2','abc'));
+ assert.equal(summarizeEventBudget(c,c.costs).missingForecast,1);
+ assert.equal(summarizeEventBudget(c,c.costs).remaining,null);
+ assert.equal(summarizeEventBudget(e,c.costs).included,1);
+ const other=makeReviewEvent([e],'other','別のイベント');
+ assert.equal(summarizeEventBudget(other,c.costs).included,0);
+});

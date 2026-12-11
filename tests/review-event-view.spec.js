@@ -38,3 +38,42 @@ test('イベント試作では基準日・完了時期限・費用範囲を独�
  await categories.getByRole('button',{name:/結婚準備/}).click();
  await expect(totals).toContainText('見込み未入力 1件');
 });
+
+test('イベントとタスク・費用を追加し、他イベントと分離して期限未設定・完了を絞り込む',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.goto('/?demo=1&concept=portal&events=1');
+ const categories=page.getByRole('region',{name:'生活カテゴリ'});
+ await categories.getByRole('button',{name:'すべてのカテゴリ',exact:true}).click();
+ await categories.getByRole('button',{name:/結婚準備/}).click();
+ const panel=page.getByRole('region',{name:'ライフイベント管理試作'});
+ async function add(label,name){
+  await panel.locator('summary').filter({hasText:label}).click();
+  const form=panel.getByRole('form',{name:label});
+  await form.getByLabel('名称',{exact:true}).fill(name);
+  await form.getByRole('button',{name:label,exact:true}).click();
+ }
+ await add('架空イベントを追加','架空の新イベント');
+ await expect(panel.getByRole('heading',{name:'架空の新イベント',exact:true})).toBeVisible();
+ await add('やることを追加','架空の手続き');
+ const task=panel.getByRole('article',{name:'架空の手続き'});
+ await panel.getByLabel('表示するやること').selectOption('unset');
+ await expect(task).toBeVisible();
+ // The completed task immediately leaves the filtered list; check() would wait on a removed input.
+ await task.getByRole('checkbox',{name:'完了',exact:true}).click();
+ await expect(task).toHaveCount(0);
+ await panel.getByLabel('表示するやること').selectOption('completed');
+ await expect(task).toBeVisible();
+ await expect(task.getByRole('checkbox',{name:'完了',exact:true})).toBeChecked();
+ await add('費用項目を追加','架空の費用');
+ const cost=panel.getByRole('article',{name:'架空の費用'});
+ await cost.getByLabel('採用予算',{exact:true}).fill('3000');
+ const totals=panel.locator('[aria-label="イベント予算集計"]');
+ await expect(totals).toContainText('3,000円');
+ await panel.getByLabel('イベントを選択').selectOption('outing');
+ await expect(cost).toHaveCount(0);
+ await expect(totals).toContainText('7,000円');
+ await panel.getByLabel('イベントを選択').selectOption({label:'架空の新イベント'});
+ await expect(cost).toBeVisible();
+ await expect(totals).toContainText('3,000円');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
