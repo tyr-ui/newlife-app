@@ -80,6 +80,12 @@ export function validateImage(value) {
   if (width * height > MAX_IMAGE_PIXELS) throw new Error('間取り画像は1,600万画素までです。');
 }
 
+export const THUMBNAIL_BYTES=16*1024;
+export function safeThumbnail(value){
+ if(typeof value!=='string'||!value.startsWith('data:image/jpeg;base64,')||value.length>THUMBNAIL_BYTES)return '';
+ try{validateImage(value);const [w,h]=imageDimensions('jpeg',atob(value.slice('data:image/jpeg;base64,'.length)));return w<=256&&h<=256?value:''}catch{return ''}
+}
+
 export async function checkImageDecodes(value) {
   validateImage(value);
   if (!value) return;
@@ -131,6 +137,7 @@ export function pack(record) {
     validateChore(data);
   } else {
     validateFields(data, tables[kind].fields);
+    if(kind==='items'&&data.thumbnail&&!safeThumbnail(data.thumbnail))throw Error('商品写真は256px以下・16 KiB以下のJPEGを選択してください。');
   }
   const json = JSON.stringify(data);
   if (sizeOf(json) > (kind === 'floorplan' ? 620_000 : RECORD_BYTES)) {
@@ -247,6 +254,7 @@ export function canAdoptOfferBudget(item){
 
 // Only explicitly registered candidates qualify. Legacy non-budget/owned records do not.
 export const isWishlistItem=item=>item.wishCandidate===true&&item.purchasePlanned===false&&canAdoptOfferBudget(item);
+export const isBoughtItem=item=>!skipped.includes(item.status)&&(hasActual(item)||ordered.includes(item.status)&&!['注文済み','注文済','注文','ordered'].includes(item.status));
 export const wishlistDraft=(draft={})=>({...draft,wishCandidate:true,purchasePlanned:false,status:'検討中',owned:false,completed:false});
 export function includesPurchase(item) {
   if (skipped.includes(item.status)) return false;

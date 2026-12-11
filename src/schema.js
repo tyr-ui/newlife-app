@@ -14,7 +14,7 @@ export const tables = {
       manufacturer: 'メーカー（選定済み・予定）',
       notes: details('メモ'), offers: { label: '購入候補の比較', type: 'offers' },
       candidates: { label: '候補一覧（JSON配列）', type: 'json' }, store: { label: '店舗', type: 'store' },
-      url: '商品URL', qty: number('数量'), estimatedPrice: number('仮予算（品目合計・円）', { nullable: true }),
+      url: '商品URL', thumbnail:'商品写真', qty: number('数量'), estimatedPrice: number('仮予算（品目合計・円）', { nullable: true }),
       actualPrice: number('実額（品目合計・円）', { nullable: true }),
       phase: '購入時期', delivery: '受取方法', buyer: '購入者', owner: '所有者',
       status: choice('購入状況', itemStatuses), owned: check('所有している'),

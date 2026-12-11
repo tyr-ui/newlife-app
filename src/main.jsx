@@ -413,7 +413,7 @@ function App() {
 
 const root = createRoot(document.getElementById('root'));
 if (reviewDemo) {
-  root.render(<Notebook reviewStore={createReviewStore(undefined,parityDemo||['plan','portal'].includes(new URLSearchParams(location.search).get('concept')),(parityDemo||['plan','portal'].includes(new URLSearchParams(location.search).get('concept')))&&new URLSearchParams(location.search).get('empty')==='1')} online={true} logout={()=>location.replace('/')} />);
+  root.render(<Notebook reviewStore={createReviewStore(undefined,parityDemo||['plan','portal'].includes(new URLSearchParams(location.search).get('concept')),(parityDemo||['plan','portal'].includes(new URLSearchParams(location.search).get('concept')))&&new URLSearchParams(location.search).get('empty')==='1',parityDemo)} online={true} logout={()=>location.replace('/')} />);
 } else {
   root.render(<App />);
 }
