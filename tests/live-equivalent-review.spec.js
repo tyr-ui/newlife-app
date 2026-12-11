@@ -91,6 +91,18 @@ test('ほしい物は既存購入予算と分離し同じ品目を購入計画�
  await expect(page.getByRole('heading',{name:'ほしい物',exact:true})).toBeVisible();
  await expect(page.getByRole('region',{name:'買い物の検索結果'})).toContainText('条件に一致する項目がありません。');
  await expect(page.locator('.record-list').getByText('架空の候補ライト',{exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'登録した品目を確認',exact:true}).click();
+ await dialog.getByLabel('ほしい物候補',{exact:true}).check();
+ await dialog.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(dialog.getByRole('alert')).toContainText('ほしい物にするには購入対象を外し');
+ await dialog.getByLabel('今回の購入に含める').uncheck();
+ await dialog.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(page.getByRole('region',{name:'品目の登録結果'})).toContainText('予算対象外');
+ await expect(page.locator('.record-list').getByText('架空の候補ライト',{exact:true})).toHaveCount(1);
+ await page.getByRole('button',{name:'登録した品目を確認',exact:true}).click();
+ await dialog.getByLabel('今回の購入に含める').check();
+ await dialog.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(page.locator('.record-list').getByText('架空の候補ライト',{exact:true})).toHaveCount(0);
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ホーム',exact:true}).click();
  await page.getByRole('region',{name:'生活カテゴリ'}).getByRole('button',{name:/家具・家電/}).click();
  await expect(page.getByRole('region',{name:'購入予算の概要'})).toBeVisible();
