@@ -41,3 +41,28 @@
 :root:not([data-review-theme="dark"]) .concept-portal .portal-ai-list{background:#fff;color:#17221d;border-color:var(--portal-border)}
 :root:not([data-review-theme="dark"]) .concept-portal .portal-settings{border-color:var(--portal-border)}
 :root:not([data-review-theme="dark"]) .concept-portal .portal-settings input{accent-color:#0a6b5c}
+
+
+/* Independent visual comparison: &home=cards. Do not alter legacy portal/editor. */
+.concept-portal.portal-dashboard{padding:8px;gap:10px;border-radius:20px;--portal-card:#1d2b29;--portal-border:#384946}
+.portal-dashboard .concept-intro{padding:4px 4px 2px;display:grid;gap:3px}
+.portal-dashboard .concept-intro h2{font-size:1.7rem;line-height:1.2;letter-spacing:-.035em}
+.portal-dashboard .concept-card{padding:10px;border-radius:16px;gap:7px}
+.portal-dashboard .dashboard-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.dashboard-counts button{display:grid;gap:3px;text-align:left;min-height:53px;padding:6px 8px;border:1px solid var(--portal-border);border-radius:10px;background:transparent;color:inherit}
+.dashboard-counts button span{font-size:.76rem;line-height:1.3;overflow-wrap:anywhere}
+.dashboard-counts button strong{font-size:1.25rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.dashboard-counts button:first-child strong{color:#ffd69c}
+.portal-dashboard .concept-entry button{min-height:46px;font-size:.85rem}
+.portal-dashboard .concept-more{min-height:44px}
+.portal-dashboard .portal-grid{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.portal-dashboard .portal-tile{min-height:102px;padding:10px;gap:5px;border-radius:14px;background:var(--portal-card);border-color:var(--portal-border)}
+.portal-dashboard .portal-tile strong{font-size:.94rem;line-height:1.35}
+.portal-dashboard .portal-tile small{font-size:.73rem;line-height:1.4}
+.portal-dashboard .portal-symbol{width:35px;height:35px;border-radius:11px}
+.portal-dashboard .portal-settings{margin-top:4px}
+.portal-dashboard .portal-tile:focus-visible,.portal-dashboard .dashboard-counts button:focus-visible{outline:2px solid #80b9ac;outline-offset:2px}
+:root:not([data-review-theme="dark"]) .concept-portal.portal-dashboard{--portal-card:#fff;--portal-border:#c8d6cf}
+:root:not([data-review-theme="dark"]) .portal-dashboard .dashboard-counts button:first-child strong{color:#89500c}
+:root:not([data-review-theme="dark"]) .portal-dashboard .portal-tile{background:var(--portal-card)}
+@media(min-width:380px){.portal-dashboard .portal-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.portal-dashboard .portal-tile{padding:9px 7px}}
