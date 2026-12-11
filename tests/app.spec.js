@@ -127,7 +127,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true})).toHaveAttribute('aria-current','page');
     await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'設定',exact:true})).toHaveCount(0);
     await choose(page,'暮らし');
-    await expect(page.getByRole('button',{name:'購入予算の内訳 ›',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'購入予算の内訳 ›',exact:true})).toHaveCount(0);
     await page.getByRole('group',{name:'記録の種類'}).getByRole('button',{name:'固定費',exact:true}).click();
     await expect(page.getByRole('heading',{name:'固定費',exact:true})).toBeVisible();
     await expect(page.getByRole('region',{name:'生活固定費の集計'})).toBeVisible();
