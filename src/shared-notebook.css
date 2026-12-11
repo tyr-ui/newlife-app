@@ -1,0 +1,13 @@
+.notebook-view{display:grid;gap:.75rem;min-width:0}
+.notebook-view h2,.notebook-view p{margin:0}
+.notebook-view form,.notebook-view label{display:grid;gap:.4rem}
+.notebook-view input,.notebook-view textarea{width:100%;min-width:0;box-sizing:border-box}
+.notebook-topics,.notebook-messages{display:grid;gap:.6rem}
+.notebook-topic{display:flex;justify-content:space-between;align-items:center;text-align:left;overflow-wrap:anywhere}
+.notebook-heading{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.notebook-heading h2{overflow-wrap:anywhere}
+.notebook-message{justify-self:start;max-width:88%;padding:.7rem;border:1px solid var(--border);border-radius:14px;background:var(--paper);color:inherit;overflow-wrap:anywhere;min-width:0}
+.notebook-message.own{justify-self:end;background:var(--green-soft)}
+.notebook-message small{color:var(--muted)}
+.notebook-message p{white-space:pre-wrap;margin:.4rem 0}
+.notebook-message button{font-size:.8rem}
