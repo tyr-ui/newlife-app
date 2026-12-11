@@ -198,3 +198,22 @@ test('追加フォームの任意期限・明示的な金額種別と0円を確�
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
 });
+
+
+test('対象外にした費用も保存済み金額を確認でき、再対象化で保持する',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.goto('/?demo=1&concept=portal&events=1');
+ const categories=page.getByRole('region',{name:'生活カテゴリ'});
+ await categories.getByRole('button',{name:'すべてのカテゴリ',exact:true}).click();
+ await categories.getByRole('button',{name:/結婚準備/}).click();
+ const panel=page.getByRole('region',{name:'ライフイベント管理試作'}),cost=panel.getByRole('article',{name:'架空の会場サービス'}),totals=panel.getByLabel('イベント予算集計');
+ await cost.getByRole('checkbox',{name:'費用の集計対象'}).uncheck();
+ await expect(cost).toContainText('保存済み金額（集計外）：採用予算 5,000円 ／ 見積 4,500円');
+ await expect(cost).toContainText('参考価格 3,000円〜6,000円（集計外）');
+ await expect(totals).toContainText('支払見込み（入力済み分） 0円');
+ await cost.getByRole('checkbox',{name:'費用の集計対象'}).check();
+ await expect(cost.getByLabel('採用予算',{exact:true})).toHaveValue('5000');
+ await expect(cost.getByLabel('見積額',{exact:true})).toHaveValue('4500');
+ await expect(totals).toContainText('支払見込み（入力済み分） 4,500円');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

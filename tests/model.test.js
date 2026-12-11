@@ -1837,3 +1837,8 @@ test('イベント追加時の任意期限・金額種別を厳格に検証す�
  assert.throws(()=>appendReviewCost(e,'c','費用',{amountState:'known',amount:'10'}));
  assert.throws(()=>appendReviewCost(e,'c','費用',{amountState:'known',amountType:'quote',amount:'-1'}));
 });
+
+// Keep the established npm test entrypoint and execute all event contract regressions.
+import './event-record-links.test.js';
+import './event-budget-undecided.test.js';
+import './event-reference-envelope.test.js';
