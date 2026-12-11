@@ -1,0 +1,32 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {recordKey} from '../src/model.js';
+import {projectEventLinks} from '../src/event-record-links.js';
+const row=(kind,data,deleted=false)=>({kind,key:recordKey(kind,data.id),data,deleted});
+const task=row('tasks',{id:'t',title:'架空手続き',status:'未着手',completed:false,due:'2027-01-10'});
+const item=row('items',{id:'i',name:'架空購入品',purchasePlanned:true,status:'検討中',estimatedPrice:5000,actualPrice:null});
+const links=[{eventId:'e',kind:'tasks',recordId:'t'},{eventId:'e',kind:'items',recordId:'i'}];
+test('event uses existing task and purchase records as source of truth',()=>{
+ const records=[task,item],before=JSON.stringify(records);
+ const first=projectEventLinks('e',links,records);
+ assert.equal(first.tasks[0].title,'架空手続き');
+ assert.equal(first.tasks[0].due,'2027-01-10');
+ assert.equal(first.forecast,5000);assert.equal(first.paid,null);
+ const edited=[{...task,data:{...task.data,completed:true}},{...item,data:{...item.data,actualPrice:4500}}];
+ const next=projectEventLinks('e',links,edited);
+ assert.equal(next.tasks[0].completed,true);assert.equal(next.forecast,4500);
+ assert.equal(next.costs[0].recordedActual,4500);assert.equal(next.paid,null);
+ assert.equal(JSON.stringify(records),before);
+ assert.equal(projectEventLinks('other',links,records).forecast,0);
+});
+test('duplicate ownership and missing/deleted sources never silently count a cost',()=>{
+ assert.throws(()=>projectEventLinks('e',[...links,{...links[1],eventId:'other'}],[task,item]));
+ const missing=projectEventLinks('e',links,[task]);
+ assert.equal(missing.complete,false);assert.equal(missing.forecast,0);
+ assert.equal(missing.unavailable[0].reason,'missing');
+ const deleted=projectEventLinks('e',links,[task,{...item,deleted:true}]);
+ assert.equal(deleted.complete,false);assert.equal(deleted.unavailable[0].reason,'deleted');
+ const excluded=projectEventLinks('e',links,[task,{...item,data:{...item.data,purchasePlanned:false}}]);
+ assert.equal(excluded.forecast,0);assert.equal(excluded.costs[0].included,false);
+ assert.throws(()=>projectEventLinks('e',links,[task,item,item]));
+});
