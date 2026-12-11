@@ -18,6 +18,18 @@ test('通常新版と同じUIを架空データで確認し本番に接続しな
   await expect(page.getByRole('heading',{name:'購入予算',exact:true})).toBeVisible();
   await nav.getByRole('button',{name:'ToDo',exact:true}).click();
   await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();
+  await expect(page.getByRole('button',{name:'期限超過',exact:true})).not.toBeVisible();
+  await page.getByText(/詳細フィルター/).click();
+  await expect(page.getByRole('button',{name:'期限超過',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'引っ越し準備',exact:true}).click();
+  const prep=page.getByRole('region',{name:'引っ越し準備チェックリスト'});
+  await expect(prep.getByLabel('準備の時期')).not.toBeVisible();
+  await prep.getByText(/詳細フィルター/).click();
+  await expect(prep.getByLabel('準備の時期')).toBeVisible();
+  await prep.getByLabel('準備項目を検索').fill('架空の不一致検索987654321');
+  await expect(prep.getByRole('button',{name:'条件をリセット',exact:true})).toBeVisible();
+  await prep.getByRole('button',{name:'条件をリセット',exact:true}).click();
+  await expect(prep.getByLabel('準備項目を検索')).toHaveValue('');
   await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();
   await expect(page.getByText('ホームの表示・並び順を変更',{exact:true})).toBeVisible();
   await expect(page.getByText('下部タブの表示・並び順',{exact:true})).toHaveCount(0);
