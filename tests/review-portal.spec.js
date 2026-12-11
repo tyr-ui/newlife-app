@@ -172,7 +172,7 @@ test('短縮ホームは記録入口をナビに集約しカテゴリ先頭を�
  for(const width of [320,390]){
   await page.setViewportSize({width,height:700});
   await page.goto('/?demo=1&concept=portal&events=1&home=cards');
-  const measure=()=>page.evaluate(()=>({tile:Math.round(document.querySelector('.portal-tile').getBoundingClientRect().top),firstRowBottom:Math.round(Math.max(...Array.from(document.querySelectorAll('.portal-tile')).filter(el=>Math.abs(el.getBoundingClientRect().top-document.querySelector('.portal-tile').getBoundingClientRect().top)<2).map(el=>el.getBoundingClientRect().bottom))),nav:Math.round(document.querySelector('.bottom-nav').getBoundingClientRect().top),overflow:document.documentElement.scrollWidth>innerWidth}));
+  const measure=()=>page.evaluate(()=>({tile:Math.round(document.querySelector('.portal-tile').getBoundingClientRect().top),firstRowBottom:Math.round(Math.max(...Array.from(document.querySelectorAll('.portal-tile')).filter(el=>Math.abs(el.getBoundingClientRect().top-document.querySelector('.portal-tile').getBoundingClientRect().top)<2).map(el=>el.getBoundingClientRect().bottom))),aiTop:Math.round(document.querySelector('.portal-ai').getBoundingClientRect().top),aiBottom:Math.round(document.querySelector('.portal-ai').getBoundingClientRect().bottom),introBottom:Math.round(document.querySelector('.concept-intro').getBoundingClientRect().bottom),nav:Math.round(document.querySelector('.bottom-nav').getBoundingClientRect().top),overflow:document.documentElement.scrollWidth>innerWidth}));
   const old=await measure();
   await page.goto('/?demo=1&concept=portal&events=1&home=cards&density=compact');
   await expect(page.locator('.portal-compact')).toBeVisible();
@@ -180,8 +180,15 @@ test('短縮ホームは記録入口をナビに集約しカテゴリ先頭を�
   console.log('PORTAL_COMPACT '+JSON.stringify({width,height:700,old,next}));
   expect(next.overflow).toBe(false);
   expect(next.firstRowBottom).toBeLessThanOrEqual(next.nav);
+  expect(next.introBottom).toBeLessThan(next.aiTop);
+  expect(next.aiBottom-next.aiTop).toBeGreaterThanOrEqual(44);
+  expect(next.aiBottom).toBeLessThanOrEqual(next.tile);
+  await expect(page.locator('.review-demo-banner')).toHaveCSS('position','static');
+  console.log('PORTAL_BUILD '+JSON.stringify({width,stamp:await page.locator('.review-build-id').textContent()}));
+  await page.screenshot({path:'test-results/ui-review/portal-compact-green-light-'+width+'.png',animations:'disabled'});
   const priority=page.locator('.dashboard-priority');
   await expect(priority).toContainText(/^期限超過：.+/);
+  await expect(priority.locator('time')).toHaveAttribute('datetime',/^\d{4}-\d{2}-\d{2}$/);
   await expect(priority).toBeInViewport();
   await priority.click();
   // A task opens its existing editor, a chore opens the existing due list.
@@ -198,9 +205,17 @@ test('短縮ホームは記録入口をナビに集約しカテゴリ先頭を�
   await page.getByRole('region',{name:'生活カテゴリ'}).getByRole('button',{name:/家具・家電/}).click();
   await page.getByRole('button',{name:'購入予算・生活固定費を見る ›'}).click();
   await expect(page.getByRole('region',{name:'買い物予算'})).toBeVisible();
-  await page.goto('/?demo=1&concept=portal&home=cards&density=compact&palette=neutral&theme=dark');
-  await expect(page.locator('.portal-neutral')).toBeVisible();
-  await testInfo.attach('compact-neutral-dark-'+width,{body:await page.screenshot(),contentType:'image/png'});
+  for(const [palette,theme] of [['neutral','light'],['green','dark'],['neutral','dark']]){
+   await page.goto('/?demo=1&concept=portal&events=1&home=cards&density=compact&palette='+palette+'&theme='+theme);
+   await expect(page.locator('.portal-compact')).toBeVisible();
+   if(palette==='neutral')await expect(page.locator('.portal-neutral-nav')).toBeVisible();
+   const bounds=await measure();
+   expect(bounds.overflow).toBe(false);
+   expect(bounds.firstRowBottom).toBeLessThanOrEqual(bounds.nav);
+   expect(bounds.aiBottom).toBeLessThanOrEqual(bounds.tile);
+   console.log('PORTAL_PALETTE '+JSON.stringify({width,palette,theme,...bounds}));
+   await page.screenshot({path:'test-results/ui-review/portal-compact-'+palette+'-'+theme+'-'+width+'.png',animations:'disabled'});
+  }
  }
 });
 
