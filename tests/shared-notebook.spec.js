@@ -14,6 +14,7 @@ test('連絡帳の試験画面: テーマ・投稿・ToDoへの明示転記',asy
   await view.getByLabel('メッセージ').fill('写真の候補を比較する');
   await view.getByRole('button',{name:'送信'}).click();
   await expect(view.getByText('写真の候補を比較する',{exact:true})).toBeVisible();
+  await expect(view.getByRole('status').filter({hasText:'同期確認中'})).toHaveCount(0);
   await view.getByRole('button',{name:'ToDoに追加',exact:true}).click();
   const editor=page.getByRole('dialog');
   await expect(editor.getByLabel('手続き名',{exact:true})).toHaveValue('写真の候補を比較する');
