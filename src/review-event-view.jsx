@@ -2,7 +2,8 @@ import {useState} from 'react';
 import {eventDeadline,eventCompletionPatch} from './event-deadlines.js';
 import {summarizeEventBudget} from './event-budget.js';
 import {makeReviewEvent,appendReviewTask,appendReviewCost} from './event-review-records.js';
-import {shiftCalendarDay,validDay} from './model.js';
+import {shiftCalendarDay,validDay,recordKey} from './model.js';
+import {projectEventLinks} from './event-record-links.js';
 import './review-event-view.css';
 
 const yen=n=>n===null?'未設定':n.toLocaleString('ja-JP')+'円';
@@ -23,9 +24,21 @@ function AddReviewRecord({label,add}){
   try{add(new FormData(form).get('name'));form.reset();setError('')}catch(issue){setError(issue instanceof Error?issue.message:'登録内容を確認してください。')}
  }}><label>名称<input name="name" maxLength={80} required onChange={()=>setError('')}/></label><button type="submit" className="button secondary">{label}</button>{error&&<p role="alert">{error}</p>}</form></details>;
 }
-export function ReviewEventView({today,close}){
+export function ReviewEventView({today,close,rows=[],meta={}}){
  const [events,setEvents]=useState(()=>seed(today)),[eventId,setEventId]=useState('ceremony');
  const [taskFilter,setTaskFilter]=useState('all');
+ const [links,setLinks]=useState([]),[linkKind,setLinkKind]=useState('tasks'),[linkKey,setLinkKey]=useState('');
+ const assigned=new Map(links.map(l=>[recordKey(l.kind,l.recordId),l.eventId]));
+ const options=rows.filter(r=>r.kind===linkKind&&!r.deleted&&!assigned.has(r.key));
+ const linked=projectEventLinks(eventId,links,rows,meta);
+ const attach=()=>{
+  const row=options.find(r=>r.key===linkKey);
+  if(!row)return;
+  const next=[...links,{eventId,kind:row.kind,recordId:row.data.id}];
+  projectEventLinks(eventId,next,rows,meta);
+  setLinks(next);setLinkKey('');
+ };
+ const detach=key=>setLinks(prev=>prev.filter(l=>l.eventId!==eventId||recordKey(l.kind,l.recordId)!==key));
  const event=events.find(e=>e.id===eventId),summary=summarizeEventBudget(event,event.costs);
  const update=fn=>setEvents(prev=>prev.map(e=>e.id===eventId?fn(e):e));
  const changeAnchor=(id,patch)=>update(e=>({...e,anchors:e.anchors.map(a=>a.id===id?{...a,...patch}:a)}));
@@ -36,8 +49,8 @@ export function ReviewEventView({today,close}){
  return <section className="portal-planned review-event" aria-label="ライフイベント管理試作">
  <div className="concept-heading"><h3>ライフイベント管理</h3><button type="button" onClick={close}>閉じる</button></div>
  <p>架空データの操作試作です。変更はこの画面を閉じると失われます。本番への保存・個人／共用権限・家計簿連携は未実装です。</p>
- <label>イベントを選択<select aria-label="イベントを選択" value={eventId} onChange={e=>{setEventId(e.target.value);setTaskFilter('all')}}>{events.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
- <AddReviewRecord label="架空イベントを追加" add={name=>{const next=makeReviewEvent(events,crypto.randomUUID(),name);setEvents(prev=>[...prev,next]);setEventId(next.id);setTaskFilter('all')}}/>
+ <label>イベントを選択<select aria-label="イベントを選択" value={eventId} onChange={e=>{setEventId(e.target.value);setTaskFilter('all');setLinkKey('')}}>{events.map(e=><option key={e.id} value={e.id}>{e.name}</option>)}</select></label>
+ <AddReviewRecord label="架空イベントを追加" add={name=>{const next=makeReviewEvent(events,crypto.randomUUID(),name);setEvents(prev=>[...prev,next]);setEventId(next.id);setTaskFilter('all');setLinkKey('')}}/>
  <h3>{event.name}</h3><p>未完了 {pending.length}件 ／ 期限未設定 {pending.filter(t=>!eventDeadline(t,event.anchors).day).length}件</p>
  <details open><summary>基準日</summary>{event.anchors.map(a=><div className="event-record" key={a.id}>
  <label>{a.name}<input aria-label={a.name} type="date" value={a.day} onChange={e=>changeAnchor(a.id,{day:e.target.value,confirmed:false})}/></label>
@@ -52,6 +65,18 @@ export function ReviewEventView({today,close}){
  <details open><summary>費用（イベント内）</summary><AddReviewRecord key={event.id+'-cost'} label="費用項目を追加" add={name=>{const next=appendReviewCost(event,crypto.randomUUID(),name);update(()=>next)}}/><MoneyInput label="予算目標" value={event.budgetGoal} onChange={budgetGoal=>update(e=>({...e,budgetGoal}))}/>
  <div className="event-record" aria-label="イベント予算集計"><p>支払見込み（入力済み分） <strong>{yen(summary.totals.forecast)}</strong></p><p>見込み未入力 {summary.missingForecast}件 ／ 対象外 {summary.excluded}件</p><p>予算との差額 {summary.remaining===null?'算出できません':yen(summary.remaining)}</p><p>実支払額：家計簿未連携</p><p>採用予算 {yen(summary.totals.budget)} ／ 見積 {yen(summary.totals.quote)} ／ 契約 {yen(summary.totals.contract)}（それぞれ入力済み分、合算しません）</p></div>
  {event.costs.map(c=><article className="event-record" key={c.id} aria-label={c.name}><h4>{c.name}</h4><label className="event-check"><input type="checkbox" checked={c.included} onChange={e=>changeCost(c.id,{included:e.target.checked})}/>費用の集計対象</label>{c.referenceLow!=null&&<p>参考価格 {yen(c.referenceLow)}〜{yen(c.referenceHigh)}（集計外）</p>}{c.included&&<><MoneyInput label="採用予算" value={c.budget} onChange={budget=>changeCost(c.id,{budget})}/><MoneyInput label="見積額" value={c.quote} onChange={quote=>changeCost(c.id,{quote})}/><MoneyInput label="契約額" value={c.contract} onChange={contract=>changeCost(c.id,{contract})}/></>}</article>)}</details>
- <p>入居費用と混ぜず、選択イベントだけを集計しています。既存のタスク・購入品への正式な紐付け、一括取り込み、予約・画像・支払参照は次段階です。</p>
+ <details open><summary>既存の手続き・購入品を参照</summary>
+ <section aria-label="既存記録の参照">
+ <p>既存の架空記録を複製せず参照します。元の項目は変更しません。別イベントに紐付いた記録は選べません。</p>
+ <label>記録の種類<select aria-label="参照する記録の種類" value={linkKind} onChange={e=>{setLinkKind(e.target.value);setLinkKey('')}}><option value="tasks">手続き</option><option value="items">購入品</option></select></label>
+ <label>既存の記録<select aria-label="参照する既存記録" value={linkKey} onChange={e=>setLinkKey(e.target.value)}><option value="">選択してください</option>{options.map(row=><option key={row.key} value={row.key}>{row.data.title??row.data.name}</option>)}</select></label>
+ <button type="button" className="button secondary" disabled={!options.some(row=>row.key===linkKey)} onClick={attach}>イベントに紐付ける</button>
+ {linked.tasks.map(t=><article className="event-record" key={t.key} aria-label={t.title}><h4>{t.title}</h4><p>{t.completed?'完了':'未完了'} ／ {t.due||'期限未設定'}</p><button type="button" className="button secondary" onClick={()=>detach(t.key)}>紐付けを解除</button></article>)}
+ {linked.costs.map(c=><article className="event-record" key={c.key} aria-label={c.name}><h4>{c.name}</h4><p>{c.included?'見込み '+yen(c.forecast):'購入対象外'}</p><p>記録済み購入実額 {yen(c.recordedActual)}</p><button type="button" className="button secondary" onClick={()=>detach(c.key)}>紐付けを解除</button></article>)}
+ {linked.unavailable.map(r=><article className="event-record" key={r.key}><p>参照先が確認できません。集計に含めていません。</p><button type="button" className="button secondary" onClick={()=>detach(r.key)}>紐付けを解除</button></article>)}
+ <p aria-label="参照購入品の集計">参照した購入品の見込み（入力済み分） {yen(linked.forecast)} ／ 未入力 {linked.missingForecast}件 ／ 参照先未確認 {linked.unavailable.length}件</p>
+ <p>既存の入居予算に含まれる可能性があるため、この金額は上のイベント費用にも入居費用にも加算しません。購入実額は支払済み額ではありません。</p>
+ </section></details>
+ <p>入居費用と混ぜず、選択イベントだけを集計しています。参照の保存、一括取り込み、予約・画像・支払参照は次段階です。</p>
  </section>;
 }

@@ -77,3 +77,32 @@ test('イベントとタスク・費用を追加し、他イベントと分離�
  await expect(totals).toContainText('3,000円');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('既存記録を参照し、別イベントで重複登録せず解除後も元の記録を保持する',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.goto('/?demo=1&concept=portal&events=1');
+ const categories=page.getByRole('region',{name:'生活カテゴリ'});
+ await categories.getByRole('button',{name:'すべてのカテゴリ',exact:true}).click();
+ await categories.getByRole('button',{name:/結婚準備/}).click();
+ const panel=page.getByRole('region',{name:'ライフイベント管理試作'});
+ const links=panel.getByRole('region',{name:'既存記録の参照'});
+ const select=links.getByLabel('参照する既存記録',{exact:true});
+ await select.selectOption({label:'架空の電気契約'});
+ await links.getByRole('button',{name:'イベントに紐付ける',exact:true}).click();
+ await expect(links.getByRole('article',{name:'架空の電気契約'})).toContainText('未完了');
+ await links.getByLabel('参照する記録の種類').selectOption('items');
+ await select.selectOption({label:'架空の洗濯機'});
+ await links.getByRole('button',{name:'イベントに紐付ける',exact:true}).click();
+ const totals=links.getByLabel('参照購入品の集計');
+ await expect(totals).toContainText('52,000円');
+ await expect(panel.getByLabel('イベント予算集計')).toContainText('4,500円');
+ await panel.getByLabel('イベントを選択').selectOption('outing');
+ await expect(select.locator('option').filter({hasText:'架空の洗濯機'})).toHaveCount(0);
+ await expect(totals).toContainText('0円');
+ await panel.getByLabel('イベントを選択').selectOption('ceremony');
+ await links.getByRole('article',{name:'架空の洗濯機'}).getByRole('button',{name:'紐付けを解除'}).click();
+ await expect(select.locator('option').filter({hasText:'架空の洗濯機'})).toHaveCount(1);
+ await expect(totals).toContainText('0円');
+ await expect(panel.getByLabel('イベント予算集計')).toContainText('4,500円');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
