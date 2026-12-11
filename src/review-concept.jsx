@@ -92,7 +92,7 @@ export function ConceptActions({live=false,cards=new URLSearchParams(location.se
  </div>;
 }
 const searchKinds=['items','tasks','chores','delivery','measurements','questions','network','guides','contacts'];
-export function ConceptDirectory({live=false,rows,meta,stage,query,setQuery,open,disabled,add}){
+export function ConceptDirectory({live=false,liveUid=null,rows,meta,stage,query,setQuery,open,disabled,add}){
  const [directoryTab,setDirectoryTab]=useState('items');
  const terms=searchTerms(normalizeSearch(query)),records=rows.filter(r=>searchKinds.includes(r.kind)&&!(r.kind==='questions'&&r.data.to===feedbackMarker)),results=terms.length?records.filter(r=>matcher(r.data,categoryNameForList(r.kind,meta)(r.data),terms)):[];
  const count=(kind,filter='')=>records.filter(r=>r.kind===kind&&listMatchesStatus(kind,r.data,filter)).length;
@@ -106,6 +106,7 @@ export function ConceptDirectory({live=false,rows,meta,stage,query,setQuery,open
  {(!live||directoryTab==='items')&&<section className="concept-card"><h3>購入品</h3>{live&&<><PurchaseBudgetOverview rows={rows}/><button className="concept-line" onClick={()=>open('money')}>購入予算の内訳 ›</button></>}{link('items','購入品・比較・注文管理')}<button className="concept-line" disabled={disabled} onClick={()=>add('items')}>購入品を追加 ›</button></section>}
  {(!live||directoryTab==='guides')&&<section className="concept-card"><h3>契約・設備</h3>{live&&<><button className="concept-line" onClick={()=>open('guides',undefined,'guide-cost')}>生活固定費を確認 ›</button><p className="concept-muted">購入予算とは別管理。家計簿の支出と合算しません。</p></>}{link('guides','契約・設備メモ','guide-memo')}<button className="concept-line" disabled={disabled} onClick={()=>add('guides')}>契約・設備メモを追加 ›</button></section>}
  {(!live||directoryTab==='contacts')&&<section className="concept-card"><h3>住まい・連絡先</h3>{link('contacts','連絡先')}<button className="concept-line" onClick={()=>open('floorplan')}>間取り ›</button>{link('network','確認済みの住まいの記録','done')}<p className="concept-muted">未確認の住まい・採寸・配送の作業は「やること」にあります。</p></section>}
+ {live&&<div className="concept-portal portal-dashboard portal-neutral"><PortalCategories liveUid={liveUid} rows={rows} meta={meta} open={open} disabled={disabled} dashboard compact directory showAll/></div>}
  </div>;
 }
 export function PurchaseBudgetOverview({rows}){
