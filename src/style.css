@@ -413,3 +413,8 @@ h3 {font-weight:650;}
 .bottom-nav button.live-quick-add>span{font-weight:800}
 
 .settings-button.live-settings-button{width:auto;min-width:44px;padding-inline:.55rem;white-space:nowrap;font-size:.82rem}
+
+/* Keep the live header on one line even for long user-defined titles. */
+.header-inner:has(.live-settings-button) .brand{flex:1;min-width:0}
+.header-inner:has(.live-settings-button) .brand h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:clamp(.9rem,4vw,1.15rem)}
+@media(max-width:360px){.header-inner:has(.live-settings-button) .brand img{width:32px;height:32px}.header-inner:has(.live-settings-button){gap:.3rem}.header-inner:has(.live-settings-button) .header-actions{gap:.25rem}.header-inner:has(.live-settings-button) .live-settings-button{min-height:44px}}

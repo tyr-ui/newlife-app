@@ -1,20 +1,20 @@
 /* Optional whole-screen dark review. No production theme changes. */
 :root[data-review-theme="dark"] {
- color-scheme:dark;color:#edf5ef;background:#111c19;
- --paper:#1d2b26;--green:#a4e7cf;--green-soft:#2b4439;
- --lime:#a4e7cf;--muted:#bdcec5;--border:#61776c;
+ color-scheme:dark;color:#f0f1f4;background:#17181b;
+ --paper:#24262a;--green:#b4c8e5;--green-soft:#353c48;
+ --lime:#b4c8e5;--muted:#c4c7ce;--border:#555963;
  --danger:#ffc2c4;--surface:var(--paper);--line:var(--border);
 }
-:root[data-review-theme="dark"] :focus-visible{outline-color:#a4e7cf}
-:root[data-review-theme="dark"] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%23a4e7cf' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+:root[data-review-theme="dark"] :focus-visible{outline-color:#b4c8e5}
+:root[data-review-theme="dark"] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%23b4c8e5' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 :root[data-review-theme="dark"] .primary,
-:root[data-review-theme="dark"] .subnav .selected{background:#a4e7cf;color:#12281f}
+:root[data-review-theme="dark"] .subnav .selected{background:#b4c8e5;color:#17202e}
 :root[data-review-theme="dark"] .move-card,
 :root[data-review-theme="dark"] .budget .budget-total{background:var(--paper);color:inherit;border-color:var(--border);border-left-color:var(--green);border-top-color:var(--green)}
 :root[data-review-theme="dark"] .record-category{color:var(--muted)}
 :root[data-review-theme="dark"] .bottom-nav button[aria-current]{color:var(--green);border-top-color:var(--green);background:var(--green-soft)}
 :root[data-review-theme="dark"] .completed{color:#b9efda;background:#29483b}
-:root[data-review-theme="dark"] .record .tag{color:#d8e5dd;background:#31463d}
+:root[data-review-theme="dark"] .record .tag{color:#d8e5dd;background:#35383e}
 :root[data-review-theme="dark"] .alert,
 :root[data-review-theme="dark"] .text-danger{color:#ffc2c4;background:#452a30;border-color:#a16c75}
 :root[data-review-theme="dark"] .sync:not(.synced),
@@ -23,8 +23,8 @@
 :root[data-review-theme="dark"] .review-demo-banner,
 :root[data-review-theme="dark"] .bulk-differences{color:#ffe2ad;background:#493724;border-color:#a38556}
 :root[data-review-theme="dark"] .bulk-difference+.bulk-difference{border-color:#a38556}
-:root[data-review-theme="dark"] .bulk-evidence{background:#111c19;color:#edf5ef}
-:root[data-review-theme="dark"] .concept-home{color:#edf5ef}
+:root[data-review-theme="dark"] .bulk-evidence{background:#17181b;color:#f0f1f4}
+:root[data-review-theme="dark"] .concept-home{color:#f0f1f4}
 :root[data-review-theme="dark"] .concept-muted,
 :root[data-review-theme="dark"] .concept-intro p,
 :root[data-review-theme="dark"] .concept-line small{color:var(--muted)}
@@ -35,13 +35,13 @@
 :root[data-review-theme="dark"] .concept-line,
 :root[data-review-theme="dark"] .concept-split>div,
 :root[data-review-theme="dark"] .concept-add-grid button,
-:root[data-review-theme="dark"] .concept-entry button+button{background:#263b32;border-color:var(--border);color:#edf5ef}
+:root[data-review-theme="dark"] .concept-entry button+button{background:#2c2f34;border-color:var(--border);color:#f0f1f4}
 :root[data-review-theme="dark"] .concept-urgent{background:#493724;color:#ffe2ad;border-color:#a38556}
 :root[data-review-theme="dark"] .concept-heading button,
 :root[data-review-theme="dark"] .concept-card p button,
 :root[data-review-theme="dark"] .concept-more,
 :root[data-review-theme="dark"] .concept-total{color:var(--green)}
-:root[data-review-theme="dark"] .concept-entry button:first-child{background:var(--green);color:#12281f;border-color:var(--green)}
+:root[data-review-theme="dark"] .concept-entry button:first-child{background:var(--green);color:#17202e;border-color:var(--green)}
 :root[data-review-theme="dark"] .concept-chips button[aria-pressed="true"]{background:var(--green-soft);color:var(--green);border-color:var(--green)}
 :root[data-review-theme="dark"] .concept-links a{border-color:var(--border)}
 :root[data-review-theme="dark"] .portal-tile,
@@ -53,3 +53,13 @@
 /* Use a readable labelled control on both palettes, including narrow phones. */
 .review-theme-toggle{min-width:36px;font-size:.85rem}
 @media(max-width:360px){.header-inner:has(.review-theme-toggle){flex-wrap:wrap;gap:4px}.header-inner:has(.review-theme-toggle) .brand{min-width:0}.header-inner:has(.review-theme-toggle) .header-actions{margin-left:auto}}
+
+/* Live and neutral-review palettes share the same neutral surfaces. */
+:root[data-review-theme="dark"] .concept-portal.portal-neutral{background:#17181b;--portal-card:#24262a;--portal-border:#555963;color:#f0f1f4}
+:root[data-review-theme="dark"] .concept-portal.portal-neutral .portal-tile,:root[data-review-theme="dark"] .concept-portal.portal-neutral .portal-setting button,:root[data-review-theme="dark"] .concept-portal.portal-neutral .portal-planned,:root[data-review-theme="dark"] .concept-portal.portal-neutral .button.secondary{background:#2c2f34;color:#f0f1f4;border-color:var(--border)}
+:root[data-review-theme="dark"] .portal-neutral .portal-symbol{background:#35383e;color:#d8deea}
+:root[data-review-theme="dark"] .portal-neutral .portal-ai-list,:root[data-review-theme="dark"] .portal-neutral .portal-ai textarea,:root[data-review-theme="dark"] .portal-neutral .portal-ai select{background:var(--paper);color:inherit}
+:root[data-review-theme="dark"] .bottom-nav.portal-neutral-nav{background:#17181b;border-color:#555963;color:#f0f1f4}
+:root[data-review-theme="dark"] .bottom-nav.portal-neutral-nav button{color:#c4c7ce}
+:root[data-review-theme="dark"] .bottom-nav.portal-neutral-nav button[aria-current]{background:#353c48;color:#f0f1f4;border-top-color:#b4c8e5}
+:root[data-review-theme="dark"] .concept-heading button,:root[data-review-theme="dark"] .concept-more{color:#d6deec}
