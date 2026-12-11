@@ -59,6 +59,7 @@ jobs:
             test-results/ui-review/ocr-price-first-screen.png
             test-results/ui-review/home-synthetic.png
             test-results/ui-review/shopping-list-synthetic.png
+            test-results/ui-review/portal-compact-*.png
           if-no-files-found: ignore
           retention-days: 3
           compression-level: 0
