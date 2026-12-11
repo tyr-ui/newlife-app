@@ -101,3 +101,8 @@
 :root[data-review-theme="dark"] .concept-portal.portal-neutral{background:#171b23;--portal-card:#252b36;--portal-border:#45505e;color:#eff2f8}
 .portal-neutral .portal-symbol{background:#e0e7f0;color:#344a68}
 :root[data-review-theme="dark"] .portal-neutral .portal-symbol{background:#38485f;color:#dce9ff}
+
+/* Keep the first actual priority actionable without duplicating the counts. */
+.portal-compact .dashboard-priority{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;min-width:0;text-align:left;padding:6px 9px;border:1px solid var(--portal-border,#9caea5);border-radius:10px;background:var(--portal-card,#fff);overflow-wrap:anywhere}
+:root[data-review-theme="dark"] .portal-compact .dashboard-priority{background:var(--portal-card,#25332d);color:inherit}
+.portal-compact .dashboard-priority span{min-width:0}
