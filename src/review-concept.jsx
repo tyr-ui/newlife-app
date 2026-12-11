@@ -12,7 +12,7 @@ import {PortalCategories} from './review-portal.jsx';
 import {ReviewAIConsult} from './review-ai-consult.jsx';
 import {LiveAIConsult} from './live-ai-consult.jsx';
 
-export const conceptTabs=(cards=false,live=false)=>cards?[['home','⌂','ホーム'],['actions','☷',live?'TODO':'やること'],['quick-add','＋','記録する'],['other','▦',live?'暮らし':'カテゴリ']]:[['home','⌂','ホーム'],['actions','☷','やること'],['other','⌕','暮らし'],['money','¥','お金']];
+export const conceptTabs=(cards=false,live=false)=>cards?[['home','⌂','ホーム'],['actions','☷',live?'ToDo':'やること'],['quick-add','＋','記録する'],['other','▦',live?'暮らし':'カテゴリ']]:[['home','⌂','ホーム'],['actions','☷','やること'],['other','⌕','暮らし'],['money','¥','お金']];
 export function conceptActiveTab(screen,status,networkStatus){
  if(screen==='home')return 'home';
  if(screen==='money'||screen==='guides'&&status==='guide-cost')return 'money';
@@ -81,11 +81,11 @@ export function ConceptActions({live=false,cards=new URLSearchParams(location.se
  const category=view.category??'';
  const taskCategories=[...new Set(entries.filter(e=>e.row.kind==='tasks').map(e=>String(e.row.data.stage??'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
  const matches=e=>(period==='all'||period==='soon'&&['overdue','today','soon'].includes(e.group)||period==='upcoming'&&e.group==='soon'||period===e.group)&&(!kind||e.row.kind===kind)&&(!live||kind!=='tasks'||!category||e.row.kind==='tasks'&&String(e.row.data.stage??'').trim()===category);
- return <div className="concept-home"><h2>{live?'TODOリスト':'やること'}{live?` ${entries.filter(matches).length}件`:null}</h2>{live?<details><summary>表示・完了方法</summary><p className="concept-muted">期限の昇順、同日は種類・項目名順。完了・受取・家事の実施は各記録画面で行います。</p></details>:<p className="concept-muted">期限の昇順、同日は種類・項目名順（時刻は未管理）。完了・受取・家事の実施は既存画面で記録します。</p>}
- <AddRecords add={add} disabled={disabled} kinds={[...recordKinds.filter(([k])=>['tasks','delivery','measurements','questions','chores'].includes(k)),...(live?[['free-task','自由なTODO']]:[])]} label={live?'TODOを追加':'やることを追加'}/>
+ return <div className="concept-home"><h2>{live?'ToDoリスト':'やること'}{live?` ${entries.filter(matches).length}件`:null}</h2>{live?<details><summary>表示・完了方法</summary><p className="concept-muted">期限の昇順、同日は種類・項目名順。完了・受取・家事の実施は各記録画面で行います。</p></details>:<p className="concept-muted">期限の昇順、同日は種類・項目名順（時刻は未管理）。完了・受取・家事の実施は既存画面で記録します。</p>}
+ <AddRecords add={add} disabled={disabled} kinds={[...recordKinds.filter(([k])=>['tasks','delivery','measurements','questions','chores'].includes(k)),...(live?[['free-task','自由なToDo']]:[])]} label={live?'ToDoを追加':'やることを追加'}/>
  <div className="concept-chips">{[['soon','今日・7日以内'],['overdue','期限超過'],['today','今日'],...(cards?[['upcoming','近日']]:[]),['unset','期限なし・未確定'],['all','全件']].map(([key,label])=><button key={key} aria-pressed={period===key} onClick={()=>patch({period:key})}>{label}</button>)}</div>
  <div className="concept-chips">{[['','全種類'],['tasks','手続き'],['chores','家事'],['delivery','配送'],['measurements','採寸'],['questions','確認事項'],['network','住まいの確認']].map(([key,label])=><button key={key} aria-pressed={kind===key} onClick={()=>patch({kind:key,category:''})}>{label}</button>)}</div>
- {live&&kind==='tasks'&&<label>TODOの分類<select aria-label="TODOの分類" value={category} onChange={e=>patch({category:e.target.value})}><option value="">すべての分類</option>{taskCategories.map(n=><option key={n} value={n}>{n}</option>)}</select></label>}
+ {live&&kind==='tasks'&&<label>ToDoの分類<select aria-label="ToDoの分類" value={category} onChange={e=>patch({category:e.target.value})}><option value="">すべての分類</option>{taskCategories.map(n=><option key={n} value={n}>{n}</option>)}</select></label>}
  {Object.entries(groups).map(([key,label])=>{const selected=entries.filter(e=>e.group===key&&matches(e));return selected.length>0&&<section className="concept-card" key={key}><h3>{label} {selected.length}件</h3>{selected.map(e=><ActionLine key={e.row.key} entry={e} open={open}/>)}</section>})}
  {!entries.some(matches)&&<section className="concept-card"><p>該当する予定はありません。</p><button className="button secondary" onClick={()=>patch({period:'all',kind:'',category:''})}>全件を見る</button></section>}
  <button className="button secondary" onClick={()=>open('preparation')}>準備の追加・確認・完了履歴</button><button className="button secondary" onClick={()=>open('network',undefined,'open')}>{live?'ネット・防犯の未確認項目':'住まいの未確認記録（旧ネット・防犯）'}</button><button className="button secondary" onClick={()=>open('chores')}>家事の追加・実施履歴</button>
