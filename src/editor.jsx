@@ -135,7 +135,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
     reviewTarget={key==='offers'?offerHeading:undefined}
-    initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates} categories={categories} categoryField={!feedback&&kind!=='meta'&&key===tables[kind].group} categoryDropdown={kind==='items'&&key==='category'}
+    initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates} categories={categories} categoryField={!feedback&&kind!=='meta'&&key===tables[kind].group} categoryDropdown={kind==='items'&&key==='category'||kind==='tasks'&&key==='stage'}
     adoptBudget={kind==='items'&&key==='offers'&&canAdoptOfferBudget({...values,actualPrice:values.actualPrice===''?null:Number(values.actualPrice),actualPriceRecorded:changed.actualPrice?values.actualPrice!=='':initial.actualPriceRecorded})?({amount,complete})=>{
       const before=values.estimatedPrice;
       if(!window.confirm('仮予算を '+(before===''?'未入力':Number(before).toLocaleString('ja-JP')+'円')+' → '+amount.toLocaleString('ja-JP')+'円に変更します。'+(!complete?' 未確認費用は含みません。':'')+(!values.purchasePlanned?' 今回の購入対象にも追加します。':'')+' 保存するまで共有されません。'))return;
@@ -261,7 +261,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
               <summary>{group.label}{group.key==='product'&&values.offers.length>0&&`（候補${values.offers.length}件）`}</summary>
               <div className="editor-fields">{group.keys.map(key=>renderField(key,fields[key]))}</div>
             </details>
-          ) : Object.entries(fields).filter(([key])=>!lockedGuideField(key)).map(([key,field])=>renderField(key,field))}
+          ) : Object.entries(fields).filter(([key])=>!lockedGuideField(key)&&!(kind==='tasks'&&initial.dailyTask===true&&key==='dueOffsetDays')).map(([key,field])=>renderField(key,field))}
         </fieldset>
         {categories.length>0&&<datalist id="editor-category-options">{categories.map(name=><option key={name} value={name}/>)}</datalist>}
         {kind==='guides'&&!linkedGuide&&<p className="muted">生活費は契約額・実際の固定費、仮試算は見込みとして区分を選んでください。月額・年額を区別します。集計区分を指定しない旧データは自動集計しません。</p>}
