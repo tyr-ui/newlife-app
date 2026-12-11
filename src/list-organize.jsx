@@ -1,7 +1,7 @@
 import {useMemo,useRef,useState} from 'react';
 import {categoryEntries,categoryKinds,changeCategoryLayout,administrativeGroups,livingCostTotals,livingCostEntries,purchaseCategoryCleanup} from './list-organize.js';
 const yen=n=>new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
-export function CategoryManager({kind,rows,meta,enabled,save,afterSave}){
+export function CategoryManager({kind,rows,meta,enabled,save,afterSave,summaryLabel='分類を編集'}){
  const [from,setFrom]=useState(''),[to,setTo]=useState(''),[error,setError]=useState(''),[pending,setPending]=useState(false);
  if(!categoryKinds.includes(kind))return null;
  const entries=categoryEntries(kind,rows,meta);
@@ -18,7 +18,7 @@ export function CategoryManager({kind,rows,meta,enabled,save,afterSave}){
    else setError('分類の保存を確認できませんでした。入力は保持しています。同期状態を確認し、表示が変わっていなければ再度お試しください。');
   }catch(e){setError(e.message)}finally{setPending(false)}
  }
- return <details className="data-card category-manager"><summary>分類を編集</summary>
+ return <details className="data-card category-manager"><summary>{summaryLabel}</summary>
  <p className="muted">分類名の追加・統合・空の分類の削除ができます。分類の統合は表示上のみで、元の項目と入力内容は残ります。</p>
  {suggestions.length>1&&<p className="muted">事務・行政手続きの統合候補：{suggestions.join(' ／ ')}。内容が異なる分類は無理に統合しないでください。</p>}
  <label>現在の分類<select value={from} disabled={pending} onChange={e=>{setFrom(e.target.value);setError('')}}><option value="">選択してください</option>{entries.map(e=><option key={e.name} value={e.name}>{e.name}（{e.count}件）</option>)}</select></label>
