@@ -42,3 +42,7 @@
 
 /* Keep the task action at its own touch height even when the description wraps. */
 .todo-state-row .todo-toggle{align-self:center;min-height:44px;height:auto}
+
+/* Preserve readable states instead of reducing text opacity on disabled actions. */
+.concept-home form[aria-label="ToDoの直接追加"] input::placeholder{color:var(--muted);opacity:1}
+.concept-home form[aria-label="ToDoの直接追加"] .button.primary:disabled{opacity:1;background:var(--paper);color:var(--muted);border:1px dashed var(--border)}
