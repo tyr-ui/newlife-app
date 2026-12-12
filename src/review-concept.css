@@ -40,6 +40,9 @@
 /* Compact actions without shrinking the touch target. */
 .todo-state-row{grid-template-columns:minmax(0,3.5rem) minmax(0,1fr)}.todo-state-row .todo-toggle{gap:1px;min-width:0;padding:3px;font-size:.78rem;min-height:44px}.todo-state-row .todo-toggle>span:first-child{font-size:.95rem}.todo-state-help p{font-size:.78rem}
 
+/* Keep the task action at its own touch height even when the description wraps. */
+.todo-state-row .todo-toggle{align-self:center;min-height:44px;height:auto}
+
 /* Preserve readable states instead of reducing text opacity on disabled actions. */
 .concept-home form[aria-label="ToDoの直接追加"] input::placeholder{color:var(--muted);opacity:1}
 .concept-home form[aria-label="ToDoの直接追加"] .button.primary:disabled{opacity:1;background:var(--paper);color:var(--muted);border:1px dashed var(--border)}
