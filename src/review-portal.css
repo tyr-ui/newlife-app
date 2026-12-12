@@ -155,6 +155,10 @@
 :root[data-review-theme="dark"] .hero-due-chips button:first-child strong{color:#ffd69c}
 .hero-due-chips button:focus-visible{outline:2px solid #80b9ac;outline-offset:2px}
 
-.hero-due-chips button:disabled{opacity:.65;cursor:default}
+.hero-due-chips button:disabled{opacity:1;cursor:default;color:var(--muted);background:transparent;border-style:dashed}
+.hero-due-chips button:disabled strong{color:inherit}
+.hero-due-chips .hero-chip-count{display:inline-flex;align-items:baseline;gap:1px;white-space:nowrap}
+.hero-chip-range{flex-basis:100%;text-align:center;font-size:.7rem;line-height:1.3;word-break:keep-all;overflow-wrap:anywhere}
+.concept-portal .concept-intro.live-home-hero .hero-date{color:#fff;opacity:1;font-size:.85rem}
 .hero-next{margin-top:5px;min-width:0}.hero-next .concept-line{width:100%;min-height:44px;overflow-wrap:anywhere}.hero-next .concept-line span{min-width:0}
 .hero-unset{margin-top:4px;min-height:44px;width:100%;border:0;background:transparent;color:inherit;text-align:left;font-size:.82rem}
