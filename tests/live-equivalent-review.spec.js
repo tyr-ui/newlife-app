@@ -154,7 +154,7 @@ test('ホームから表示設定を直接変え、非表示機能も開ける�
  await page.getByRole('button',{name:'ホームの表示設定',exact:true}).click();
  const prefs=page.locator('.portal-settings');await prefs.getByRole('checkbox',{name:'家具・家電',exact:true}).uncheck();
  await expect(page.getByRole('region',{name:'生活カテゴリ'}).locator('.portal-tile').filter({hasText:'家具・家電'})).toHaveCount(0);
- await page.getByRole('button',{name:'ホームの表示設定を閉じる',exact:true}).click();
+ await page.getByRole('button',{name:'表示設定を閉じる',exact:true}).click();
  await page.getByRole('button',{name:'すべての機能',exact:true}).click();
  const all=page.getByRole('region',{name:'すべての機能'});await expect(all.getByRole('button',{name:/家具・家電/})).toBeVisible();
  await expect(all.getByRole('button',{name:/^買い足し/})).toHaveCount(0);
