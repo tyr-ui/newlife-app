@@ -38,7 +38,7 @@ test('目的別構成の試作は架空データ・既存編集画面・独立�
   await expect(page.getByRole('button',{name:/準備チェックリスト/})).toBeVisible();
  }
  expect(remote).toEqual([]);
- await page.goto('/?demo=1');
+ await page.goto('/?demo=1&ui=legacy');
  await expect(page.getByRole('heading',{name:'今日、何をする？'})).toHaveCount(0);
  await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'生活情報',exact:true})).toBeVisible();
 });

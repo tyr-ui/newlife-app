@@ -15,7 +15,7 @@ test('一部失敗時は小画面でも再試行を最初に見つけられ、�
       return {data:{text:n===1?${first}:${second}}};
     },terminate:async()=>{}})};`,
   }));
-  await page.goto('/?demo=1');
+  await page.goto('/?demo=1&ui=legacy');
   await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
   await dialog.getByLabel('まとめて読み取る画像',{exact:true}).setInputFiles([image('first.png'),image('second.png')]);
@@ -47,7 +47,7 @@ for(const transientFailure of [false,true])test('形式が対応外の画像は�
       return {data:{text:n===1?'\u5546\u54c1\u540d: Fixture BOX-101\\n\u4fa1\u683c: 12000\u5186':'\u5546\u54c1\u540d: Fixture LIGHT-202\\n\u4fa1\u683c: 22000\u5186'}};
     },terminate:async()=>{}})};`,
   }));
-  await page.goto('/?demo=1');
+  await page.goto('/?demo=1&ui=legacy');
   await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
   const image=name=>({name,mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')});

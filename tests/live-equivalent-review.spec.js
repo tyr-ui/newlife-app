@@ -4,7 +4,7 @@ test('通常新版と同じUIを架空データで確認し本番に接続しな
  await page.route('**/*',route=>{if(new URL(route.request().url()).origin==='http://localhost:4173')return route.continue();remote.push(route.request().url());return route.abort()});
  for(const width of [320,390]){
   await page.setViewportSize({width,height:700});
-  await page.goto('/?demo=1&ui=live');
+  await page.goto('/?demo=1');
   const nav=page.getByRole('navigation',{name:'主な画面'});
   await expect(nav.getByRole('button',{name:'ToDo',exact:true})).toBeVisible();
   await expect(nav.getByRole('button',{name:'記録',exact:true})).toBeVisible();

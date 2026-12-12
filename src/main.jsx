@@ -26,8 +26,10 @@ import './style.css';
 import './review-dark.css';
 
 // Review mode is selected before authentication or production store initialization.
-const reviewDemo = new URLSearchParams(location.search).get('demo') === '1';
-const parityDemo=reviewDemo&&new URLSearchParams(location.search).get('ui')==='live';
+const reviewParams=new URLSearchParams(location.search);
+const reviewDemo = reviewParams.get('demo') === '1';
+// Default to the normal modern UI; legacy and comparison designs require an explicit URL.
+const parityDemo=reviewDemo&&(reviewParams.get('ui')==='live'||(!reviewParams.has('ui')&&!reviewParams.has('concept')));
 const firebase = reviewDemo ? null : setupFirebase();
 const tabs=defaultTabs;
 
