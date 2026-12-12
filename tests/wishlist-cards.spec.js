@@ -6,7 +6,8 @@ test('ほしい物カードは見積合計・買った物実額・分類・写�
  await home.getByRole('button',{name:'すべての機能',exact:true}).click();
  await page.getByRole('button',{name:/^ほしい物 購入候補/}).click();
  const region=page.getByRole('region',{name:'ほしい物リスト'}),total=region.getByRole('region',{name:'表示中の合計金額'});
- await expect(total).toContainText(/11,700/);await expect(region.locator('.wish-card')).toHaveCount(2);await expect(region.locator('.wish-card').filter({hasText:'架空のデスクライト'}).locator('img')).toBeVisible();
+ await expect(total).toContainText(/11,700/);await expect(region.locator('.wish-card')).toHaveCount(2);const lamp=region.locator('.wish-card').filter({hasText:'架空のデスクライト'}),lampPhoto=lamp.locator('img');await expect(lampPhoto).toBeVisible();await expect.poll(()=>lampPhoto.evaluate(el=>el.complete&&el.naturalWidth>0)).toBe(true);
+ await lampPhoto.dispatchEvent('error');await expect(lamp.getByText('画像を表示できません',{exact:true})).toBeVisible();await expect(total).toContainText(/11,700/);await expect(lamp.getByRole('button',{name:'架空のデスクライトを編集'})).toBeEnabled();
  expect(await region.locator('.wish-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
  await region.getByRole('group',{name:'ほしい物の分類'}).getByRole('button',{name:'家電',exact:true}).click();await expect(total).toContainText(/6,900/);
  await region.getByRole('button',{name:'買った物',exact:true}).click();await expect(total).toContainText(/52,000/);

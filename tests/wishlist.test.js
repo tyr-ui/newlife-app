@@ -24,3 +24,8 @@ test('購入済み表示は注文待ちや所有のみと区別し、写真は�
  for(const input of ['https://example.invalid/photo.jpg','data:image/svg+xml;base64,AAAA','data:image/jpeg;base64,AAAA','data:image/jpeg;base64,'+'A'.repeat(20000)])assert.equal(safeThumbnail(input),'');
  assert.throws(()=>pack({kind:'items',data:{id:'bad',thumbnail:'https://example.invalid/photo.jpg'}}),/商品写真/);
 });
+
+import {createReviewStore} from '../src/review-demo.js';
+test('壊れた架空写真seedでも商品・金額・他の記録を保持する',async()=>{
+ const rows=await createReviewStore('2026-12-12',false,false,true,'data:image/jpeg;base64,AAAA').readAll();const lamp=rows.find(r=>r.data.id==='review-wish-lamp');assert.equal(lamp.data.thumbnail,'');assert.equal(lamp.data.estimatedPrice,4800);assert.ok(rows.some(r=>r.kind==='tasks'));assert.equal(rows.filter(r=>r.kind==='items'&&isWishlistItem(r.data)).length,2);
+});

@@ -15,11 +15,17 @@ export async function makeItemThumbnail(file){
   throw Error('小さな画像を選び直してください。');
  }finally{URL.revokeObjectURL(src)}
 }
+// A failed decode affects only the preview, never the saved record or its other actions.
+export function ItemPhoto({value,alt='',className,placeholder=null}){
+ const src=safeThumbnail(value),[failed,setFailed]=useState(null);
+ if(!src||failed===src)return placeholder;
+ return <img className={className} src={src} alt={alt} loading="lazy" decoding="async" onError={()=>setFailed(src)}/>;
+}
 export function ItemThumbnail({value,onChange,onPending,disabled}){
  const [pending,setPending]=useState(false),[error,setError]=useState(''),mounted=useRef(false);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
  async function pick(event){const file=event.target.files?.[0];event.target.value='';if(!file||pending||disabled)return;setPending(true);setError('');onPending(true);
   try{const result=await makeItemThumbnail(file);if(mounted.current)onChange(result)}catch(e){if(mounted.current)setError(e.message||'画像を読み込めません。')}finally{if(mounted.current){setPending(false);onPending(false)}}
  }
- return <section className="item-thumbnail-editor" aria-label="商品写真">{safeThumbnail(value)&&<img alt="登録する商品写真" src={value}/>}<label>商品写真を選択<input type="file" accept="image/jpeg,image/png,image/webp" disabled={pending||disabled} onChange={pick}/></label><p className="muted">端末内で最大256pxのJPEG（16 KiB以下）に縮小し、共有品目に保存します。元画像・位置情報は保存しません。</p>{value&&<button type="button" className="button secondary" disabled={pending||disabled} onClick={()=>onChange('')}>商品写真を削除</button>}{pending&&<p role="status">写真を縮小中…</p>}{error&&<p role="alert" className="alert">{error}</p>}</section>
+ return <section className="item-thumbnail-editor" aria-label="商品写真">{value&&<ItemPhoto key={value} value={value} alt="登録する商品写真" placeholder={<p className="muted">写真を表示できません。必要に応じて差し替えてください。</p>}/>}<label>商品写真を選択<input type="file" accept="image/jpeg,image/png,image/webp" disabled={pending||disabled} onChange={pick}/></label><p className="muted">端末内で最大256pxのJPEG（16 KiB以下）に縮小し、共有品目に保存します。元画像・位置情報は保存しません。</p>{value&&<button type="button" className="button secondary" disabled={pending||disabled} onClick={()=>onChange('')}>商品写真を削除</button>}{pending&&<p role="status">写真を縮小中…</p>}{error&&<p role="alert" className="alert">{error}</p>}</section>
 }

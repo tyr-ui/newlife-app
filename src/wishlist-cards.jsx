@@ -1,7 +1,8 @@
 import {useMemo,useState} from 'react';
-import {hasActual,hasEstimate,isWishlistItem,isBoughtItem,safeUrl,safeThumbnail} from './model.js';
+import {hasActual,hasEstimate,isWishlistItem,isBoughtItem,safeUrl} from './model.js';
 import {categoryNameForList,categoryEntries} from './list-organize.js';
 import {CategoryManager} from './list-organize.jsx';
+import {ItemPhoto} from './item-thumbnail.jsx';
 import './wishlist-cards.css';
 const yen=n=>new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
 export function WishlistCards({rows,meta,edit,add,enabled,onDelete,view,patchView,saveCategoryLayout}){
@@ -25,7 +26,7 @@ export function WishlistCards({rows,meta,edit,add,enabled,onDelete,view,patchVie
  <p className="muted">分類の編集では購入・所有品も含む全品目数を表示します。</p>
  <CategoryManager kind="items" rows={rows} meta={meta} enabled={enabled} save={saveCategoryLayout} summaryLabel="＋ 分類を追加・編集" afterSave={()=>{setCategory('');setPage(0)}}/>
  {!filtered.length&&<section className="record" aria-label="買い物の検索結果"><p>{scoped.length?'条件に一致する項目がありません。':mode==='wish'?'条件に一致する項目がありません。':'買った物はまだありません。'}</p>{mode==='wish'&&!scoped.length&&<p>まずは気になる物を1件登録しましょう。</p>}{(search||category)&&<button type="button" className="button secondary" onClick={()=>{setSearch('');setCategory('');setPage(0)}}>絞り込みを解除</button>}</section>}
- <div className="record-list wish-grid">{filtered.slice(current*20,current*20+20).map(row=>{const d=row.data,src=safeThumbnail(d.thumbnail),url=safeUrl(d.url);return <article className="wish-card" key={row.key}><button className="wish-card-edit" type="button" disabled={!enabled} aria-label={(d.name||'無題')+'を編集'} onClick={()=>edit(row)}>{src?<img src={src} alt="" loading="lazy" decoding="async"/>:<span className="wish-placeholder" aria-hidden="true">画像なし</span>}<span className="muted">{nameOf(d)}</span><strong>{d.name||'無題'}</strong><span>{amount(row)===null?'金額未入力':yen(amount(row))}</span></button><div className="wish-card-actions">{url&&<a href={url} target="_blank" rel="noopener noreferrer">商品ページ ↗</a>}<button type="button" className="button text-danger" disabled={!enabled} onClick={()=>onDelete(row)} aria-label={(d.name||'無題')+'をゴミ箱へ移動'}>削除</button></div></article>})}</div>
+ <div className="record-list wish-grid">{filtered.slice(current*20,current*20+20).map(row=>{const d=row.data,url=safeUrl(d.url);return <article className="wish-card" key={row.key}><button className="wish-card-edit" type="button" disabled={!enabled} aria-label={(d.name||'無題')+'を編集'} onClick={()=>edit(row)}><ItemPhoto key={d.thumbnail??""} value={d.thumbnail} placeholder={<span className="wish-placeholder" aria-hidden="true">{d.thumbnail?"画像を表示できません":"画像なし"}</span>}/><span className="muted">{nameOf(d)}</span><strong>{d.name||'無題'}</strong><span>{amount(row)===null?'金額未入力':yen(amount(row))}</span></button><div className="wish-card-actions">{url&&<a href={url} target="_blank" rel="noopener noreferrer">商品ページ ↗</a>}<button type="button" className="button text-danger" disabled={!enabled} onClick={()=>onDelete(row)} aria-label={(d.name||'無題')+'をゴミ箱へ移動'}>削除</button></div></article>})}</div>
  {last>0&&<div className="list-pagination"><button className="button secondary" disabled={!current} onClick={()=>setPage(current-1)}>前の20件</button><span>{current+1} / {last+1}</span><button className="button secondary" disabled={current===last} onClick={()=>setPage(current+1)}>次の20件</button></div>}
  <button className="button primary wish-add" type="button" disabled={!enabled} onClick={create}>＋ ほしい物に追加</button>
  <details><summary>購入・分類の詳細管理</summary><button type="button" className="button secondary" onClick={()=>patchView({status:'goods',search:'',group:'',page:0,layout:'flat'})}>購入・所有品の管理を開く</button></details>
