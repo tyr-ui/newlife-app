@@ -29,3 +29,14 @@ test('同じToDoが2件あっても一組に表示しゴミ箱確認を取り消
  await expect(audit.getByText('2件をゴミ箱へ移動しました。',{exact:true})).toBeVisible();await expect(audit.getByRole('status').filter({hasText:'確認対象'})).toContainText('確認対象 0件');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
+
+
+test('通常の準備一覧からも複数を選択してまとめて削除できる',async({page})=>{
+ await page.setViewportSize({width:390,height:700});await page.goto('/?demo=1&ui=live');
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();await page.getByRole('button',{name:'引っ越し準備',exact:true}).click();
+ const prep=page.getByRole('region',{name:'引っ越し準備チェックリスト'}),area=prep.getByRole('region',{name:'準備項目の一括整理'});
+ await area.getByRole('button',{name:'複数選択・削除',exact:true}).click();
+ const boxes=prep.locator('article.record').getByRole('checkbox');await expect(boxes.first()).toBeVisible();await boxes.first().check();await boxes.nth(1).check();
+ await area.getByRole('button',{name:'選択した2件をゴミ箱へ',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'2件をゴミ箱へ移動',exact:true}).click();
+ await expect(prep.getByText('2件をゴミ箱へ移動しました。',{exact:true})).toBeVisible();
+});
