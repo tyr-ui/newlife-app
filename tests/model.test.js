@@ -1,3 +1,4 @@
+import './quick-create-review.test.js';
 import './trash-retention.test.js';
 import './live-ai-consult.test.js';
 import './home-mode-preference.test.js';

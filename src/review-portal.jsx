@@ -43,7 +43,7 @@ function read(key,entries=categories){try{return normalizePortalLayout(JSON.pars
 const iconPaths={
  housing:'M3 10l9-7 9 7v10H4V10m5 10v-7h6v7',goods:'M4 4h16v16H4z M4 10h16 M10 4v6 M14 14h3',finance:'M4 6h16v12H4z M8 12h8 M12 9v6',food:'M4 3v7c0 3 5 3 5 0V3 M6.5 3v18 M15 3v11h5 M20 3v18',chores:'M8 13l3 3 6-7 M4 5h16v15H4z',actions:'M8 5h12 M8 12h12 M8 19h12 M4 5h.1 M4 12h.1 M4 19h.1',contracts:'M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h7',wedding:'M12 20 4 12C-1 6 7 1 12 7c5-6 13-1 8 5z',health:'M12 3v18 M3 12h18',learning:'M3 5l9 2 9-2v14l-9 2-9-2z M12 7v14',travel:'M5 8h14v12H5z M9 8V4h6v4 M9 12v4 M15 12v4',family:'M12 3l2.7 5.5 6.3.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.4l6.3-.9z'
 };
-function PortalIcon({id}){return <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={iconPaths[id]}/></svg>}
+export function PortalIcon({id}){return <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={iconPaths[id]}/></svg>}
 export function PortalCategories({liveUid=null,reviewDemo=false,rows,meta,open,onDate,disabled,dashboard=false,showAll=false,compact=false,directory=false}){
  const entries=liveUid?liveCategories:categories;
  const key=liveUid?'newlife-portal-layout-v1:'+liveUid:storageKey;

@@ -19,6 +19,7 @@ import {watchAppUpdates,appBuildLabel} from './app-update.js';
 import {SharedFixedCosts} from './shared-fixed-costs.jsx';
 import {sharedCostsEnabled,sharedCostsReadOnly,connectSharedFixedCosts} from './shared-fixed-cost-connection.js';
 import {createReviewStore} from './review-demo.js';
+import {QuickCreateReview} from './quick-create-review.jsx';
 import {ConceptHome,ConceptDirectory,ConceptActions,ConceptMoney,PurchaseBudgetOverview,conceptTabs,conceptActiveTab} from './review-concept.jsx';
 import {PortalCategories,PortalLayoutSettings} from './review-portal.jsx';
 import {readHomeMode,writeHomeMode,readLiveTheme,writeLiveTheme} from './home-mode-preference.js';
@@ -335,7 +336,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
         <span aria-hidden="true">{icon}</span>{label}
       </button>)}
     </div></nav>
-    {quickAdd&&<Modal title="何を記録しますか？" close={()=>setQuickAdd(false)} busy={busy}>
+    {quickAdd&&demo&&parityDemo&&reviewParams.get("quick-create")==="1"?<QuickCreateReview disabled={busy||!canWrite} busy={busy} close={()=>setQuickAdd(false)} save={async record=>{if(await save(record,0)){setQuickAdd(false);setEditorNotice("「"+(record.data.title??record.data.name)+"」をデモに保存しました。");return true}return false}}/>:quickAdd&&<Modal title="何を記録しますか？" close={()=>setQuickAdd(false)} busy={busy}>
       <div className="portal-quick-add">
         {livePortal?<><section aria-label="主な記録"><div className="portal-quick-grid">{[["image","画像からまとめて登録","スクショ・値札"],["items","購入品を登録","商品・比較・価格"]].map(([key,label,description])=><button key={key} type="button" aria-label={label} disabled={busy||!canWrite} onClick={()=>{setQuickAdd(false);if(key==='image'){if(compactCards){setBulkOriginMode(kind==='items'?'items':'auto');setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}else if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}else addConcept(key)}}><strong>{label}</strong><small>{description}</small></button>)}</div></section><details className="quick-add-more"><summary>その他の記録</summary><div className="portal-quick-grid">{[["delivery","配送予定を登録","受取日・配送品"],["measurements","採寸を登録","設置寸法"],["questions","確認事項を登録","確認したいこと"],["guides","契約・設備メモを登録","契約先・参照情報"],["contacts","連絡先を登録","窓口・連絡方法"]].map(([key,label,description])=><button key={key} type="button" aria-label={label} disabled={busy||!canWrite} onClick={()=>{setQuickAdd(false);if(key==='image'){if(compactCards){setBulkOriginMode(kind==='items'?'items':'auto');setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}else if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}else addConcept(key)}}><strong>{label}</strong><small>{description}</small></button>)}</div></details><button type="button" className="button secondary" disabled={busy||!canWrite} onClick={()=>{setQuickAdd(false);addConcept('chores')}}>家事・消耗品の管理を開く</button></>:<>        <p className="muted">写真・買い物・手続き・暮らしの情報を記録できます。</p>
         {[
