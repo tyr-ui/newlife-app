@@ -1,0 +1,43 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {validateNotebookBackup,planNotebookRestore,stageNotebookRestore,LIMITS,FORMAT,CONSISTENCY,ORDER} from '../experiments/notebook-backup.js';
+const source={projectId:'demo-newlife-notebook-ui',groupPath:'newlifeGroups/shared',namespace:'notebookTrial'};
+const time={seconds:1700000000,nanoseconds:0},m=(id,body='本文')=>({id,body,author:'trial-a',createdAt:time});
+const t=(id,messages=[])=>({id,name:'テーマ',createdBy:'trial-a',createdAt:time,messages});
+const data=topics=>({format:FORMAT,version:1,consistency:CONSISTENCY,order:ORDER,exportedAt:'2026-12-12T00:00:00.000Z',exportedBy:'trial-a',source,topics});
+const json=topics=>JSON.stringify(data(topics));
+test('連絡帳バックアップは全件形式・来歴・順序・環境・重複を厳格に確認',()=>{
+ const valid=data([t('a',[m('a'),m('b')]),t('b',[m('a')])]);assert.deepEqual(validateNotebookBackup(JSON.stringify(valid),source),valid);
+ for(const bad of [{...valid,version:2},{...valid,exportedAt:'2026-02-30T00:00:00.000Z'},{...valid,source:{...source,projectId:'demo-other'}},{...valid,extra:1},data([t('a'),t('a')]),data([t('b'),t('a')]),data([t('a',[m('b'),m('a')])]),data([t('a',[m('a'),m('a')])]),data([t('a',[{...m('a'),createdAt:{seconds:1,nanoseconds:1e9}}])]),data([t('a',[m('a','x'.repeat(4001))])]),data([t('__proto__',[{...m('a'),author:''}])])])assert.throws(()=>validateNotebookBackup(JSON.stringify(bad),source));
+ assert.throws(()=>validateNotebookBackup('x'.repeat(LIMITS.bytes+1),source));assert.throws(()=>validateNotebookBackup('{}',source));assert.throws(()=>validateNotebookBackup('{',source));
+});
+test('復元の事前比較は同一・欠損・競合を分離して書き込まない',()=>{
+ const backup=json([t('a',[m('a'),m('b'),m('c')]),t('b',[m('a')])]),current=json([t('a',[m('a'),m('b','別内容'),m('z')]),t('z')]);
+ assert.deepEqual(planNotebookRestore(backup,current,source),{topics:{missing:1,identical:1,conflict:0},messages:{missing:2,identical:1,conflict:1},blocked:true,writeCount:0});
+ assert.deepEqual(planNotebookRestore(backup,backup,source),{topics:{missing:0,identical:2,conflict:0},messages:{missing:0,identical:4,conflict:0},blocked:false,writeCount:0});
+ assert.equal(planNotebookRestore(backup,json([]),source).messages.missing,4);
+ assert.throws(()=>planNotebookRestore(backup,current,{...source,projectId:'demo-other'}));
+});
+
+test('復元候補は欠損だけ補完し現在側の新着・元作者・時刻を保持する',()=>{
+ const backup=json([t('a',[m('a'),m('b')]),t('b',[m('a')])]);
+ const current=json([t('a',[m('a'),m('z')]),t('z',[m('z')])]);
+ const reviewed=JSON.parse(current);reviewed.exportedAt='2026-12-12T01:00:00.000Z';reviewed.exportedBy='trial-b';
+ const staged=stageNotebookRestore(backup,current,JSON.stringify(reviewed),source);
+ assert.equal(staged.writeCount,0);assert.equal(staged.addedTopics,1);assert.equal(staged.addedMessages,2);
+ assert.deepEqual(staged.topics,[t('a',[m('a'),m('b'),m('z')]),t('b',[m('a')]),t('z',[m('z')])]);
+ assert.deepEqual(JSON.parse(current).topics,[t('a',[m('a'),m('z')]),t('z',[m('z')])]);
+ const merged=JSON.stringify(data(staged.topics));
+ assert.equal(stageNotebookRestore(backup,merged,merged,source).addedMessages,0);
+ assert.equal(stageNotebookRestore(backup,merged,merged,source).addedTopics,0);
+});
+test('比較後の新着・欠損・競合・結合時の上限超過を拒否する',()=>{
+ const backup=json([t('a',[m('a'),m('b')])]),current=json([t('a',[m('a')])]);
+ assert.throws(()=>stageNotebookRestore(backup,current,json([t('a',[m('a'),m('z')])]),source),/変化/);
+ assert.throws(()=>stageNotebookRestore(backup,current,json([]),source),/変化/);
+ const conflict=json([t('a',[m('a','変更済み')])]);
+ assert.throws(()=>stageNotebookRestore(backup,conflict,conflict,source),/競合/);
+ const makeTopics=prefix=>Array.from({length:101},(_,i)=>t(prefix+String(i).padStart(3,'0')));
+ const old=json(makeTopics('a')),latest=json(makeTopics('z'));
+ assert.throws(()=>stageNotebookRestore(old,latest,latest,source),/テーマ数/);
+ assert.equal(JSON.parse(latest).topics.length,101);
+});

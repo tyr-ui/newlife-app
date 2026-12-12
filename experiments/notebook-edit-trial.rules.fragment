@@ -1,0 +1,27 @@
+    // Isolated revision experiment only. Not part of production Rules or notebookTrial.
+    match /newlifeGroups/shared/notebookEditTrial/{messageId} {
+      function validEditMessage() {
+        let next = request.resource.data;
+        return next.keys().hasAll(['body','author','createdAt','updatedAt','revision','deleted'])
+          && next.keys().hasOnly(['body','author','createdAt','updatedAt','revision','deleted'])
+          && next.body is string && next.body.size() > 0 && next.body.size() <= 4000
+          && next.author == request.auth.uid
+          && next.createdAt is timestamp && next.updatedAt == request.time
+          && next.revision is int && next.deleted is bool;
+      }
+      allow get, list: if canAccessRecords();
+      allow create: if canAccessRecords() && validEditMessage()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.revision == 1 && !request.resource.data.deleted;
+      allow update: if canAccessRecords() && validEditMessage()
+        && resource.data.author == request.auth.uid
+        && request.resource.data.author == resource.data.author
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.revision == resource.data.revision + 1
+        && (
+          (request.resource.data.deleted != resource.data.deleted
+            && request.resource.data.body == resource.data.body)
+          || (!resource.data.deleted && !request.resource.data.deleted
+            && request.resource.data.body != resource.data.body)
+        );
+    }

@@ -1,0 +1,100 @@
+import {collection,doc,documentId,getDocsFromServer,limit,onSnapshot,orderBy,query,runTransaction,serverTimestamp,startAfter} from 'firebase/firestore';
+import {LIMITS,FORMAT,ORDER,CONSISTENCY,chronological,validateNotebookBackup} from './notebook-backup.js';
+
+const idPattern=/^[a-zA-Z0-9_-]{1,100}$/;
+function checkedId(value){if(typeof value!=='string'||!idPattern.test(value))throw Error('識別子が不正です');return value;}
+function checkedText(value,max){if(typeof value!=='string'||!value.trim()||value.trim().length>max)throw Error('入力内容を確認してください');return value.trim();}
+// Only a separate, emulator-only trial namespace. No production records integration.
+export function createTrialNotebook(db,uid){
+ if(typeof uid!=='string'||!uid)throw Error('ログインが必要です');
+ const group=doc(db,'newlifeGroups/shared');
+ const topics=collection(db,'newlifeGroups/shared/notebookTrial');
+ const member=snapshot=>{const ids=snapshot.exists()?snapshot.data().memberUids:null;return Array.isArray(ids)&&ids.length===2&&ids.every(id=>typeof id==='string')&&ids[0]!==ids[1]&&ids.includes(uid)};
+ const checkMember=async tx=>{if(!member(await tx.get(group)))throw Error('連絡帳へのアクセス権がありません')};
+ const checkAccess=()=>runTransaction(db,checkMember);
+ const accessListeners=new Set();let accessState='pending',stopAccess=null;
+ function publishAccess(state){accessState=state;for(const fn of [...accessListeners])fn(state)}
+ function watchAccess(fn){
+  accessListeners.add(fn);fn(accessState);
+  if(!stopAccess)stopAccess=onSnapshot(group,{includeMetadataChanges:true},snap=>publishAccess(snap.metadata.fromCache||snap.metadata.hasPendingWrites?'pending':member(snap)?'confirmed':'denied'),()=>publishAccess('denied'));
+  return ()=>{accessListeners.delete(fn);if(!accessListeners.size){stopAccess?.();stopAccess=null;accessState='pending'}};
+ }
+ async function readPage(source,before){
+  await checkAccess();const snapshot=await getDocsFromServer(recent(source,before));await checkAccess();return rows(snapshot);
+ }
+ const topic=id=>doc(topics,checkedId(id));
+ const messages=id=>collection(topic(id),'messages');
+ const pageSize=100;
+ const recent=(source,before)=>query(source,orderBy('createdAt','desc'),orderBy(documentId(),'desc'),...(before?[startAfter(before.createdAt,checkedId(before.id))]:[]),limit(pageSize));
+ async function older(source,before,reverse=false){if(!before?.createdAt||typeof before.createdAt.toMillis!=='function')throw Error('履歴の取得位置を確認してください');const entries=await readPage(source,before);return {rows:reverse?entries.reverse():entries,hasMore:entries.length===pageSize};}
+ const rows=snapshot=>snapshot.docs.map(d=>({id:d.id,...d.data()}));
+ // Do not present cache-only results as a completed server read.
+ function subscribe(source,callback,onError,reverse=false){
+  let active=true,memberReady=false,pageReady=false,entries=[],stopMember=()=>{},stopPage=()=>{};
+  const publish=()=>{if(active)callback(memberReady&&pageReady?entries:[],{cached:!memberReady||!pageReady,pending:false})};
+  const revoke=()=>{if(!active)return;active=false;entries=[];stopMember();stopPage();onError?.()};
+  stopMember=watchAccess(state=>{if(!active)return;if(state==='denied'){revoke();return}memberReady=state==='confirmed';publish()});
+  if(!active){stopMember();return ()=>{}}
+  stopPage=onSnapshot(recent(source),{includeMetadataChanges:true},snapshot=>{if(!active)return;pageReady=!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites;if(pageReady){entries=rows(snapshot);if(reverse)entries.reverse()}publish()},revoke);
+  return ()=>{active=false;entries=[];stopMember();stopPage()};
+ }
+ async function insert(ref,fields,authorKey){
+  return runTransaction(db,async tx=>{
+   await checkMember(tx);
+   const current=await tx.get(ref);
+   if(current.exists()){
+    const existing=current.data();
+    if(existing[authorKey]===uid&&Object.entries(fields).every(([key,value])=>existing[key]===value))return ref.id;
+    throw Error('同じ識別子が使用されています');
+   }
+   tx.set(ref,{...fields,[authorKey]:uid,createdAt:serverTimestamp()});
+   return ref.id;
+  });
+ }
+ // Explicit read-only backup from confirmed server pages; never an atomic cross-document snapshot.
+ async function exportBackup(){
+  await checkAccess();
+  const {topics:maxTopics,messages:maxMessages,bytes:maxBytes}=LIMITS;
+  const source={projectId:db.app.options.projectId,groupPath:'newlifeGroups/shared',namespace:'notebookTrial'};
+  let messageCount=0,bytes=0;
+  const encoder=new TextEncoder(),backup={format:FORMAT,version:1,consistency:CONSISTENCY,order:ORDER,exportedAt:new Date().toISOString(),exportedBy:uid,source,topics:[]};
+  const account=value=>{if(typeof value!=='string'||!value||value.length>128)throw Error('投稿者情報が不正です');return value};
+  const stamp=value=>{if(!Number.isSafeInteger(value?.seconds)||!Number.isInteger(value?.nanoseconds)||value.nanoseconds<0||value.nanoseconds>=1e9)throw Error('日時が不正です');return {seconds:value.seconds,nanoseconds:value.nanoseconds}};
+  const exactText=(value,max)=>{checkedText(value,max);if(value.length>max)throw Error('入力内容を確認してください');return value};
+  function charge(value){bytes+=encoder.encode(JSON.stringify(value)).length;if(bytes>maxBytes)throw Error('連絡帳のバックアップ容量上限を超えています')}
+  async function* all(source){
+   let before;const seen=new Set();
+   while(true){
+    const entries=rows(await getDocsFromServer(recent(source,before)));
+    for(const entry of entries){if(seen.has(entry.id))throw Error('履歴が重複しました。再試行してください');seen.add(checkedId(entry.id));yield entry}
+    if(entries.length<pageSize)return;before=entries.at(-1);
+   }
+  }
+  for await(const entry of all(topics)){
+   if(backup.topics.length>=maxTopics)throw Error('テーマ数の上限を超えています');
+   const record={id:checkedId(entry.id),name:exactText(entry.name,80),createdBy:account(entry.createdBy),createdAt:stamp(entry.createdAt),messages:[]};
+   charge(record);
+   for await(const msg of all(messages(entry.id))){
+    if(++messageCount>maxMessages)throw Error('投稿数の上限を超えています');
+    const data={id:checkedId(msg.id),body:exactText(msg.body,4000),author:account(msg.author),createdAt:stamp(msg.createdAt)};
+    charge(data);record.messages.push(data)
+   }
+   record.messages.sort(chronological);backup.topics.push(record)
+  }
+  backup.topics.sort(chronological);
+  const json=JSON.stringify(backup);
+  if(encoder.encode(json).length>maxBytes)throw Error('連絡帳のバックアップ容量上限を超えています');
+  validateNotebookBackup(json,source);await checkAccess();return json;
+ }
+ return {
+  exportBackup,checkAccess,watchAccess,
+  createTopic:(id,name)=>insert(topic(id),{name:checkedText(name,80)},'createdBy'),
+  send:(topicId,id,body)=>insert(doc(messages(topicId),checkedId(id)),{body:checkedText(body,4000)},'author'),
+  async readTopics(){return readPage(topics);},
+  async readMessages(topicId){return (await readPage(messages(topicId))).reverse();},
+  readOlderTopics:before=>older(topics,before),
+  readOlderMessages:(topicId,before)=>older(messages(topicId),before,true),
+  subscribeTopics(callback,onError){return subscribe(topics,callback,onError);},
+  subscribeMessages(topicId,callback,onError){return subscribe(messages(topicId),callback,onError,true);}
+ };
+}
