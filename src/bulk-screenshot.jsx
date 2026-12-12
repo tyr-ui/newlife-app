@@ -20,7 +20,7 @@ const loosePriceNotice='金額候補があります。元の画像・ページ�
 const candidatePriceHints=c=>c.kind==='items'&&(c.data.price==null||c.data.price==='')&&!c.priceOnly&&!c.parallelLayout&&!c.priceEvidenceDetached?extractPriceHints(c.evidence??''):[];
 const displayKind=kind=>({contacts:'連絡先',items:'購入候補',tasks:'手続き',measurements:'採寸',delivery:'配送',guides:'生活情報'}[kind]);
 
-export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto',itemCategories=[],onSavedItems}){
+export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='auto',itemCategories=[],onSavedItems,hideRetired=false}){
   const [raw,setRaw]=useState(''),[mode,setMode]=useState(initialMode),[candidates,setCandidates]=useState([]),[unassigned,setUnassigned]=useState([]),[baseRows,setBaseRows]=useState(rows),[selected,setSelected]=useState([]),[reading,setReading]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('');
   const [saveIssue,setSaveIssue]=useState('');
   const [lastSavedItems,setLastSavedItems]=useState([]);
@@ -342,6 +342,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       if(bulkSignature(plan)!==bulkSignature(previewBulk(candidates,latest.current)))throw Error('登録済み情報が変わりました。最新データで照合し直してください。');
       const changes=await bulkChanges(plan,indices);
       if(!available.current||bulkSignature(plan)!==bulkSignature(previewBulk(candidates,latest.current)))throw Error('同期状態または登録済み情報が変わりました。照合し直してください。');
+      if(hideRetired&&changes.some(c=>['delivery','network'].includes(c.record.kind)))throw Error('配送・住まいの確認は廃止しました。配送情報は家具・家電の品目に記録してください。旧候補は登録対象から外してください。');
       if(!await saveBatch(changes))throw Error('登録を確認できませんでした。候補は保持しています。');
       // Report the actual confirmed write, never the OCR name or an unsaved candidate.
       const savedItems=changes.filter(({record})=>record.kind==='items').map(({record,revision})=>({
@@ -382,7 +383,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const priceTargetRequired=priceDestinations.length>0&&priceDestination==='';
   const addingStandalonePrice=priceDestination===''||priceDestination==='new';
   const modeControl=<><label>読み取り対象<select aria-label="読み取り対象" disabled={disabled} value={mode} onChange={e=>{if(!confirmReplacement())return;setMode(e.target.value);reset();if(rawContainsRegistered){setRaw('');setRawPending(false);setRawContainsRegistered(false)}else setRawPending(Boolean(raw.trim()))}}>
-      <option value="auto">自動判別（すべて）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option><option value="price">金額だけ（値札・価格部分）</option><option value="tasks">手続きのみ</option><option value="measurements">採寸のみ</option><option value="delivery">配送のみ</option><option value="guides">生活情報のみ</option>
+      <option value="auto">自動判別（すべて）</option><option value="contacts">連絡先のみ</option><option value="items">商品のみ</option><option value="price">金額だけ（値札・価格部分）</option><option value="tasks">手続きのみ</option><option value="measurements">採寸のみ</option>{!hideRetired&&<option value="delivery">配送のみ</option>}<option value="guides">生活情報のみ</option>
     </select></label>
     {mode==='items'&&<p className="muted">商品が横に並ぶ画像も読み取りやすい方式を使用します。価格は元の画像と照合してください。</p>}
     {mode==='price'&&<p className="muted">写真アプリで金額部分だけに切り取った画像が適しています。数字を優先して読み取るため、ポイントや数量も金額候補に混ざることがあります。原本と照合してください。</p>}</>;
@@ -538,7 +539,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('items')}>商品候補を手動追加</button>
       <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('tasks')}>手続き候補を手動追加</button>
       <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('measurements')}>採寸候補を手動追加</button>
-      <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('delivery')}>配送候補を手動追加</button>
+      {!hideRetired&&<button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('delivery')}>配送候補を手動追加</button>}
       <button type="button" className="button secondary" disabled={disabled||candidates.length>=BULK_LIMIT} onClick={()=>add('guides')}>生活情報候補を手動追加</button>
     </div>
     </details>
