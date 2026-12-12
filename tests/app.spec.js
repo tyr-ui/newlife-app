@@ -903,6 +903,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     expect(saved.data.items).toHaveLength(75);
     expect(saved.data.meta.floorplanDataUrl).toMatch(/^data:image\/png;base64,/);
     expect(saved.data.legacyRoot.future).toBe(true);
+    await page.getByText('バックアップの形式確認（取り込みしない）',{exact:true}).click();
     const backupCheck = page.getByLabel('保存したJSONの形式を確認');
     await backupCheck.setInputFiles({name:'broken.json',mimeType:'application/json',buffer:Buffer.from('broken')});
     await expect(page.getByRole('alert')).toContainText('JSONの書式');

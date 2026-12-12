@@ -119,6 +119,7 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
   const [planAcknowledged,setPlanAcknowledged]=useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [downloadStatus,setDownloadStatus]=useState(null);
   const [showUid, setShowUid] = useState(false);
   const [files, setFiles] = useState([]);
   const [backupCheck, setBackupCheck] = useState(null);
@@ -185,7 +186,7 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
       if(!mounted.current)return;
       const rows = await store.readAll();
       if(!mounted.current)return;
-      if(plan){const {changes,entries}=cleanupPlanChanges(root,rows);setPlanAcknowledged(false);setPreview({changes,entries,plan:true,counts:Object.entries(tables).map(([kind,{label}])=>[label,changes.filter(c=>c.record.kind===kind).length]),existing:changes.filter(c=>c.revision>0).length,trash:changes.filter(c=>c.record.deleted).length,hasFloorplan:false});return}
+      if(plan){const {changes,entries,alreadyApplied}=cleanupPlanChanges(root,rows);setPlanAcknowledged(false);if(!changes.length){setNotice(file.name+'：全'+alreadyApplied.length+'件が反映済みです。再取り込みは不要です。');return}setPreview({changes,entries,alreadyApplied,fileName:file.name,plan:true,counts:Object.entries(tables).map(([kind,{label}])=>[label,changes.filter(c=>c.record.kind===kind).length]),existing:changes.filter(c=>c.revision>0).length,trash:changes.filter(c=>c.record.deleted).length,hasFloorplan:false});return}
       const current = new Map(rows.map((row) => [row.key, row]));
       const changes = records.map((record) => {
         const existing = current.get(recordKey(record.kind, record.data.id));
@@ -213,7 +214,10 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
     setBackupCheck(null);
     try {
       if (file.size > IMPORT_BYTES) throw new Error('JSONは5 MBまでです。');
-      const records = parseImport(await file.text());
+      const text=await file.text();
+      let root;try{root=JSON.parse(text)}catch{/* parseImport provides the existing format error */}
+      if(root?.type===cleanupPlanType)throw Error('これは整理用JSONです。上の「取り込むJSONを選ぶ」から選択してください。この欄では取り込みません。');
+      const records = parseImport(text);
       await checkImageDecodes(records.find(record => record.kind === 'floorplan')?.data.value);
       setBackupCheck({ message: '形式確認済み：項目・設定 ' + records.length + ' 件（ゴミ箱 ' + records.filter(record => record.deleted).length + ' 件）。共有データは変更していません。' });
     } catch (issue) {
@@ -225,33 +229,32 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
 
   async function download() {
     setWorking(true);
-    setError('');
-    setNotice('');
+    setDownloadStatus(null);
     try {
       const parts = backupFiles(await store.readAll());
       if (parts.length === 1) {
         setFiles([]);
         downloadFile(parts[0], 0, 1);
-        setNotice('JSONの保存を開始しました。保存先を確認してください。');
+        setDownloadStatus({message:'JSONの保存を開始しました。保存先を確認してください。'});
       } else {
         setFiles(parts);
-        setNotice('バックアップが複数のファイルに分かれています。すべて保存してください。');
+        setDownloadStatus({message:'バックアップが複数のファイルに分かれています。すべて保存してください。'});
       }
     } catch (issue) {
-      setError(errorMessage(issue));
+      setDownloadStatus({error:errorMessage(issue)});
     } finally {
       setWorking(false);
     }
   }
 
   async function importPreview() {
-    if(!preview||working||!online||preview.plan&&!planAcknowledged)return;
+    if(!preview||working||!online||!preview.changes.length||preview.plan&&!planAcknowledged)return;
     setWorking(true);
     setError('');
     try {
       await saveBatch(preview.changes);
       setPreview(null);
-      setNotice('共有ノートに取り込みました。');
+      setNotice('共有ノートに取り込みました。'+(preview.plan?' '+preview.fileName+'：今回'+preview.changes.length+'件、反映済み'+preview.alreadyApplied.length+'件。':''));
     } catch (issue) {
       setError(errorMessage(issue));
     } finally {
@@ -267,19 +270,28 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
       <button className="button secondary" disabled={working||busy} onClick={editMeta}>入居日・ノート名を編集</button>
     </div>
     <div className="data-card">
-      <h3>JSONの取り込み・保存</h3>
+      <h3>JSONの取り込み</h3>
       <p>初期データ v1、バックアップ v2、変更前照合付きの整理計画 v1 に対応しています。JSONには個人情報が含まれます。保存先と共有範囲を確認してください。</p>
-      <label>取り込むJSONを選ぶ<input type="file" accept=".json,application/json" disabled={working || !online} onChange={prepare} /></label>
-      <button className="button secondary" onClick={download} disabled={working || !online}>バックアップを保存</button>
+      <label>取り込むJSONを選ぶ<input type="file" accept=".json,application/json" disabled={working || busy || !online} onChange={prepare} /></label>
+      <p className="muted">整理用JSONもここから選びます。確認画面で内容を確認して反映します。</p>
       {notice && <p role="status">{notice}</p>}
+      {!preview && error && <p className="alert" role="alert">{error}</p>}
+    </div>
+    <div className="data-card">
+      <h3>バックアップの保存・確認</h3>
+      <button className="button secondary" onClick={download} disabled={working || busy || !online}>バックアップを保存</button>
+      {downloadStatus?.message&&<p role="status">{downloadStatus.message}</p>}
+      {downloadStatus?.error&&<p className="alert" role="alert">{downloadStatus.error}</p>}
       {files.map((contents, index) => <button key={index} className="button secondary" onClick={() => downloadFile(contents, index, files.length)}>
         バックアップ {index + 1} / {files.length} を保存
       </button>)}
-      <label>保存したJSONの形式を確認<input type="file" accept=".json,application/json" disabled={working||busy} onChange={verifyBackup} /></label>
-      <p className="muted">端末内で1ファイルずつ形式と画像を確認します。共有データは読み書きしません。分割ファイルの全体の完全性・作成元・実際の復元成功は保証しません。</p>
-      {backupCheck?.message && <p role="status">{backupCheck.message}</p>}
-      {backupCheck?.error && <p className="alert" role="alert">{backupCheck.error}</p>}
-      {!preview && error && <p className="alert" role="alert">{error}</p>}
+      <details>
+        <summary>バックアップの形式確認（取り込みしない）</summary>
+        <p className="muted">端末内で初期データ・バックアップの形式と画像を確認するだけの機能です。整理用JSONは上の取り込み欄へ。共有データは読み書きしません。分割ファイル全体の完全性・作成元・復元成功は保証しません。</p>
+        <label>保存したJSONの形式を確認<input type="file" accept=".json,application/json" disabled={working||busy} onChange={verifyBackup} /></label>
+        {backupCheck?.message && <p role="status">{backupCheck.message}</p>}
+        {backupCheck?.error && <p className="alert" role="alert">{backupCheck.error}</p>}
+      </details>
     </div>
     <div className="data-card">
       <h3><button type="button" className="button secondary" aria-expanded={trashOpen} onClick={()=>{setTrashOpen(v=>!v);setTrashLimit(20);setTrashSearch('');setRestoreSelected([]);setRestoreSelecting(false)}}>ゴミ箱（{trash.length}件）{trashOpen?'を閉じる':'を開く'}</button></h3>
@@ -312,6 +324,7 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
     {restoreConfirm&&<BulkRestoreConfirm rows={rows} selection={restoreSelected} saveBatch={saveBatch} enabled={online&&!working} busy={busy} close={()=>setRestoreConfirm(false)} done={n=>{setRestoreConfirm(false);setRestoreSelected([]);setRestoreSelecting(false);setTrashRestore({text:n+'件を復元しました。'})}}/>}
     {preview && <Modal title="取り込む内容を確認" busy={working} close={() => { setPreview(null); setError(''); }}>
       {preview.plan?<p>整理計画の変更前データを現在の登録内容と照合しました。対象外の項目は保持し、変更競合があれば全件を中止します。</p>:<p>同じIDの項目を置き換え、新しいIDを追加します。JSONに含まれない既存項目は保持します。通常のバックアップは取得後の変更を上書きする可能性があります。</p>}
+      {preview.plan&&<><p>ファイル：{preview.fileName} ／ 今回反映 {preview.changes.length}件 ／ 反映済み {preview.alreadyApplied.length}件</p>{preview.alreadyApplied.length>0&&<details><summary>反映済みの項目（{preview.alreadyApplied.length}件・変更しない）</summary><ul>{preview.alreadyApplied.map(e=><li key={e.key}>{e.label}</li>)}</ul></details>}</>}
       {preview.changes.some(c=>['delivery','network'].includes(c.record.kind)&&!c.record.deleted)&&<p className="muted">旧配送・住まいの確認を含むJSONです。反映後も新版の通常一覧には表示されず、設定の「廃止した記録の整理」で確認・再整理できます。</p>}
       <dl className="import-counts">{preview.counts.map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{count} 件</dd></div>)}</dl>
       <p>置き換え {preview.existing} 件（設定を含む）・ゴミ箱 {preview.trash} 件・間取り {preview.hasFloorplan ? '更新対象' : '変更なし'}</p>
