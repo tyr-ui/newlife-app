@@ -17,3 +17,15 @@ test('整理計画は古いバックアップ・新規ID衝突・削除済みの
  assert.throws(()=>cleanupPlanChanges({...plan,operations:[{...plan.operations[1],after:{...b,title:'変更'}}]},rows));
  assert.throws(()=>cleanupPlanChanges({...plan,operations:[{kind:'guides',before:null,after:{id:'x',title:'架空',ledgerFixedCostLink:{version:1,id:'linked'}},reason:'追加',deleted:false}]},rows));
 });
+
+
+test('整理計画は未知の変更・共有範囲・履歴・候補の未知欄・数値範囲を拒否する',()=>{
+ const op=plan.operations[0],make=after=>({...plan,operations:[{...op,after}]});
+ for(const after of [{...a,scope:'private'},{...a,createdBy:'other'},{...a,unknown:true},{...a,status:'不明'},{...a,due:'2027-02-31'},{...a,dueOffsetDays:36501}])assert.throws(()=>cleanupPlanChanges(make(after),rows));
+ const legacy={...a,legacyNote:'保持'},legacyRows=[{...rows[0],data:legacy}];
+ assert.equal(cleanupPlanChanges({...plan,operations:[{...op,before:legacy,after:{...legacy,completed:false}}]},legacyRows).changes.length,1);
+ assert.throws(()=>cleanupPlanChanges({...plan,operations:[{...op,before:legacy,after:{...a,completed:false}}]},legacyRows));
+ for(const after of [{id:'new',name:'架空',qty:-1},{id:'new',name:'架空',offers:[{id:'o',product:'架空',scope:'private'}]},{id:'new',name:'架空',candidates:[{unknown:'x'}]}])assert.throws(()=>cleanupPlanChanges({...plan,operations:[{kind:'items',before:null,after,deleted:false,reason:'追加'}]},rows));
+ assert.throws(()=>cleanupPlanChanges({...plan,unexpected:true},rows));
+ assert.throws(()=>cleanupPlanChanges({...plan,operations:[{...op,unexpected:true}]},rows));
+});

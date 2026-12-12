@@ -116,6 +116,7 @@ function downloadFile(contents, index, total) {
 export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlocked, online, busy, saveBatch, store, rows, editMeta, restore, logout, actor }) {
   const [working, setWorking] = useState(false);
   const [preview, setPreview] = useState(null);
+  const [planAcknowledged,setPlanAcknowledged]=useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [showUid, setShowUid] = useState(false);
@@ -184,7 +185,7 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
       if(!mounted.current)return;
       const rows = await store.readAll();
       if(!mounted.current)return;
-      if(plan){const {changes,entries}=cleanupPlanChanges(root,rows);setPreview({changes,entries,plan:true,counts:Object.entries(tables).map(([kind,{label}])=>[label,changes.filter(c=>c.record.kind===kind).length]),existing:changes.filter(c=>c.revision>0).length,trash:changes.filter(c=>c.record.deleted).length,hasFloorplan:false});return}
+      if(plan){const {changes,entries}=cleanupPlanChanges(root,rows);setPlanAcknowledged(false);setPreview({changes,entries,plan:true,counts:Object.entries(tables).map(([kind,{label}])=>[label,changes.filter(c=>c.record.kind===kind).length]),existing:changes.filter(c=>c.revision>0).length,trash:changes.filter(c=>c.record.deleted).length,hasFloorplan:false});return}
       const current = new Map(rows.map((row) => [row.key, row]));
       const changes = records.map((record) => {
         const existing = current.get(recordKey(record.kind, record.data.id));
@@ -244,6 +245,7 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
   }
 
   async function importPreview() {
+    if(!preview||working||!online||preview.plan&&!planAcknowledged)return;
     setWorking(true);
     setError('');
     try {
@@ -312,9 +314,9 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
       {preview.plan?<p>整理計画の変更前データを現在の登録内容と照合しました。対象外の項目は保持し、変更競合があれば全件を中止します。</p>:<p>同じIDの項目を置き換え、新しいIDを追加します。JSONに含まれない既存項目は保持します。通常のバックアップは取得後の変更を上書きする可能性があります。</p>}
       <dl className="import-counts">{preview.counts.map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{count} 件</dd></div>)}</dl>
       <p>置き換え {preview.existing} 件（設定を含む）・ゴミ箱 {preview.trash} 件・間取り {preview.hasFloorplan ? '更新対象' : '変更なし'}</p>
-      {preview.plan&&<details open><summary>変更する項目（{preview.entries.length}件）</summary><ul>{preview.entries.map(e=><li key={e.key}><strong>{e.action}：{e.label}</strong><p>{e.reason}</p>{e.fields.length>0&&<p className="muted">変更欄：{e.fields.join('、')}</p>}</li>)}</ul></details>}
+      {preview.plan&&<><p>追加 {preview.entries.filter(e=>e.action==='追加').length}件 ／ 修正 {preview.entries.filter(e=>e.action==='修正').length}件 ／ ゴミ箱 {preview.trash}件。ゴミ箱に移動した項目は設定から復元できます。</p><details open><summary>変更する項目（{preview.entries.length}件）</summary><ul>{preview.entries.map(e=><li key={e.key}><strong>{e.action}：{e.label}</strong><p>{e.reason}</p>{e.fields.length>0&&<p className="muted">変更欄：{e.fields.join('、')}</p>}</li>)}</ul></details><label className="check-field"><input type="checkbox" checked={planAcknowledged} disabled={working} onChange={e=>setPlanAcknowledged(e.target.checked)}/>対象と変更理由を確認し、共有ノートに反映する</label></>}
       {error && <p className="alert" role="alert">{error}</p>}
-      <div className="dialog-foot"><button className="button primary" onClick={importPreview} disabled={working || !online}>{working ? '取り込み中…' : '共有ノートに取り込む'}</button></div>
+      <div className="dialog-foot"><button className="button primary" onClick={importPreview} disabled={working || !online || preview.plan&&!planAcknowledged}>{working ? '取り込み中…' : '共有ノートに取り込む'}</button></div>
     </Modal>}
   </section>;
 }
