@@ -1424,7 +1424,7 @@ test('同名の準備候補は種類と完了状態を横断し、元データ�
 test('準備の追加候補は既存名と代表別名を照合し、完了項目も重複扱いする',()=>{
  const rows=[{key:'a',kind:'tasks',data:{title:'ガス開栓',completed:true}},{key:'b',kind:'questions',data:{title:'  搬入経路  '}},{key:'c',kind:'tasks',data:{title:'住所変更'},deleted:true},{key:'d',kind:'questions',data:{title:'水道契約',to:feedbackMarker}}];
  const before=JSON.stringify(rows),suggestions=preparationSuggestions(preparationRows(rows));
- assert.equal(suggestions.length,9);
+ assert.equal(suggestions.length,17);
  assert.deepEqual(suggestions.filter(s=>s.registered).map(s=>s.id),['gas','route']);
  assert.equal(suggestions.find(s=>s.id==='washer').data.when,'購入前');
  assert.equal(suggestions.find(s=>s.id==='damage').data.phase,'入居当日');
@@ -1876,4 +1876,16 @@ test('所有と今回の未注文を区別する表示判定は予算や既存�
  for(const filter of ['consider','wishlist','skipped','receive','amount'])assert.equal(listMatchesStatus('items',item,filter),false,filter);
  const excluded={...item,purchasePlanned:false};assert.equal(listMatchesStatus('items',excluded,'owned'),true);assert.equal(listMatchesStatus('items',excluded,'buy'),false);assert.equal(budget([excluded]).pending,0);
  for(const other of [{...item,purchasePlanned:false},{...item,purchasePlanned:undefined},{...item,status:'見送り'},{...item,status:'注文済み'},{...item,status:'購入済み'}])assert.equal(ownedWithPendingPurchase(other),false);
+});
+
+
+test('引っ越し参考資料の追加候補は独立した確認内容に限定し既存完了と別名を尊重する',()=>{
+ const rows=[{key:'a',kind:'measurements',data:{title:'冷蔵庫置き場',checked:true}},{key:'b',kind:'tasks',data:{title:'郵便転送',completed:true}},{key:'c',kind:'tasks',data:{title:'住所変更',completed:true}},{key:'d',kind:'questions',data:{title:'照明・電源確認'}},{key:'e',kind:'tasks',deleted:true,data:{title:'初日用品の確認'}},{key:'f',kind:'items',data:{name:'冷蔵庫',owned:true}}];
+ const before=JSON.stringify(rows),suggestions=preparationSuggestions(preparationRows(rows));
+ assert.equal(new Set(suggestions.map(s=>s.id)).size,17);
+ assert.deepEqual(suggestions.filter(s=>s.registered).map(s=>s.id),['address','postal','fridge','outlets']);
+ for(const id of ['internet','kitchen','laundry-space','delivery-arrangement','first-day'])assert.equal(suggestions.find(s=>s.id===id).registered,false);
+ for(const s of suggestions){assert.ok(['tasks','measurements','questions'].includes(s.kind));assert.ok(['before','purchase','day','after'].includes(preparationStage({kind:s.kind,data:s.data})));assert.equal(s.data.due,undefined);assert.equal(s.data.dueOffsetDays,undefined);}
+ assert.equal(JSON.stringify(rows),before);
+ assert.ok(suggestions.find(s=>s.id==='first-day').data.detail.includes('必要な不足分だけ'));
 });
