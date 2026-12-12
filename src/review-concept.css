@@ -26,3 +26,11 @@
 .network-check-group summary{min-height:44px;padding:.6rem .2rem;cursor:pointer;font-size:.9rem}.network-check-group .concept-line{margin:.2rem 0}.network-check-group+.network-check-group{border-top:1px solid var(--border)}
 
 .quick-add-more summary{min-height:44px;padding:.6rem .2rem;cursor:pointer}.quick-add-more[open] .portal-quick-grid{margin-top:.4rem}
+
+/* Distinguish the pending action from the completed state without relying on color. */
+.todo-state-row{display:grid;grid-template-columns:minmax(0,6rem) minmax(0,1fr);align-items:stretch;gap:6px;min-width:0}
+.todo-state-row>.concept-line{min-width:0;min-height:44px}
+.todo-state-row .todo-toggle{display:grid;justify-items:center;align-content:center;gap:2px;padding:4px;min-height:44px;font-size:.75rem;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.todo-state-row .todo-toggle>span:first-child{font-size:1.1rem;font-weight:700;line-height:1}
+.todo-toggle-open{border-style:solid}.todo-state-row .todo-toggle-done{border-style:dashed}
+.todo-state-help{display:grid;gap:4px;font-size:.82rem;color:var(--muted);min-width:0}.todo-state-help p{margin:0}
