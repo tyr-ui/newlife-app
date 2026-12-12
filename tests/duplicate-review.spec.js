@@ -23,5 +23,9 @@ test('同じToDoが2件あっても一組に表示しゴミ箱確認を取り消
  await expect(audit.getByRole('status')).toContainText('確認対象 2件');await expect(audit.getByRole('status')).toContainText('同一内容候補 1組');
  const group=audit.locator('.duplicate-group');await expect(group).toHaveCount(1);await expect(group.locator('article')).toHaveCount(2);
  await group.getByRole('button',{name:'ゴミ箱へ移動',exact:true}).first().click();const dialog=page.getByRole('dialog');await expect(dialog).toContainText('項目をゴミ箱へ移動');await dialog.getByRole('button',{name:'閉じる',exact:true}).click();await expect(group.locator('article')).toHaveCount(2);
+ await group.getByRole('checkbox').first().check();await audit.getByRole('button',{name:'選択した1件をゴミ箱へ',exact:true}).click();
+ const batch=page.getByRole('dialog');await expect(batch).toContainText('1件をまとめてゴミ箱へ移動します');await batch.getByRole('button',{name:'キャンセル',exact:true}).click();await expect(group.locator('article')).toHaveCount(2);
+ await group.getByRole('checkbox').last().check();await audit.getByRole('button',{name:'選択した2件をゴミ箱へ',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'2件をゴミ箱へ移動',exact:true}).click();
+ await expect(audit.getByText('2件をゴミ箱へ移動しました。',{exact:true})).toBeVisible();await expect(audit.getByRole('status').filter({hasText:'確認対象'})).toContainText('確認対象 0件');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
