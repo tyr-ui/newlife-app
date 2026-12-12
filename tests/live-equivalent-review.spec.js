@@ -195,3 +195,11 @@ test('新版ホームの分類名を390pxで読みやすくし比較試作を明
  await expect(all.getByRole('button',{name:/ほしい物/})).toBeVisible();
  await page.goto('/?demo=1&concept=portal&home=cards&density=compact');await expect(page.locator('.review-demo-banner')).toContainText('比較試作・既定デモとは別構成');
 });
+
+test('新版の補足文は意味のまとまりを維持し非表示ラベルを操作ボタンに見せない',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1');await page.getByRole('button',{name:'すべての機能',exact:true}).click();
+ const all=page.getByRole('region',{name:'すべての機能'}),tile=all.locator('.portal-tile').filter({hasText:'ほしい物'});
+ await expect(tile.locator('.portal-word')).toHaveText(['購入候補・','比較・','リンク']);
+ const labels=all.locator('.portal-hidden-label');expect(await labels.count()).toBeGreaterThan(0);expect(await labels.first().evaluate(el=>getComputedStyle(el).borderTopWidth)).toBe('0px');
+ await page.evaluate(()=>document.documentElement.style.fontSize='125%');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
