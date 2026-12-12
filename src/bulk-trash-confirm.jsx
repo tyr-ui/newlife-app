@@ -13,7 +13,7 @@ export function BulkTrashConfirm({rows,selected,saveBatch,enabled,busy,close,don
   try{const current=bulkTrashChanges(rows,selected);if(await saveBatch(current))done(current.length);else setError('更新できませんでした。再確認してください。')}catch(e){setError(e.message)}finally{lock.current=false;setSaving(false)}
  }
  return <Modal title="選択した項目をゴミ箱へ移動" busy={busy||saving} close={close}>
- <p>{selected.length}件をまとめてゴミ箱へ移動します。{demo?'デモは再読み込みで初期化されます。':'完全削除はせず、設定のゴミ箱から1件ずつ復元できます。'}</p>
+ <p>{selected.length}件をまとめてゴミ箱へ移動します。{demo?'デモは再読み込みで初期化されます。':'完全削除はせず、設定のゴミ箱から復元できます（複数選択も可能）。'}</p>
  <p>同じ作業でも、必要な情報・履歴を残す項目があることを確認してください。</p>
  {allSelectedGroups.length>0&&<section className="alert" aria-label="全件選択の確認"><p>次の組は全件が対象です。残す項目がなくなります。</p><ul>{allSelectedGroups.map(g=><li key={g.label}>{g.label}（{g.count}件）</li>)}</ul><label className="check-field"><input type="checkbox" checked={!needsAcknowledgment} disabled={busy||saving} onChange={e=>setAllowAll(e.target.checked?fullSignature:'')}/>全件をゴミ箱へ移動してよい</label></section>}
  {invalid?<p role="alert" className="alert">{invalid}</p>:<ul>{changes.map(({record:r})=><li key={r.key}>{tables[r.kind]?.label}：{r.data[tables[r.kind]?.title]||'無題'}</li>)}</ul>}

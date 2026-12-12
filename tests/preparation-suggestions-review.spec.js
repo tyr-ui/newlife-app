@@ -14,7 +14,7 @@ test('引っ越し準備の追加候補は時期別に確認でき、勝手に�
   await expect(panel.getByRole('region',{name:'追加候補：入居前'})).toHaveCount(0);
   const fridge=panel.getByRole('button',{name:'冷蔵庫の設置スペースを追加候補として開く',exact:true});
   await expect(fridge).toBeVisible();
-  await panel.getByLabel('未登録候補だけ表示').check();
+  const checkbox=panel.getByLabel('未登録候補だけ表示');await checkbox.check();const box=await checkbox.boundingBox();expect(box.width).toBeLessThanOrEqual(32);expect(box.height).toBeLessThanOrEqual(32);
   await expect(fridge).toBeVisible();
   await panel.getByLabel('追加候補の時期').selectOption('day');
   await expect(fridge).toHaveCount(0);
