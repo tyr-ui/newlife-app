@@ -38,3 +38,20 @@ test('利用者が自由な分類を追加し、空のタブを保存・選択�
  await manager.getByLabel('新しい分類名・統合先').fill('書籍');await manager.getByRole('button',{name:'分類を追加',exact:true}).click();await expect(chips.getByRole('button',{name:'書籍',exact:true})).toBeVisible();await manager.getByLabel('現在の分類').selectOption('書籍');await manager.getByRole('button',{name:'空の分類を削除'}).click();await expect(chips.getByRole('button',{name:'書籍',exact:true})).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('購入・所有品からほしい物へ直接移動し、候補を所有に変えた場合も見失わない',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live');
+ await page.getByRole('region',{name:'生活カテゴリ'}).getByRole('button',{name:/^家具・家電/}).click();
+ await page.getByRole('button',{name:'ほしい物を開く（2件）',exact:true}).click();
+ const wish=page.getByRole('region',{name:'ほしい物リスト'});
+ await expect(wish.getByRole('region',{name:'表示中の合計金額'})).toContainText(/11,700/);
+ await wish.getByRole('button',{name:'架空のデスクライトを編集',exact:true}).click();
+ const dialog=page.getByRole('dialog');await expect(dialog.getByText(/購入記録や実額のない所有品/)).toBeVisible();
+ await dialog.getByLabel('購入状況',{exact:true}).selectOption('所有');
+ await dialog.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(wish.getByRole('region',{name:'表示中の合計金額'})).toContainText(/6,900/);
+ await wish.getByRole('button',{name:'購入・所有品へ',exact:true}).click();
+ await page.getByRole('searchbox',{name:'項目を検索'}).fill('架空のデスクライト');
+ await expect(page.getByRole('button',{name:'架空のデスクライトを編集',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
