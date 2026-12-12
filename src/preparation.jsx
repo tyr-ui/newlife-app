@@ -72,7 +72,7 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
     if(await change(row,patch))setNotice('「'+(row.data[tables[row.kind].title]||'無題')+'」を'+(entry.done?'未完了・未確認':'完了・確認済み')+'に更新しました。');
     else setFailure({key:row.key,name:row.data[tables[row.kind].title]||'無題'});
   }
-  if(auditOpen)return <DuplicateReview rows={rows} edit={edit} remove={remove} enabled={enabled} busy={busy} close={()=>setAuditOpen(false)}/>;
+  if(auditOpen)return <DuplicateReview rows={rows} edit={edit} remove={remove} enabled={enabled} busy={busy} open={open} close={()=>setAuditOpen(false)}/>;
   return <section className="section" aria-label="引っ越し準備チェックリスト">
     <h2>引っ越し準備チェックリスト</h2>
     <button type="button" className="button secondary" onClick={()=>setAuditOpen(true)}>登録データ全体の重複整理</button>
