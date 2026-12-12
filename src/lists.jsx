@@ -2,7 +2,7 @@ import {WishlistCards} from './wishlist-cards.jsx';
 import {ItemPhoto} from './item-thumbnail.jsx';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {normalizeOrder,homeSections} from './layout-preferences.js';
-import { budget, budgetBreakdown, effectiveDay, offsetLabel, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, taskProgressPatch } from './model.js';
+import { budget, budgetBreakdown, effectiveDay, offsetLabel, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, ownedWithPendingPurchase, listComplete, listDefaultStatus, listMatchesStatus, taskProgressPatch } from './model.js';
 import { itemStatuses, tables } from './schema.js';
 import {preparationRows,preparationDeadlineMatches} from './preparation.js';
 import { OfferComparison } from './offers.jsx';
@@ -186,7 +186,7 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category })
       </div>}
     </div>
     {kind==='items'&&!includesPurchase(data)&&Array.isArray(data.offers)&&data.offers.length>0&&<p className="muted">購入対象外・予算集計に含まれません</p>}
-    {issues.length>0 && <p className="muted">確認：{issues.map(key=>purchaseIssueLabels[key]).join(' ・ ')}</p>}
+    {issues.length>0 && <p className="muted">確認：{issues.map(key=>key==='buy'&&ownedWithPendingPurchase(data)?'追加分は未注文':purchaseIssueLabels[key]).join(' ・ ')}</p>}
     {kind === 'items' && data.notes && detailed && <p className="record-note">{data.notes}</p>}
     {kind === 'items' && <OfferComparison offers={data.offers}/>}
     <div className="record-actions">
@@ -198,12 +198,12 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category })
       </select>}
       {kind !== 'items' && data.status && <span className="tag">{kind==='tasks'&&(data.status==='完了')!==Boolean(completed)?'状態要確認':data.status}</span>}
       {table.completion && <button className={completed ? 'button completed' : 'button secondary'}
-        aria-label={`${label}の${table.completion === 'checked' ? '確認' : '完了'}を切り替え`}
+        aria-label={`${label}の${kind==='items'?'確認作業':table.completion === 'checked' ? '確認' : '完了'}を切り替え`}
         aria-pressed={Boolean(completed)} disabled={!enabled||quickSaving}
         onClick={() => void quickChange(kind==='tasks'?taskProgressPatch(data,'completed',!completed):{ [table.completion]: !completed })}>
-        {completed ? '✓ ' : ''}{table.completion === 'checked' ? (completed?'確認済み':'未確認') : (completed?'完了済み':'未完了')}
+        {kind==='items'?'確認作業：':''}{completed ? '✓ ' : ''}{kind==='items'||table.completion === 'checked' ? (completed?'確認済み':'未確認') : (completed?'完了済み':'未完了')}
       </button>}
-      {kind === 'items' && <span className="tag">{broadStatusLabels[itemDisplayStatus(data)]}</span>}
+      {kind === 'items' && <span className="tag">{ownedWithPendingPurchase(data)?'所有・追加購入予定':broadStatusLabels[itemDisplayStatus(data)]}</span>}
       {comparisonUrl&&<a className="button secondary" href={comparisonUrl} target="_blank" rel="noopener noreferrer">価格.comで比較</a>}
       {href && <a className="button secondary" href={href} target="_blank" rel="noopener noreferrer">{kind==='items'?'登録済み商品ページ':'リンク'}</a>}
       <details className="record-more"><summary>詳細・操作</summary>{kind==='items'&&!detailed&&data.notes&&<p className="record-note">{data.notes}</p>}<button className="button text-danger" disabled={!enabled} onClick={() => onDelete(row)}>削除</button></details>

@@ -352,6 +352,8 @@ export function purchaseIssues(item) {
   }
   return issues;
 }
+// Presentation only: distinguish ownership from an explicitly planned additional purchase.
+export const ownedWithPendingPurchase=item=>ownsItem(item)&&item.purchasePlanned===true&&purchaseIssues(item).includes('buy');
 // Presentation only: never rewrite historical status, ownership or budget fields.
 export function itemDisplayStatus(item) {
   if (skipped.includes(item.status)) return 'skipped';

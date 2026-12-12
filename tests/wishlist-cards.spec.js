@@ -56,3 +56,13 @@ test('購入・所有品からほしい物へ直接移動し、候補を所有�
  await expect(page.getByRole('button',{name:'架空のデスクライトを編集',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('所有品の確認作業と追加購入予定を分けて表示する',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live');
+ await page.getByRole('region',{name:'生活カテゴリ'}).getByRole('button',{name:/^家具・家電/}).click();await page.getByRole('button',{name:'ほしい物を開く（2件）',exact:true}).click();
+ const wish=page.getByRole('region',{name:'ほしい物リスト'});await wish.getByRole('button',{name:'架空のデスクライトを編集',exact:true}).click();
+ const dialog=page.getByRole('dialog');await dialog.getByLabel('購入状況',{exact:true}).selectOption('所有');await dialog.getByLabel('今回の購入に含める').check();await dialog.getByRole('button',{name:'保存',exact:true}).click();
+ await wish.getByRole('button',{name:'購入・所有品へ',exact:true}).click();await page.getByRole('searchbox',{name:'項目を検索'}).fill('架空のデスクライト');
+ const card=page.locator('article.record').filter({has:page.getByRole('button',{name:'架空のデスクライトを編集',exact:true})});await expect(card).toContainText('所有・追加購入予定');await expect(card).toContainText('追加分は未注文');const check=card.getByRole('button',{name:'架空のデスクライトの確認作業を切り替え',exact:true});await expect(check).toHaveText('確認作業：未確認');await check.click();await expect(check).toContainText('確認済み');await expect(card).toContainText('追加分は未注文');
+ await card.getByRole('button',{name:'架空のデスクライトを編集',exact:true}).click();await dialog.getByLabel('今回の購入に含める').uncheck();await dialog.getByRole('button',{name:'保存',exact:true}).click();await expect(card).toContainText('所有・購入済み');await expect(card).not.toContainText('追加分は未注文');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
