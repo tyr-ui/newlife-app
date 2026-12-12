@@ -203,3 +203,25 @@ test('新版の補足文は意味のまとまりを維持し非表示ラベル�
  const labels=all.locator('.portal-hidden-label');expect(await labels.count()).toBeGreaterThan(0);expect(await labels.first().evaluate(el=>getComputedStyle(el).borderTopWidth)).toBe('0px');
  await page.evaluate(()=>document.documentElement.style.fontSize='125%');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('新版ホーム最上部の3件数は遷移先と一致し、完了はToDo・手続きに限定する',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1');
+  const hero=page.locator('.live-home-hero'),counts=hero.getByRole('group',{name:'暮らしの進捗'}),nav=page.getByRole('navigation',{name:'主な画面'});
+  await expect(hero.locator('time')).toHaveAttribute('datetime',/^\d{4}-\d{2}-\d{2}$/);await expect(hero.locator('time')).toHaveText(/（[日月火水木金土]）/);await expect(hero).toContainText(/おはようございます|こんにちは|こんばんは/);
+  const cases=[['要対応','ToDoリスト'],['未完了','ToDoリスト'],['完了','完了済みのToDo・手続き']];
+  for(const [label,heading] of cases){const button=counts.getByRole('button',{name:new RegExp('^'+label+' ')});const n=Number((await button.locator('strong').innerText()).replace('件',''));await button.click();await expect(page.getByRole('heading',{name:heading+' '+n+'件',exact:true})).toBeVisible();await nav.getByRole('button',{name:'ホーム',exact:true}).click()}
+  await page.evaluate(()=>document.documentElement.style.fontSize='125%');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  const geometry=await counts.locator('button').evaluateAll(nodes=>nodes.map(n=>({width:n.clientWidth,scroll:n.scrollWidth,height:n.getBoundingClientRect().height})));for(const n of geometry){expect(n.scroll).toBeLessThanOrEqual(n.width+1);expect(n.height).toBeGreaterThanOrEqual(44)}
+ }
+ await page.goto('/?demo=1&empty=1');await expect(page.locator('.hero-conclusion')).toContainText('未完了の記録はありません');
+});
+
+test('ホームの挨拶は日本時間の朝・昼・夜で切り替わる',async({page})=>{
+ for(const [hour,greeting] of [[0,'おはようございます'],[5,'こんにちは'],[11,'こんばんは']]){
+  await page.clock.setFixedTime(new Date(Date.UTC(2026,11,12,hour,0)));
+  await page.goto('/?demo=1&empty=1');
+  await expect(page.locator('.hero-date')).toContainText(greeting);
+  await expect(page.locator('.hero-date time')).toHaveText('2026/12/12（土）');
+ }
+});
