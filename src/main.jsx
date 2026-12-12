@@ -208,7 +208,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     setError('');setBulkNotice('');setBulkSavedItems([]);setSavedItem(null);setEditorNotice('');
     // An explicit home shortcut must show its promised set, not a hidden old search.
     if(next==='preparation'&&['all-open','due-soon','due-overdue'].includes(filter))patchList('preparation',{kind:'',status:'open',search:'',stage:'',area:'',assignee:'',deadline:filter==='due-overdue'?'overdue':filter==='due-soon'?'soon':'',duplicates:false,page:0});
-    if(concept&&next==='actions'&&['all','overdue','today','upcoming'].includes(filter))patchList('actions',{period:filter,kind:''});
+    if(concept&&next==='actions'&&['all','overdue','today','upcoming','soon','completed'].includes(filter))patchList('actions',{period:filter,kind:'',category:''});
     if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter,page:0,layout:'flat'});
     if(concept&&next==='network'&&['open','done'].includes(filter))patchList('network',{search:'',group:'',status:filter,page:0});
     if(['tasks','measurements'].includes(next)&&filter==='done')patchList(next,{search:'',group:'',status:'done',page:0});
