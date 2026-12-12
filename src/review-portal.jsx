@@ -30,12 +30,11 @@ export const liveCategories=[
  {id:'fixed-cost',name:'固定費',icon:'¥',color:'gold',target:'guides',filter:'guide-cost',subtitle:'毎月・毎年の生活費'},
  {id:'contacts',name:'連絡先',icon:'☎',color:'blue',target:'contacts',subtitle:'窓口・電話番号'},
  {id:'floorplan',name:'間取り',icon:'▤',color:'mint',target:'floorplan',subtitle:'間取り図を確認'},
- {id:'delivery',name:'配送予定',icon:'▧',color:'blue',target:'delivery',filter:'upcoming-open',subtitle:'受取・配送の確認'},
 ];
 const defaults=categories.slice(0,6).map(c=>c.id);
 const storageKey='newlife-review-portal-layout-v1';
 export function normalizePortalLayout(value,entries=categories){
- const keys=entries.map(c=>c.id),migrate=list=>Array.isArray(list)?list.map(k=>k==='restock'&&!keys.includes(k)?'chores':k):list,order=normalizeOrder(migrate(value?.order),entries.map(c=>[c.id,c.name]));
+ const keys=entries.map(c=>c.id),migrate=list=>Array.isArray(list)?list.map(k=>k==='restock'&&!keys.includes(k)?'chores':k==='delivery'&&!keys.includes(k)&&keys.includes('actions')?'actions':k):list,order=normalizeOrder(migrate(value?.order),entries.map(c=>[c.id,c.name]));
  const visible=Array.isArray(value?.visible)?[...new Set(migrate(value.visible).filter(k=>keys.includes(k)))]:defaults.filter(k=>keys.includes(k));
  return {order,visible};
 }
@@ -54,11 +53,11 @@ export function PortalCategories({liveUid=null,reviewDemo=false,rows,meta,open,o
  const statuses={housing:'準備 未完了 '+prep.length+'件',goods:'未注文 '+purchase.buy.length+'件',finance:liveUid?'別アプリ':'別アプリ・架空デモ',food:liveUid?'別アプリ':'別アプリ・架空デモ',chores:'今日・期限超過 '+(chores.overdue+chores.today)+'件／買い足し '+restock.length+'件',actions:'期限付き作業・家事',contracts:'参照メモ '+rows.filter(r=>r.kind==='guides'&&listMatchesStatus('guides',r.data,'guide-memo')).length+'件・更新管理未実装'};
  const ordered=layout.order.map(k=>entries.find(c=>c.id===k));
  const shown=directory||all?ordered:ordered.filter(c=>layout.visible.includes(c.id));
- const dashboardStatuses={housing:'準備を確認',goods:'購入・比較',finance:compact?'家計簿を開く':'別アプリ',food:compact?'MealLifeを開く':'別アプリ',chores:'家事・買い足し',actions:'期限・手続き',contracts:'契約・設備メモ'};
+ const dashboardStatuses={housing:'準備を確認',goods:'購入・比較',finance:compact?'家計簿を開く':'別アプリ',food:compact?'MealLifeを開く':'別アプリ',chores:'家事・買い足し',actions:'期限・手続き・配送',contracts:'契約・設備メモ'};
  // Short labels on the everyday home only; directory and settings retain the full names.
  const shortHome=Boolean(liveUid&&!all&&!directory);
  const shortNames={housing:'住まい',finance:'家計',food:'献立',chores:'家事',contracts:'契約',wedding:'結婚',health:'健康',learning:'学習',travel:'旅行',family:'子育て',delivery:'配送'};
- const shortSubtitles={housing:'引っ越し・採寸',goods:'購入・比較',finance:'別アプリ',food:'別アプリ',chores:'掃除・消耗品',actions:'期限・手続き',contracts:'保険・設備',wishlist:'候補・比較',budget:'実額・仮予算','fixed-cost':'月額・年額',contacts:'電話・窓口',floorplan:'間取り図',delivery:'受取予定'};
+ const shortSubtitles={housing:'引っ越し・採寸',goods:'購入・比較',finance:'別アプリ',food:'別アプリ',chores:'掃除・消耗品',actions:'期限・手続き・配送',contracts:'保険・設備',wishlist:'候補・比較',budget:'実額・仮予算','fixed-cost':'月額・年額',contacts:'電話・窓口',floorplan:'間取り図',delivery:'受取予定'};
  const displayName=c=>shortHome?(shortNames[c.id]??c.name):c.name;
  const subtitle=c=>c.id==='wedding'&&eventPreview?'イベント管理試作':c.planned?'準備中':shortHome?(shortSubtitles[c.id]??c.subtitle??dashboardStatuses[c.id]):c.subtitle??(dashboard?dashboardStatuses[c.id]:statuses[c.id]);
  const tileLabel=c=>shortHome?c.name+' '+subtitle(c):undefined;

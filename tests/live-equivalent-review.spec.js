@@ -50,7 +50,7 @@ test('通常新版と同じUIを架空データで確認し本番に接続しな
   await page.getByRole('button',{name:'すべての機能',exact:true}).click();
   const all=page.getByRole('region',{name:'すべての機能'});
   await expect(all.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/?demo=1&balance=1');
-  await expect(all.locator('.portal-tile')).toHaveCount(18);
+  await expect(all.locator('.portal-tile')).toHaveCount(17);
   await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();
   await page.getByRole('button',{name:'ダークモードにする',exact:true}).click();
   await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
@@ -264,6 +264,30 @@ test('ホームの短い名称と機能一覧の正式名称を使い分け、�
  const home=page.getByRole('region',{name:'生活カテゴリ'});await expect(home.locator('.portal-tile strong')).toHaveText(['住まい','家具・家電','家計 ↗','献立 ↗','家事','ToDo']);
  await expect(home.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/?demo=1&balance=1');
  await page.getByRole('button',{name:'すべての機能',exact:true}).click();const all=page.getByRole('region',{name:'すべての機能'});
- await expect(all.locator('.portal-tile')).toHaveCount(18);await expect(all.locator('.portal-tile strong').filter({hasText:'住まい・引っ越し'})).toBeVisible();await expect(all.locator('.portal-tile strong').filter({hasText:'家計・資産'})).toBeVisible();
+ await expect(all.locator('.portal-tile')).toHaveCount(17);await expect(all.locator('.portal-tile strong').filter({hasText:'住まい・引っ越し'})).toBeVisible();await expect(all.locator('.portal-tile strong').filter({hasText:'家計・資産'})).toBeVisible();
  await page.evaluate(()=>document.documentElement.style.fontSize='125%');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
+
+test('配送の旧ホーム設定はToDoへ統合し、住まい・配送の記録と履歴への入口を保持する',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live');
+ await page.getByRole('button',{name:'ホームの表示設定',exact:true}).click();await page.getByRole('checkbox',{name:'住まい・引っ越し',exact:true}).uncheck();
+ // Simulate a previous release's device-local layout using the actual saved key.
+ await page.evaluate(()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('newlife-portal-layout-v1:'));if(!k)throw Error('layout not saved');localStorage.setItem(k,JSON.stringify({order:['delivery','housing'],visible:['delivery','housing']}))});
+ await page.reload();
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ const home=page.getByRole('region',{name:'生活カテゴリ'});
+ await expect(home.getByRole('button',{name:/^ToDo/})).toBeVisible();
+ await page.getByRole('button',{name:'すべての機能',exact:true}).click();
+ const all=page.getByRole('region',{name:'すべての機能'});
+ await expect(all.locator('.portal-tile')).toHaveCount(17);
+ await expect(all.getByRole('button',{name:/^配送予定/})).toHaveCount(0);
+ await nav.getByRole('button',{name:'メモ',exact:true}).click();await expect(page.getByRole('button',{name:/確認済みの住まいの記録/})).toHaveCount(0);
+ await nav.getByRole('button',{name:'ToDo',exact:true}).click();await page.getByText(/詳細フィルター/).click();
+ await page.getByRole('button',{name:'住まいの確認',exact:true}).click();await expect(page.getByRole('button',{name:/架空の通信環境確認/})).toBeVisible();
+ await page.getByRole('button',{name:'配送',exact:true}).click();await expect(page.getByRole('button',{name:'配送',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:/^配送・住まいなどの確認履歴/}).click();
+ const prep=page.getByRole('region',{name:'引っ越し準備チェックリスト'});await expect(prep.getByRole('button',{name:'完了・確認済み',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(nav.getByRole('button',{name:'ToDo',exact:true})).toHaveAttribute('aria-current','page');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
