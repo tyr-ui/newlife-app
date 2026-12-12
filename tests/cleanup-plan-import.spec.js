@@ -10,7 +10,7 @@ test('整理計画の確認・取消・競合拒否・反映をエミュレー�
  const fixture=await initializeTestEnvironment({projectId:'demo-newlife',firestore:{rules:await readFile('firestore.rules','utf8')}});
  const a={id:'cleanup-ui-task',title:'架空の訂正',completed:true,status:'完了'},b={id:'cleanup-ui-question',title:'架空の重複',checked:false},c={id:'cleanup-ui-item',name:'架空の不足'};
  const operations=[{kind:'tasks',before:a,after:{...a,completed:false,status:'未着手'},deleted:false,reason:'架空の完了訂正'},{kind:'questions',before:b,after:b,deleted:true,reason:'架空の重複整理'},{kind:'items',before:null,after:c,deleted:false,reason:'架空の追加'}];
- const keys=['tasks~'+a.id,'questions~'+b.id,'items~'+c.id],admin=fn=>fixture.withSecurityRulesDisabled(ctx=>fn(ctx.firestore()));
+ const keys=['tasks~'+a.id,'questions~'+b.id,'items~'+c.id],admin=async fn=>{let value;await fixture.withSecurityRulesDisabled(async ctx=>{value=await fn(ctx.firestore())});return value};
  let originalGroup,seeded=false;
  try{
   await page.goto('/');const popupEvent=page.waitForEvent('popup');await page.getByRole('button',{name:'Googleでログイン'}).click();const popup=await popupEvent;
