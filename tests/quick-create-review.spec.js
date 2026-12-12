@@ -35,3 +35,27 @@ test('新規追加の選択状態・保存位置・詳細レイアウトは狭�
   page.once('dialog',d=>d.accept());await dialog.getByRole('button',{name:'閉じる',exact:true}).click();await expect(dialog).toHaveCount(0);
  }
 });
+
+
+test('個人寄りのカテゴリでも共有先を保存直前に明示し詳細と固定保存を分離する',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:568});await page.goto('/?demo=1&empty=1&quick-create=1');
+  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'記録',exact:true}).click();
+  const dialog=page.getByRole('dialog'),body=dialog.locator('.quick-create-body'),foot=dialog.locator('.quick-create-save'),scope=dialog.locator('.quick-save-destination'),save=dialog.getByRole('button',{name:'保存',exact:true});
+  await dialog.getByLabel('タイトル（必須）').fill('架空の学習予定');await dialog.getByRole('button',{name:'学習・資格',exact:true}).click();
+  await expect(scope).toContainText('保存先：共有ノート（架空デモ）');await expect(scope).toContainText('個人専用ではありません');await expect(scope).toBeInViewport();await expect(save).toBeInViewport();
+  const detail=dialog.getByRole('region',{name:'詳細'}),heading=detail.getByRole('heading',{name:/詳細/});
+  await expect(heading).toBeInViewport();
+  expect(await body.evaluate(n=>n.scrollTop>0)).toBe(true);
+  for(const fontSize of ['100%','125%']){
+   await page.evaluate(v=>document.documentElement.style.fontSize=v,fontSize);
+   const b=await body.boundingBox(),f=await foot.boundingBox();expect(b.y+b.height).toBeLessThanOrEqual(f.y+1);
+   await expect(scope).toBeInViewport();await expect(save).toBeInViewport();
+   await body.evaluate(n=>n.scrollTop=n.scrollHeight);
+   const note=await detail.locator('.quick-detail-note').boundingBox(),bottom=await body.boundingBox();expect(note.y+note.height).toBeLessThanOrEqual(bottom.y+bottom.height+1);
+   expect(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
+  }
+  await page.evaluate(()=>document.documentElement.style.fontSize='100%');
+  await save.click();await expect(dialog).toHaveCount(0);
+ }
+});
