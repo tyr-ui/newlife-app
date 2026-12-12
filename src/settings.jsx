@@ -1,3 +1,4 @@
+import {BulkRestoreConfirm} from './bulk-restore-confirm.jsx';
 import {trashRetentionPreview,trashUpdatedMillis} from './trash-retention.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from './editor.jsx';
@@ -123,6 +124,7 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
   const [trashLimit,setTrashLimit]=useState(20);
   const [trashSearch,setTrashSearch]=useState('');
   const [trashRestore,setTrashRestore]=useState(null);
+  const [restoreSelecting,setRestoreSelecting]=useState(false),[restoreSelected,setRestoreSelected]=useState([]),[restoreConfirm,setRestoreConfirm]=useState(false);
   const mounted=useRef(false);
   useLayoutEffect(()=>{mounted.current=true;return ()=>{mounted.current=false}},[]);
   const trash = useMemo(()=>rows.filter(row=>row.deleted),[rows]);
@@ -143,6 +145,11 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
   const trashBytes=useMemo(()=>trashOpen?trash.reduce((n,row)=>n+sizeOf(JSON.stringify(row.data)),0):0,[trashOpen,trash]);
   const retention=useMemo(()=>trashOpen?trashRetentionPreview(trash,Date.now(),new Map(trashTimes.map(({row,updated})=>[row,updated]))):null,[trashOpen,trash,trashTimes]);
   const shownTrash=visibleTrash.slice(0,trashLimit);
+  const restoreStale=restoreSelected.some(s=>!trash.some(r=>r.key===s.key&&r.revision===s.revision));
+  const restoreKeys=new Set(restoreSelected.map(s=>s.key));
+  const selectedVisible=shownTrash.filter(r=>restoreKeys.has(r.key)).length;
+  const chooseRestore=(row,checked)=>setRestoreSelected(old=>checked?[...old.filter(s=>s.key!==row.key),{key:row.key,revision:row.revision}]:old.filter(s=>s.key!==row.key));
+  const toggleShown=checked=>setRestoreSelected(old=>checked?[...old.filter(s=>!shownTrash.some(r=>r.key===s.key)),...shownTrash.map(r=>({key:r.key,revision:r.revision}))]:old.filter(s=>!shownTrash.some(r=>r.key===s.key)));
   const inlineTrashFailure=trashRestore?.failed&&shownTrash.some(row=>row.key===trashRestore.key);
 
   async function restoreFromTrash(row) {
@@ -269,16 +276,21 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
       {!preview && error && <p className="alert" role="alert">{error}</p>}
     </div>
     <div className="data-card">
-      <h3><button type="button" className="button secondary" aria-expanded={trashOpen} onClick={()=>{setTrashOpen(v=>!v);setTrashLimit(20);setTrashSearch('')}}>ゴミ箱（{trash.length}件）{trashOpen?'を閉じる':'を開く'}</button></h3>
+      <h3><button type="button" className="button secondary" aria-expanded={trashOpen} onClick={()=>{setTrashOpen(v=>!v);setTrashLimit(20);setTrashSearch('');setRestoreSelected([]);setRestoreSelecting(false)}}>ゴミ箱（{trash.length}件）{trashOpen?'を閉じる':'を開く'}</button></h3>
       {trashOpen&&trashRestore&&!inlineTrashFailure&&<p role={trashRestore.failed?'alert':'status'} className={trashRestore.failed?'alert':undefined}>{trashRestore.text}</p>}
       {trashOpen&&(trash.length === 0 ? <p className="muted">削除した項目はありません。</p> : <>
         <label>ゴミ箱内を検索<input type="search" value={trashSearch} onChange={e=>{setTrashSearch(e.target.value);setTrashLimit(20)}} placeholder="項目名・種類"/></label>
         <p className="muted" aria-label="ゴミ箱の概算容量">保存データ本体の概算：{(trashBytes/1024).toLocaleString('ja-JP',{maximumFractionDigits:1})} KiB（全{trash.length}件）。Firestoreの索引・メタデータ等は含まないため実際の使用容量ではありません。</p><p className="muted">自動完全削除は行いません。復元できるよう保持しています。更新日時の新しい順に表示します。</p>{retention&&<section aria-label="30日保持の確認" className="data-card"><h4>30日保持の確認（試算）</h4><p>最終更新から30日以上：{retention.eligible}件 ／ 30日未満：{retention.retained}件 ／ 時刻不明：{retention.unknown}件</p><p className="muted">端末時刻と最終更新日時による参考値です。この表示で削除は行いません。</p></section>}
         <p className="muted" role="status">{visibleTrash.length?Math.min(trashLimit,visibleTrash.length)+' / '+visibleTrash.length+'件を表示':'検索条件に一致する項目はありません。'}</p>
+        {saveBatch&&<section aria-label="ゴミ箱の一括復元" className="data-card"><button type="button" className="button secondary" aria-pressed={restoreSelecting} disabled={!online||busy||working||trashRestore?.pending} onClick={()=>{setRestoreSelecting(v=>!v);setRestoreSelected([])}}>{restoreSelecting?'選択モードを終了':'複数選択・復元'}</button>
+          {restoreSelecting&&<><p>{restoreSelected.length}件選択中（うち非表示 {restoreSelected.length-selectedVisible}件・最大50件）</p><label className="check-field"><input type="checkbox" checked={shownTrash.length>0&&selectedVisible===shownTrash.length&&!restoreStale} disabled={!online||busy||working||!shownTrash.length||restoreSelected.length-selectedVisible+shownTrash.length>50} onChange={e=>toggleShown(e.target.checked)}/>表示中の項目をすべて選択</label>
+          {restoreStale&&<p role="alert" className="alert">選択後に項目が更新されました。選択解除してやり直してください。</p>}
+          <div className="record-actions"><button type="button" className="button secondary" disabled={busy||working||!restoreSelected.length} onClick={()=>setRestoreSelected([])}>選択解除</button><button type="button" className="button primary" disabled={!online||busy||working||restoreStale||!restoreSelected.length||restoreSelected.length>50} onClick={()=>setRestoreConfirm(true)}>選択した{restoreSelected.length}件を復元</button></div></>}
+        </section>}
         {!!visibleTrash.length&&<ul className="trash">
           {shownTrash.map((row) => <li key={row.key}>
-            <span>{tables[row.kind].label} ・ {row.data[tables[row.kind].title] || '無題'}</span>
-            <button className="button secondary" disabled={!online||working||trashRestore?.pending} onClick={() => void restoreFromTrash(row)}>復元</button>
+            {restoreSelecting?<label className="check-field"><input type="checkbox" checked={restoreKeys.has(row.key)} disabled={!online||busy||working||(!restoreKeys.has(row.key)&&restoreSelected.length>=50)} onChange={e=>chooseRestore(row,e.target.checked)}/><span>{tables[row.kind].label} ・ {row.data[tables[row.kind].title]||'無題'}</span></label>:<><span>{tables[row.kind].label} ・ {row.data[tables[row.kind].title] || '無題'}</span>
+            <button className="button secondary" disabled={!online||working||trashRestore?.pending} onClick={() => void restoreFromTrash(row)}>復元</button></>}
             {inlineTrashFailure&&trashRestore.key===row.key&&<p role="alert" className="alert trash-restore-error">{trashRestore.text}</p>}
           </li>)}
         </ul>}
@@ -291,6 +303,7 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
       {showUid && <p className="uid">{actor}</p>}
       <button className="button secondary" onClick={logout} disabled={working||busy||trashRestore?.pending}>ログアウト</button>
     </div>
+    {restoreConfirm&&<BulkRestoreConfirm rows={rows} selection={restoreSelected} saveBatch={saveBatch} enabled={online&&!working} busy={busy} close={()=>setRestoreConfirm(false)} done={n=>{setRestoreConfirm(false);setRestoreSelected([]);setRestoreSelecting(false);setTrashRestore({text:n+'件を復元しました。'})}}/>}
     {preview && <Modal title="取り込む内容を確認" busy={working} close={() => { setPreview(null); setError(''); }}>
       <p>同じIDの項目を置き換え、新しいIDを追加します。JSONに含まれない既存項目は保持します。</p>
       <dl className="import-counts">{preview.counts.map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{count} 件</dd></div>)}</dl>

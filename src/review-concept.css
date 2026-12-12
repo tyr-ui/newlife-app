@@ -36,3 +36,6 @@
 .todo-state-help{display:grid;gap:4px;font-size:.82rem;color:var(--muted);min-width:0}.todo-state-help p{margin:0}
 
 .todo-undo-toast{position:fixed;z-index:4;top:calc(env(safe-area-inset-top) + .75rem);left:max(1rem,env(safe-area-inset-left),calc((100vw - 748px)/2));right:max(1rem,env(safe-area-inset-right),calc((100vw - 748px)/2));border:1px solid var(--border);border-radius:12px;padding:.65rem;background:var(--paper);color:var(--green);box-shadow:0 3px 14px #0003;display:grid;gap:.35rem;overflow-wrap:anywhere}.todo-undo-toast p{max-height:5em;overflow:auto;font-size:.9rem;line-height:1.4}.todo-undo-toast>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.5rem}.todo-undo-toast .button{min-height:44px;white-space:normal}
+
+/* Compact actions without shrinking the touch target. */
+.todo-state-row{grid-template-columns:minmax(0,3.5rem) minmax(0,1fr)}.todo-state-row .todo-toggle{gap:1px;min-width:0;padding:3px;font-size:.78rem;min-height:44px}.todo-state-row .todo-toggle>span:first-child{font-size:.95rem}.todo-state-help p{font-size:.78rem}
