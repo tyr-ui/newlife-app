@@ -1871,5 +1871,8 @@ test('既存イベント回帰試験と新規単体ファイルを自動発見�
 test('所有と今回の未注文を区別する表示判定は予算や既存状態を書き換えない',()=>{
  const item={status:'所有',owned:true,purchasePlanned:true,completed:false,estimatedPrice:1200};const original={...item};
  assert.equal(ownedWithPendingPurchase(item),true);assert.equal(itemDisplayStatus(item),'owned');assert.deepEqual(purchaseIssues(item),['buy']);assert.equal(budget([item]).pending,1200);assert.deepEqual(item,original);
+ for(const filter of ['owned','goods','buy'])assert.equal(listMatchesStatus('items',item,filter),true,filter);
+ for(const filter of ['consider','wishlist','skipped','receive','amount'])assert.equal(listMatchesStatus('items',item,filter),false,filter);
+ const excluded={...item,purchasePlanned:false};assert.equal(listMatchesStatus('items',excluded,'owned'),true);assert.equal(listMatchesStatus('items',excluded,'buy'),false);assert.equal(budget([excluded]).pending,0);
  for(const other of [{...item,purchasePlanned:false},{...item,purchasePlanned:undefined},{...item,status:'見送り'},{...item,status:'注文済み'},{...item,status:'購入済み'}])assert.equal(ownedWithPendingPurchase(other),false);
 });
