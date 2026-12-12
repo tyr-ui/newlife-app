@@ -56,6 +56,10 @@ export function PortalCategories({liveUid=null,reviewDemo=false,rows,meta,open,o
  const dashboardStatuses={housing:'準備を確認',goods:'購入・比較',finance:compact?'家計簿を開く':'別アプリ',food:compact?'MealLifeを開く':'別アプリ',chores:'家事・買い足し',actions:'期限・手続き',contracts:'契約・設備メモ'};
  // Short labels on the everyday home only; directory and settings retain the full names.
  const shortHome=Boolean(liveUid&&!all&&!directory);
+ // Explicitly opted-in synthetic comparison; production and ordinary demo stay unchanged.
+ const compareTiles=Boolean(liveUid&&reviewDemo&&new URLSearchParams(location.search).get('tiles')==='compare');
+ const [threeColumns,setThreeColumns]=useState(false);
+ const denseTiles=compareTiles&&threeColumns&&shortHome;
  const shortNames={housing:'住まい',finance:'家計',food:'献立',chores:'家事',contracts:'契約',wedding:'結婚',health:'健康',learning:'学習',travel:'旅行',family:'子育て',delivery:'配送'};
  const shortSubtitles={housing:'引っ越し・採寸',goods:'購入・比較',finance:'別アプリ',food:'別アプリ',chores:'掃除・消耗品',actions:'期限・手続き',contracts:'保険・設備',wishlist:'候補・比較',budget:'実額・仮予算','fixed-cost':'月額・年額',contacts:'電話・窓口',floorplan:'間取り図',delivery:'受取予定'};
  const displayName=c=>shortHome?(shortNames[c.id]??c.name):c.name;
@@ -63,11 +67,12 @@ export function PortalCategories({liveUid=null,reviewDemo=false,rows,meta,open,o
  const tileLabel=c=>shortHome?c.name+' '+subtitle(c):undefined;
  // Keep semantic chunks intact on narrow live tiles; legacy comparison text stays unchanged.
  const subtitleText=value=>liveUid&&typeof value==='string'?value.split('・').map((part,i,parts)=><span key={i} className="portal-word">{part}{i<parts.length-1?'・':''}</span>):value;
- const tile=c=><><span className={'portal-symbol '+c.color} aria-hidden="true">{dashboard&&iconPaths[c.id]?<PortalIcon id={c.id}/>:c.icon}</span><strong>{!shortHome&&liveUid&&c.id==='housing'?<>住まい・<wbr/>引っ越し</>:displayName(c)}{compact&&c.href&&' ↗'}</strong><small>{subtitleText(subtitle(c))}</small>{all&&!directory&&!layout.visible.includes(c.id)&&<small className="portal-hidden-label">ホームに非表示</small>}</>;
+ const tile=c=><><span className={'portal-symbol '+c.color} aria-hidden="true">{dashboard&&iconPaths[c.id]?<PortalIcon id={c.id}/>:c.icon}</span><strong>{!shortHome&&liveUid&&c.id==='housing'?<>住まい・<wbr/>引っ越し</>:displayName(c)}{compact&&c.href&&' ↗'}</strong>{(!denseTiles||c.planned)&&<small>{subtitleText(subtitle(c))}</small>}{all&&!directory&&!layout.visible.includes(c.id)&&<small className="portal-hidden-label">ホームに非表示</small>}</>;
  return <section className={"concept-card portal-categories"+(liveUid?" portal-categories-live":"")} aria-label={directory||liveUid&&all?'すべての機能':'生活カテゴリ'}>
  <div className="concept-heading"><h2>{directory?'すべての機能':dashboard?'暮らしのメニュー':'カテゴリから見る'}</h2>{!directory&&<button type="button" onClick={()=>setAll(v=>!v)}>{all?'ホーム表示に戻す':liveUid?'すべての機能':'すべてのカテゴリ'}</button>}</div>
  {(!compact||all||directory)&&<p className="concept-muted">{liveUid?'非表示の機能も表示。別アプリはリンクのみ。':(directory?'ホームの表示設定に関係なく開けます':all?'非表示のカテゴリも含めて表示中':'ホームに表示するカテゴリ '+layout.visible.length+'件')+'。他アプリのデータは取得していません。'}</p>}
- <div className="portal-grid">{shown.map(c=>c.href?<a className="portal-tile" key={c.id} aria-label={tileLabel(c)} href={liveUid&&!reviewDemo?new URL(c.href).origin+'/':c.href} target="_blank" rel="noreferrer">{tile(c)}</a>:<button type="button" className="portal-tile" key={c.id} aria-label={tileLabel(c)} onClick={()=>c.planned?setPlanned(c.id):open(c.target,undefined,c.filter)}>{tile(c)}</button>)}</div>
+ {compareTiles&&shortHome&&<div className="concept-chips" role="group" aria-label="架空デモのタイル列数"><button type="button" aria-pressed={!threeColumns} onClick={()=>setThreeColumns(false)}>2列</button><button type="button" aria-pressed={threeColumns} onClick={()=>setThreeColumns(true)}>3列</button></div>}
+ <div className={"portal-grid"+(denseTiles?" portal-grid-three-demo":"")}>{shown.map(c=>c.href?<a className="portal-tile" key={c.id} aria-label={tileLabel(c)} href={liveUid&&!reviewDemo?new URL(c.href).origin+'/':c.href} target="_blank" rel="noreferrer">{tile(c)}</a>:<button type="button" className="portal-tile" key={c.id} aria-label={tileLabel(c)} onClick={()=>c.planned?setPlanned(c.id):open(c.target,undefined,c.filter)}>{tile(c)}</button>)}</div>
  {!shown.length&&<p>表示中のカテゴリがありません。すべてのカテゴリから開けます。</p>}
  {planned==='wedding'&&eventPreview&&(dashboard?<Modal title="イベント管理（架空デモ）" close={()=>setPlanned(null)} busy={false}><div className="concept-portal portal-event-detail"><ReviewEventView today={today} rows={rows} meta={meta} close={()=>setPlanned(null)}/></div></Modal>:<ReviewEventView today={today} rows={rows} meta={meta} close={()=>setPlanned(null)}/>)} 
  {planned&&!(planned==='wedding'&&eventPreview)&&<section className="portal-planned" aria-label="準備中の機能"><h3>{categories.find(c=>c.id===planned).name}（準備中）</h3><p>{categories.find(c=>c.id===planned).planned}</p><p>入口の試作のみ。登録・共有・通知はまだできません。</p><button type="button" className="button secondary" onClick={()=>setPlanned(null)}>閉じる</button></section>}
