@@ -25,7 +25,15 @@ test('同じToDoが2件あっても一組に表示しゴミ箱確認を取り消
  await group.getByRole('button',{name:'ゴミ箱へ移動',exact:true}).first().click();const dialog=page.getByRole('dialog');await expect(dialog).toContainText('項目をゴミ箱へ移動');await dialog.getByRole('button',{name:'閉じる',exact:true}).click();await expect(group.locator('article')).toHaveCount(2);
  await group.getByRole('checkbox').first().check();await audit.getByRole('button',{name:'選択した1件をゴミ箱へ',exact:true}).click();
  const batch=page.getByRole('dialog');await expect(batch).toContainText('1件をまとめてゴミ箱へ移動します');await batch.getByRole('button',{name:'キャンセル',exact:true}).click();await expect(group.locator('article')).toHaveCount(2);
- await group.getByRole('checkbox').last().check();await audit.getByRole('button',{name:'選択した2件をゴミ箱へ',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'2件をゴミ箱へ移動',exact:true}).click();
+ await group.getByRole('checkbox').last().check();
+ await expect(group.getByText('この組は全件が選択されています。残す項目がないか確認してください。')).toBeVisible();
+ const bar=audit.getByRole('region',{name:'重複候補の一括整理'}),nav=page.getByRole('navigation',{name:'主な画面'});
+ for(const width of [320,390]){await page.setViewportSize({width,height:700});for(const size of ['100%','125%']){await page.evaluate(v=>document.documentElement.style.fontSize=v,size);await expect.poll(async()=>{const b=await bar.boundingBox(),n=await nav.boundingBox();return Boolean(b&&n&&b.y>=0&&b.y+b.height<=n.y+1)}).toBe(true);}}
+ await page.evaluate(()=>document.documentElement.style.fontSize='100%');
+ await audit.getByRole('button',{name:'選択した2件をゴミ箱へ',exact:true}).click();
+ const all=page.getByRole('dialog'),apply=all.getByRole('button',{name:'2件をゴミ箱へ移動',exact:true});
+ await expect(all.getByText('次の組は全件が対象です。残す項目がなくなります。')).toBeVisible();await expect(apply).toBeDisabled();
+ await all.getByLabel('全件をゴミ箱へ移動してよい').check();await apply.click();
  await expect(audit.getByText('2件をゴミ箱へ移動しました。',{exact:true})).toBeVisible();await expect(audit.getByRole('status').filter({hasText:'確認対象'})).toContainText('確認対象 0件');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
