@@ -25,3 +25,38 @@ test('連絡帳の試作は明示的な架空デモに限定され、通常デ�
  await page.goto('/?demo=1&ui=legacy&notebook=1');await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true})).toBeVisible();await expect(page.getByRole('region',{name:'連絡帳の試作'})).toHaveCount(0);
  await page.goto('/?demo=1&notebook=1');await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'メモ',exact:true}).click();await expect(page.getByRole('region',{name:'連絡帳の試作'})).toBeVisible();await expect(page.getByRole('region',{name:'メモ・リンク'})).toBeVisible();
 });
+
+test('連絡帳のテーマ追加と未送信入力の離脱保護を現行メモ導線で確認する',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});
+  await page.goto('/?demo=1&ui=live&notebook=1&empty=1');
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  const open=async()=>{await nav.getByRole('button',{name:'メモ',exact:true}).click();await page.getByRole('region',{name:'連絡帳の試作'}).getByRole('button',{name:/連絡帳/}).click();};
+  await open();
+  const notebook=page.getByRole('region',{name:'連絡帳',exact:true});
+  const theme=notebook.getByLabel('新しいテーマ',{exact:true});
+  await theme.fill('架空の保険相談');
+  page.once('dialog',async d=>{expect(d.message()).toContain('未送信');await d.dismiss()});
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+  await expect(theme).toHaveValue('架空の保険相談');
+  await notebook.getByRole('button',{name:'テーマを作成',exact:true}).click();
+  await notebook.getByRole('button',{name:/架空の保険相談/}).click();
+  const body=notebook.getByLabel('メッセージ',{exact:true});
+  await expect(notebook.getByRole('button',{name:'送信',exact:true})).toBeDisabled();
+  await body.fill('架空の未送信メモ');
+  page.once('dialog',async d=>{expect(d.message()).toContain('未送信');await d.dismiss()});
+  await notebook.getByRole('button',{name:'‹ テーマ一覧',exact:true}).click();
+  await expect(body).toHaveValue('架空の未送信メモ');
+  page.once('dialog',async d=>{expect(d.message()).toContain('未送信');await d.dismiss()});
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+  await expect(body).toHaveValue('架空の未送信メモ');
+  page.once('dialog',async d=>{expect(d.message()).toContain('未送信');await d.accept()});
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+  await expect(notebook).toHaveCount(0);
+  await open();
+  await notebook.getByRole('button',{name:/架空の保険相談/}).click();
+  await expect(body).toHaveValue('');
+  await expect(notebook.getByText('架空の未送信メモ',{exact:true})).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+});
