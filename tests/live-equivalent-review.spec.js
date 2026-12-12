@@ -62,7 +62,7 @@ test('通常新版相当の空データでは要対応0件をコンパクト表�
  await page.goto('/?demo=1&ui=live&empty=1');
  await expect(page.getByRole('group',{name:'暮らしの進捗'}).getByRole('button',{name:/^要対応 0件/})).toBeVisible();
  await expect(page.locator('.dashboard-counts')).toHaveCount(0);
- for(const label of ['期限超過','今日','近日'])await expect(page.getByRole('region',{name:'要対応の内訳'}).getByRole('button',{name:new RegExp('^'+label+' 0 件$')})).toBeDisabled();await expect(page.getByLabel('最優先の予定')).toHaveCount(0);
+ for(const label of ['期限超過','今日','近日'])await expect(page.getByRole('region',{name:'要対応の内訳'}).getByRole('button',{name:new RegExp('^'+label+' 0\\s*件(?: 明日〜7日以内)?$')})).toBeDisabled();await expect(page.getByLabel('最優先の予定')).toHaveCount(0);
 });
 
 test('新版の記録は画像と購入品を先出しし、他の登録も選択できる',async({page})=>{
@@ -231,7 +231,8 @@ test('新版ホームの要対応内訳は合計と一致し結論から優先�
   await page.setViewportSize({width,height:700});await page.goto('/?demo=1');
   const hero=page.locator('.live-home-hero'),counts=hero.getByRole('group',{name:'暮らしの進捗'}),chips=page.getByRole('region',{name:'要対応の内訳'}),nav=page.getByRole('navigation',{name:'主な画面'});
   const n=Number((await counts.getByRole('button',{name:/^要対応 /}).locator('strong').innerText()).replace('件',''));
-  const dueButtons=chips.locator('.hero-due-chips button');await expect(dueButtons).toHaveCount(3);
+  const dueButtons=chips.locator('.hero-due-chips button');await expect(dueButtons).toHaveCount(3);await expect(dueButtons.nth(2)).toContainText('明日〜7日以内');
+  for(const count of await dueButtons.locator('.hero-chip-count').all())expect(await count.evaluate(n=>getComputedStyle(n).whiteSpace)).toBe('nowrap');
   const values=await dueButtons.locator('strong').allTextContents();expect(values).toHaveLength(3);expect(values.map(Number).reduce((a,b)=>a+b,0)).toBe(n);
   await expect(page.getByRole('region',{name:'要対応',exact:true})).toHaveCount(0);
   await hero.locator('.hero-conclusion-link').click();await expect(page.getByRole('heading',{name:'ToDoリスト '+values.find(v=>Number(v)>0)+'件',exact:true})).toBeVisible();
