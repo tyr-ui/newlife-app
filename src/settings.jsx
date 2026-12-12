@@ -160,7 +160,7 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
     setTrashRestore({pending:true,text:'「'+name+'」を復元中です。'});
     try {
       if(!await restore(row))throw Error('同期を確認して、もう一度お試しください。');
-      setTrashRestore({text:'「'+name+'」を復元しました。'});
+      setTrashRestore({text:'「'+name+'」を復元しました。'+(['delivery','network'].includes(row.kind)?'旧記録は設定の「廃止した記録の整理」で確認できます。':'')});
     } catch(issue) {
       setTrashRestore({failed:true,key:row.key,text:'「'+name+'」を復元できませんでした。'+errorMessage(issue)});
     }
@@ -295,7 +295,7 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
         </section>}
         {!!visibleTrash.length&&<ul className="trash">
           {shownTrash.map((row) => <li key={row.key}>
-            {restoreSelecting?<label className="check-field"><input type="checkbox" checked={restoreKeys.has(row.key)} disabled={!online||busy||working||(!restoreKeys.has(row.key)&&restoreSelected.length>=50)} onChange={e=>chooseRestore(row,e.target.checked)}/><span>{tables[row.kind].label} ・ {row.data[tables[row.kind].title]||'無題'}</span></label>:<><span>{tables[row.kind].label} ・ {row.data[tables[row.kind].title] || '無題'}</span>
+            {restoreSelecting?<label className="check-field"><input type="checkbox" checked={restoreKeys.has(row.key)} disabled={!online||busy||working||(!restoreKeys.has(row.key)&&restoreSelected.length>=50)} onChange={e=>chooseRestore(row,e.target.checked)}/><span>{tables[row.kind].label} ・ {row.data[tables[row.kind].title]||'無題'}</span></label>:<><span>{tables[row.kind].label} ・ {row.data[tables[row.kind].title] || '無題'}{['delivery','network'].includes(row.kind)&&<small>（復元先：廃止した記録の整理）</small>}</span>
             <button className="button secondary" disabled={!online||working||trashRestore?.pending} onClick={() => void restoreFromTrash(row)}>復元</button></>}
             {inlineTrashFailure&&trashRestore.key===row.key&&<p role="alert" className="alert trash-restore-error">{trashRestore.text}</p>}
           </li>)}
@@ -312,6 +312,7 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
     {restoreConfirm&&<BulkRestoreConfirm rows={rows} selection={restoreSelected} saveBatch={saveBatch} enabled={online&&!working} busy={busy} close={()=>setRestoreConfirm(false)} done={n=>{setRestoreConfirm(false);setRestoreSelected([]);setRestoreSelecting(false);setTrashRestore({text:n+'件を復元しました。'})}}/>}
     {preview && <Modal title="取り込む内容を確認" busy={working} close={() => { setPreview(null); setError(''); }}>
       {preview.plan?<p>整理計画の変更前データを現在の登録内容と照合しました。対象外の項目は保持し、変更競合があれば全件を中止します。</p>:<p>同じIDの項目を置き換え、新しいIDを追加します。JSONに含まれない既存項目は保持します。通常のバックアップは取得後の変更を上書きする可能性があります。</p>}
+      {preview.changes.some(c=>['delivery','network'].includes(c.record.kind)&&!c.record.deleted)&&<p className="muted">旧配送・住まいの確認を含むJSONです。反映後も新版の通常一覧には表示されず、設定の「廃止した記録の整理」で確認・再整理できます。</p>}
       <dl className="import-counts">{preview.counts.map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{count} 件</dd></div>)}</dl>
       <p>置き換え {preview.existing} 件（設定を含む）・ゴミ箱 {preview.trash} 件・間取り {preview.hasFloorplan ? '更新対象' : '変更なし'}</p>
       {preview.plan&&<><p>追加 {preview.entries.filter(e=>e.action==='追加').length}件 ／ 修正 {preview.entries.filter(e=>e.action==='修正').length}件 ／ ゴミ箱 {preview.trash}件。ゴミ箱に移動した項目は設定から復元できます。</p><details open><summary>変更する項目（{preview.entries.length}件）</summary><ul>{preview.entries.map(e=><li key={e.key}><strong>{e.action}：{e.label}</strong><p>{e.reason}</p>{e.fields.length>0&&<p className="muted">変更欄：{e.fields.join('、')}</p>}</li>)}</ul></details><label className="check-field"><input type="checkbox" checked={planAcknowledged} disabled={working} onChange={e=>setPlanAcknowledged(e.target.checked)}/>対象と変更理由を確認し、共有ノートに反映する</label></>}

@@ -72,7 +72,7 @@ const preparationTemplates=[
  {id:'kitchen',kind:'measurements',data:{title:'調理台とキッチン収納の寸法',area:'キッチン',when:'購入前',impact:'作業面・収納の有効寸法、扉の開閉余地を確認し、必要な追加収納だけ検討。'},aliases:['キッチン収納の採寸','キッチン収納の寸法','シンク・作業台の採寸']},
  {id:'outlets',kind:'questions',data:{title:'照明・電源の設備確認',when:'購入前',impact:'備付照明、取付器具、コンセントの位置と数を確認。家電の配置と必要な電源用品を判断。'},aliases:['照明とコンセントの確認','照明・コンセント確認','照明・電源確認']},
  {id:'laundry-space',kind:'measurements',data:{title:'物干しスペースの寸法',area:'洗濯・物干し',when:'購入前',impact:'屋内外の利用条件と幅・高さを確認し、干す量に合う物干し用品を選ぶ。'},aliases:['物干しの採寸','物干しスペース','物干し場の採寸']},
- {id:'delivery-arrangement',kind:'tasks',data:{title:'大型荷物の受取・搬入予定を確認',stage:'配送',phase:'入居前',detail:'鍵受領、受取可能時間、搬入経路、共用部の使用条件、立会いの要否を照合。個別の配送状況は配送記録で管理。'},aliases:['大型家具家電の配送日確認','大型荷物の搬入日確認','配送立会いの確認']},
+ {id:'delivery-arrangement',kind:'tasks',data:{title:'大型荷物の受取・搬入予定を確認',stage:'配送',phase:'入居前',detail:'鍵受領、受取可能時間、搬入経路、共用部の使用条件、立会いの要否を照合。個別の配送状況は家具・家電の品目に記録。'},aliases:['大型家具家電の配送日確認','大型荷物の搬入日確認','配送立会いの確認']},
  {id:'first-day',kind:'tasks',data:{title:'入居初日に使う物の準備状況を確認',stage:'入居',phase:'入居前',detail:'就寝、洗面、衛生、照明、食事に必要な品が当日使えるか確認。持参・所有・購入済み・見送りは購入品一覧で確認し、必要な不足分だけ購入候補にする。'},aliases:['初日の生活必需品確認','入居初日の持ち物確認','初日用品の確認']},
 
 ];

@@ -30,12 +30,11 @@ export const liveCategories=[
  {id:'fixed-cost',name:'固定費',icon:'¥',color:'gold',target:'guides',filter:'guide-cost',subtitle:'毎月・毎年の生活費'},
  {id:'contacts',name:'連絡先',icon:'☎',color:'blue',target:'contacts',subtitle:'窓口・電話番号'},
  {id:'floorplan',name:'間取り',icon:'▤',color:'mint',target:'floorplan',subtitle:'間取り図を確認'},
- {id:'delivery',name:'配送予定',icon:'▧',color:'blue',target:'delivery',filter:'upcoming-open',subtitle:'受取・配送の確認'},
 ];
 const defaults=categories.slice(0,6).map(c=>c.id);
 const storageKey='newlife-review-portal-layout-v1';
 export function normalizePortalLayout(value,entries=categories){
- const keys=entries.map(c=>c.id),migrate=list=>Array.isArray(list)?list.map(k=>k==='restock'&&!keys.includes(k)?'chores':k):list,order=normalizeOrder(migrate(value?.order),entries.map(c=>[c.id,c.name]));
+ const keys=entries.map(c=>c.id),migrate=list=>Array.isArray(list)?list.map(k=>k==='restock'&&!keys.includes(k)?'chores':k==='delivery'&&!keys.includes(k)&&keys.includes('goods')?'goods':k):list,order=normalizeOrder(migrate(value?.order),entries.map(c=>[c.id,c.name]));
  const visible=Array.isArray(value?.visible)?[...new Set(migrate(value.visible).filter(k=>keys.includes(k)))]:defaults.filter(k=>keys.includes(k));
  return {order,visible};
 }

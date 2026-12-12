@@ -24,13 +24,7 @@ test('通常新版と同じUIを架空データで確認し本番に接続しな
   await expect(page.getByRole('region',{name:'住まいの未確認項目'})).toHaveCount(0);
   await page.getByRole('button',{name:'引っ越し準備',exact:true}).click();
   const prep=page.getByRole('region',{name:'引っ越し準備チェックリスト'});
-  const network=page.locator('details[aria-label="住まいの未確認項目"]');
-  await network.getByText('住まいの確認',{exact:true}).click();
-  await expect(network.getByText('ネット回線 1件',{exact:true})).toBeVisible();
-  await expect(network.getByText('防犯・安全設備 0件',{exact:true})).toBeVisible();
-  await network.getByText('ネット回線 1件',{exact:true}).click();
-  await expect(network.getByRole('button',{name:/架空の通信環境確認/})).toBeVisible();
-  await expect(network.getByRole('button',{name:'すべての住まい確認'})).toBeVisible();
+  await expect(prep.getByLabel('住まいの未確認項目')).toHaveCount(0);await expect(prep.getByRole('button',{name:/架空の手続き.*の準備チェック/}).first()).toHaveText('完了');
   await expect(prep.getByLabel('準備の時期')).not.toBeVisible();
   await prep.getByText(/詳細フィルター/).click();
   await expect(prep.getByLabel('準備の時期')).toBeVisible();
@@ -50,7 +44,7 @@ test('通常新版と同じUIを架空データで確認し本番に接続しな
   await page.getByRole('button',{name:'すべての機能',exact:true}).click();
   const all=page.getByRole('region',{name:'すべての機能'});
   await expect(all.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/?demo=1&balance=1');
-  await expect(all.locator('.portal-tile')).toHaveCount(18);
+  await expect(all.locator('.portal-tile')).toHaveCount(17);
   await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();
   await page.getByRole('button',{name:'ダークモードにする',exact:true}).click();
   await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
@@ -254,7 +248,7 @@ test('新版ToDoの近日範囲と種類別の完了手段が表示される',as
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();
  await expect(page.getByText(/近日（7日以内）/)).toHaveCount(0);await expect(page.getByRole('heading',{name:/近日（明日〜7日以内）/})).toBeVisible();
  await expect(page.getByRole('button',{name:/家事の画面で実施を記録/}).first()).toBeVisible();
- await expect(page.getByRole('button',{name:/配送の詳細で受取を記録/}).first()).toBeVisible();
+ await expect(page.getByRole('button',{name:/配送の詳細で受取を記録/})).toHaveCount(0);
  await expect(page.getByRole('button',{name:/詳細で確認済みにする/}).first()).toBeVisible();
 });
 
@@ -264,6 +258,15 @@ test('ホームの短い名称と機能一覧の正式名称を使い分け、�
  const home=page.getByRole('region',{name:'生活カテゴリ'});await expect(home.locator('.portal-tile strong')).toHaveText(['住まい','家具・家電','家計 ↗','献立 ↗','家事','ToDo']);
  await expect(home.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/?demo=1&balance=1');
  await page.getByRole('button',{name:'すべての機能',exact:true}).click();const all=page.getByRole('region',{name:'すべての機能'});
- await expect(all.locator('.portal-tile')).toHaveCount(18);await expect(all.locator('.portal-tile strong').filter({hasText:'住まい・引っ越し'})).toBeVisible();await expect(all.locator('.portal-tile strong').filter({hasText:'家計・資産'})).toBeVisible();
+ await expect(all.locator('.portal-tile')).toHaveCount(17);await expect(all.locator('.portal-tile strong').filter({hasText:'住まい・引っ越し'})).toBeVisible();await expect(all.locator('.portal-tile strong').filter({hasText:'家計・資産'})).toBeVisible();
  await page.evaluate(()=>document.documentElement.style.fontSize='125%');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
+
+test('新版では旧配送・住まい確認を廃止し、設定で明示確認してゴミ箱へ移動する',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live');const nav=page.getByRole('navigation',{name:'主な画面'});
+ await page.getByRole('button',{name:'すべての機能',exact:true}).click();await expect(page.getByRole('region',{name:'すべての機能'}).getByRole('button',{name:/^配送予定/})).toHaveCount(0);
+ await nav.getByRole('button',{name:'ToDo',exact:true}).click();await page.getByText(/詳細フィルター/).click();await expect(page.getByRole('button',{name:'配送',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'住まいの確認',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:/架空の通信環境確認/})).toHaveCount(0);
+ await nav.getByRole('button',{name:'メモ',exact:true}).click();await expect(page.getByRole('button',{name:/確認済みの住まいの記録/})).toHaveCount(0);
+ await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();const retirement=page.getByRole('region',{name:'廃止した記録の整理'});await expect(retirement).toContainText('2件');await retirement.getByRole('button',{name:'旧項目を整理する',exact:true}).click();const modal=page.getByRole('dialog',{name:'選択した項目をゴミ箱へ移動'});await expect(modal).toContainText('架空の冷蔵庫');await expect(modal).toContainText('架空の通信環境確認');await expect(modal).toContainText('日付：');await expect(modal).toContainText('配送料：');await expect(modal).not.toContainText('家具・家電の配送予定は消えません');await expect(modal).toContainText('処理対象外の旧記録 0件');await expect(modal).toContainText('復元後は設定の旧記録から確認できます。');await expect(modal.getByRole('button',{name:'2件をゴミ箱へ移動',exact:true})).toBeDisabled();await modal.getByRole('button',{name:'キャンセル',exact:true}).click();await expect(retirement).toContainText('2件');await retirement.getByRole('button',{name:'旧項目を整理する',exact:true}).click();await modal.getByLabel('全件をゴミ箱へ移動してよい').check();await modal.getByRole('button',{name:'2件をゴミ箱へ移動',exact:true}).click();await expect(retirement).toContainText('残り0件');
 });
