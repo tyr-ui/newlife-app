@@ -1,0 +1,25 @@
+import {test,expect} from '@playwright/test';
+
+test('引っ越し準備の追加候補は時期別に確認でき、勝手に登録されない',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live&empty=1');
+  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();
+  await page.getByRole('button',{name:'引っ越し準備',exact:true}).click();
+  const prep=page.getByRole('region',{name:'引っ越し準備チェックリスト'});
+  const panel=prep.locator('details.data-card').filter({has:page.getByText('不足しやすい準備項目から追加',{exact:true})});
+  await panel.getByText('不足しやすい準備項目から追加',{exact:true}).click();
+  await expect(panel.getByRole('status')).toContainText('追加候補 17件');
+  await expect(panel.getByRole('region',{name:'追加候補：入居前'})).toBeVisible();
+  await panel.getByLabel('追加候補の時期').selectOption('purchase');
+  await expect(panel.getByRole('region',{name:'追加候補：入居前'})).toHaveCount(0);
+  const fridge=panel.getByRole('button',{name:'冷蔵庫の設置スペースを追加候補として開く',exact:true});
+  await expect(fridge).toBeVisible();
+  await panel.getByLabel('未登録候補だけ表示').check();
+  await expect(fridge).toBeVisible();
+  await panel.getByLabel('追加候補の時期').selectOption('day');
+  await expect(fridge).toHaveCount(0);
+  await expect(panel.getByRole('button',{name:'鍵の受取・本数確認を追加候補として開く',exact:true})).toBeVisible();
+  await expect(prep.getByText('未完了・未確認 0件 ／ 完了・確認済み 0件',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+});
