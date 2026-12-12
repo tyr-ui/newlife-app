@@ -217,7 +217,7 @@ export function List(props){
  if(props.live&&props.kind==='items'&&props.view?.status==='wishlist')return <WishlistCards {...props}/>;
  return <StandardList {...props}/>;
 }
-function StandardList({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout, saveBatch, sharedCosts, live=false }) {
+function StandardList({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout, saveBatch, sharedCosts, live=false, demo=false }) {
   const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState([]),[destination,setDestination]=useState(''),[moveError,setMoveError]=useState(''),[moving,setMoving]=useState(false);
   const [moveNotice,setMoveNotice]=useState('');
   const [trashConfirm,setTrashConfirm]=useState(false);
@@ -343,7 +343,7 @@ function StandardList({ kind, rows, meta, edit, add, change, enabled, onDelete, 
     {!categoryView&&bulkControls}
     {moveNotice&&<p role="status">{moveNotice}</p>}
     {selecting&&<section className="record" aria-label={kind==='items'?'分類の一括変更':'項目の一括整理'}>
-      <p className="muted">現在のページから選択します。選択した項目をまとめてゴミ箱へ移動できます。</p>
+      <p className="muted">現在のページから選択します。選択した項目をまとめてゴミ箱へ移動できます。{kind==='items'?'分類変更もできます。':''}</p>
       <label className="check-field"><input type="checkbox" checked={pageRows.length>0&&selection.length===pageRows.length} disabled={!enabled||moving||!pageRows.length} onChange={e=>setSelected(e.target.checked?pageRows.map(r=>({key:r.key,revision:r.revision})):[])}/>表示中の項目をすべて選択</label>
       <p>{selected.length}件選択中</p>{selectionStale&&<p role="alert" className="alert">選択した項目の内容または表示位置が変わりました。選択し直してください。</p>}{selected.length>0&&<button type="button" className="button secondary" disabled={moving} onClick={()=>{setSelected([]);setMoveError('')}}>選択をすべて解除</button>}{kind==='items'&&<><label>移動先の分類<select aria-label="移動先の分類" value={destination} disabled={!enabled||moving} onChange={e=>{setDestination(e.target.value);setMoveNotice('');setMoveError('')}}><option value="">選択してください</option>{[...new Set([...groups,'未分類'])].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
       <button type="button" className="button primary" disabled={!enabled||moving||selectionStale||!selection.length||!destination} onClick={()=>void moveSelected()}>選択した{selected.length}件の分類を変更</button></>}
@@ -359,7 +359,7 @@ function StandardList({ kind, rows, meta, edit, add, change, enabled, onDelete, 
     </> : !emptyPurchase&&<p className="empty">{rows.length ? '条件に一致する項目がありません。' : '項目はまだありません。'}</p>}
     {categoryView&&kind==='items'&&<PurchaseCategoryCleanup rows={rows} meta={meta} enabled={enabled} save={saveCategoryLayout} afterSave={()=>patchView({group:'',page:0,layout:'categories'})}/>}
     {categoryView&&bulkControls}
-    {trashConfirm&&<BulkTrashConfirm rows={pageRows} selected={selected} saveBatch={saveBatch} enabled={enabled} busy={moving} close={()=>setTrashConfirm(false)} done={n=>{setTrashConfirm(false);setSelected([]);setSelecting(false);setMoveNotice(n+'件をゴミ箱へ移動しました。')}}/>}
+    {trashConfirm&&<BulkTrashConfirm demo={demo} rows={pageRows} selected={selected} saveBatch={saveBatch} enabled={enabled} busy={moving} close={()=>setTrashConfirm(false)} done={n=>{setTrashConfirm(false);setSelected([]);setSelecting(false);setMoveNotice(n+'件をゴミ箱へ移動しました。')}}/>}
     {(kind==='items'||purchaseReview||categoryKinds.includes(kind)||kind==='guides')&&<section className="list-support" aria-label="一覧の管理・確認">
       <h3>管理・確認</h3>
     {kind==='items'&&!wishlistPage&&<EssentialCheck rows={rows} enabled={enabled} add={add} edit={edit}/>}
