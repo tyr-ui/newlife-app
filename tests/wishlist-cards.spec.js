@@ -6,7 +6,7 @@ test('ほしい物カードは見積合計・買った物実額・分類・写�
  await home.getByRole('button',{name:'すべての機能',exact:true}).click();
  await page.getByRole('button',{name:/^ほしい物 購入候補/}).click();
  const region=page.getByRole('region',{name:'ほしい物リスト'}),total=region.getByRole('region',{name:'表示中の合計金額'});
- await expect(total).toContainText(/11,700/);await expect(region.locator('.wish-card')).toHaveCount(2);
+ await expect(total).toContainText(/11,700/);await expect(region.locator('.wish-card')).toHaveCount(2);await expect(region.locator('.wish-card').filter({hasText:'架空のデスクライト'}).locator('img')).toBeVisible();
  expect(await region.locator('.wish-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
  await region.getByRole('group',{name:'ほしい物の分類'}).getByRole('button',{name:'家電',exact:true}).click();await expect(total).toContainText(/6,900/);
  await region.getByRole('button',{name:'買った物',exact:true}).click();await expect(total).toContainText(/52,000/);
@@ -19,7 +19,7 @@ test('ほしい物カードは見積合計・買った物実額・分類・写�
  await dialog.getByLabel('商品写真を選択').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});
  await expect(dialog.getByRole('img',{name:'登録する商品写真'})).toBeVisible();
  await dialog.getByRole('button',{name:'保存',exact:true}).click();await expect(region.locator('.wish-card').filter({hasText:'架空の写真付き候補'}).locator('img')).toBeVisible();
- await expect(total).toContainText(/13,200/);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(remote).toEqual([]);
+ await expect(total).toContainText(/13,200/);await region.getByRole('button',{name:'架空の写真付き候補を編集',exact:true}).click();await dialog.getByLabel('今回の購入に含める').check();await dialog.getByRole('button',{name:'保存',exact:true}).click();await expect(region.locator('.wish-card').filter({hasText:'架空の写真付き候補'})).toHaveCount(0);await region.getByRole('button',{name:'購入・所有品へ',exact:true}).click();await page.getByRole('searchbox',{name:'項目を検索'}).fill('架空の写真付き候補');await expect(page.getByRole('img',{name:'架空の写真付き候補の登録写真',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(remote).toEqual([]);
 });
 
 test('利用者が自由な分類を追加し、空のタブを保存・選択・再利用できる',async({page})=>{

@@ -1,7 +1,7 @@
 import {WishlistCards} from './wishlist-cards.jsx';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {normalizeOrder,homeSections} from './layout-preferences.js';
-import { budget, budgetBreakdown, effectiveDay, offsetLabel, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, taskProgressPatch } from './model.js';
+import { budget, budgetBreakdown, effectiveDay, offsetLabel, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, safeUrl, safeThumbnail, todayIn, validDay, purchaseIssues, purchaseOverview, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, taskProgressPatch } from './model.js';
 import { itemStatuses, tables } from './schema.js';
 import {preparationRows,preparationDeadlineMatches} from './preparation.js';
 import { OfferComparison } from './offers.jsx';
@@ -161,6 +161,7 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category })
   const href = safeUrl(data.url);
   const issues = kind==='items' ? purchaseIssues(data) : [];
   const comparisonUrl = kind==='items' ? itemComparisonUrl(data) : '';
+  const thumbnail=kind==='items'?safeThumbnail(data.thumbnail):'';
   const completed = complete(row,table.completion);
   const picker = kind === 'items' && data.status && !itemStatuses.includes(data.status)
     ? [data.status, ...itemStatuses] : itemStatuses;
@@ -174,7 +175,7 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category })
   }[kind].filter(Boolean);
   return <article className={`record ${detailed?'record-detailed':'record-compact'}`}>
     <div className="record-main">
-      <div>{data[table.group] && <p className="record-category">{category}</p>}
+      <div>{thumbnail&&<img className="purchase-thumbnail" src={thumbnail} alt={label+"の登録写真"} loading="lazy" decoding="async"/>}{data[table.group] && <p className="record-category">{category}</p>}
         <h3><button className="text-button" onClick={() => edit(row)}>{label}</button></h3>
         {summary.length > 0 && <p className="record-summary">{summary.join(' ・ ')}</p>}
       </div>
