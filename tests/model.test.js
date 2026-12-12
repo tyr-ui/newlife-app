@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import { parseScreenshot,intakePatch,extractPriceHints } from '../src/screenshot-intake.js';
 import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
 import { checkScreenshotImage, ocrImageSize, screenshotImageType } from '../src/screenshot-ocr.js';
-import { taskProgressPatch, hasEstimate, missingEstimateCount, canAdoptOfferBudget, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, sortByEffectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
+import { taskProgressPatch, hasEstimate, missingEstimateCount, canAdoptOfferBudget, itemDisplayStatus, ownedWithPendingPurchase, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, sortByEffectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
 import {normalizeLayout,moveItem,defaultTabs,homeSections} from '../src/layout-preferences.js';
 import { suggestedPurchaseCategory, formatPurchaseHandoff } from '../src/purchase-transfer.js';
@@ -1866,4 +1866,10 @@ console.log('UNIT_TEST_DISCOVERY direct=2 discovered='+discovered.length+' files
 test('既存イベント回帰試験と新規単体ファイルを自動発見する',()=>{
  for(const path of ['event-record-links.test.js','event-budget-undecided.test.js','event-reference-envelope.test.js'])assert.ok(discovered.includes(path),path);
  assert.equal(new Set(discovered).size,discovered.length);
+});
+
+test('所有と今回の未注文を区別する表示判定は予算や既存状態を書き換えない',()=>{
+ const item={status:'所有',owned:true,purchasePlanned:true,completed:false,estimatedPrice:1200};const original={...item};
+ assert.equal(ownedWithPendingPurchase(item),true);assert.equal(itemDisplayStatus(item),'owned');assert.deepEqual(purchaseIssues(item),['buy']);assert.equal(budget([item]).pending,1200);assert.deepEqual(item,original);
+ for(const other of [{...item,purchasePlanned:false},{...item,purchasePlanned:undefined},{...item,status:'見送り'},{...item,status:'注文済み'},{...item,status:'購入済み'}])assert.equal(ownedWithPendingPurchase(other),false);
 });
