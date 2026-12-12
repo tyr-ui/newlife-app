@@ -162,3 +162,6 @@
 .concept-portal .concept-intro.live-home-hero .hero-date{color:#fff;opacity:1;font-size:.85rem}
 .hero-next{margin-top:5px;min-width:0}.hero-next .concept-line{width:100%;min-height:44px;overflow-wrap:anywhere}.hero-next .concept-line span{min-width:0}
 .hero-unset{margin-top:4px;min-height:44px;width:100%;border:0;background:transparent;color:inherit;text-align:left;font-size:.82rem}
+
+/* Compact live menu, while retaining its full accessible names and status. */
+.portal-dashboard .portal-categories-live .portal-tile{display:grid;grid-template-columns:26px minmax(0,1fr);align-content:center;align-items:center;column-gap:6px;row-gap:2px;min-height:62px;padding:6px;border-radius:10px}.portal-dashboard .portal-categories-live .portal-symbol{grid-row:1 / span 2;width:26px;height:26px;border-radius:7px}.portal-dashboard .portal-categories-live .portal-tile strong{font-size:.85rem;line-height:1.25;overflow-wrap:anywhere}.portal-dashboard .portal-categories-live .portal-tile small{grid-column:2;font-size:.7rem;line-height:1.25;overflow-wrap:anywhere}
