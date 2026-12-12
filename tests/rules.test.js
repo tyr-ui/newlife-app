@@ -228,3 +228,34 @@ test('一括復元は2人の更新競合で部分反映せず、最新revision�
  await alice.save(bulkRestoreChanges(latest,latest.map(({key,revision})=>({key,revision}))));
  const restored=await read(bob);assert.ok(restored.every(r=>!r.deleted));for(const row of restored){assert.deepEqual(row.data,latest.find(r=>r.key===row.key).data);assert.equal(row.revision,latest.find(r=>r.key===row.key).revision+1);}
 });
+
+
+test('整理計画の確認後に他端末が編集すると追加・修正・ゴミ箱を全件拒否する',async()=>{
+ const {cleanupPlanChanges,cleanupPlanType}=await import('../src/cleanup-plan.js');
+ const alice=createStore(user(uidA),uidA),bob=createStore(user(uidB),uidB);
+ const a={id:'cleanup-fixture-task',title:'架空手続き',detail:'原文',completed:true,status:'完了'};
+ const b={id:'cleanup-fixture-question',title:'架空確認',checked:false};
+ const c={id:'cleanup-fixture-item',name:'架空追加品',qty:1};
+ const unrelated={id:'cleanup-fixture-unrelated',name:'対象外'};
+ await alice.save([{record:{kind:'tasks',data:a},revision:0},{record:{kind:'questions',data:b},revision:0},{record:{kind:'items',data:unrelated},revision:0}]);
+ const plan={type:cleanupPlanType,version:1,operations:[{kind:'tasks',before:a,after:{...a,completed:false,status:'未着手'},deleted:false,reason:'架空の訂正'},{kind:'questions',before:b,after:b,deleted:true,reason:'架空の重複'},{kind:'items',before:null,after:c,deleted:false,reason:'架空の追加'}]};
+ const rows=await alice.readAll(),pending=cleanupPlanChanges(plan,rows);
+ const task=rows.find(r=>r.data.id===a.id),question=rows.find(r=>r.data.id===b.id);
+ await bob.save([{record:{...task,data:{...a,detail:'別端末の追記'}},revision:task.revision}]);
+ await assert.rejects(alice.save(pending.changes),EditConflict);
+ const latest=await alice.readAll();
+ assert.equal(latest.find(r=>r.key===question.key).revision,question.revision);
+ assert.equal(latest.find(r=>r.key===question.key).deleted,false);
+ assert.equal(latest.some(r=>r.data.id===c.id),false);
+ assert.throws(()=>cleanupPlanChanges(plan,latest),/全件を中止/);
+ const changed=latest.find(r=>r.key===task.key);
+ const revised={...plan,operations:[{...plan.operations[0],before:changed.data,after:{...changed.data,completed:false,status:'未着手'}},...plan.operations.slice(1)]};
+ await alice.save(cleanupPlanChanges(revised,latest).changes);
+ const result=await bob.readAll();
+ assert.equal(result.find(r=>r.key===task.key).data.detail,'別端末の追記');
+ assert.equal(result.find(r=>r.key===task.key).data.completed,false);
+ assert.equal(result.find(r=>r.key===question.key).deleted,true);
+ assert.deepEqual(result.find(r=>r.data.id===c.id).data,c);
+ assert.equal(result.find(r=>r.data.id===unrelated.id).revision,1);
+ await assert.rejects(createStore(user(uidOutsider),uidOutsider).readAll());
+});
