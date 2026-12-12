@@ -231,12 +231,13 @@ test('新版ホームの要対応内訳は合計と一致し結論から優先�
   await page.setViewportSize({width,height:700});await page.goto('/?demo=1');
   const hero=page.locator('.live-home-hero'),counts=hero.getByRole('group',{name:'暮らしの進捗'}),chips=page.getByRole('region',{name:'要対応の内訳'}),nav=page.getByRole('navigation',{name:'主な画面'});
   const n=Number((await counts.getByRole('button',{name:/^要対応 /}).locator('strong').innerText()).replace('件',''));
-  const values=await chips.locator('strong').allTextContents();expect(values.map(Number).reduce((a,b)=>a+b,0)).toBe(n);
+  const dueButtons=chips.locator('.hero-due-chips button');await expect(dueButtons).toHaveCount(3);
+  const values=await dueButtons.locator('strong').allTextContents();expect(values).toHaveLength(3);expect(values.map(Number).reduce((a,b)=>a+b,0)).toBe(n);
   await expect(page.getByRole('region',{name:'要対応',exact:true})).toHaveCount(0);
   await hero.locator('.hero-conclusion-link').click();await expect(page.getByRole('heading',{name:'ToDoリスト '+values.find(v=>Number(v)>0)+'件',exact:true})).toBeVisible();
   await nav.getByRole('button',{name:'ホーム',exact:true}).click();
   await expect(chips.getByLabel('最優先の予定')).toBeVisible();
-  for(let i=0;i<3;i++){if(Number(values[i])===0){await expect(chips.locator('button').nth(i)).toBeDisabled();continue}await chips.locator('button').nth(i).click();await expect(page.getByRole('heading',{name:'ToDoリスト '+values[i]+'件',exact:true})).toBeVisible();await nav.getByRole('button',{name:'ホーム',exact:true}).click()}
+  for(let i=0;i<3;i++){if(Number(values[i])===0){await expect(dueButtons.nth(i)).toBeDisabled();continue}await dueButtons.nth(i).click();await expect(page.getByRole('heading',{name:'ToDoリスト '+values[i]+'件',exact:true})).toBeVisible();await nav.getByRole('button',{name:'ホーム',exact:true}).click()}
   await page.evaluate(()=>document.documentElement.style.fontSize='125%');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   for(const detail of await counts.locator('.hero-count-detail span').all())expect(await detail.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
  }
