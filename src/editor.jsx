@@ -93,7 +93,7 @@ const purchaseGroups = [
   { key: 'delivery', label: '購入時期・配送・担当', keys: ['phase','delivery','buyer','owner','check'] },
 ];
 
-export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false }) {
+export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, remove }) {
   const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (['items','tasks','measurements','guides'].includes(kind)?draft:undefined) ?? {};
@@ -116,6 +116,8 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [id] = useState(() => row?.data.id ?? (kind === 'meta' ? null : crypto.randomUUID()));
   const [changed, setChanged] = useState({});
   const [validation, setValidation] = useState('');
+  const [trashConfirm,setTrashConfirm]=useState(false);
+  const canTrash=Boolean(row&&kind!=='meta'&&!linkedGuide&&remove);
   const [initialSignature] = useState(() => JSON.stringify(values));
   const [ocrPending,setOcrPending] = useState(false);
   const [thumbnailPending,setThumbnailPending]=useState(false);
@@ -276,7 +278,8 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {(validation || error) && <p className="alert" role="alert">{validation || error}</p>}
         {!online && <p className="muted">通信が戻ると保存できます。</p>}
         {ocrPending&&<p className="muted" role="status">画像の読み取り中、または未反映の文字・金額の選択があります。取り込みを完了するか、未反映の内容を取り消してから保存してください。</p>}
-        <div className="dialog-foot"><button className="button primary" disabled={busy || !online || stale || ocrPending || thumbnailPending || handoffCopying}>{busy ? '保存中…' : '保存'}</button></div>
+        {canTrash&&trashConfirm&&<section className="data-card" aria-label="編集項目のゴミ箱移動確認"><p>「{initial[titleField]||'無題'}」をゴミ箱へ移動します。{reviewDemo?'デモは再読み込みで初期化されます。':'設定のゴミ箱から復元できます。'}</p>{(dirty||handoffPending)&&<p className="alert">未保存の入力は反映せず、保存済みの内容をゴミ箱へ移動します。</p>}<div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>setTrashConfirm(false)}>キャンセル</button><button type="button" className="button text-danger" disabled={busy||!online||stale||ocrPending||thumbnailPending||handoffCopying} onClick={()=>void remove(row)}>ゴミ箱へ移動する</button></div></section>}
+        <div className="dialog-foot">{canTrash&&!trashConfirm&&<button type="button" className="button text-danger" disabled={busy||!online||stale||ocrPending||thumbnailPending||handoffCopying} onClick={()=>setTrashConfirm(true)}>ゴミ箱へ移動</button>}<button className="button primary" disabled={busy || !online || stale || ocrPending || thumbnailPending || handoffCopying||trashConfirm}>{busy ? '保存中…' : '保存'}</button></div>
       </form>
     </Modal>
   );
