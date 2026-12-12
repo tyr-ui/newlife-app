@@ -108,7 +108,7 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
     <details className="data-card"><summary>不足しやすい準備項目から追加</summary><p className="muted">必要な項目だけ選び、内容を確認して保存してください。同名・代表的な別名で登録済みの候補は追加できません。名称が違う既存項目は検索で確認してください。</p>
       <p role="status">追加候補 {candidateCount}件 ／ 登録候補あり {suggestions.length-candidateCount}件</p>
       <label>追加候補の時期<select aria-label="追加候補の時期" value={suggestionStage} onChange={e=>setSuggestionStage(e.target.value)}><option value="">すべての時期</option>{candidateGroups.map(g=><option key={g.key} value={g.key}>{g.label}</option>)}</select></label>
-      <label><input type="checkbox" checked={hideRegistered} onChange={e=>setHideRegistered(e.target.checked)}/>未登録候補だけ表示</label>
+      <label className="check-field"><input type="checkbox" checked={hideRegistered} onChange={e=>setHideRegistered(e.target.checked)}/>未登録候補だけ表示</label>
       {shownGroups.map(g=><section key={g.key} aria-label={'追加候補：'+g.label}><h3>{g.label}（{g.items.length}件）</h3>{g.items.map(s=><div key={s.id} className="row"><div><strong>{s.data.title}</strong><p className="muted">{tables[s.kind].label} ／ {s.data.phase||s.data.when}</p></div><button type="button" className="button secondary" disabled={!enabled||busy||s.registered} aria-label={s.data.title+'を追加候補として開く'} onClick={()=>add(s.kind,s.data)}>{s.registered?'登録候補あり':'内容を確認'}</button></div>)}</section>)}
       {!shownGroups.length&&<p>条件に一致する追加候補はありません。</p>}
     </details>

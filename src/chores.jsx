@@ -21,13 +21,14 @@ function ChoreTemplateRows({templates,rows,enabled,open}){
 export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilter,saveBatch,demo=false}){
  const [editing,setEditing]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [actionError,setActionError]=useState(null);
+ const [editTrash,setEditTrash]=useState(false);
  const edited=editing?.row,latest=edited?rows.find(row=>row.key===edited.key):null;
  const stale=!!edited&&(!latest||latest.revision!==edited.revision);
- function open(row,template){setError('');setNotice('');setActionError(null);const values=row?{...row.data}:{...blank(today),...template,id:crypto.randomUUID()};values.interval=String(values.interval);setEditing({row,values,original:JSON.stringify(values)})}
+ function open(row,template){setEditTrash(false);setError('');setNotice('');setActionError(null);const values=row?{...row.data}:{...blank(today),...template,id:crypto.randomUUID()};values.interval=String(values.interval);setEditing({row,values,original:JSON.stringify(values)})}
  const requestClose=useUnsavedClose(Boolean(editing&&JSON.stringify(editing.values)!==editing.original),()=>{setEditing(null);setError('')});
  const set=(k,v)=>setEditing(e=>({...e,values:{...e.values,[k]:v}}));
  async function submit(e){
-  e.preventDefault();if(!enabled||busy||!editing||stale)return;
+  e.preventDefault();if(!enabled||busy||!editing||stale||editTrash)return;
   if(editing.row&&JSON.stringify(editing.values)===editing.original){setEditing(null);setError('');return}
   setError('');
   try{
@@ -62,6 +63,7 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  const trash=useSpecialTrash(ordered,filter);
  const dueCount=rows.filter(row=>row.data.active&&row.data.nextDue<=today).length;
  const v=editing?.values;
+ async function trashEdited(){if(!edited||!enabled||busy||stale||!editTrash)return;setError('');try{if(await save({...edited,deleted:true},edited.revision)){setEditing(null);setEditTrash(false);setNotice('「'+edited.data.title+'」をゴミ箱へ移動しました。')}else setError('ゴミ箱へ移動できませんでした。')}catch(e){setError(e.message)}}
  return <section className="section">
  <h2>定期家事・メンテナンス</h2><p className="muted">2人で期限と履歴を共有。担当は任意。追加したテンプレートだけ有効です。周期は日数で設定します。通知はまだありません。</p>
  <button className="button primary" disabled={!enabled} onClick={()=>open(null)}>＋ 家事を追加</button>
@@ -90,6 +92,6 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  <label>メモ・型番・消耗品<textarea maxLength={2000} value={v.notes} onChange={e=>set('notes',e.target.value)}/></label>
  <label>説明書URL<input maxLength={2000} value={v.url} onChange={e=>set('url',e.target.value)}/></label>
  <label className="check-field"><input type="checkbox" checked={v.active} onChange={e=>set('active',e.target.checked)}/> 有効</label>
- </fieldset>{error&&<p className="alert" role="alert">{error}</p>}<div className="dialog-foot"><button className="button primary" disabled={!enabled||busy||stale}>保存</button></div></form></Modal>}
+ </fieldset>{error&&<p className="alert" role="alert">{error}</p>}{edited&&editTrash&&<section className="data-card" aria-label="家事のゴミ箱移動確認"><p>「{edited.data.title}」を履歴ごとゴミ箱へ移動します。{demo?'デモは再読み込みで初期化されます。':'設定のゴミ箱から復元できます。'}</p>{JSON.stringify(editing.values)!==editing.original&&<p className="alert">未保存の入力は反映されません。</p>}<div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>setEditTrash(false)}>キャンセル</button><button type="button" className="button text-danger" disabled={!enabled||busy||stale} onClick={()=>void trashEdited()}>ゴミ箱へ移動する</button></div></section>}<div className="dialog-foot">{edited&&!editTrash&&<button type="button" className="button text-danger" disabled={!enabled||busy||stale} onClick={()=>setEditTrash(true)}>ゴミ箱へ移動</button>}<button className="button primary" disabled={!enabled||busy||stale||editTrash}>保存</button></div></form></Modal>}
  </section>
 }
