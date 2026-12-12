@@ -16,7 +16,7 @@ export function MemoBrowser({rows,meta,open,add,disabled}){
  function reset(){setCategory('');setKind('all');setQuery('');setPage(0)}
  return <section className="concept-card memo-browser" aria-label="メモ・リンク">
   <div className="concept-heading"><h3>メモ・リンク</h3><button type="button" disabled={disabled} onClick={()=>add('guides')}>＋ メモを追加</button></div>
-  <p className="concept-muted">後で見返す情報を保存。固定費の見積もりとは別に管理します。</p>
+  <p className="concept-muted">固定費とは別に管理します。</p>
   <div className="memo-filters" role="group" aria-label="メモの表示種類">{[['all','すべて'],['notes','メモ'],['links','リンク']].map(([value,label])=><button type="button" className="button secondary" key={value} aria-pressed={kind===value} onClick={()=>{setKind(value);setPage(0)}}>{label}</button>)}</div>
   <input type="search" aria-label="メモ・リンク内を検索" placeholder="タイトル・本文・分類・URL" value={query} onChange={e=>{setQuery(e.target.value);setPage(0)}}/>
   <label>メモの分類<select value={selected} onChange={e=>{setCategory(e.target.value);setPage(0)}}><option value="">すべての分類</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
