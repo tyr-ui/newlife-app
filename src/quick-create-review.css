@@ -33,3 +33,11 @@
 @media(max-width:360px){.quick-detail-grid{grid-template-columns:minmax(0,1fr)}.quick-category-tiles button{min-height:90px;font-size:.85rem;padding:6px 3px}}
 
 .quick-category-icon svg{width:28px;height:28px}.quick-type-full{grid-column:1/-1}.quick-warning{color:var(--danger);font-size:.78rem;font-weight:600}
+
+/* Keep the save area outside the scrollable content so controls never sit behind it. */
+dialog:has(> .quick-create-review)[open]{display:flex;flex-direction:column;overflow:hidden}
+dialog:has(> .quick-create-review) > .dialog-head{flex-shrink:0;position:static}
+.quick-create-review{flex:1 1 auto;min-height:0;grid-template-rows:minmax(0,1fr) auto;gap:4px}
+.quick-create-body{display:grid;align-content:start;gap:12px;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:2px 2px 8px;scroll-padding-block:4px 8px}
+.quick-create-review .quick-create-save{position:static;min-width:0;background:var(--paper)}
+.quick-save-destination{margin:0;color:var(--quick-ink);font-weight:700;font-size:.85rem;line-height:1.35;overflow-wrap:anywhere}
