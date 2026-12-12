@@ -3,6 +3,8 @@ import {feedbackMarker} from './offers.js';
 
 const nameOf=row=>String(row.data[tables[row.kind].title]??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
 const stable=value=>Array.isArray(value)?value.map(stable):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,stable(value[k])])):value;
+// Firestore revision/updatedAt/updatedBy are envelope metadata (unpack in model.js), not data.
+// Retain all data fields, including unknown timestamps that could be event history.
 const fingerprint=row=>JSON.stringify(stable(Object.fromEntries(Object.entries(row.data).filter(([key])=>key!=='id'))));
 // These are related subjects, not assertions that any record is redundant.
 const subjects=[
