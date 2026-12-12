@@ -1916,3 +1916,12 @@ test('一括ゴミ箱は全件のリビジョンを検証し元データを変�
  const changes=bulkTrashChanges(rows,selection);assert.equal(changes.length,2);assert.ok(changes.every(c=>c.record.deleted));assert.equal(JSON.stringify(rows),before);
  assert.throws(()=>bulkTrashChanges(rows,[selection[0],{key:'b',revision:3}]));assert.throws(()=>bulkTrashChanges(rows,[selection[0],selection[0]]));assert.throws(()=>bulkTrashChanges(rows,[{key:'missing',revision:1}]));assert.throws(()=>bulkTrashChanges(rows,[]));assert.throws(()=>bulkTrashChanges(rows,Array(51).fill(selection[0])));
 });
+
+
+test('重複判定は更新メタデータを無視し、写真・購入候補等の実データ差を保持する',()=>{
+ const a={key:'a',kind:'items',revision:1,updatedAt:1,updatedBy:'架空A',data:{id:'a',name:'架空家電',offers:[{id:'offer',price:100}],thumbnail:'架空画像A'}};
+ const b={...a,key:'b',revision:3,updatedAt:2,updatedBy:'架空B',data:{...a.data,id:'b'}};
+ assert.equal(duplicateReview([a,b]).groups[0].type,'exact');
+ assert.equal(duplicateReview([a,{...b,data:{...b.data,thumbnail:'架空画像B'}}]).groups[0].type,'related');
+ assert.equal(duplicateReview([a,{...b,data:{...b.data,offers:[{id:'offer',price:200}]}}]).groups[0].type,'related');
+});
