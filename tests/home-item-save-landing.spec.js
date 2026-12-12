@@ -1,0 +1,26 @@
+import {test,expect} from '@playwright/test';
+
+test('新版ホームから購入品を保存すると古い絞り込みを解除して登録品へ着地する',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});
+  await page.goto('/?demo=1&ui=live&empty=1');
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  await page.getByRole('region',{name:'生活カテゴリ'}).getByRole('button',{name:/家具・家電/}).click();
+  await page.getByLabel('項目を検索',{exact:true}).fill('架空の古い検索語');
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+  await nav.getByRole('button',{name:'記録',exact:true}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByRole('button',{name:'購入品を登録',exact:true}).click();
+  await dialog.getByLabel('商品名',{exact:true}).fill('架空の登録着地ライト');
+  await dialog.getByRole('button',{name:'保存',exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  const result=page.getByRole('region',{name:'品目の登録結果'});
+  await expect(result).toContainText('登録した品目名で一覧を表示しています。');
+  await expect(page.getByLabel('項目を検索',{exact:true})).toHaveValue('架空の登録着地ライト');
+  await expect(page.locator('.record-list').getByText('架空の登録着地ライト',{exact:true})).toHaveCount(1);
+  await result.getByRole('button',{name:'登録した品目を確認',exact:true}).click();
+  await expect(dialog.getByLabel('商品名',{exact:true})).toHaveValue('架空の登録着地ライト');
+  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+});
