@@ -1908,3 +1908,11 @@ test('同名に完全一致と異なる記録が混ざっても全件を同じ�
  const audit=duplicateReview([a,b,c]);assert.equal(audit.groups.length,1);assert.equal(audit.groups[0].type,'related');assert.equal(audit.groups[0].exactSubset,true);assert.equal(audit.matched,3);
  const related=duplicateReview([row('d','tasks',{title:'架空洗濯機の置き場確認'}),row('e','measurements',{title:'置き場は室内か屋外か',area:'洗濯機'})]);assert.equal(related.matched,2);assert.equal(related.groups[0].type,'related');
 });
+
+
+import {bulkTrashChanges} from '../src/bulk-trash.js';
+test('一括ゴミ箱は全件のリビジョンを検証し元データを変更しない',()=>{
+ const rows=[{key:'a',kind:'tasks',revision:3,data:{id:'a',title:'架空A'}},{key:'b',kind:'measurements',revision:4,data:{id:'b',title:'架空B'}}];const before=JSON.stringify(rows),selection=rows.map(({key,revision})=>({key,revision}));
+ const changes=bulkTrashChanges(rows,selection);assert.equal(changes.length,2);assert.ok(changes.every(c=>c.record.deleted));assert.equal(JSON.stringify(rows),before);
+ assert.throws(()=>bulkTrashChanges(rows,[selection[0],{key:'b',revision:3}]));assert.throws(()=>bulkTrashChanges(rows,[selection[0],selection[0]]));assert.throws(()=>bulkTrashChanges(rows,[{key:'missing',revision:1}]));assert.throws(()=>bulkTrashChanges(rows,[]));assert.throws(()=>bulkTrashChanges(rows,Array(51).fill(selection[0])));
+});
