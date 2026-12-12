@@ -24,7 +24,21 @@ async function signIn(page, name, existing = false) {
 
 const choose = async (page, name) => { const nav=page.getByRole('navigation', { name: '主な画面' }); if(['手続き','採寸','配送'].includes(name)){await nav.getByRole('button',{name:'その他',exact:true}).click();await page.getByRole('navigation',{name:'その他の項目'}).getByRole('button',{name:'引っ越し準備チェックリスト',exact:true}).click();await page.getByText('種類別の詳細管理',{exact:true}).click();await page.getByRole('button',{name:name+'を管理',exact:true}).click();}else await nav.getByRole('button',{name,exact:true}).click(); };
 const settings = (page) => page.getByRole('button', { name: '設定・バックアップ', exact: true }).first().click();
-const synced = (page) => expect(page.getByText('同期済み', { exact: true })).toBeVisible({timeout:15000});
+const synced = async (page,stage) => {
+  try { await expect(page.getByText('同期済み', { exact: true })).toBeVisible({timeout:15000}); }
+  catch(issue){
+    const evidence=await page.evaluate(()=>{
+      const known=['ログインを確認中…','共有ノートを確認中…','再接続中','オフライン','同期済み','保存中','ログアウト中…','ログイン中…'];
+      const gate=document.querySelector('main.gate');
+      return {online:navigator.onLine,gate:Boolean(gate),navigation:Boolean(document.querySelector('nav.bottom-nav')),
+        statuses:[...document.querySelectorAll('[role="status"]')].map(e=>e.textContent.trim()).filter(s=>known.includes(s)),
+        retry:Boolean(gate&&[...gate.querySelectorAll('button')].some(b=>b.textContent.trim()==='アクセスを再確認')),
+        alertKind:[...document.querySelectorAll('[role="alert"]')].map(e=>{const t=e.textContent;return t.includes('共有ノートへの接続に時間')?'first-snapshot-timeout':t.includes('共有ノートにアクセスできません')?'permission-denied':t.includes('共有データを読み取れません')?'decode-error':t.includes('通信できません')?'unavailable':'other'})};
+    }).catch(()=>({unavailable:true}));
+    console.log('SYNC_STAGE_EVIDENCE '+JSON.stringify({stage,...evidence}));
+    throw issue;
+  }
+};
 
 async function requestUid(page) {
   await expect(page.getByText('共有ノートにアクセスできません。', { exact: false })).toBeVisible();
@@ -57,7 +71,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
 
     for (const member of [page, partner]) {
       await member.getByRole('button', { name: 'アクセスを再確認' }).click();
-      await synced(member);
+      await synced(member,member===page?'initial-first-member':'initial-second-member');
     }
     await signIn(outsider, 'three');
     await requestUid(outsider);
@@ -162,7 +176,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await choose(page,'ホーム');
     await expect(page.getByText('ホームの表示・並び順を変更',{exact:true})).toHaveCount(0);
     await expect(partner.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true})).toBeVisible();
-    await page.reload();await synced(page);
+    await page.reload();await synced(page,'new-home-reload');
     await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
     await expect(page.locator('.portal-compact')).toBeVisible();
     await expect(page.getByRole('region',{name:'生活カテゴリ'}).locator('.portal-tile')).toHaveCount(9);
@@ -240,7 +254,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.reload();
     const reloadFinished=performance.now();
     try {
-      await synced(page);
+      await synced(page,'layout-reload');
       console.log('RELOAD_SYNC_EVIDENCE '+JSON.stringify({result:'synced',reloadMs:Math.round(reloadFinished-reloadStarted),syncAfterReloadMs:Math.round(performance.now()-reloadFinished)}));
     } catch(issue) {
       const evidence=await page.evaluate(()=>{
@@ -1536,13 +1550,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByText('オフライン', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '手続きに追加' })).toBeDisabled();
     await context.setOffline(false);
-    await synced(page);
+    await synced(page,'online-reconnect');
 
     const reconnectReloadStarted=performance.now();
     await page.reload();
     const reconnectReloadFinished=performance.now();
     try {
-      await synced(page);
+      await synced(page,'reconnect-reload');
       console.log('RECONNECT_RELOAD_EVIDENCE '+JSON.stringify({result:'synced',reloadMs:Math.round(reconnectReloadFinished-reconnectReloadStarted),syncAfterReloadMs:Math.round(performance.now()-reconnectReloadFinished)}));
     } catch(issue) {
       // Keep the existing 5-second success condition. Observe only a bounded
@@ -1566,11 +1580,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     expect(await page.evaluate(()=>window.__logoutDocumentMarker)).toBeUndefined();
     await signIn(page, 'one', true);
     try {
-      await synced(page);
+      await synced(page,'relogin');
     }catch(issue){
       const state=await page.evaluate(()=>{
         const known=['ログインを確認中…','ログアウト中…','ログイン中…','共有ノートを確認中…','再接続中','オフライン','同期済み','保存中'];
-        return {online:navigator.onLine,gate:Boolean(document.querySelector('main.gate')),navigation:Boolean(document.querySelector('nav.bottom-nav')),statuses:[...document.querySelectorAll('[role="status"]')].map(e=>e.textContent.trim()).filter(s=>known.includes(s)),login:Boolean([...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Googleでログイン')),alertCount:document.querySelectorAll('[role="alert"]').length};
+        return {online:navigator.onLine,gate:Boolean(document.querySelector('main.gate')),navigation:Boolean(document.querySelector('nav.bottom-nav')),statuses:[...document.querySelectorAll('[role="status"]')].map(e=>e.textContent.trim()).filter(s=>known.includes(s)),login:Boolean([...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Googleでログイン')),retry:Boolean([...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='アクセスを再確認')),alertCount:document.querySelectorAll('[role="alert"]').length,alertKind:[...document.querySelectorAll('[role="alert"]')].map(e=>{const text=e.textContent;return text.includes('共有ノートへの接続に時間')?'first-snapshot-timeout':text.includes('共有ノートにアクセスできません')?'permission-denied':text.includes('共有データを読み取れません')?'decode-error':text.includes('通信できません')?'unavailable':'other'})};
       }).catch(()=>({unavailable:true}));
       console.log('RELOGIN_EVIDENCE '+JSON.stringify(state));
       throw issue;
