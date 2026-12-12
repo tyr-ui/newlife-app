@@ -6,12 +6,12 @@ const title=row=>row.data[tables[row.kind].title]||'無題';
 export function DuplicateReview({rows,edit,remove,enabled,busy,close,open}){
  const audit=useMemo(()=>duplicateReview(rows),[rows]);
  const [filter,setFilter]=useState('all');
- const groups=audit.groups.filter(g=>filter==='all'||g.type===filter||filter==='exact'&&g.exactSubset);
- const exact=audit.groups.filter(g=>g.type==='exact').length;
+ const groups=audit.groups.filter(g=>filter==='all'||g.type===filter||filter==='exact'&&g.exactSubset).sort((a,b)=>Number(b.type==='exact')-Number(a.type==='exact'));
+ const exact=audit.groups.filter(g=>g.type==='exact'||g.exactSubset).length,related=audit.groups.filter(g=>g.type==='related').length;
  return <section className="section duplicate-review" aria-label="登録データ全体の重複整理">
  <h2>登録データ全体の重複整理</h2><button type="button" className="button secondary" onClick={close}>引っ越し準備に戻る</button>
- <p role="status">確認対象 {audit.scanned}件 ／ 同一内容候補 {exact}組 ／ 関連・要確認 {audit.groups.length-exact}組</p>
- <p className="muted">現在読み込まれている登録データを対象に、同じ内容と関連する記録を分けて表示します。同名でも買い物・配送・採寸などは役割が異なります。自動削除・統合は行いません。</p>
+ <p role="status">確認対象 {audit.scanned}件 ／ 同一内容候補 {exact}組 ／ 関連・要確認 {related}組</p>
+ <p className="muted">現在読み込まれている登録データを対象に、同じ内容と関連する記録を分けて表示します。一部だけ一致する組は両方の件数に含みます。同名でも買い物・配送・採寸などは役割が異なります。自動削除・統合は行いません。</p>
  <div className="list-counts">{[['all','すべて'],['exact','同一内容候補'],['related','関連・要確認']].map(([key,label])=><button key={key} type="button" className="button secondary" aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label}</button>)}</div>
  {!groups.length&&<p>該当する候補はありません。</p>}
  {groups.map(g=><section className="data-card duplicate-group" key={g.type+g.label+g.items[0].key}><h3>{g.label}（{g.items.length}件）</h3><p className="muted">{g.type==='exact'?'ID以外の記録内容が一致しています。履歴・関連先も確認してから整理してください。':'情報や役割が異なる可能性があります。残すべき内容・期限・担当・金額を比較し、同じ作業だけを整理してください。'}{g.exactSubset&&' 一部に同一内容の組が含まれています。'}</p>
