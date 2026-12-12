@@ -185,12 +185,12 @@ test('新版ホームの分類名を390pxで読みやすくし比較試作を明
  await page.setViewportSize({width:390,height:844});await page.goto('/?demo=1');
  const grid=page.getByRole('region',{name:'生活カテゴリ'}).locator('.portal-grid');await expect(grid).toBeVisible();
  expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
- for(const title of ['住まい・引っ越し','家計・資産']){const name=grid.locator('.portal-tile strong').filter({hasText:title});expect(await name.evaluate(el=>el.getBoundingClientRect().height<=parseFloat(getComputedStyle(el).lineHeight)+2)).toBe(true)}
+ for(const title of ['住まい','家計']){const name=grid.locator('.portal-tile strong').filter({hasText:title});expect(await name.evaluate(el=>el.getBoundingClientRect().height<=parseFloat(getComputedStyle(el).lineHeight)+2)).toBe(true)}
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(page.locator('.review-demo-banner')).not.toContainText('比較試作・既定デモとは別構成');
  await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1');
  await expect(page.getByRole('group',{name:'暮らしの進捗'}).getByRole('button',{name:/^要対応 /})).toBeInViewport();
  await expect(page.locator('.concept-intro h2')).toBeInViewport();
- for(const title of ['住まい・引っ越し','家具・家電','家計・資産']){const name=grid.locator('.portal-tile strong').filter({hasText:title});const metric=await name.evaluate(el=>({height:el.getBoundingClientRect().height,line:parseFloat(getComputedStyle(el).lineHeight),width:el.clientWidth,scroll:el.scrollWidth}));console.log('NARROW_TILE '+JSON.stringify({title,...metric}));expect(metric.height).toBeLessThanOrEqual(metric.line*2+2);expect(metric.scroll).toBeLessThanOrEqual(metric.width+1)}
+ for(const title of ['住まい','家具・家電','家計']){const name=grid.locator('.portal-tile strong').filter({hasText:title});const metric=await name.evaluate(el=>({height:el.getBoundingClientRect().height,line:parseFloat(getComputedStyle(el).lineHeight),width:el.clientWidth,scroll:el.scrollWidth}));console.log('NARROW_TILE '+JSON.stringify({title,...metric}));expect(metric.height).toBeLessThanOrEqual(metric.line*2+2);expect(metric.scroll).toBeLessThanOrEqual(metric.width+1)}
  await page.getByRole('button',{name:'すべての機能',exact:true}).click();
  await page.evaluate(()=>document.documentElement.style.fontSize='125%');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -256,4 +256,14 @@ test('新版ToDoの近日範囲と種類別の完了手段が表示される',as
  await expect(page.getByRole('button',{name:/家事の画面で実施を記録/}).first()).toBeVisible();
  await expect(page.getByRole('button',{name:/配送の詳細で受取を記録/}).first()).toBeVisible();
  await expect(page.getByRole('button',{name:/詳細で確認済みにする/}).first()).toBeVisible();
+});
+
+
+test('ホームの短い名称と機能一覧の正式名称を使い分け、入口を保持する',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live');
+ const home=page.getByRole('region',{name:'生活カテゴリ'});await expect(home.locator('.portal-tile strong')).toHaveText(['住まい','家具・家電','家計 ↗','献立 ↗','家事','ToDo']);
+ await expect(home.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/?demo=1&balance=1');
+ await page.getByRole('button',{name:'すべての機能',exact:true}).click();const all=page.getByRole('region',{name:'すべての機能'});
+ await expect(all.locator('.portal-tile')).toHaveCount(18);await expect(all.locator('.portal-tile strong').filter({hasText:'住まい・引っ越し'})).toBeVisible();await expect(all.locator('.portal-tile strong').filter({hasText:'家計・資産'})).toBeVisible();
+ await page.evaluate(()=>document.documentElement.style.fontSize='125%');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
