@@ -1,6 +1,6 @@
 import {networkCheckGroups} from './network-check-groups.js';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {preparationKinds,preparationStages,preparationAreas,preparationAssignees,preparationOverlapGroups,preparationSuggestions,preparationRows,filterPreparation,preparationPatch} from './preparation.js';
+import {preparationKinds,preparationStages,preparationAreas,preparationAssignees,preparationOverlapGroups,preparationSuggestions,preparationStage,preparationRows,filterPreparation,preparationPatch} from './preparation.js';
 import {tables} from './schema.js';
 import {todayIn,offsetLabel} from './model.js';
 
@@ -29,6 +29,11 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
   const [addKind,setAddKind]=useState('tasks');
   const entries=useMemo(()=>preparationRows(rows,meta),[rows,meta]);
   const suggestions=useMemo(()=>preparationSuggestions(entries),[entries]);
+  const [suggestionStage,setSuggestionStage]=useState('');
+  const [hideRegistered,setHideRegistered]=useState(false);
+  const candidateGroups=preparationStages.map(([key,label])=>({key,label,items:suggestions.filter(s=>preparationStage({kind:s.kind,data:s.data})===key)})).filter(g=>g.items.length>0);
+  const candidateCount=suggestions.filter(s=>!s.registered).length;
+  const shownGroups=candidateGroups.filter(g=>!suggestionStage||g.key===suggestionStage).map(g=>({...g,items:g.items.filter(s=>!hideRegistered||!s.registered)})).filter(g=>g.items.length>0);
   const areas=useMemo(()=>preparationAreas(entries),[entries]);
   const assignees=useMemo(()=>preparationAssignees(entries),[entries]);
   const groups=useMemo(()=>preparationOverlapGroups(entries),[entries]);
@@ -91,7 +96,13 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
     {duplicates&&<p className="muted">同名の項目と、手続き・採寸で内容が重なる可能性がある項目を表示します。場所・期限・担当・採寸内容が異なる場合は別項目です。自動削除・統合はしません。必要な情報を残して、不要と判断した項目だけゴミ箱へ移動してください。</p>}
     {live&&<details className="data-card" aria-label="住まいの未確認項目"><summary>住まいの確認</summary>{networkCheckGroups(rows).map(group=><details key={group.id} className="network-check-group"><summary>{group.name} {group.rows.length}件</summary>{group.rows.length?group.rows.map(row=><button key={row.key} type="button" className="concept-line" onClick={()=>edit(row)}><span>{row.data.title||'無題'}</span>›</button>):<p className="concept-muted">未確認の項目なし</p>}</details>)}<button className="button secondary" onClick={()=>open('network','open')}>すべての住まい確認</button></details>}
     <details className="data-card"><summary>＋ 準備項目を追加</summary><div className="filters"><select aria-label="追加する準備の種類" value={addKind} onChange={e=>setAddKind(e.target.value)}>{preparationKinds.map(k=><option key={k} value={k}>{tables[k].label}</option>)}</select><button type="button" className="button primary" disabled={!enabled||busy} onClick={()=>add(addKind)}>追加する</button></div></details>
-    <details className="data-card"><summary>不足しやすい準備項目から追加</summary><p className="muted">必要な項目だけ選び、内容を確認して保存してください。同名・代表的な別名で登録済みの候補は追加できません。名称が違う既存項目は検索で確認してください。</p>{suggestions.map(s=><div key={s.id} className="row"><div><strong>{s.data.title}</strong><p className="muted">{tables[s.kind].label} ／ {s.data.phase||s.data.when}</p></div><button type="button" className="button secondary" disabled={!enabled||busy||s.registered} aria-label={s.data.title+'を追加候補として開く'} onClick={()=>add(s.kind,s.data)}>{s.registered?'登録候補あり':'内容を確認'}</button></div>)}</details>
+    <details className="data-card"><summary>不足しやすい準備項目から追加</summary><p className="muted">必要な項目だけ選び、内容を確認して保存してください。同名・代表的な別名で登録済みの候補は追加できません。名称が違う既存項目は検索で確認してください。</p>
+      <p role="status">追加候補 {candidateCount}件 ／ 登録候補あり {suggestions.length-candidateCount}件</p>
+      <label>追加候補の時期<select aria-label="追加候補の時期" value={suggestionStage} onChange={e=>setSuggestionStage(e.target.value)}><option value="">すべての時期</option>{candidateGroups.map(g=><option key={g.key} value={g.key}>{g.label}</option>)}</select></label>
+      <label><input type="checkbox" checked={hideRegistered} onChange={e=>setHideRegistered(e.target.checked)}/>未登録候補だけ表示</label>
+      {shownGroups.map(g=><section key={g.key} aria-label={'追加候補：'+g.label}><h3>{g.label}（{g.items.length}件）</h3>{g.items.map(s=><div key={s.id} className="row"><div><strong>{s.data.title}</strong><p className="muted">{tables[s.kind].label} ／ {s.data.phase||s.data.when}</p></div><button type="button" className="button secondary" disabled={!enabled||busy||s.registered} aria-label={s.data.title+'を追加候補として開く'} onClick={()=>add(s.kind,s.data)}>{s.registered?'登録候補あり':'内容を確認'}</button></div>)}</section>)}
+      {!shownGroups.length&&<p>条件に一致する追加候補はありません。</p>}
+    </details>
     {notice&&<p role="status">{notice}</p>}
     {failure&&!displayed.some(entry=>entry.row.key===failure.key)&&<p className="alert" role="alert">「{failure.name}」の更新を確認できませんでした。別の端末で変更された可能性があります。完了・確認済みなど、最新の一覧を確認してください。</p>}
     <p className="muted" ref={resultsSummary} tabIndex={-1}>{filtered.length}件{live?' ／ 期限順':' ／ 期限が確定した項目を先に表示。時期は登録内容・確定日付に基づき、判断できないものは時期未整理にします。'}</p>
