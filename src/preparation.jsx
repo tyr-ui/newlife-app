@@ -1,3 +1,5 @@
+import {BulkTrashConfirm} from './bulk-trash-confirm.jsx';
+import {DuplicateReview} from './duplicate-review.jsx';
 import {networkCheckGroups} from './network-check-groups.js';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {preparationKinds,preparationStages,preparationAreas,preparationAssignees,preparationOverlapGroups,preparationSuggestions,preparationStage,preparationRows,filterPreparation,preparationPatch} from './preparation.js';
@@ -15,8 +17,10 @@ function entryContext(entry){
   const {row}=entry,{kind:k,data}=row,table=tables[k];
   return [data[table.group],k==='delivery'?entry.area:'',data.assignee,data.phase||data.when,k==='measurements'&&data.answer?[data.answer,data.unit].filter(Boolean).join(' '):'',k==='delivery'?data.status:'',data.carryIn].filter(Boolean).join(' ・ ');
 }
-export function Preparation({rows,meta,view,patchView,open,add,edit,remove,change,enabled,busy,live=false}){
+export function Preparation({rows,meta,view,patchView,open,add,edit,remove,change,enabled,busy,live=false,saveBatch,demo=false}){
   const {kind='',status='open',search='',stage='',area='',assignee='',deadline='',duplicates=false,page=0}=view??{};
+  const [auditOpen,setAuditOpen]=useState(false);
+  const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState([]),[trashConfirm,setTrashConfirm]=useState(false);
   const [notice,setNotice]=useState('');
   const [failure,setFailure]=useState(null);
   const resultsSummary=useRef(null);
@@ -48,6 +52,9 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const current=Math.min(Math.max(0,page),pages-1);
   const displayed=filtered.slice(current*pageSize,(current+1)*pageSize);
+  const selectionStale=selected.some(s=>!displayed.some(e=>e.row.key===s.key&&e.row.revision===s.revision));
+  const choose=(row,checked)=>setSelected(old=>checked?[...old.filter(s=>s.key!==row.key),{key:row.key,revision:row.revision}]:old.filter(s=>s.key!==row.key));
+  useEffect(()=>{setSelected([])},[kind,status,search,stage,area,assignee,deadline,duplicates,page]);
   const focusPage=useRef(false);
   useEffect(()=>{
     if(!focusPage.current)return;
@@ -70,8 +77,10 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
     if(await change(row,patch))setNotice('「'+(row.data[tables[row.kind].title]||'無題')+'」を'+(entry.done?'未完了・未確認':'完了・確認済み')+'に更新しました。');
     else setFailure({key:row.key,name:row.data[tables[row.kind].title]||'無題'});
   }
+  if(auditOpen)return <DuplicateReview saveBatch={saveBatch} demo={demo} rows={rows} edit={edit} remove={remove} enabled={enabled} busy={busy} open={open} close={()=>setAuditOpen(false)}/>;
   return <section className="section" aria-label="引っ越し準備チェックリスト">
     <h2>引っ越し準備チェックリスト</h2>
+    <button type="button" className="button secondary" onClick={()=>setAuditOpen(true)}>登録データ全体の重複整理</button>
     {!live&&<p>手続き・採寸・配送・確認事項をまとめて確認できます。元の項目と同じデータを表示し、二重登録はしません。</p>}
     <p role="status">未完了・未確認 {remaining}件 ／ 完了・確認済み {entries.length-remaining}件</p>
     <progress value={entries.length-remaining} max={entries.length||1} aria-label="引っ越し準備の進捗"/>
@@ -92,7 +101,7 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
       <button type="button" className="button secondary" onClick={()=>filter({kind:'',status:'open',search:'',stage:'',area:'',assignee:'',deadline:'',duplicates:false})}>絞り込みをリセット</button>
 </>}
     </div>
-    <button type="button" className="button secondary" aria-pressed={duplicates} onClick={()=>filter({kind:'',status:duplicates?'open':'',search:'',stage:'',area:'',assignee:'',deadline:'',duplicates:!duplicates})}>{duplicates?'重複候補の表示を解除':'重複・関連候補を確認（'+groups.length+'組・'+candidateEntries.length+'件）'}</button>
+    {!live&&<button type="button" className="button secondary" aria-pressed={duplicates} onClick={()=>filter({kind:'',status:duplicates?'open':'',search:'',stage:'',area:'',assignee:'',deadline:'',duplicates:!duplicates})}>{duplicates?'重複候補の表示を解除':'重複・関連候補を確認（'+groups.length+'組・'+candidateEntries.length+'件）'}</button>}
     {duplicates&&<p className="muted">同名の項目と、手続き・採寸で内容が重なる可能性がある項目を表示します。場所・期限・担当・採寸内容が異なる場合は別項目です。自動削除・統合はしません。必要な情報を残して、不要と判断した項目だけゴミ箱へ移動してください。</p>}
     {live&&<details className="data-card" aria-label="住まいの未確認項目"><summary>住まいの確認</summary>{networkCheckGroups(rows).map(group=><details key={group.id} className="network-check-group"><summary>{group.name} {group.rows.length}件</summary>{group.rows.length?group.rows.map(row=><button key={row.key} type="button" className="concept-line" onClick={()=>edit(row)}><span>{row.data.title||'無題'}</span>›</button>):<p className="concept-muted">未確認の項目なし</p>}</details>)}<button className="button secondary" onClick={()=>open('network','open')}>すべての住まい確認</button></details>}
     <details className="data-card"><summary>＋ 準備項目を追加</summary><div className="filters"><select aria-label="追加する準備の種類" value={addKind} onChange={e=>setAddKind(e.target.value)}>{preparationKinds.map(k=><option key={k} value={k}>{tables[k].label}</option>)}</select><button type="button" className="button primary" disabled={!enabled||busy} onClick={()=>add(addKind)}>追加する</button></div></details>
@@ -109,9 +118,11 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
     {pages>1&&<p className="muted" aria-live="polite">{filtered.length}件中 {current*pageSize+1}〜{Math.min((current+1)*pageSize,filtered.length)}件を表示</p>}
     {!filtered.length&&<div><p className="empty">表示条件に一致する準備項目はありません。</p>{live&&<button type="button" className="button secondary" onClick={reset}>条件をリセット</button>}</div>}
     {unknownCount>0&&<button type="button" className="button secondary" onClick={()=>{focusResults.current=true;filter({stage:'unknown'});}}>時期未整理の{unknownCount}件を見る</button>}
+    {saveBatch&&<section className="data-card" aria-label="準備項目の一括整理"><button type="button" className="button secondary" disabled={busy||!enabled} aria-pressed={selecting} onClick={()=>{setSelecting(v=>!v);setSelected([])}}>{selecting?'選択モードを終了':'複数選択・削除'}</button>{selecting&&<><p>現在のページの{selected.length}件を選択中</p><label className="check-field"><input type="checkbox" disabled={busy||!enabled||!displayed.length} checked={displayed.length>0&&selected.length===displayed.length&&!selectionStale} onChange={e=>setSelected(e.target.checked?displayed.map(({row})=>({key:row.key,revision:row.revision})):[])}/>表示中の項目をすべて選択</label>{selectionStale&&<p role="alert">項目が更新されています。選択し直してください。</p>}<button type="button" className="button text-danger" disabled={!enabled||busy||selectionStale||!selected.length} onClick={()=>setTrashConfirm(true)}>選択した{selected.length}件をゴミ箱へ</button></>}</section>}
     {displayed.map(entry=>{
       const {row,done,day}=entry,{kind:k,data}=row,table=tables[k],name=data[table.title]||'無題';
       const context=entryContext(entry),deadlineLabel=entryDeadline(entry);
+      if(selecting)return <article className="record" key={row.key}><label className="check-field"><input type="checkbox" disabled={!enabled||busy} aria-label={name+'を選択'} checked={selected.some(s=>s.key===row.key)} onChange={e=>choose(row,e.target.checked)}/><strong>{name}</strong></label><p className="muted">{table.label} ／ {done?'完了・確認済み':'未完了・未確認'}{context?' ／ '+context:''}{deadlineLabel?' ／ '+deadlineLabel:''}</p></article>;
       return <article className="record" key={row.key}>
         <p className="record-category">{table.label} ／ {preparationStages.find(([key])=>key===entry.stage)?.[1]}{deadlineLabel?' ／ '+deadlineLabel+(day&&!done&&day<today?'（期限超過）':''):''}</p>
         <h3><button className="text-button" disabled={busy} onClick={()=>edit(row)}>{name}</button></h3>
@@ -122,6 +133,7 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
         <details className="record-more"><summary>詳細・整理</summary><div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>edit(row)}>内容を確認・編集</button><button type="button" className="button text-danger" disabled={!enabled||busy||!remove} onClick={()=>remove(row)}>ゴミ箱へ移動</button></div><p className="muted">不要な項目は完了扱いにせず、ゴミ箱へ移動できます。</p></details>
       </article>
     })}
+    {trashConfirm&&<BulkTrashConfirm demo={demo} rows={displayed.map(e=>e.row)} selected={selected} saveBatch={saveBatch} enabled={enabled} busy={busy} close={()=>setTrashConfirm(false)} done={n=>{setTrashConfirm(false);setSelected([]);setSelecting(false);setNotice(n+'件をゴミ箱へ移動しました。')}}/>}
     {pages>1&&<div className="row"><button type="button" className="button secondary" disabled={current===0} onClick={()=>movePage(current-1)}>前の20件</button><span>{current+1} / {pages}</span><button type="button" className="button secondary" disabled={current+1>=pages} onClick={()=>movePage(current+1)}>次の20件</button></div>}
     <details className="data-card"><summary>種類別の詳細管理</summary><p className="muted">種類別の一覧や詳細を確認できます。不要な項目は上の各カードの「詳細・整理」からもゴミ箱へ移動できます。</p><div className="record-actions">{preparationKinds.map(k=><button type="button" className="button secondary" key={k} disabled={busy} onClick={()=>open(k)}>{tables[k].label}を管理</button>)}<button type="button" className="button secondary" disabled={busy} onClick={()=>open('floorplan')}>間取りを見る</button></div></details>
   </section>
