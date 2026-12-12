@@ -1889,3 +1889,14 @@ test('引っ越し参考資料の追加候補は独立した確認内容に限�
  assert.equal(JSON.stringify(rows),before);
  assert.ok(suggestions.find(s=>s.id==='first-day').data.detail.includes('必要な不足分だけ'));
 });
+
+
+import {duplicateReview} from '../src/duplicate-review.js';
+test('全登録の重複整理は完全一致と関連を分離し、削除・改善要望・異なる金額を保護する',()=>{
+ const row=(key,kind,data)=>({key,kind,data:{id:key,...data}});
+ const rows=[row('a','tasks',{title:'架空の手続き',completed:false,detail:'架空'}),row('b','tasks',{detail:'架空',completed:false,title:'架空の手続き'}),row('c','items',{name:'架空冷蔵庫',estimatedPrice:100}),row('d','items',{name:'架空冷蔵庫',estimatedPrice:200}),row('e','tasks',{title:'架空洗濯機の設置確認'}),row('f','measurements',{title:'架空防水パンの内寸'}),row('g','questions',{title:'架空洗濯機の置き場確認'}),{...row('h','tasks',{title:'架空の手続き',completed:false,detail:'架空'}),deleted:true},row('i','questions',{title:'架空洗濯機の置き場確認',to:feedbackMarker})];
+ const before=JSON.stringify(rows),audit=duplicateReview(rows);
+ assert.equal(audit.scanned,7);assert.equal(audit.matched,7);
+ assert.deepEqual(audit.groups.map(g=>[g.type,g.items.map(r=>r.key)]),[['exact',['a','b']],['related',['c','d']],['related',['e','f','g']]]);
+ assert.equal(JSON.stringify(rows),before);assert.deepEqual(duplicateReview([]),{scanned:0,groups:[],matched:0});
+});
