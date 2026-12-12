@@ -11,3 +11,17 @@ test('重複整理は全記録を確認し、空データを勝手に変更し�
  await audit.getByRole('button',{name:'引っ越し準備に戻る',exact:true}).click();await expect(page.getByRole('region',{name:'引っ越し準備チェックリスト'})).toBeVisible();
  }
 });
+
+
+test('同じToDoが2件あっても一組に表示しゴミ箱確認を取り消せる',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live&empty=1');
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();
+ const form=page.getByRole('form',{name:'ToDoの直接追加'});
+ for(let i=0;i<2;i++){await form.getByLabel('やることを入力').fill('架空の重複確認');await form.getByRole('button',{name:'追加',exact:true}).click();await expect(form.getByLabel('やることを入力')).toHaveValue('');}
+ await page.getByRole('button',{name:'引っ越し準備',exact:true}).click();await page.getByRole('button',{name:'登録データ全体の重複整理',exact:true}).click();
+ const audit=page.getByRole('region',{name:'登録データ全体の重複整理'});
+ await expect(audit.getByRole('status')).toContainText('確認対象 2件');await expect(audit.getByRole('status')).toContainText('同一内容候補 1組');
+ const group=audit.locator('.duplicate-group');await expect(group).toHaveCount(1);await expect(group.locator('article')).toHaveCount(2);
+ await group.getByRole('button',{name:'ゴミ箱へ移動',exact:true}).first().click();const dialog=page.getByRole('dialog');await expect(dialog).toContainText('項目をゴミ箱へ移動');await dialog.getByRole('button',{name:'閉じる',exact:true}).click();await expect(group.locator('article')).toHaveCount(2);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
