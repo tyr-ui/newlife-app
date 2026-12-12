@@ -1,3 +1,4 @@
+import {useSpecialTrash,SpecialTrashControls,SpecialTrashCheck} from './special-trash-selection.jsx';
 import {useState} from 'react';
 import {Modal,useUnsavedClose} from './editor.jsx';
 import {choreModes,choreTemplates,validateChore,completeChore,choreStatus,choreOverview,consumableCategory,consumableTemplates,templateMatches,restockNeededRows,setRestockNeeded} from './chores.js';
@@ -17,16 +18,17 @@ function ChoreHistory({history,actor}){
 function ChoreTemplateRows({templates,rows,enabled,open}){
  return templates.map(t=>{const matches=templateMatches(rows,t);return <div className="row" key={t.title}><span>{t.title}（{t.interval}日）</span>{matches.length?matches.map(r=><button key={r.key} type="button" className="button secondary" disabled={!enabled} onClick={()=>open(r)}>{r.data.active?'登録済みを確認':'停止中の項目を確認'}</button>):<button type="button" className="button secondary" disabled={!enabled} onClick={()=>open(null,t)}>{t.title}を追加</button>}</div>})
 }
-export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilter}){
+export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilter,saveBatch,demo=false}){
  const [editing,setEditing]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [actionError,setActionError]=useState(null);
+ const [editTrash,setEditTrash]=useState(false);
  const edited=editing?.row,latest=edited?rows.find(row=>row.key===edited.key):null;
  const stale=!!edited&&(!latest||latest.revision!==edited.revision);
- function open(row,template){setError('');setNotice('');setActionError(null);const values=row?{...row.data}:{...blank(today),...template,id:crypto.randomUUID()};values.interval=String(values.interval);setEditing({row,values,original:JSON.stringify(values)})}
+ function open(row,template){setEditTrash(false);setError('');setNotice('');setActionError(null);const values=row?{...row.data}:{...blank(today),...template,id:crypto.randomUUID()};values.interval=String(values.interval);setEditing({row,values,original:JSON.stringify(values)})}
  const requestClose=useUnsavedClose(Boolean(editing&&JSON.stringify(editing.values)!==editing.original),()=>{setEditing(null);setError('')});
  const set=(k,v)=>setEditing(e=>({...e,values:{...e.values,[k]:v}}));
  async function submit(e){
-  e.preventDefault();if(!enabled||busy||!editing||stale)return;
+  e.preventDefault();if(!enabled||busy||!editing||stale||editTrash)return;
   if(editing.row&&JSON.stringify(editing.values)===editing.original){setEditing(null);setError('');return}
   setError('');
   try{
@@ -58,16 +60,19 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  const needed=new Set(restockNeededRows(rows).map(row=>row.key));
  const soon=new Set(choreOverview(rows,today).due.map(row=>row.key));
  const ordered=rows.filter(row=>filter==='all'||(filter==='restock'?needed.has(row.key):filter==='consumables'?row.data.category===consumableCategory:filter==='soon'?soon.has(row.key):filter==='due'?row.data.active&&row.data.nextDue<=today:!row.data.active)).sort((a,b)=>Number(b.data.active)-Number(a.data.active)||a.data.nextDue.localeCompare(b.data.nextDue)||a.data.title.localeCompare(b.data.title,'ja'));
+ const trash=useSpecialTrash(ordered,filter);
  const dueCount=rows.filter(row=>row.data.active&&row.data.nextDue<=today).length;
  const v=editing?.values;
+ async function trashEdited(){if(!edited||!enabled||busy||stale||!editTrash)return;setError('');try{if(await save({...edited,deleted:true},edited.revision)){setEditing(null);setEditTrash(false);setNotice('「'+edited.data.title+'」をゴミ箱へ移動しました。')}else setError('ゴミ箱へ移動できませんでした。')}catch(e){setError(e.message)}}
  return <section className="section">
  <h2>定期家事・メンテナンス</h2><p className="muted">2人で期限と履歴を共有。担当は任意。追加したテンプレートだけ有効です。周期は日数で設定します。通知はまだありません。</p>
  <button className="button primary" disabled={!enabled} onClick={()=>open(null)}>＋ 家事を追加</button>
  <div className="chore-shortcuts" role="group" aria-label="家事の簡単絞り込み">{[['due','今日・期限超過',dueCount],['restock','買い足し',needed.size],['all','すべて',rows.length]].map(([key,label,count])=><button type="button" key={key} className="button secondary" aria-pressed={filter===key} onClick={()=>setFilter(key)}><span>{label}</span><strong>{count}件</strong></button>)}</div>
  <label>表示する家事<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">すべて</option><option value="due">期限超過・今日</option><option value="soon">期限超過・7日先まで</option><option value="stopped">停止中</option><option value="consumables">消耗品の残量確認</option><option value="restock">買い足しが必要</option></select></label>
  {!editing&&actionError&&!ordered.some(row=>row.key===actionError.key)&&<p role="alert" className="alert">{actionError.text}</p>}{!editing&&notice&&<p role="status" className="notice" data-testid="chore-action-notice">{notice}</p>}{!ordered.length&&<p className="empty">{rows.length?'表示条件に合う家事がありません。':'家事はまだ登録されていません。'}</p>}
- {ordered.map(row=>{const d=row.data,last=d.history.at(-1);return <article className="record" key={row.key}><h3>{d.title}</h3><p className="muted">{d.category||'分類なし'} ・ {choreStatus(d,today)} ・ {d.interval}日ごと（{choreModes[d.mode]}）</p><p>次回：<time dateTime={d.nextDue}>{d.nextDue}</time> ／ 最終実施：{last?.[0]??'未実施'}</p><p className="muted">担当：{d.assignee||'指定なし'}</p>{d.category===consumableCategory&&<p className="muted">買い足し：{d.restockNeeded?'必要（共有中）':'必要の印なし（残量未保証）'}</p>}{d.notes&&<p className="record-note">{d.notes}</p>}{safeUrl(d.url)&&<a className="button secondary" href={safeUrl(d.url)} target="_blank" rel="noopener noreferrer">説明書・参照先</a>}
- <div className="record-actions">{d.category===consumableCategory&&<button type="button" className="button secondary" disabled={!enabled||busy||!d.active} onClick={()=>restock(row)}>{d.restockNeeded?'買い足しの印を解除':'買い足しが必要'}</button>}<button type="button" className="button primary" disabled={!enabled||busy||!d.active||last?.[0]>=today||d.history.length>=365} onClick={()=>done(row)}>{d.history.length>=365?'履歴上限に到達':last?.[0]===today?(d.category===consumableCategory?'今日は残量確認済み':'今日は完了済み'):d.category===consumableCategory?'今日の残量確認を記録':'今日の完了を記録'}</button><button type="button" className="button secondary" disabled={!enabled} onClick={()=>open(row)}>編集</button><button className="button text-danger" disabled={!enabled} onClick={()=>remove(row)}>削除</button></div>
+ <SpecialTrashControls state={trash} rows={ordered} saveBatch={saveBatch} enabled={enabled} busy={busy} demo={demo}/>
+ {ordered.map(row=>{const d=row.data,last=d.history.at(-1);if(trash.selecting)return <article className="record" key={row.key}><SpecialTrashCheck row={row} state={trash} title={d.title} enabled={enabled} busy={busy}/><p className="muted">{d.category||'分類なし'} ／ 履歴 {d.history.length}件 ／ 次回 {d.nextDue}</p></article>;return <article className="record" key={row.key}><h3>{d.title}</h3><p className="muted">{d.category||'分類なし'} ・ {choreStatus(d,today)} ・ {d.interval}日ごと（{choreModes[d.mode]}）</p><p>次回：<time dateTime={d.nextDue}>{d.nextDue}</time> ／ 最終実施：{last?.[0]??'未実施'}</p><p className="muted">担当：{d.assignee||'指定なし'}</p>{d.category===consumableCategory&&<p className="muted">買い足し：{d.restockNeeded?'必要（共有中）':'必要の印なし（残量未保証）'}</p>}{d.notes&&<p className="record-note">{d.notes}</p>}{safeUrl(d.url)&&<a className="button secondary" href={safeUrl(d.url)} target="_blank" rel="noopener noreferrer">説明書・参照先</a>}
+ <div className="record-actions">{d.category===consumableCategory&&<button type="button" className="button secondary" disabled={!enabled||busy||!d.active} onClick={()=>restock(row)}>{d.restockNeeded?'買い足しの印を解除':'買い足しが必要'}</button>}<button type="button" className="button primary" disabled={!enabled||busy||!d.active||last?.[0]>=today||d.history.length>=365} onClick={()=>done(row)}>{d.history.length>=365?'履歴上限に到達':last?.[0]===today?(d.category===consumableCategory?'今日は残量確認済み':'今日は完了済み'):d.category===consumableCategory?'今日の残量確認を記録':'今日の完了を記録'}</button><button type="button" className="button secondary" disabled={!enabled} onClick={()=>open(row)}>編集</button><button className="button text-danger" disabled={!enabled} onClick={()=>remove(row)}>ゴミ箱へ移動</button></div>
  {actionError?.key===row.key&&<p role="alert" className="alert">{actionError.text}</p>}
  {d.active&&d.history.length>=365&&<p className="notice">完了履歴が365件に達しました。履歴を残すため、この項目を停止し、新しい項目を追加してください。</p>}
  <ChoreHistory history={d.history} actor={actor}/></article>})}
@@ -87,6 +92,6 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  <label>メモ・型番・消耗品<textarea maxLength={2000} value={v.notes} onChange={e=>set('notes',e.target.value)}/></label>
  <label>説明書URL<input maxLength={2000} value={v.url} onChange={e=>set('url',e.target.value)}/></label>
  <label className="check-field"><input type="checkbox" checked={v.active} onChange={e=>set('active',e.target.checked)}/> 有効</label>
- </fieldset>{error&&<p className="alert" role="alert">{error}</p>}<div className="dialog-foot"><button className="button primary" disabled={!enabled||busy||stale}>保存</button></div></form></Modal>}
+ </fieldset>{error&&<p className="alert" role="alert">{error}</p>}{edited&&editTrash&&<section className="data-card" aria-label="家事のゴミ箱移動確認"><p>「{edited.data.title}」を履歴ごとゴミ箱へ移動します。{demo?'デモは再読み込みで初期化されます。':'設定のゴミ箱から復元できます。'}</p>{JSON.stringify(editing.values)!==editing.original&&<p className="alert">未保存の入力は反映されません。</p>}<div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>setEditTrash(false)}>キャンセル</button><button type="button" className="button text-danger" disabled={!enabled||busy||stale} onClick={()=>void trashEdited()}>ゴミ箱へ移動する</button></div></section>}<div className="dialog-foot">{edited&&!editTrash&&<button type="button" className="button text-danger" disabled={!enabled||busy||stale} onClick={()=>setEditTrash(true)}>ゴミ箱へ移動</button>}<button className="button primary" disabled={!enabled||busy||stale||editTrash}>保存</button></div></form></Modal>}
  </section>
 }
