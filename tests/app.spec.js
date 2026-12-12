@@ -135,7 +135,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('region',{name:'生活費と入居日'})).toHaveCount(0);
     await expect(page.getByText(/入居日：/)).toBeVisible();
     await expect(page.getByRole('button',{name:'入居日を設定・編集 ›'})).toHaveCount(0);
-    await expect(page.getByRole('region',{name:'要対応'}).getByRole('heading',{name:/要対応 \d+件/})).toBeVisible();
+    await expect(page.getByRole('group',{name:'暮らしの進捗'}).getByRole('button',{name:/^要対応 /})).toBeVisible();
     await page.getByRole('region',{name:'生活カテゴリ'}).getByRole('button',{name:/家具・家電/}).click();
     await page.getByRole('region',{name:'購入予算の概要'}).getByRole('button',{name:'分類別の内訳を見る ›'}).click();
     await expect(page.getByRole('heading',{name:'購入予算',exact:true})).toBeVisible();

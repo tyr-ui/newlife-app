@@ -142,3 +142,19 @@
 .live-home-hero .hero-counts button strong{color:#a4ebcf;font-size:1.4rem;line-height:1.2;font-variant-numeric:tabular-nums}
 .live-home-hero .hero-counts button small{color:#e0f0e9;font-size:.65rem;line-height:1.35}
 .live-home-hero .hero-counts button:focus-visible{outline:2px solid #a4ebcf;outline-offset:2px}
+
+/* Keep totals in the hero, and only the actionable due-date breakdown below. */
+.concept-portal .concept-intro.live-home-hero .hero-date,.concept-portal .concept-intro.live-home-hero .hero-conclusion{color:#fff}
+.live-home-hero .hero-conclusion-link{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;min-height:44px;padding:4px 0;background:transparent;border:0;border-radius:4px;font-size:.91rem;font-weight:600}
+.live-home-hero .hero-conclusion-link:focus-visible{outline:2px solid #a4ebcf;outline-offset:2px}
+.live-home-hero .hero-count-detail{display:grid;justify-items:center;gap:0}
+.live-home-hero .hero-count-detail span{font-size:inherit;font-weight:400;max-width:100%;word-break:keep-all;overflow-wrap:anywhere}
+.hero-due-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.hero-due-chips button{min-height:44px;min-width:0;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px;border:1px solid var(--portal-border);border-radius:10px;color:inherit;background:var(--portal-card);padding:4px;font-size:.79rem;line-height:1.4}
+.hero-due-chips button:first-child strong{color:#89500c}
+:root[data-review-theme="dark"] .hero-due-chips button:first-child strong{color:#ffd69c}
+.hero-due-chips button:focus-visible{outline:2px solid #80b9ac;outline-offset:2px}
+
+.hero-due-chips button:disabled{opacity:.65;cursor:default}
+.hero-next{margin-top:5px;min-width:0}.hero-next .concept-line{width:100%;min-height:44px;overflow-wrap:anywhere}.hero-next .concept-line span{min-width:0}
+.hero-unset{margin-top:4px;min-height:44px;width:100%;border:0;background:transparent;color:inherit;text-align:left;font-size:.82rem}
