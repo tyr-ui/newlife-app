@@ -15,23 +15,30 @@ const subjects=[
  ['コンロ・調理設備',/コンロ/,/種類|口数|ガス|備付|確認/],
  ['鍵の受領・引渡し',/鍵/,/受領|受取|受け取|引渡|引き渡|日時|日・時間/],
  ['入居時の傷・汚れ',/傷|汚れ|不具合/,/入居|既設|写真|記録|清掃|クリーニング/],
+ ['再内見・採寸日時',/再内見|内見|立入/,/日|調整|可否|確認/],
+ ['入居日・契約開始',/入居|契約開始|退去|清掃/,/日|確定|条件|終了|予定/],
+ ['家賃補助',/家賃補助|住宅手当/,/条件|書類|確認|適用/],
+ ['共有生活費',/生活費|共同口座|折半|共用費|共有費/,/支払|振込|運用|折半|分担/],
+ ['防犯補助金',/防犯/,/助成|補助金/],
  ['住所変更・郵便転送',/住所変更|転出届|転入届|転居届|郵便|転送/,/変更|転出|転入|転居|転送/],
  ['ごみ出し・袋',/ゴミ|ごみ/,/袋|出し|分別|収集/],
 ];
 export function duplicateReview(rows){
  const eligible=rows.filter(row=>!row.deleted&&row.kind!=='meta'&&Object.hasOwn(tables,row.kind)&&row.data&&nameOf(row)&&!(row.kind==='questions'&&row.data.to===feedbackMarker));
- const groups=[],used=new Set(),byExact=new Map(),byName=new Map();
+ const groups=[],used=new Set(),byName=new Map();
  const add=(map,key,row)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(row)};
- for(const row of eligible){add(byExact,row.kind+'\\0'+fingerprint(row),row);add(byName,nameOf(row),row)}
- function group(type,label,items){groups.push({type,label,items});for(const row of items)used.add(row.key)}
- for(const items of byExact.values())if(items.length>1)group('exact','同一内容：'+String(items[0].data[tables[items[0].kind].title]),items);
- // An exact candidate is displayed only in its strongest group.
+ for(const row of eligible)add(byName,nameOf(row),row);
+ function group(type,label,items,exactSubset=false){groups.push({type,label,items,exactSubset});for(const row of items)used.add(row.key)}
+ // Keep a same-name cluster together even when only some rows match exactly.
  for(const items of byName.values()){
-  const rest=items.filter(row=>!used.has(row.key));
-  if(rest.length>1)group('related','同名：'+String(rest[0].data[tables[rest[0].kind].title]),rest);
+  if(items.length<2)continue;
+  const fingerprints=items.map(row=>row.kind+'\\0'+fingerprint(row));
+  const size=new Set(fingerprints).size;
+  const allExact=size===1;
+  group(allExact?'exact':'related',(allExact?'同一内容：':'同名：')+String(items[0].data[tables[items[0].kind].title]),items,!allExact&&size<items.length);
  }
  for(const [label,subject,detail] of subjects){
-  const items=eligible.filter(row=>!used.has(row.key)&&subject.test(nameOf(row))&&detail.test(nameOf(row)));
+  const items=eligible.filter(row=>!used.has(row.key)&&subject.test(nameOf(row)+' '+String(row.data.area??'').normalize('NFKC'))&&detail.test(nameOf(row)));
   if(items.length>1&&new Set(items.map(row=>row.kind)).size>1)group('related',label,items);
  }
  return {scanned:eligible.length,groups,matched:used.size};
