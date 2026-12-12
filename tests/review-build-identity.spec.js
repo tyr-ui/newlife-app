@@ -13,6 +13,6 @@ test('公開用ビルドのデモは実際のチェックアウトの短縮SHA�
 });
 
 test('開発サーバーでは未ビルドの識別子を明示する', async ({page}) => {
- await page.goto('/?demo=1');
+ await page.goto('/?demo=1&ui=legacy');
  await expect(page.locator('.review-build-id')).toContainText('開発・識別子なし');
 });

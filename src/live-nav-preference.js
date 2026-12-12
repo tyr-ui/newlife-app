@@ -1,5 +1,5 @@
 // Each entry maps to an already implemented screen. No new shared records.
-export const liveNavEntries=[['home','⌂','ホーム'],['actions','☷','ToDo'],['quick-add','＋','記録する'],['other','▦','暮らし'],['items','▤','購入品'],['money','¥','購入予算'],['guides','▧','固定費'],['chores','✓','家事'],['contacts','☎','連絡先'],['preparation','☷','引っ越し準備']];
+export const liveNavEntries=[['home','⌂','ホーム'],['actions','☷','ToDo'],['quick-add','＋','記録'],['other','▦','メモ'],['items','▤','購入品'],['money','¥','購入予算'],['guides','▧','固定費'],['chores','✓','家事'],['contacts','☎','連絡先'],['preparation','☷','引っ越し準備']];
 export const fixedNavKeys=['home','other'];
 const defaultKeys=['home','actions','quick-add','other'];
 const key=uid=>'newlife-live-nav-v1:'+uid;
@@ -9,5 +9,5 @@ export function normalizeLiveNav(value,entries=liveNavEntries){
  return {order:[...order,...keys.filter(k=>!order.includes(k))],visible:[...new Set([...visible,...fixedNavKeys.filter(k=>keys.includes(k))])]};
 }
 export function visibleLiveNav(value,entries=liveNavEntries){const n=normalizeLiveNav(value,entries);return n.order.filter(k=>n.visible.includes(k)).map(k=>entries.find(e=>e[0]===k));}
-export function readLiveNav(uid,storage){try{return normalizeLiveNav(JSON.parse((storage??globalThis.localStorage).getItem(key(uid))))}catch{return normalizeLiveNav(null)}}
+export function readLiveNav(uid,storage){if(typeof uid!=='string'||!uid.trim())return normalizeLiveNav(null);try{return normalizeLiveNav(JSON.parse((storage??globalThis.localStorage).getItem(key(uid))))}catch{return normalizeLiveNav(null)}}
 export function writeLiveNav(uid,value,storage){if(typeof uid!=='string'||!uid.trim())return false;try{const s=storage??globalThis.localStorage,v=JSON.stringify(normalizeLiveNav(value));s.setItem(key(uid),v);return s.getItem(key(uid))===v}catch{return false}}

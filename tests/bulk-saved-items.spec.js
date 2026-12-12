@@ -3,7 +3,7 @@ import {syntheticJapanesePng} from './ocr-fixture.js';
 
 test('画像登録の成功結果に実際の品目・分類・購入対象を表示し、該当品目を開く',async({page})=>{
  await page.setViewportSize({width:390,height:700});
- await page.goto('/?demo=1');
+ await page.goto('/?demo=1&ui=legacy');
  const open=page.getByRole('button',{name:'画像からまとめて登録',exact:true});
  await open.click();
  const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
@@ -30,7 +30,7 @@ test('画像登録の成功結果に実際の品目・分類・購入対象を�
 });
 
 test('部分保存では成功した品目だけを通知し、未登録内容を保持する',async({page})=>{
- await page.goto('/?demo=1');
+ await page.goto('/?demo=1&ui=legacy');
  await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
  await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空の登録済ライト\n税込価格: 12345円\n商品名: 架空の未登録ライト\n税込価格: 23456円');

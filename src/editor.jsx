@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
 import {linkedFixedCostId} from './list-organize.js';
-import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget, taskProgressPatch } from './model.js';
+import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget, isWishlistItem, taskProgressPatch } from './model.js';
+import { ItemThumbnail } from './item-thumbnail.jsx';
 import { OfferEditor } from './offers.jsx';
 import { DimensionCheck } from './dimensions.jsx';
 import { PurchaseHandoff } from './purchase-handoff.jsx';
@@ -92,7 +93,7 @@ const purchaseGroups = [
   { key: 'delivery', label: '購入時期・配送・担当', keys: ['phase','delivery','buyer','owner','check'] },
 ];
 
-export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false }) {
+export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, remove }) {
   const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (['items','tasks','measurements','guides'].includes(kind)?draft:undefined) ?? {};
@@ -115,8 +116,11 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [id] = useState(() => row?.data.id ?? (kind === 'meta' ? null : crypto.randomUUID()));
   const [changed, setChanged] = useState({});
   const [validation, setValidation] = useState('');
+  const [trashConfirm,setTrashConfirm]=useState(false);
+  const canTrash=Boolean(row&&kind!=='meta'&&!linkedGuide&&remove);
   const [initialSignature] = useState(() => JSON.stringify(values));
   const [ocrPending,setOcrPending] = useState(false);
+  const [thumbnailPending,setThumbnailPending]=useState(false);
   const [handoffPending,setHandoffPending] = useState(false);
   const [handoffCopying,setHandoffCopying] = useState(false);
   const [expanded,setExpanded] = useState({ product:false, delivery:false });
@@ -130,12 +134,12 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     target.scrollIntoView({block:'center'});
   };
   const jumpToOffers = () => focusOffers(offerHeading.current);
-  const dirty = JSON.stringify(values) !== initialSignature || ocrPending;
+  const dirty = JSON.stringify(values) !== initialSignature || ocrPending || thumbnailPending;
   const requestClose = useUnsavedClose(dirty||handoffPending, close);
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
     reviewTarget={key==='offers'?offerHeading:undefined}
-    initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates} categories={categories} categoryField={!feedback&&kind!=='meta'&&key===tables[kind].group} categoryDropdown={kind==='items'&&key==='category'}
+    initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates} categories={categories} categoryField={!feedback&&kind!=='meta'&&key===tables[kind].group} categoryDropdown={kind==='items'&&key==='category'||kind==='tasks'&&key==='stage'}
     adoptBudget={kind==='items'&&key==='offers'&&canAdoptOfferBudget({...values,actualPrice:values.actualPrice===''?null:Number(values.actualPrice),actualPriceRecorded:changed.actualPrice?values.actualPrice!=='':initial.actualPriceRecorded})?({amount,complete})=>{
       const before=values.estimatedPrice;
       if(!window.confirm('仮予算を '+(before===''?'未入力':Number(before).toLocaleString('ja-JP')+'円')+' → '+amount.toLocaleString('ja-JP')+'円に変更します。'+(!complete?' 未確認費用は含みません。':'')+(!values.purchasePlanned?' 今回の購入対象にも追加します。':'')+' 保存するまで共有されません。'))return;
@@ -160,7 +164,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   };
   const submit = async (event) => {
     event.preventDefault();
-    if(stale||busy||!online||ocrPending||handoffCopying)return;
+    if(stale||busy||!online||ocrPending||thumbnailPending||handoffCopying)return;
     // Viewing an existing item should not make another member's draft stale.
     if(row&&!dirty){requestClose();return;}
     if(handoffPending&&!window.confirm('家計簿連携用の未コピー入力があります。品目を保存して連携用の入力を破棄しますか？'))return;
@@ -188,6 +192,13 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         } else next[key] = value;
       }
       if (kind === 'items' && (changed.actualPrice || !row)) next.actualPriceRecorded = next.actualPrice !== null;
+      // Promotion is an explicit purchase/ownership/status change. Preserve the record ID and comparison data.
+      if(kind==='items'&&next.wishCandidate===true){
+        if(changed.wishCandidate && values.wishCandidate===true){
+          if(!values.purchasePlanned)next.purchasePlanned=false;
+          if(!isWishlistItem(next))throw new Error('ほしい物にするには購入対象を外し、未購入・未所有・未完了で実額未入力の状態にしてください。');
+        }else if(!isWishlistItem(next))next.wishCandidate=false;
+      }
       if (kind !== 'meta' || changed.title) {
         if (!next[titleField]?.trim()) throw new Error(`${fieldSpec(fields[titleField]).label}を入力してください。`);
         next[titleField] = next[titleField].trim();
@@ -212,7 +223,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     }, row?.revision ?? 0);
   };
   return (
-    <Modal title={feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : `${tables[kind].label}に追加`} close={requestClose} busy={busy||handoffCopying}>
+    <Modal title={feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : kind==='items'&&initial.wishCandidate===true?'ほしい物に追加':`${tables[kind].label}に追加`} close={requestClose} busy={busy||handoffCopying||thumbnailPending}>
       <form onSubmit={submit} onInvalidCapture={revealInvalid}>
         {dirty&&<p className="muted" role="status">未保存の入力があります。</p>}
         {stale&&<p className="alert" role="alert">別の編集が先に保存されました。入力内容は保持しています。必要な内容を控え、閉じて最新の項目を開き直してください。</p>}
@@ -241,8 +252,11 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
                 {!values.purchasePlanned&&<p className="muted">現在は購入対象外のため、ホームの予算合計に含まれません。</p>}
               </div>
               <div className="purchase-flags" role="group" aria-label="購入対象・確認状況">
-                {['purchasePlanned','owned','completed'].map(key=>renderField(key,fields[key]))}
+                {['purchasePlanned','wishCandidate','owned','completed'].map(key=>renderField(key,fields[key]))}
+                <p className="muted">所有していること、今回の購入対象、確認作業の完了は別の項目です。買い替え・買い足しの予定がない所有品は「今回の購入に含める」を外してください。</p>
+                {values.wishCandidate&&<p className="muted">ほしい物は購入予算の対象外です。購入計画へ移すには「今回の購入に含める」をオンにします。所有・完了・実額ありは候補から外れます。購入記録や実額のない所有品は「購入・所有品」に表示され、「買った物」の実額合計には入りません。</p>}
               </div>
+              {initial.wishCandidate===true&&<>{renderField('url',fields.url)}<ItemThumbnail value={values.thumbnail} onPending={setThumbnailPending} disabled={busy||!online} onChange={value=>{setValues(old=>({...old,thumbnail:value}));setChanged(old=>({...old,thumbnail:true}))}}/></>}
               {renderField('notes',fields.notes)}
             </section> :
             <details className="purchase-edit-section" key={group.key} data-purchase-group={group.key} ref={group.key==='product'?productSection:null}
@@ -251,9 +265,9 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
                 setExpanded(previous=>previous[group.key]===open?previous:{...previous,[group.key]:open});
               }}>
               <summary>{group.label}{group.key==='product'&&values.offers.length>0&&`（候補${values.offers.length}件）`}</summary>
-              <div className="editor-fields">{group.keys.map(key=>renderField(key,fields[key]))}</div>
+              <div className="editor-fields">{group.keys.filter(key=>!(initial.wishCandidate===true&&key==='url')).map(key=>renderField(key,fields[key]))}{group.key==='product'&&initial.wishCandidate!==true&&<ItemThumbnail value={values.thumbnail} onPending={setThumbnailPending} disabled={busy||!online} onChange={value=>{setValues(old=>({...old,thumbnail:value}));setChanged(old=>({...old,thumbnail:true}))}}/>}</div>
             </details>
-          ) : Object.entries(fields).filter(([key])=>!lockedGuideField(key)).map(([key,field])=>renderField(key,field))}
+          ) : Object.entries(fields).filter(([key])=>!lockedGuideField(key)&&!(kind==='tasks'&&initial.dailyTask===true&&key==='dueOffsetDays')).map(([key,field])=>renderField(key,field))}
         </fieldset>
         {categories.length>0&&<datalist id="editor-category-options">{categories.map(name=><option key={name} value={name}/>)}</datalist>}
         {kind==='guides'&&!linkedGuide&&<p className="muted">生活費は契約額・実際の固定費、仮試算は見込みとして区分を選んでください。月額・年額を区別します。集計区分を指定しない旧データは自動集計しません。</p>}
@@ -264,7 +278,8 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {(validation || error) && <p className="alert" role="alert">{validation || error}</p>}
         {!online && <p className="muted">通信が戻ると保存できます。</p>}
         {ocrPending&&<p className="muted" role="status">画像の読み取り中、または未反映の文字・金額の選択があります。取り込みを完了するか、未反映の内容を取り消してから保存してください。</p>}
-        <div className="dialog-foot"><button className="button primary" disabled={busy || !online || stale || ocrPending || handoffCopying}>{busy ? '保存中…' : '保存'}</button></div>
+        {canTrash&&trashConfirm&&<section className="data-card" aria-label="編集項目のゴミ箱移動確認"><p>「{initial[titleField]||'無題'}」をゴミ箱へ移動します。{reviewDemo?'デモは再読み込みで初期化されます。':'設定のゴミ箱から復元できます。'}</p>{(dirty||handoffPending)&&<p className="alert">未保存の入力は反映せず、保存済みの内容をゴミ箱へ移動します。</p>}<div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>setTrashConfirm(false)}>キャンセル</button><button type="button" className="button text-danger" disabled={busy||!online||stale||ocrPending||thumbnailPending||handoffCopying} onClick={()=>void remove(row)}>ゴミ箱へ移動する</button></div></section>}
+        <div className="dialog-foot">{canTrash&&!trashConfirm&&<button type="button" className="button text-danger" disabled={busy||!online||stale||ocrPending||thumbnailPending||handoffCopying} onClick={()=>setTrashConfirm(true)}>ゴミ箱へ移動</button>}<button className="button primary" disabled={busy || !online || stale || ocrPending || thumbnailPending || handoffCopying||trashConfirm}>{busy ? '保存中…' : '保存'}</button></div>
       </form>
     </Modal>
   );

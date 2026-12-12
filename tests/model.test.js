@@ -1,3 +1,10 @@
+import './cleanup-plan.test.js';
+import './quick-create-review.test.js';
+import './trash-retention.test.js';
+import './live-ai-consult.test.js';
+import './home-mode-preference.test.js';
+import './network-check-groups.test.js';
+import './wishlist.test.js';
 import assert from 'node:assert/strict';
 import {preparationRows,filterPreparation,preparationPatch,preparationStage,preparationAreas,preparationAssignees,preparationDuplicateNames,preparationSuggestions} from '../src/preparation.js';
 import {paddleResult,createPaddleSession} from '../src/paddle-ocr-adapter.js';
@@ -6,7 +13,7 @@ import { test } from 'node:test';
 import { parseScreenshot,intakePatch,extractPriceHints } from '../src/screenshot-intake.js';
 import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
 import { checkScreenshotImage, ocrImageSize, screenshotImageType } from '../src/screenshot-ocr.js';
-import { taskProgressPatch, hasEstimate, missingEstimateCount, canAdoptOfferBudget, itemDisplayStatus, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, sortByEffectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
+import { taskProgressPatch, hasEstimate, missingEstimateCount, canAdoptOfferBudget, itemDisplayStatus, ownedWithPendingPurchase, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, sortByEffectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
 import {normalizeLayout,moveItem,defaultTabs,homeSections} from '../src/layout-preferences.js';
 import { suggestedPurchaseCategory, formatPurchaseHandoff } from '../src/purchase-transfer.js';
@@ -1418,7 +1425,7 @@ test('同名の準備候補は種類と完了状態を横断し、元データ�
 test('準備の追加候補は既存名と代表別名を照合し、完了項目も重複扱いする',()=>{
  const rows=[{key:'a',kind:'tasks',data:{title:'ガス開栓',completed:true}},{key:'b',kind:'questions',data:{title:'  搬入経路  '}},{key:'c',kind:'tasks',data:{title:'住所変更'},deleted:true},{key:'d',kind:'questions',data:{title:'水道契約',to:feedbackMarker}}];
  const before=JSON.stringify(rows),suggestions=preparationSuggestions(preparationRows(rows));
- assert.equal(suggestions.length,9);
+ assert.equal(suggestions.length,17);
  assert.deepEqual(suggestions.filter(s=>s.registered).map(s=>s.id),['gas','route']);
  assert.equal(suggestions.find(s=>s.id==='washer').data.when,'購入前');
  assert.equal(suggestions.find(s=>s.id==='damage').data.phase,'入居当日');
@@ -1861,4 +1868,61 @@ console.log('UNIT_TEST_DISCOVERY direct=2 discovered='+discovered.length+' files
 test('既存イベント回帰試験と新規単体ファイルを自動発見する',()=>{
  for(const path of ['event-record-links.test.js','event-budget-undecided.test.js','event-reference-envelope.test.js'])assert.ok(discovered.includes(path),path);
  assert.equal(new Set(discovered).size,discovered.length);
+});
+
+test('所有と今回の未注文を区別する表示判定は予算や既存状態を書き換えない',()=>{
+ const item={status:'所有',owned:true,purchasePlanned:true,completed:false,estimatedPrice:1200};const original={...item};
+ assert.equal(ownedWithPendingPurchase(item),true);assert.equal(itemDisplayStatus(item),'owned');assert.deepEqual(purchaseIssues(item),['buy']);assert.equal(budget([item]).pending,1200);assert.deepEqual(item,original);
+ for(const filter of ['owned','goods','buy'])assert.equal(listMatchesStatus('items',item,filter),true,filter);
+ for(const filter of ['consider','wishlist','skipped','receive','amount'])assert.equal(listMatchesStatus('items',item,filter),false,filter);
+ const excluded={...item,purchasePlanned:false};assert.equal(listMatchesStatus('items',excluded,'owned'),true);assert.equal(listMatchesStatus('items',excluded,'buy'),false);assert.equal(budget([excluded]).pending,0);
+ for(const other of [{...item,purchasePlanned:false},{...item,purchasePlanned:undefined},{...item,status:'見送り'},{...item,status:'注文済み'},{...item,status:'購入済み'}])assert.equal(ownedWithPendingPurchase(other),false);
+});
+
+
+test('引っ越し参考資料の追加候補は独立した確認内容に限定し既存完了と別名を尊重する',()=>{
+ const rows=[{key:'a',kind:'measurements',data:{title:'冷蔵庫置き場',checked:true}},{key:'b',kind:'tasks',data:{title:'郵便転送',completed:true}},{key:'c',kind:'tasks',data:{title:'住所変更',completed:true}},{key:'d',kind:'questions',data:{title:'照明・電源確認'}},{key:'e',kind:'tasks',deleted:true,data:{title:'初日用品の確認'}},{key:'f',kind:'items',data:{name:'冷蔵庫',owned:true}}];
+ const before=JSON.stringify(rows),suggestions=preparationSuggestions(preparationRows(rows));
+ assert.equal(new Set(suggestions.map(s=>s.id)).size,17);
+ assert.deepEqual(suggestions.filter(s=>s.registered).map(s=>s.id),['address','postal','fridge','outlets']);
+ for(const id of ['internet','kitchen','laundry-space','delivery-arrangement','first-day'])assert.equal(suggestions.find(s=>s.id===id).registered,false);
+ for(const s of suggestions){assert.ok(['tasks','measurements','questions'].includes(s.kind));assert.ok(['before','purchase','day','after'].includes(preparationStage({kind:s.kind,data:s.data})));assert.equal(s.data.due,undefined);assert.equal(s.data.dueOffsetDays,undefined);}
+ assert.equal(JSON.stringify(rows),before);
+ assert.ok(suggestions.find(s=>s.id==='first-day').data.detail.includes('必要な不足分だけ'));
+});
+
+
+import {duplicateReview} from '../src/duplicate-review.js';
+test('全登録の重複整理は完全一致と関連を分離し、削除・改善要望・異なる金額を保護する',()=>{
+ const row=(key,kind,data)=>({key,kind,data:{id:key,...data}});
+ const rows=[row('a','tasks',{title:'架空の手続き',completed:false,detail:'架空'}),row('b','tasks',{detail:'架空',completed:false,title:'架空の手続き'}),row('c','items',{name:'架空冷蔵庫',estimatedPrice:100}),row('d','items',{name:'架空冷蔵庫',estimatedPrice:200}),row('e','tasks',{title:'架空洗濯機の設置確認'}),row('f','measurements',{title:'架空防水パンの内寸'}),row('g','questions',{title:'架空洗濯機の置き場確認'}),{...row('h','tasks',{title:'架空の手続き',completed:false,detail:'架空'}),deleted:true},row('i','questions',{title:'架空洗濯機の置き場確認',to:feedbackMarker})];
+ const before=JSON.stringify(rows),audit=duplicateReview(rows);
+ assert.equal(audit.scanned,7);assert.equal(audit.matched,7);
+ assert.deepEqual(audit.groups.map(g=>[g.type,g.items.map(r=>r.key)]),[['exact',['a','b']],['related',['c','d']],['related',['e','f','g']]]);
+ assert.equal(JSON.stringify(rows),before);assert.deepEqual(duplicateReview([]),{scanned:0,groups:[],matched:0});
+});
+
+
+test('同名に完全一致と異なる記録が混ざっても全件を同じ組で確認する',()=>{
+ const row=(key,kind,data)=>({key,kind,data:{id:key,...data}});
+ const a=row('a','tasks',{title:'架空項目',detail:'同じ'}),b=row('b','tasks',{title:'架空項目',detail:'同じ'}),c=row('c','tasks',{title:'架空項目',detail:'別内容'});
+ const audit=duplicateReview([a,b,c]);assert.equal(audit.groups.length,1);assert.equal(audit.groups[0].type,'related');assert.equal(audit.groups[0].exactSubset,true);assert.equal(audit.matched,3);
+ const related=duplicateReview([row('d','tasks',{title:'架空洗濯機の置き場確認'}),row('e','measurements',{title:'置き場は室内か屋外か',area:'洗濯機'})]);assert.equal(related.matched,2);assert.equal(related.groups[0].type,'related');
+});
+
+
+import {bulkTrashChanges} from '../src/bulk-trash.js';
+test('一括ゴミ箱は全件のリビジョンを検証し元データを変更しない',()=>{
+ const rows=[{key:'a',kind:'tasks',revision:3,data:{id:'a',title:'架空A'}},{key:'b',kind:'measurements',revision:4,data:{id:'b',title:'架空B'}}];const before=JSON.stringify(rows),selection=rows.map(({key,revision})=>({key,revision}));
+ const changes=bulkTrashChanges(rows,selection);assert.equal(changes.length,2);assert.ok(changes.every(c=>c.record.deleted));assert.equal(JSON.stringify(rows),before);
+ assert.throws(()=>bulkTrashChanges(rows,[selection[0],{key:'b',revision:3}]));assert.throws(()=>bulkTrashChanges(rows,[selection[0],selection[0]]));assert.throws(()=>bulkTrashChanges(rows,[{key:'missing',revision:1}]));assert.throws(()=>bulkTrashChanges(rows,[]));assert.throws(()=>bulkTrashChanges(rows,Array(51).fill(selection[0])));
+});
+
+
+test('重複判定は更新メタデータを無視し、写真・購入候補等の実データ差を保持する',()=>{
+ const a={key:'a',kind:'items',revision:1,updatedAt:1,updatedBy:'架空A',data:{id:'a',name:'架空家電',offers:[{id:'offer',price:100}],thumbnail:'架空画像A'}};
+ const b={...a,key:'b',revision:3,updatedAt:2,updatedBy:'架空B',data:{...a.data,id:'b'}};
+ assert.equal(duplicateReview([a,b]).groups[0].type,'exact');
+ assert.equal(duplicateReview([a,{...b,data:{...b.data,thumbnail:'架空画像B'}}]).groups[0].type,'related');
+ assert.equal(duplicateReview([a,{...b,data:{...b.data,offers:[{id:'offer',price:200}]}}]).groups[0].type,'related');
 });

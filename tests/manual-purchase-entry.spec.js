@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 
 test('買い物の手入力は品目名だけで登録でき、購入対象と候補価格採用を分ける',async({page})=>{
  await page.setViewportSize({width:320,height:700});
- await page.goto('/?demo=1');
+ await page.goto('/?demo=1&ui=legacy');
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物'}).click();
  const open=page.getByRole('button',{name:'画像からまとめて登録',exact:true});
  await open.click();

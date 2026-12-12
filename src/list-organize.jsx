@@ -1,7 +1,7 @@
 import {useMemo,useRef,useState} from 'react';
 import {categoryEntries,categoryKinds,changeCategoryLayout,administrativeGroups,livingCostTotals,livingCostEntries,purchaseCategoryCleanup} from './list-organize.js';
 const yen=n=>new Intl.NumberFormat('ja-JP',{style:'currency',currency:'JPY',maximumFractionDigits:0}).format(n);
-export function CategoryManager({kind,rows,meta,enabled,save,afterSave}){
+export function CategoryManager({kind,rows,meta,enabled,save,afterSave,summaryLabel='分類を編集'}){
  const [from,setFrom]=useState(''),[to,setTo]=useState(''),[error,setError]=useState(''),[pending,setPending]=useState(false);
  if(!categoryKinds.includes(kind))return null;
  const entries=categoryEntries(kind,rows,meta);
@@ -18,7 +18,7 @@ export function CategoryManager({kind,rows,meta,enabled,save,afterSave}){
    else setError('分類の保存を確認できませんでした。入力は保持しています。同期状態を確認し、表示が変わっていなければ再度お試しください。');
   }catch(e){setError(e.message)}finally{setPending(false)}
  }
- return <details className="data-card category-manager"><summary>分類を編集</summary>
+ return <details className="data-card category-manager"><summary>{summaryLabel}</summary>
  <p className="muted">分類名の追加・統合・空の分類の削除ができます。分類の統合は表示上のみで、元の項目と入力内容は残ります。</p>
  {suggestions.length>1&&<p className="muted">事務・行政手続きの統合候補：{suggestions.join(' ／ ')}。内容が異なる分類は無理に統合しないでください。</p>}
  <label>現在の分類<select value={from} disabled={pending} onChange={e=>{setFrom(e.target.value);setError('')}}><option value="">選択してください</option>{entries.map(e=><option key={e.name} value={e.name}>{e.name}（{e.count}件）</option>)}</select></label>
@@ -29,7 +29,7 @@ export function CategoryManager({kind,rows,meta,enabled,save,afterSave}){
  {error&&<p role="alert" className="alert">{error}</p>}
  </details>
 }
-export function LivingCostSummary({rows,open,edit}){
+export function LivingCostSummary({rows,open,edit,compact=false}){
  const entries=livingCostEntries(rows),c=livingCostTotals(entries);
  const entryList=(items,period)=><ul className="upcoming">{items.map(({row})=><li key={row.key}><button type="button" onClick={()=>edit(row)}><span>{row.data.title||'無題'}</span><span>{yen(row.data.amount)}{period}</span></button></li>)}</ul>;
  const breakdown=items=>{
@@ -39,7 +39,7 @@ export function LivingCostSummary({rows,open,edit}){
  };
  return <section className="section living-costs" aria-label="生活固定費の集計"><div className="section-title"><h2>毎月の生活固定費</h2>{open&&<button className="button secondary" onClick={()=>open('guides',undefined,'guide-cost')}>固定費を確認</button>}</div>
  <div className="living-cost-grid"><div><span>ノート内の確定分（月換算）</span><strong>{c.confirmedCount?yen(c.confirmedMonthly):c.linkedCount?'家計簿で管理':'未登録'}</strong><small>{c.confirmedCount}件</small></div><div><span>見込み分（月換算）</span><strong>{c.estimatedCount?yen(c.estimatedMonthly):'未登録'}</strong><small>{c.estimatedCount}件</small></div></div>
- <p className="muted">入居・生活費の見積もり用です。このノートの登録内容だけを集計し、年払いは12で割って月換算します。確定と見込みは合算しません。家計簿に対応付けた費用はこのノートの独立集計に含めません。</p>
+ {compact?<details><summary>集計方法</summary><p className="muted">年払いは月換算。確定と見込みは別集計。家計簿に対応付けた費用は除外します。</p></details>:<p className="muted">入居・生活費の見積もり用です。このノートの登録内容だけを集計し、年払いは12で割って月換算します。確定と見込みは合算しません。家計簿に対応付けた費用はこのノートの独立集計に含めません。</p>}
  {c.linkedCount>0&&<p className="muted">家計簿で管理する固定費：{c.linkedCount}件（家計簿の最新金額は共用固定費画面で確認してください。）</p>}
  {edit&&<details className="data-card"><summary>固定費の内訳・年間合計</summary>{entries.confirmed.length>0&&<><h3>確定分：年 {yen(c.confirmedAnnual)}</h3>{breakdown(entries.confirmed)}</>}{entries.estimated.length>0&&<><h3>見込み分：年 {yen(c.estimatedAnnual)}</h3>{breakdown(entries.estimated)}</>}{!c.confirmedCount&&!c.estimatedCount&&<p className="empty">{c.linkedCount?'対応付け済みの費用は家計簿で管理しています。':'集計対象の固定費がありません。'}</p>}<p className="muted">内訳は登録時の金額と支払周期です。</p></details>}
  {(c.unclassified>0||c.missing>0)&&<details className="data-card"><summary>集計区分未設定 {c.unclassified}件 ／ 金額未入力・不正 {c.missing}件</summary><p className="muted">月額・年額と確定・見込みを確認し、必要な項目だけ集計してください。</p>{edit&&<ul className="upcoming">{[...entries.unclassified,...entries.missing].map(row=><li key={row.key}><button type="button" onClick={()=>edit(row)}><span>{row.data.title||'無題'}</span><span>{entries.unclassified.includes(row)?'区分未設定':'金額要確認'}</span></button></li>)}</ul>}</details>}

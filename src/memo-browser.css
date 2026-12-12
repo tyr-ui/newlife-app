@@ -1,0 +1,10 @@
+.memo-browser{min-width:0}
+.memo-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}
+.memo-filters .button{padding:.4rem;min-width:0}
+.memo-filters [aria-pressed=true]{background:var(--green-soft);border-color:var(--green);font-weight:700}
+.memo-entries{display:grid;gap:.45rem;min-width:0}
+.memo-entry{border:1px solid var(--border);border-radius:10px;padding:.6rem;display:grid;gap:.3rem;min-width:0;overflow-wrap:anywhere}
+.memo-entry .memo-title{padding:.25rem 0;text-align:left}
+.memo-entry summary{font-size:.86rem;padding:.35rem 0}
+.memo-body{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+.memo-link{display:block;min-height:36px;padding:.35rem 0;overflow-wrap:anywhere}

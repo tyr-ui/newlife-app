@@ -162,7 +162,7 @@ test('ホームのカード比較案は旧版を保持し、主要入口とカ�
  await page.getByRole('button',{name:'商品を画像から登録',exact:true}).click();
  await expect(page.getByRole('dialog',{name:'画像からまとめて登録'})).toBeVisible();
  await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
- await page.goto('/?demo=1');
+ await page.goto('/?demo=1&ui=legacy');
  await expect(page.locator('.portal-dashboard')).toHaveCount(0);
  expect(remote).toEqual([]);
 });

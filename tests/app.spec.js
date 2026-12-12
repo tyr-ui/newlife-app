@@ -24,7 +24,21 @@ async function signIn(page, name, existing = false) {
 
 const choose = async (page, name) => { const nav=page.getByRole('navigation', { name: '主な画面' }); if(['手続き','採寸','配送'].includes(name)){await nav.getByRole('button',{name:'その他',exact:true}).click();await page.getByRole('navigation',{name:'その他の項目'}).getByRole('button',{name:'引っ越し準備チェックリスト',exact:true}).click();await page.getByText('種類別の詳細管理',{exact:true}).click();await page.getByRole('button',{name:name+'を管理',exact:true}).click();}else await nav.getByRole('button',{name,exact:true}).click(); };
 const settings = (page) => page.getByRole('button', { name: '設定・バックアップ', exact: true }).first().click();
-const synced = (page) => expect(page.getByText('同期済み', { exact: true })).toBeVisible({timeout:15000});
+const synced = async (page,stage) => {
+  try { await expect(page.getByText('同期済み', { exact: true })).toBeVisible({timeout:15000}); }
+  catch(issue){
+    const evidence=await page.evaluate(()=>{
+      const known=['ログインを確認中…','共有ノートを確認中…','再接続中','オフライン','同期済み','保存中','ログアウト中…','ログイン中…'];
+      const gate=document.querySelector('main.gate');
+      return {online:navigator.onLine,gate:Boolean(gate),navigation:Boolean(document.querySelector('nav.bottom-nav')),
+        statuses:[...document.querySelectorAll('[role="status"]')].map(e=>e.textContent.trim()).filter(s=>known.includes(s)),
+        retry:Boolean(gate&&[...gate.querySelectorAll('button')].some(b=>b.textContent.trim()==='アクセスを再確認')),
+        alertKind:[...document.querySelectorAll('[role="alert"]')].map(e=>{const t=e.textContent;return t.includes('共有ノートへの接続に時間')?'first-snapshot-timeout':t.includes('共有ノートにアクセスできません')?'permission-denied':t.includes('共有データを読み取れません')?'decode-error':t.includes('通信できません')?'unavailable':'other'})};
+    }).catch(()=>({unavailable:true}));
+    console.log('SYNC_STAGE_EVIDENCE '+JSON.stringify({stage,...evidence}));
+    throw issue;
+  }
+};
 
 async function requestUid(page) {
   await expect(page.getByText('共有ノートにアクセスできません。', { exact: false })).toBeVisible();
@@ -57,7 +71,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
 
     for (const member of [page, partner]) {
       await member.getByRole('button', { name: 'アクセスを再確認' }).click();
-      await synced(member);
+      await synced(member,member===page?'initial-first-member':'initial-second-member');
     }
     await signIn(outsider, 'three');
     await requestUid(outsider);
@@ -97,7 +111,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(partner.getByText('￥666,000', { exact: true }).first()).toBeVisible();
     await page.getByRole('button',{name:'新しいホームを使う',exact:true}).click();
     await choose(page,'ホーム');
-    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'記録する',exact:true})).toBeVisible();
+    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'記録',exact:true})).toBeVisible();
     await expect(page.locator('.portal-compact')).toBeVisible();
     await expect(page.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/');
     await expect(page.getByRole('link',{name:/献立・食材/})).toHaveAttribute('href','https://meallife.web.app/');
@@ -105,6 +119,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await ai.getByText('AIに相談する',{exact:true}).click();
     await ai.getByLabel('相談目的',{exact:true}).selectOption('budget');
     await expect(ai.getByRole('button',{name:'内容をプレビュー'})).toBeDisabled();
+    await ai.getByText('対象の記録を選ぶ（0件）',{exact:true}).click();
     await ai.locator('.portal-ai-list input').first().check();
     await ai.getByRole('button',{name:'内容をプレビュー'}).click();
     await expect(ai.getByLabel('相談用テキスト',{exact:true})).toHaveValue(/項目番号/);
@@ -117,47 +132,62 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await ai.getByText('AIに相談する',{exact:true}).click();
     await expect(page.locator('.portal-compact.portal-neutral')).toBeVisible();
     await expect(page.locator('.bottom-nav.portal-neutral-nav')).toBeVisible();
-    await expect(page.getByRole('region',{name:'生活費と入居日'})).toBeVisible();
+    await expect(page.getByRole('region',{name:'生活費と入居日'})).toHaveCount(0);
+    await expect(page.getByText(/入居日：/)).toBeVisible();
     await expect(page.getByRole('button',{name:'入居日を設定・編集 ›'})).toHaveCount(0);
-    await expect(page.getByRole('region',{name:'要対応'}).getByRole('heading',{name:/要対応 \d+件/})).toBeVisible();
-    await page.getByRole('region',{name:'生活費と入居日'}).getByRole('button',{name:/購入予算/}).click();
+    await expect(page.getByRole('group',{name:'暮らしの進捗'}).getByRole('button',{name:/^要対応 /})).toBeVisible();
+    await page.getByRole('region',{name:'生活カテゴリ'}).getByRole('button',{name:/家具・家電/}).click();
+    await page.getByRole('region',{name:'購入予算の概要'}).getByRole('button',{name:'分類別の内訳を見る ›'}).click();
     await expect(page.getByRole('heading',{name:'購入予算',exact:true})).toBeVisible();
-    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true})).toHaveAttribute('aria-current','page');
+    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ホーム',exact:true})).toHaveAttribute('aria-current','page');
     await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'設定',exact:true})).toHaveCount(0);
-    await choose(page,'暮らし');
-    await expect(page.getByRole('button',{name:'購入予算の内訳 ›',exact:true})).toBeVisible();
-    await page.getByRole('group',{name:'記録の種類'}).getByRole('button',{name:'契約・設備',exact:true}).click();
-    await expect(page.getByRole('button',{name:'生活固定費を確認 ›',exact:true})).toBeVisible();
+    await choose(page,'メモ');
+    await expect(page.getByRole('heading',{name:'メモ',exact:true})).toBeVisible();
+    await expect(page.getByRole('region',{name:'すべての機能'})).toHaveCount(0);
+    await choose(page,'ホーム');
+    await page.getByRole('button',{name:'すべての機能',exact:true}).click();
+    await page.getByRole('region',{name:'すべての機能'}).getByRole('button',{name:/^固定費/}).click();
+    await expect(page.getByRole('heading',{name:'固定費',exact:true})).toBeVisible();
+    await expect(page.getByRole('region',{name:'生活固定費の集計'})).toBeVisible();
+    await expect(page.getByRole('region',{name:'生活情報の使い分け'})).toHaveCount(0);
     await settings(page);
     await page.getByRole('button',{name:'ダークモードにする',exact:true}).click();
     await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
-    await expect(page.getByText('ホームの表示・並び順を変更',{exact:true})).toBeVisible();
+    await page.getByText('ホームの表示・並び順を変更',{exact:true}).click();
+    const homePrefs=page.locator('.portal-settings');
+    await homePrefs.getByRole('checkbox',{name:'家具・家電',exact:true}).uncheck();
+    for(const label of ['購入予算','固定費','連絡先','間取り'])await homePrefs.getByRole('checkbox',{name:label,exact:true}).check();
+    await choose(page,'ホーム');
+    const homeTiles=page.getByRole('region',{name:'生活カテゴリ'});
+    await expect(homeTiles.locator('.portal-tile')).toHaveCount(9);
+    await expect(homeTiles.getByRole('button',{name:/家具・家電/})).toHaveCount(0);
+    await expect(homeTiles.getByRole('button',{name:/購入予算/})).toBeVisible();
+    await page.getByRole('button',{name:'すべての機能',exact:true}).click();
+    const allTiles=page.getByRole('region',{name:'すべての機能'});
+    await expect(allTiles.getByRole('button',{name:/家具・家電/})).toBeVisible();
+    await allTiles.getByRole('button',{name:/家具・家電/}).click();
+    await expect(page.getByRole('region',{name:'購入予算の概要'})).toBeVisible();
     await choose(page,'ToDo');
     await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();
-    await page.getByText('ToDoを追加',{exact:true}).click();
-    await page.getByRole('button',{name:'自由なToDoを追加',exact:true}).click();
-    await expect(page.getByRole('dialog').getByLabel('分類',{exact:true})).toHaveValue('その他');
+    await page.getByText('詳細・種類を指定して追加',{exact:true}).click();
+    await page.getByRole('button',{name:'自由なToDo（詳細入力）を追加',exact:true}).click();
+    await expect(page.getByRole('dialog').getByLabel('分類',{exact:true})).toHaveValue('');
     await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
-    await settings(page);
-    await page.getByText('下部タブの表示・並び順',{exact:true}).click();
-    const navPrefs=page.locator('.live-nav-settings');
-    await navPrefs.getByRole('checkbox',{name:'ToDo',exact:true}).uncheck();
-    await navPrefs.getByRole('checkbox',{name:'購入予算',exact:true}).check();
-    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true})).toHaveCount(0);
-    await choose(page,'暮らし');
-    await page.getByText('すべての機能',{exact:true}).click();
-    await page.getByRole('button',{name:'☷ ToDo',exact:true}).click();
-    await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();
-    await choose(page,'購入予算');
-    await expect(page.getByRole('heading',{name:'購入予算',exact:true})).toBeVisible();
     await choose(page,'ホーム');
     await expect(page.getByText('ホームの表示・並び順を変更',{exact:true})).toHaveCount(0);
     await expect(partner.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true})).toBeVisible();
-    await page.reload();await synced(page);
-    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true})).toHaveCount(0);
-    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'購入予算',exact:true})).toBeVisible();
+    await settings(page);
+    await page.getByText('下部タブの表示・並び順',{exact:true}).click();
+    await page.locator('.live-nav-settings').getByRole('checkbox',{name:'購入予算',exact:true}).check();
+    await page.reload();await synced(page,'new-home-reload');
+    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'購入予算',exact:true})).toBeAttached();
+    await settings(page);
+    await page.getByText('下部タブの表示・並び順',{exact:true}).click();
+    await page.getByRole('button',{name:'下部タブを初期表示に戻す',exact:true}).click();
+    await choose(page,'ホーム');
     await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
     await expect(page.locator('.portal-compact')).toBeVisible();
+    await expect(page.getByRole('region',{name:'生活カテゴリ'}).locator('.portal-tile')).toHaveCount(9);
     await expect(page.getByRole('region',{name:'AIに相談する'}).getByRole('button',{name:'相談用テキストをコピー'})).toHaveCount(0);
     await settings(page);
     await page.getByRole('button',{name:'従来の画面に戻す',exact:true}).click();
@@ -232,7 +262,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.reload();
     const reloadFinished=performance.now();
     try {
-      await synced(page);
+      await synced(page,'layout-reload');
       console.log('RELOAD_SYNC_EVIDENCE '+JSON.stringify({result:'synced',reloadMs:Math.round(reloadFinished-reloadStarted),syncAfterReloadMs:Math.round(performance.now()-reloadFinished)}));
     } catch(issue) {
       const evidence=await page.evaluate(()=>{
@@ -563,7 +593,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(priceBlock.getByRole('heading',{name:'予算・支払額'})).toBeVisible();
     await expect(priceBlock.getByLabel('仮予算（品目合計・円）')).toBeVisible();
     await expect(priceBlock.getByLabel('実額（品目合計・円）')).toBeVisible();
-    await expect(dialog.getByRole('group',{name:'購入対象・確認状況'}).getByRole('checkbox')).toHaveCount(3);
+    for(const label of ['今回の購入に含める','ほしい物候補','所有している','完了'])await expect(dialog.getByRole('group',{name:'購入対象・確認状況'}).getByLabel(label,{exact:true})).toBeVisible();
     await page.setViewportSize({width:320,height:700});
     expect(await dialog.locator('.purchase-price-block .purchase-field-pair').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(1);
     expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
@@ -842,6 +872,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('button', { name: '復元', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: /ゴミ箱（\d+件）を開く/ }).click();
     await expect(page.getByRole('button', { name: '復元', exact: true })).toBeVisible();
+    await expect(page.getByLabel('ゴミ箱の概算容量')).toContainText('KiB');
+    await expect(page.getByRole('region',{name:'30日保持の確認'})).toContainText('最終更新から30日以上：0件');
+    await expect(page.getByRole('region',{name:'30日保持の確認'})).toContainText('この表示で削除は行いません。');
     await page.getByRole('button', { name: /ゴミ箱（\d+件）を閉じる/ }).click();
     await expect(page.getByRole('button', { name: '復元', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: /ゴミ箱（\d+件）を開く/ }).click();
@@ -878,6 +911,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     expect(saved.data.items).toHaveLength(75);
     expect(saved.data.meta.floorplanDataUrl).toMatch(/^data:image\/png;base64,/);
     expect(saved.data.legacyRoot.future).toBe(true);
+    await page.getByText('バックアップの形式確認（取り込みしない）',{exact:true}).click();
     const backupCheck = page.getByLabel('保存したJSONの形式を確認');
     await backupCheck.setInputFiles({name:'broken.json',mimeType:'application/json',buffer:Buffer.from('broken')});
     await expect(page.getByRole('alert')).toContainText('JSONの書式');
@@ -1525,13 +1559,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByText('オフライン', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '手続きに追加' })).toBeDisabled();
     await context.setOffline(false);
-    await synced(page);
+    await synced(page,'online-reconnect');
 
     const reconnectReloadStarted=performance.now();
     await page.reload();
     const reconnectReloadFinished=performance.now();
     try {
-      await synced(page);
+      await synced(page,'reconnect-reload');
       console.log('RECONNECT_RELOAD_EVIDENCE '+JSON.stringify({result:'synced',reloadMs:Math.round(reconnectReloadFinished-reconnectReloadStarted),syncAfterReloadMs:Math.round(performance.now()-reconnectReloadFinished)}));
     } catch(issue) {
       // Keep the existing 5-second success condition. Observe only a bounded
@@ -1555,11 +1589,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     expect(await page.evaluate(()=>window.__logoutDocumentMarker)).toBeUndefined();
     await signIn(page, 'one', true);
     try {
-      await synced(page);
+      await synced(page,'relogin');
     }catch(issue){
       const state=await page.evaluate(()=>{
         const known=['ログインを確認中…','ログアウト中…','ログイン中…','共有ノートを確認中…','再接続中','オフライン','同期済み','保存中'];
-        return {online:navigator.onLine,gate:Boolean(document.querySelector('main.gate')),navigation:Boolean(document.querySelector('nav.bottom-nav')),statuses:[...document.querySelectorAll('[role="status"]')].map(e=>e.textContent.trim()).filter(s=>known.includes(s)),login:Boolean([...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Googleでログイン')),alertCount:document.querySelectorAll('[role="alert"]').length};
+        return {online:navigator.onLine,gate:Boolean(document.querySelector('main.gate')),navigation:Boolean(document.querySelector('nav.bottom-nav')),statuses:[...document.querySelectorAll('[role="status"]')].map(e=>e.textContent.trim()).filter(s=>known.includes(s)),login:Boolean([...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Googleでログイン')),retry:Boolean([...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='アクセスを再確認')),alertCount:document.querySelectorAll('[role="alert"]').length,alertKind:[...document.querySelectorAll('[role="alert"]')].map(e=>{const text=e.textContent;return text.includes('共有ノートへの接続に時間')?'first-snapshot-timeout':text.includes('共有ノートにアクセスできません')?'permission-denied':text.includes('共有データを読み取れません')?'decode-error':text.includes('通信できません')?'unavailable':'other'})};
       }).catch(()=>({unavailable:true}));
       console.log('RELOGIN_EVIDENCE '+JSON.stringify(state));
       throw issue;

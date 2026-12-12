@@ -3,7 +3,7 @@ import {test,expect} from '@playwright/test';
 test('買い物のホーム件数と状態選択は品目一覧に着地し、明示した分類表示は往復で保持する',async({page})=>{
  for(const width of [320,390]){
   await page.setViewportSize({width,height:700});
-  await page.goto('/?demo=1');
+  await page.goto('/?demo=1&ui=legacy');
   const nav=page.getByRole('navigation',{name:'主な画面'});
   const categories=page.getByLabel('分類一覧',{exact:true});
   const status=page.getByLabel('状態',{exact:true});
@@ -42,7 +42,7 @@ test('買い物のホーム件数と状態選択は品目一覧に着地し、�
 });
 
 test('買い物の0件表示は条件とその場解除を提供し、並び順を保持する',async({page})=>{
- await page.goto('/?demo=1');
+ await page.goto('/?demo=1&ui=legacy');
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true}).click();
  const search=page.getByRole('searchbox'),group=page.getByLabel('分類',{exact:true}),status=page.getByLabel('状態',{exact:true}),sort=page.getByLabel('並び順');
  await group.selectOption('家電');

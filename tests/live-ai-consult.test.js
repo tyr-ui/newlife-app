@@ -15,3 +15,11 @@ test('対象なし、対象外、削除、重複、範囲の不一致は相談�
  assert.equal(buildLiveConsultation({...base,scope:'review-demo'}),'');
  assert.equal(buildLiveConsultation({...base,purpose:'invalid'}),'');
 });
+
+test('自由相談は明示入力だけでも作成でき、未選択記録を含めない',()=>{
+ const args={...base,purpose:'free',selected:[],question:'旅行の準備について相談'};
+ const text=buildLiveConsultation(args);assert.ok(text.includes(args.question));assert.ok(!text.includes('架空購入品'));assert.ok(!text.includes('PRIVATE'));
+ for(const purpose of ['meal','finance','travel','contract'])assert.ok(buildLiveConsultation({...args,purpose}));
+ assert.equal(buildLiveConsultation({...args,question:' '}),'');assert.equal(buildLiveConsultation({...args,question:'a'.repeat(2001)}),'');
+ assert.equal(buildLiveConsultation({...args,purpose:'budget'}),'');
+});

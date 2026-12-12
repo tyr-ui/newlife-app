@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 
 test('同じタブの再タップは先頭へ戻り絞り込みと登録結果を維持する',async({page})=>{
  await page.setViewportSize({width:320,height:568});
- await page.goto('/?demo=1');
+ await page.goto('/?demo=1&ui=legacy');
  const nav=page.getByRole('navigation',{name:'主な画面'});
  const tab=nav.getByRole('button',{name:'買い物',exact:true});
  await tab.click();
