@@ -78,7 +78,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const running=useRef(null),latest=useRef(rows),available=useRef(enabled),locked=useRef(false);
   latest.current=rows;available.current=enabled;
   useEffect(()=>()=>{running.current?.abort();running.current=null},[]);
-  const plan=useMemo(()=>previewBulk(candidates,baseRows),[candidates,baseRows]);
+  const previewForMode=(next,source)=>previewBulk(next,source).map(p=>hideRetired&&['delivery','network'].includes(p.kind)?{...p,blocked:'旧配送・住まいの確認は廃止しました。家具・家電の品目へ記録してください。'}:p);
+  const plan=useMemo(()=>previewForMode(candidates,baseRows),[candidates,baseRows,hideRetired]);
   const eligible=plan.filter(p=>!p.blocked);
   const textPriceHints=useMemo(()=>candidates.map(candidatePriceHints),[candidates]);
   const linkedPriceReviews=plan.flatMap(({index,candidate:c})=>{
@@ -99,7 +100,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     return [...merged.values()].sort((a,b)=>Number(a.uncertain)-Number(b.uncertain)).slice(0,12);
   },[mode,rawPending,raw,rawContainsRegistered,candidates.length,unassigned,retryPrices]);
   // Metadata-only updates keep the same immutable snapshot; reuse its preview.
-  const currentPlan=useMemo(()=>rows===baseRows?plan:previewBulk(candidates,rows),[candidates,baseRows,rows,plan]);
+  const currentPlan=useMemo(()=>rows===baseRows?plan:previewForMode(candidates,rows),[candidates,baseRows,rows,plan]);
   const changed=currentPlan!==plan&&bulkSignature(plan)!==bulkSignature(currentPlan);
   const reset=()=>{setFailedBatchImages([]);setRetryPriceImage(null);setRetryPrices([]);setCandidates([]);setSelected([]);setUnassigned([]);setError('');setSaveIssue('');setNotice('')};
   const confirmReplacement=()=>!(candidates.length||unassigned.length||retryPrices.length||retryPriceImage||failedBatchImages.length)||window.confirm('未登録の候補・金額・文字・再試行待ちの画像と修正内容を破棄して置き換えますか？');
@@ -116,8 +117,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   // still match both comparison views. Excluding one candidate shifts indices.
   function retainStableSelection(nextCandidates,editedIndex=-1,removedIndex=-1){
     if(!selected.length)return '';
-    const next=previewBulk(nextCandidates,baseRows);
-    const live=baseRows===latest.current?next:previewBulk(nextCandidates,latest.current);
+    const next=previewForMode(nextCandidates,baseRows);
+    const live=baseRows===latest.current?next:previewForMode(nextCandidates,latest.current);
     const previousSelection=selected.filter(index=>index!==removedIndex);
     const kept=previousSelection.flatMap(index=>{
       if(index===editedIndex)return [];
@@ -339,9 +340,9 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     if(!enabled||busy||reading||saving||locked.current||!indices.length||changed)return;
     locked.current=true;setSaving(true);setError('');setSaveIssue('');setNotice('');
     try{
-      if(bulkSignature(plan)!==bulkSignature(previewBulk(candidates,latest.current)))throw Error('登録済み情報が変わりました。最新データで照合し直してください。');
+      if(bulkSignature(plan)!==bulkSignature(previewForMode(candidates,latest.current)))throw Error('登録済み情報が変わりました。最新データで照合し直してください。');
       const changes=await bulkChanges(plan,indices);
-      if(!available.current||bulkSignature(plan)!==bulkSignature(previewBulk(candidates,latest.current)))throw Error('同期状態または登録済み情報が変わりました。照合し直してください。');
+      if(!available.current||bulkSignature(plan)!==bulkSignature(previewForMode(candidates,latest.current)))throw Error('同期状態または登録済み情報が変わりました。照合し直してください。');
       if(hideRetired&&changes.some(c=>['delivery','network'].includes(c.record.kind)))throw Error('配送・住まいの確認は廃止しました。配送情報は家具・家電の品目に記録してください。旧候補は登録対象から外してください。');
       if(!await saveBatch(changes))throw Error('登録を確認できませんでした。候補は保持しています。');
       // Report the actual confirmed write, never the OCR name or an unsaved candidate.
