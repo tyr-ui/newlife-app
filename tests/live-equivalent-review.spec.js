@@ -132,12 +132,14 @@ test('新版ToDoはタイトルだけで追加し完了・取消でき引っ越�
  await form.getByLabel('やることを入力').fill('架空の病院予約');
  await form.getByRole('button',{name:'追加',exact:true}).click();
  const complete=page.getByRole('button',{name:'架空の病院予約を完了',exact:true});
- await expect(complete).toBeVisible();
+ await expect(complete).toBeVisible();await expect(complete).toContainText('完了にする');
  await expect(form.getByLabel('やることを入力')).toHaveValue('');
  await complete.click();await expect(complete).toHaveCount(0);
- await page.getByText('完了済みのToDo・手続き（1件）',{exact:true}).click();
- await page.getByRole('button',{name:'架空の病院予約の完了を取り消す',exact:true}).click();
- await expect(complete).toBeVisible();
+ await page.getByRole('button',{name:'完了済みを見る（1件）',exact:true}).click();
+ const undo=page.getByRole('button',{name:'架空の病院予約の完了を取り消す',exact:true});await expect(undo).toContainText('未完了に戻す');await expect(page.getByRole('region',{name:'完了済みのToDo・手続き'})).toContainText('✓ 完了済み');
+ for(const width of [320,390]){await page.setViewportSize({width,height:700});for(const size of ['100%','125%']){await page.evaluate(v=>document.documentElement.style.fontSize=v,size);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect((await undo.boundingBox()).height).toBeGreaterThanOrEqual(44);}}
+ await page.evaluate(()=>document.documentElement.style.fontSize='100%');await undo.click();await expect(undo).toHaveCount(0);await page.getByRole('button',{name:'未完了の一覧へ',exact:true}).click();
+ await expect(complete).toBeVisible();await complete.click();await page.getByText('完了済みのToDo・手続き（1件）',{exact:true}).click();await undo.click();await expect(complete).toBeVisible();
  await page.getByRole('button',{name:'引っ越し準備',exact:true}).click();
  await expect(page.getByText('架空の病院予約',{exact:true})).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
