@@ -213,3 +213,18 @@ test('イベント保存の形式・個人共用分離・競合（試験用Rules
   await assertFails(getDoc(doc(user(uidA),groupPath+'/eventTrial/'+event.id)));
  }finally{await trial.cleanup()}
 });
+
+
+test('一括復元は2人の更新競合で部分反映せず、最新revisionで元内容を保つ',async()=>{
+ const {bulkRestoreChanges}=await import('../src/bulk-restore.js');
+ const alice=createStore(user(uidA),uidA),bob=createStore(user(uidB),uidB);
+ const records=[{kind:'tasks',data:{id:'bulk-restore-a',title:'架空手続き',completed:true}},{kind:'items',data:{id:'bulk-restore-b',name:'架空品',actualPrice:500}}];
+ await alice.save(records.map(record=>({record:{...record,deleted:true},revision:0})));
+ const read=async store=>(await store.readAll()).filter(row=>records.some(r=>r.data.id===row.data.id));
+ const before=await read(alice),selection=before.map(({key,revision})=>({key,revision}));assert.equal(before.length,2);
+ const changed=before.find(r=>r.kind==='tasks');await bob.save([{record:{...changed,data:{...changed.data,detail:'架空の追記'}},revision:changed.revision}]);
+ await assert.rejects(alice.save(bulkRestoreChanges(before,selection)),EditConflict);
+ const latest=await read(bob);assert.ok(latest.every(r=>r.deleted));
+ await alice.save(bulkRestoreChanges(latest,latest.map(({key,revision})=>({key,revision}))));
+ const restored=await read(bob);assert.ok(restored.every(r=>!r.deleted));for(const row of restored){assert.deepEqual(row.data,latest.find(r=>r.key===row.key).data);assert.equal(row.revision,latest.find(r=>r.key===row.key).revision+1);}
+});
