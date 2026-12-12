@@ -176,3 +176,22 @@ test('AI相談は自由入力と選択記録を分離し、外部共有確認を
  await ai.getByLabel('相談したいこと').fill('変更した相談');
  await expect(ai.getByRole('button',{name:'相談用テキストをコピー'})).toHaveCount(0);
 });
+
+test('新版ホームの分類名を390pxで読みやすくし比較試作を明示する',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/?demo=1');
+ const grid=page.getByRole('region',{name:'生活カテゴリ'}).locator('.portal-grid');await expect(grid).toBeVisible();
+ expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
+ for(const title of ['住まい・引っ越し','家計・資産']){const name=grid.locator('.portal-tile strong').filter({hasText:title});expect(await name.evaluate(el=>el.getBoundingClientRect().height<=parseFloat(getComputedStyle(el).lineHeight)+2)).toBe(true)}
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(page.locator('.review-demo-banner')).not.toContainText('比較試作・既定デモとは別構成');
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1');
+ await expect(page.getByRole('region',{name:'要対応'}).getByRole('heading',{name:/要対応 \d+件/})).toBeInViewport();
+ await expect(page.locator('.concept-intro h2')).toBeInViewport();
+ for(const title of ['住まい・引っ越し','家具・家電','家計・資産']){const name=grid.locator('.portal-tile strong').filter({hasText:title});const metric=await name.evaluate(el=>({height:el.getBoundingClientRect().height,line:parseFloat(getComputedStyle(el).lineHeight),width:el.clientWidth,scroll:el.scrollWidth}));console.log('NARROW_TILE '+JSON.stringify({title,...metric}));expect(metric.height).toBeLessThanOrEqual(metric.line*2+2);expect(metric.scroll).toBeLessThanOrEqual(metric.width+1)}
+ await page.getByRole('button',{name:'すべての機能',exact:true}).click();
+ await page.evaluate(()=>document.documentElement.style.fontSize='125%');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ const all=page.getByRole('region',{name:'すべての機能'});
+ await expect(all.getByRole('button',{name:/家具・家電/})).toBeVisible();
+ await expect(all.getByRole('button',{name:/ほしい物/})).toBeVisible();
+ await page.goto('/?demo=1&concept=portal&home=cards&density=compact');await expect(page.locator('.review-demo-banner')).toContainText('比較試作・既定デモとは別構成');
+});

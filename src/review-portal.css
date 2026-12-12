@@ -122,3 +122,8 @@
 :root[data-review-theme="dark"] .bottom-nav.portal-neutral-nav{background:#171b23;color:#eff2f8;border-color:#45505e}
 :root[data-review-theme="dark"] .bottom-nav.portal-neutral-nav button{color:#dce9ff}
 :root[data-review-theme="dark"] .bottom-nav.portal-neutral-nav button[aria-current]{background:#38485f;color:#eff2f8;border-top-color:#9cb9e2}
+
+/* Live home: preserve readable full Japanese category names at narrow iPhone widths. */
+@media(max-width:420px){.portal-dashboard .portal-categories-live .portal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.portal-dashboard .portal-categories-live .portal-tile{padding:8px;min-height:92px}}
+
+@media(max-width:360px){.portal-dashboard .portal-categories-live .portal-tile{padding:6px}.portal-dashboard .portal-categories-live .portal-tile strong{word-break:keep-all;overflow-wrap:anywhere;max-width:100%}}

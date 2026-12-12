@@ -269,7 +269,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const editorLatest=editor?.row?view.rows.find(row=>row.key===editor.row.key):null;
   const editorStale=Boolean(editor?.row&&!view.cached&&(!editorLatest||editorLatest.deleted||editorLatest.revision!==editor.row.revision));
   return <>
-    {demo&&<p className={'review-demo-banner'+(compactCards?' review-demo-banner-compact':'')} role="status"><span>{compactCards?'架空デモ（再読込で初期化）':portal?'デモ（架空の記録は再読み込みで初期化） ／ カテゴリ型ホーム試作・表示設定は端末に保持':'デモ（架空データ・再読み込みで初期化）'+(concept?' ／ 目的別構成試作':'')}</span><span className="review-build-id"> ／ ビルド元：{__APP_BUILD_SHA__ || '開発・識別子なし'}</span></p>}
+    {demo&&<p className={'review-demo-banner'+(compactCards?' review-demo-banner-compact':'')} role="status"><span>{compactCards?'架空デモ（再読込で初期化）':portal?'架空デモ・再読込で初期化（表示設定は保持）':concept?'架空デモ・再読込で初期化':'デモ（架空データ・再読み込みで初期化）'}</span>{!parityDemo&&concept&&<span> ／ 比較試作・既定デモとは別構成</span>}<span className="review-build-id"> ／ ビルド元：{__APP_BUILD_SHA__ || '開発・識別子なし'}</span></p>}
     <header className="header"><div className="header-inner">
       <div className="brand"><img src="/icon-192.png" alt="" width="42" height="42" /><h1>{settings.title || '新生活ノート'}</h1></div>
       <div className="header-actions">
