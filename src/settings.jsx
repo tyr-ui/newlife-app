@@ -1,3 +1,4 @@
+import {trashRetentionPreview,trashUpdatedMillis} from './trash-retention.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from './editor.jsx';
 import { errorMessage } from './firebase.js';
@@ -127,8 +128,8 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
   const trash = useMemo(()=>rows.filter(row=>row.deleted),[rows]);
   // Sort only when opening or receiving new rows. Searching and showing
   // more results can reuse the same order and avoid repeated timestamp work.
-  const sortedTrash=useMemo(()=>trashOpen?trash.map(row=>({row,updated:row.updatedAt?.toMillis?.()??0}))
-    .sort((a,b)=>b.updated-a.updated).map(({row})=>row):[],[trashOpen,trash]);
+  const trashTimes=useMemo(()=>trashOpen?trash.map(row=>({row,updated:trashUpdatedMillis(row)})):[],[trashOpen,trash]);
+  const sortedTrash=useMemo(()=>trashTimes.slice().sort((a,b)=>(b.updated??0)-(a.updated??0)).map(({row})=>row),[trashTimes]);
   const visibleTrash=useMemo(()=>{
     const terms=searchTerms(normalizeSearch(trashSearch));
     if(!terms.length)return sortedTrash;
@@ -140,6 +141,7 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
   },[sortedTrash,trashSearch]);
 
   const trashBytes=useMemo(()=>trashOpen?trash.reduce((n,row)=>n+sizeOf(JSON.stringify(row.data)),0):0,[trashOpen,trash]);
+  const retention=useMemo(()=>trashOpen?trashRetentionPreview(trash,Date.now(),new Map(trashTimes.map(({row,updated})=>[row,updated]))):null,[trashOpen,trash,trashTimes]);
   const shownTrash=visibleTrash.slice(0,trashLimit);
   const inlineTrashFailure=trashRestore?.failed&&shownTrash.some(row=>row.key===trashRestore.key);
 
@@ -271,7 +273,7 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
       {trashOpen&&trashRestore&&!inlineTrashFailure&&<p role={trashRestore.failed?'alert':'status'} className={trashRestore.failed?'alert':undefined}>{trashRestore.text}</p>}
       {trashOpen&&(trash.length === 0 ? <p className="muted">削除した項目はありません。</p> : <>
         <label>ゴミ箱内を検索<input type="search" value={trashSearch} onChange={e=>{setTrashSearch(e.target.value);setTrashLimit(20)}} placeholder="項目名・種類"/></label>
-        <p className="muted" aria-label="ゴミ箱の概算容量">保存データ本体の概算：{(trashBytes/1024).toLocaleString('ja-JP',{maximumFractionDigits:1})} KiB（全{trash.length}件）。Firestoreの索引・メタデータ等は含まないため実際の使用容量ではありません。</p><p className="muted">自動完全削除は行いません。復元できるよう保持しています。更新日時の新しい順に表示します。</p>
+        <p className="muted" aria-label="ゴミ箱の概算容量">保存データ本体の概算：{(trashBytes/1024).toLocaleString('ja-JP',{maximumFractionDigits:1})} KiB（全{trash.length}件）。Firestoreの索引・メタデータ等は含まないため実際の使用容量ではありません。</p><p className="muted">自動完全削除は行いません。復元できるよう保持しています。更新日時の新しい順に表示します。</p>{retention&&<section aria-label="30日保持の確認" className="data-card"><h4>30日保持の確認（試算）</h4><p>最終更新から30日以上：{retention.eligible}件 ／ 30日未満：{retention.retained}件 ／ 時刻不明：{retention.unknown}件</p><p className="muted">端末時刻と最終更新日時による参考値です。この表示で削除は行いません。</p></section>}
         <p className="muted" role="status">{visibleTrash.length?Math.min(trashLimit,visibleTrash.length)+' / '+visibleTrash.length+'件を表示':'検索条件に一致する項目はありません。'}</p>
         {!!visibleTrash.length&&<ul className="trash">
           {shownTrash.map((row) => <li key={row.key}>
