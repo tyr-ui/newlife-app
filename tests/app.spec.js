@@ -851,6 +851,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button', { name: /ゴミ箱（\d+件）を開く/ }).click();
     await expect(page.getByRole('button', { name: '復元', exact: true })).toBeVisible();
     await expect(page.getByLabel('ゴミ箱の概算容量')).toContainText('KiB');
+    await expect(page.getByRole('region',{name:'30日保持の確認'})).toContainText('最終更新から30日以上：0件');
+    await expect(page.getByRole('region',{name:'30日保持の確認'})).toContainText('この表示で削除は行いません。');
     await page.getByRole('button', { name: /ゴミ箱（\d+件）を閉じる/ }).click();
     await expect(page.getByRole('button', { name: '復元', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: /ゴミ箱（\d+件）を開く/ }).click();
