@@ -251,7 +251,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
               </div>
               <div className="purchase-flags" role="group" aria-label="購入対象・確認状況">
                 {['purchasePlanned','wishCandidate','owned','completed'].map(key=>renderField(key,fields[key]))}
-                {values.wishCandidate&&<p className="muted">ほしい物は購入予算の対象外です。購入計画へ移すには「今回の購入に含める」をオンにします。所有・完了・実額ありは候補から外れます。</p>}
+                {values.wishCandidate&&<p className="muted">ほしい物は購入予算の対象外です。購入計画へ移すには「今回の購入に含める」をオンにします。所有・完了・実額ありは候補から外れます。購入記録や実額のない所有品は「購入・所有品」に表示され、「買った物」の実額合計には入りません。</p>}
               </div>
               {initial.wishCandidate===true&&<>{renderField('url',fields.url)}<ItemThumbnail value={values.thumbnail} onPending={setThumbnailPending} disabled={busy||!online} onChange={value=>{setValues(old=>({...old,thumbnail:value}));setChanged(old=>({...old,thumbnail:true}))}}/></>}
               {renderField('notes',fields.notes)}

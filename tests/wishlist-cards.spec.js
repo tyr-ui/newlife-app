@@ -6,7 +6,7 @@ test('ほしい物カードは見積合計・買った物実額・分類・写�
  await home.getByRole('button',{name:'すべての機能',exact:true}).click();
  await page.getByRole('button',{name:/^ほしい物 購入候補/}).click();
  const region=page.getByRole('region',{name:'ほしい物リスト'}),total=region.getByRole('region',{name:'表示中の合計金額'});
- await expect(total).toContainText(/11,700/);await expect(region.locator('.wish-card')).toHaveCount(2);
+ await expect(total).toContainText(/11,700/);await expect(region.locator('.wish-card')).toHaveCount(2);await expect(region.locator('.wish-card').filter({hasText:'架空のデスクライト'}).locator('img')).toBeVisible();
  expect(await region.locator('.wish-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
  await region.getByRole('group',{name:'ほしい物の分類'}).getByRole('button',{name:'家電',exact:true}).click();await expect(total).toContainText(/6,900/);
  await region.getByRole('button',{name:'買った物',exact:true}).click();await expect(total).toContainText(/52,000/);
@@ -19,7 +19,7 @@ test('ほしい物カードは見積合計・買った物実額・分類・写�
  await dialog.getByLabel('商品写真を選択').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});
  await expect(dialog.getByRole('img',{name:'登録する商品写真'})).toBeVisible();
  await dialog.getByRole('button',{name:'保存',exact:true}).click();await expect(region.locator('.wish-card').filter({hasText:'架空の写真付き候補'}).locator('img')).toBeVisible();
- await expect(total).toContainText(/13,200/);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(remote).toEqual([]);
+ await expect(total).toContainText(/13,200/);await region.getByRole('button',{name:'架空の写真付き候補を編集',exact:true}).click();await dialog.getByLabel('今回の購入に含める').check();await dialog.getByRole('button',{name:'保存',exact:true}).click();await expect(region.locator('.wish-card').filter({hasText:'架空の写真付き候補'})).toHaveCount(0);await region.getByRole('button',{name:'購入・所有品へ',exact:true}).click();await page.getByRole('searchbox',{name:'項目を検索'}).fill('架空の写真付き候補');await expect(page.getByRole('img',{name:'架空の写真付き候補の登録写真',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(remote).toEqual([]);
 });
 
 test('利用者が自由な分類を追加し、空のタブを保存・選択・再利用できる',async({page})=>{
@@ -36,5 +36,22 @@ test('利用者が自由な分類を追加し、空のタブを保存・選択�
  await wish.getByText('＋ 分類を追加・編集',{exact:true}).click();await manager.getByLabel('現在の分類').selectOption('趣味・アウトドア');await expect(manager.getByRole('button',{name:'空の分類を削除'})).toBeDisabled();
  await manager.getByLabel('新しい分類名・統合先').fill('アウトドア用品');page.once('dialog',d=>d.accept());await manager.getByRole('button',{name:'名称変更・統合'}).click();await expect(chips.getByRole('button',{name:'アウトドア用品',exact:true})).toBeVisible();await expect(custom).toHaveCount(0);await expect(wish.locator('.wish-card').filter({hasText:'架空のテント'})).toHaveCount(1);
  await manager.getByLabel('新しい分類名・統合先').fill('書籍');await manager.getByRole('button',{name:'分類を追加',exact:true}).click();await expect(chips.getByRole('button',{name:'書籍',exact:true})).toBeVisible();await manager.getByLabel('現在の分類').selectOption('書籍');await manager.getByRole('button',{name:'空の分類を削除'}).click();await expect(chips.getByRole('button',{name:'書籍',exact:true})).toHaveCount(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('購入・所有品からほしい物へ直接移動し、候補を所有に変えた場合も見失わない',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live');
+ await page.getByRole('region',{name:'生活カテゴリ'}).getByRole('button',{name:/^家具・家電/}).click();
+ await page.getByRole('button',{name:'ほしい物を開く（2件）',exact:true}).click();
+ const wish=page.getByRole('region',{name:'ほしい物リスト'});
+ await expect(wish.getByRole('region',{name:'表示中の合計金額'})).toContainText(/11,700/);
+ await wish.getByRole('button',{name:'架空のデスクライトを編集',exact:true}).click();
+ const dialog=page.getByRole('dialog');await expect(dialog.getByText(/購入記録や実額のない所有品/)).toBeVisible();
+ await dialog.getByLabel('購入状況',{exact:true}).selectOption('所有');
+ await dialog.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(wish.getByRole('region',{name:'表示中の合計金額'})).toContainText(/6,900/);
+ await wish.getByRole('button',{name:'購入・所有品へ',exact:true}).click();
+ await page.getByRole('searchbox',{name:'項目を検索'}).fill('架空のデスクライト');
+ await expect(page.getByRole('button',{name:'架空のデスクライトを編集',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
