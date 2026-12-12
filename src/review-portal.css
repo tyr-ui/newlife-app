@@ -154,3 +154,7 @@
 .hero-due-chips button:first-child strong{color:#89500c}
 :root[data-review-theme="dark"] .hero-due-chips button:first-child strong{color:#ffd69c}
 .hero-due-chips button:focus-visible{outline:2px solid #80b9ac;outline-offset:2px}
+
+.hero-due-chips button:disabled{opacity:.65;cursor:default}
+.hero-next{margin-top:5px;min-width:0}.hero-next .concept-line{width:100%;min-height:44px;overflow-wrap:anywhere}.hero-next .concept-line span{min-width:0}
+.hero-unset{margin-top:4px;min-height:44px;width:100%;border:0;background:transparent;color:inherit;text-align:left;font-size:.82rem}

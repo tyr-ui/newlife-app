@@ -62,7 +62,7 @@ test('通常新版相当の空データでは要対応0件をコンパクト表�
  await page.goto('/?demo=1&ui=live&empty=1');
  await expect(page.getByRole('group',{name:'暮らしの進捗'}).getByRole('button',{name:/^要対応 0件/})).toBeVisible();
  await expect(page.locator('.dashboard-counts')).toHaveCount(0);
- for(const label of ['期限超過','今日','近日'])await expect(page.getByRole('region',{name:'要対応の内訳'}).getByRole('button',{name:new RegExp('^'+label+' 0 件$')})).toBeVisible();
+ for(const label of ['期限超過','今日','近日'])await expect(page.getByRole('region',{name:'要対応の内訳'}).getByRole('button',{name:new RegExp('^'+label+' 0 件$')})).toBeDisabled();await expect(page.getByLabel('最優先の予定')).toHaveCount(0);
 });
 
 test('新版の記録は画像と購入品を先出しし、他の登録も選択できる',async({page})=>{
@@ -233,9 +233,10 @@ test('新版ホームの要対応内訳は合計と一致し結論から優先�
   const n=Number((await counts.getByRole('button',{name:/^要対応 /}).locator('strong').innerText()).replace('件',''));
   const values=await chips.locator('strong').allTextContents();expect(values.map(Number).reduce((a,b)=>a+b,0)).toBe(n);
   await expect(page.getByRole('region',{name:'要対応',exact:true})).toHaveCount(0);
-  await hero.locator('.hero-conclusion-link').click();await expect(page.getByRole('heading',{name:'ToDoリスト '+values[0]+'件',exact:true})).toBeVisible();
+  await hero.locator('.hero-conclusion-link').click();await expect(page.getByRole('heading',{name:'ToDoリスト '+values.find(v=>Number(v)>0)+'件',exact:true})).toBeVisible();
   await nav.getByRole('button',{name:'ホーム',exact:true}).click();
-  for(let i=0;i<3;i++){await chips.locator('button').nth(i).click();await expect(page.getByRole('heading',{name:'ToDoリスト '+values[i]+'件',exact:true})).toBeVisible();await nav.getByRole('button',{name:'ホーム',exact:true}).click()}
+  await expect(chips.getByLabel('最優先の予定')).toBeVisible();
+  for(let i=0;i<3;i++){if(Number(values[i])===0){await expect(chips.locator('button').nth(i)).toBeDisabled();continue}await chips.locator('button').nth(i).click();await expect(page.getByRole('heading',{name:'ToDoリスト '+values[i]+'件',exact:true})).toBeVisible();await nav.getByRole('button',{name:'ホーム',exact:true}).click()}
   await page.evaluate(()=>document.documentElement.style.fontSize='125%');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   for(const detail of await counts.locator('.hero-count-detail span').all())expect(await detail.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
  }
