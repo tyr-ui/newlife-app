@@ -71,7 +71,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const [priceDestination,setPriceDestination]=useState('');
   const [retryPriceImage,setRetryPriceImage]=useState(null);
   const [failedBatchImages,setFailedBatchImages]=useState([]);
-  const failedBatchError=useRef('');
+  const [failedBatchError,setFailedBatchError]=useState('');
+  const readErrorMessage=[error,failedBatchImages.length&&failedBatchError!==error?failedBatchError:''].filter(Boolean).join(' / ');
   useEffect(()=>setPriceDestination(''),[candidates]);
   const dirty=reading||rawPending||candidates.length>0||retryPrices.length>0||Boolean(retryPriceImage)||failedBatchImages.length>0||Boolean(extraText.trim());
   const requestClose=useUnsavedClose(dirty,close);
@@ -102,7 +103,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   // Metadata-only updates keep the same immutable snapshot; reuse its preview.
   const currentPlan=useMemo(()=>rows===baseRows?plan:previewForMode(candidates,rows),[candidates,baseRows,rows,plan]);
   const changed=currentPlan!==plan&&bulkSignature(plan)!==bulkSignature(currentPlan);
-  const reset=()=>{setFailedBatchImages([]);setRetryPriceImage(null);setRetryPrices([]);setCandidates([]);setSelected([]);setUnassigned([]);setError('');setSaveIssue('');setNotice('')};
+  const reset=()=>{setFailedBatchImages([]);setFailedBatchError('');setRetryPriceImage(null);setRetryPrices([]);setCandidates([]);setSelected([]);setUnassigned([]);setError('');setSaveIssue('');setNotice('')};
   const confirmReplacement=()=>!(candidates.length||unassigned.length||retryPrices.length||retryPriceImage||failedBatchImages.length)||window.confirm('未登録の候補・金額・文字・再試行待ちの画像と修正内容を破棄して置き換えますか？');
   function analyze(text=raw,kind=mode,confirmed=false){
     if(rawContainsRegistered)return;
@@ -174,7 +175,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     const priceForExisting=readMode==='price'&&mode!=='price';
     if(!priceForExisting&&failedBatchImages.length&&files!==failedBatchImages&&!window.confirm('再試行待ちの画像を破棄して、新しい画像を読み取りますか？'))return;
     if(priceForExisting&&retryPriceImage&&files[0]!==retryPriceImage&&!window.confirm('再試行待ちの金額画像を破棄して、新しい金額画像を読み取りますか？'))return;
-    if(!priceForExisting)setFailedBatchImages([]);else setRetryPriceImage(null);
+    if(!priceForExisting){setFailedBatchImages([]);setFailedBatchError('')}else setRetryPriceImage(null);
     const controller=new AbortController();running.current=controller;setProgress('');setReading(true);setError('');setNotice('');
     let nextRaw=rawPending?raw:'',nextCandidates=[...candidates],nextUnassigned=[...unassigned];
     // Keep typed but not yet analyzed text as well, rather than discarding it.
@@ -259,7 +260,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
         else if(successes)setNotice(successes+'枚の読み取り結果を追加しました。'+nextCandidates.length+'件の候補を確認してください。'+(retried.length?' '+retried.join('・')+'は別の読み取り方式で候補を抽出しました。':'')+(unclassified.length?' '+unclassified.join('・')+'は文字を認識しましたが、自動分類できませんでした。認識テキストをご確認ください。':'')+selectionNotice);
         if(failures.length||controller.signal.aborted){
           const detail=[...failures,...(controller.signal.aborted?['読み取りを中止しました。処理済みの候補は保持しています。']:[])].join(' / ');
-          if(!priceForExisting)failedBatchError.current=detail;
+          if(!priceForExisting)setFailedBatchError(detail);
           setError(detail);
         }
       }
@@ -418,8 +419,8 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
       <button type="button" className="button secondary" disabled={disabled} onClick={()=>{
         if(!window.confirm('再試行待ちの'+failedBatchImages.length+'枚を破棄しますか？ 読み取り済みの候補・文字・金額は保持します。'))return;
         setFailedBatchImages([]);
-        if(error===failedBatchError.current)setError('');
-        failedBatchError.current='';
+        if(error===failedBatchError)setError('');
+        setFailedBatchError('');
       }}>再試行待ちの{failedBatchImages.length}枚を破棄</button>
       {(plan.length>0||priceHints.length>0)&&<button type="button" className="button secondary" aria-controls={priceReviewId+'-results'} onClick={()=>{
         resultHeading.current?.focus({preventScroll:true});
@@ -430,7 +431,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     {notice&&<p role="status">{notice}</p>}
     {lastSavedItems.length>0&&<section className="record" aria-label="今回保存した品目"><h3>保存済みの品目</h3><ul>{lastSavedItems.map(item=><li key={item.id}>{item.name}：{item.created?'新規登録':'既存品目に反映'}／{item.category}／{item.planned?'購入対象':'予算対象外'}</li>)}</ul><p className="muted">残りの候補を確認した後、この画面を閉じると登録先を直接確認できます。</p></section>}
     {notice&&plan.length===0&&failedBatchImages.length===0&&!retryPriceImage&&!reading&&notice.includes('共有ノートに反映しました。')&&<button type="button" className="button primary" disabled={disabled} onClick={()=>close(notice.split('未登録の文字・金額')[0])}>残りの未登録内容を破棄して終了</button>}
-    {error&&<div><p ref={readError} role="alert" className="alert">{error}</p><button type="button" className="button secondary" disabled={disabled} onClick={showPasteInput}>画像の代わりに文字を貼り付ける</button></div>}
+    {readErrorMessage&&<div><p ref={readError} role="alert" className="alert">{readErrorMessage}</p><button type="button" className="button secondary" disabled={disabled} onClick={showPasteInput}>画像の代わりに文字を貼り付ける</button></div>}
     {shoppingEntry&&['auto','items','price'].includes(mode)&&!hasItemCandidate&&!priceHints.length&&<button type="button" className="button secondary" disabled={disabled||!enabled||candidates.length>=BULK_LIMIT} onClick={()=>add('items',true)}>商品名・価格を手入力する</button>}
     {showManualFallback&&!hasItemCandidate&&priceHints.length>0&&<p className="muted">商品名が読み取れなくても、下の金額候補を選んで品目名を入力できます。金額の再入力は不要です。</p>}
     {showManualFallback&&manualPriceTarget&&<button type="button" className="button secondary" disabled={disabled||!enabled||changed} onClick={()=>focusManualPrice(manualPriceTarget.i)}>この商品の価格を手入力する</button>}
