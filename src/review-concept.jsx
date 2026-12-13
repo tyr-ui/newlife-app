@@ -63,7 +63,7 @@ export function ConceptHome({liveUid=null,reviewDemo=false,portal=false,stage,se
  const greeting=homeGreeting(meta.timezone);
  const priorityPeriod=count('overdue')?'overdue':count('today')?'today':count('soon')?'upcoming':count('unset')?'unset':'all';
  const conclusion=count('overdue')?`期限超過 ${count('overdue')}件を優先確認`:count('today')?`今日が期限の ${count('today')}件を確認`:count('soon')?`明日〜7日以内の予定 ${count('soon')}件を確認`:count('unset')?`期限未設定 ${count('unset')}件を確認しましょう。`:entries.length?'直近の期限付き予定はありません。全未完了を確認できます。':'未完了の記録はありません。必要な予定を登録できます。';
- const urgent=entries.filter(e=>['overdue','today','soon'].includes(e.group)),prep=preparationRows(rows,meta).filter(e=>!e.done),restock=restockNeededRows(rows),sums=budget(rows.filter(r=>r.kind==='items').map(r=>r.data));
+ const urgent=entries.filter(e=>['overdue','today','soon'].includes(e.group)),prep=preparationRows(rows,meta,false,Boolean(liveUid)).filter(e=>!e.done),restock=restockNeededRows(rows),sums=budget(rows.filter(r=>r.kind==='items').map(r=>r.data));
  const params=new URLSearchParams(location.search);
  const dashboard=Boolean(liveUid)||portal&&params.get('home')==='cards',compact=Boolean(liveUid)||dashboard&&params.get('density')==='compact';
  return <div className={'concept-home'+(portal?' concept-portal':'')+(dashboard?' portal-dashboard':'')+(compact?' portal-compact':'')+(compact&&(liveUid||params.get('palette')==='neutral')?' portal-neutral':'')}>
