@@ -45,3 +45,13 @@ test('通常購入品カードは商品名・価格・状態を優先し詳細�
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
 });
+
+test('検討中で購入状況を変更すると移動先を通知し、安全に取り消せる',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live&empty=1');
+ const nav=page.getByRole('navigation',{name:'主な画面'});await nav.getByRole('button',{name:'記録',exact:true}).click();
+ const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'購入品を登録',exact:true}).click();await dialog.getByLabel('商品名',{exact:true}).fill('架空の状態変更品');await dialog.getByRole('button',{name:'保存',exact:true}).click();await expect(dialog).toHaveCount(0);
+ const states=page.getByRole('group',{name:'購入状態の絞り込み'});await states.getByRole('button',{name:'検討中',exact:true}).click();
+ const row=page.locator('.purchase-compact-row').filter({hasText:'架空の状態変更品'});await row.getByText('詳細・操作',{exact:true}).click();await row.getByLabel('架空の状態変更品の購入状況').selectOption('注文済み');await expect(row).toHaveCount(0);
+ const receipt=page.getByRole('region',{name:'購入状態の変更結果'});await expect(receipt).toContainText('手配済みの一覧に移動しました');await expect(receipt.getByRole('button',{name:'変更を取り消す'})).toBeEnabled();
+ await receipt.getByRole('button',{name:'変更を取り消す'}).click();await expect(row).toHaveCount(1);await expect(row.locator('.tag')).toHaveText('検討中');await expect(receipt).toHaveCount(0);
+});
