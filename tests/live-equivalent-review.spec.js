@@ -179,7 +179,7 @@ test('AI相談は自由入力と選択記録を分離し、外部共有確認を
 test('新版ホームの分類名を390pxで読みやすくし比較試作を明示する',async({page})=>{
  await page.setViewportSize({width:390,height:844});await page.goto('/?demo=1');
  const grid=page.getByRole('region',{name:'生活カテゴリ'}).locator('.portal-grid');await expect(grid).toBeVisible();
- expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
+ expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(3);
  for(const title of ['住まい','家計']){const name=grid.locator('.portal-tile strong').filter({hasText:title});expect(await name.evaluate(el=>el.getBoundingClientRect().height<=parseFloat(getComputedStyle(el).lineHeight)+2)).toBe(true)}
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(page.locator('.review-demo-banner')).not.toContainText('比較試作・既定デモとは別構成');
  await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1');
@@ -250,7 +250,9 @@ test('新版ToDoの近日範囲と種類別の完了手段が表示される',as
  await expect(page.getByText(/近日（7日以内）/)).toHaveCount(0);await expect(page.getByRole('heading',{name:/近日（明日〜7日以内）/})).toBeVisible();
  await expect(page.getByRole('button',{name:/家事の画面で実施を記録/}).first()).toBeVisible();
  await expect(page.getByRole('button',{name:/配送の詳細で受取を記録/})).toHaveCount(0);
- await expect(page.getByRole('button',{name:/詳細で確認済みにする/}).first()).toBeVisible();
+ await expect(page.getByRole('button',{name:'架空の洗濯機置場を完了',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'架空の搬入経路の確認を完了',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:/詳細で確認済みにする/})).toHaveCount(0);
 });
 
 

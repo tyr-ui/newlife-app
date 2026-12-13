@@ -10,6 +10,8 @@ test('買い物のホーム件数と状態選択は品目一覧に着地し、�
   const search=page.getByRole('searchbox');
   const group=page.getByLabel('分類',{exact:true});
   await nav.getByRole('button',{name:'買い物',exact:true}).click();
+  await expect(page.getByRole('region',{name:'一覧の管理・確認'})).toBeVisible();
+  await expect(page.getByText('生活必需品の登録確認',{exact:false})).toHaveCount(0);
   await search.fill('冷蔵庫');
   await group.selectOption('家電');
   await nav.getByRole('button',{name:'ホーム',exact:true}).click();

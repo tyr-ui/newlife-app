@@ -36,14 +36,14 @@ const storageKey='newlife-review-portal-layout-v1';
 export function normalizePortalLayout(value,entries=categories){
  const keys=entries.map(c=>c.id),migrate=list=>Array.isArray(list)?list.map(k=>k==='restock'&&!keys.includes(k)?'chores':k==='delivery'&&!keys.includes(k)&&keys.includes('goods')?'goods':k):list,order=normalizeOrder(migrate(value?.order),entries.map(c=>[c.id,c.name]));
  const visible=Array.isArray(value?.visible)?[...new Set(migrate(value.visible).filter(k=>keys.includes(k)))]:defaults.filter(k=>keys.includes(k));
- return {order,visible};
+ return {order,visible,...(entries===liveCategories?{columns:value?.columns===2?2:3}:{})};
 }
 function read(key,entries=categories){try{return normalizePortalLayout(JSON.parse(localStorage.getItem(key)),entries)}catch{return normalizePortalLayout(null,entries)}}
 const iconPaths={
  housing:'M3 10l9-7 9 7v10H4V10m5 10v-7h6v7',goods:'M4 4h16v16H4z M4 10h16 M10 4v6 M14 14h3',finance:'M4 6h16v12H4z M8 12h8 M12 9v6',food:'M4 3v7c0 3 5 3 5 0V3 M6.5 3v18 M15 3v11h5 M20 3v18',chores:'M8 13l3 3 6-7 M4 5h16v15H4z',actions:'M8 5h12 M8 12h12 M8 19h12 M4 5h.1 M4 12h.1 M4 19h.1',contracts:'M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h7',wedding:'M12 20 4 12C-1 6 7 1 12 7c5-6 13-1 8 5z',health:'M12 3v18 M3 12h18',learning:'M3 5l9 2 9-2v14l-9 2-9-2z M12 7v14',travel:'M5 8h14v12H5z M9 8V4h6v4 M9 12v4 M15 12v4',family:'M12 3l2.7 5.5 6.3.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.4l6.3-.9z'
 };
 export function PortalIcon({id}){return <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={iconPaths[id]}/></svg>}
-export function PortalCategories({liveUid=null,reviewDemo=false,rows,meta,open,onDate,disabled,dashboard=false,showAll=false,compact=false,directory=false}){
+export function PortalCategories({liveUid=null,reviewDemo=false,rows,meta,open,onDate,disabled,dashboard=false,showAll=false,compact=false,directory=false,deadlineSummary=null}){
  const entries=liveUid?liveCategories:categories;
  const key=liveUid?'newlife-portal-layout-v1:'+liveUid:storageKey;
  const eventPreview=!liveUid&&new URLSearchParams(location.search).get('events')==='1';
@@ -56,10 +56,10 @@ export function PortalCategories({liveUid=null,reviewDemo=false,rows,meta,open,o
  const dashboardStatuses={housing:'準備を確認',goods:'購入・比較',finance:compact?'家計簿を開く':'別アプリ',food:compact?'MealLifeを開く':'別アプリ',chores:'家事・買い足し',actions:'期限・手続き',contracts:'契約・設備メモ'};
  // Short labels on the everyday home only; directory and settings retain the full names.
  const shortHome=Boolean(liveUid&&!all&&!directory);
- // Explicitly opted-in synthetic comparison; production and ordinary demo stay unchanged.
+ // Comparison remains independent of the saved everyday layout.
  const compareTiles=Boolean(liveUid&&reviewDemo&&new URLSearchParams(location.search).get('tiles')==='compare');
  const [threeColumns,setThreeColumns]=useState(false);
- const denseTiles=compareTiles&&threeColumns&&shortHome;
+ const denseTiles=shortHome&&(compareTiles?threeColumns:layout.columns===3);
  const shortNames={housing:'住まい',finance:'家計',food:'献立',chores:'家事',contracts:'契約',wedding:'結婚',health:'健康',learning:'学習',travel:'旅行',family:'子育て',delivery:'配送'};
  const shortSubtitles={housing:'引っ越し・採寸',goods:'購入・比較',finance:'別アプリ',food:'別アプリ',chores:'掃除・消耗品',actions:'期限・手続き',contracts:'保険・設備',wishlist:'候補・比較',budget:'実額・仮予算','fixed-cost':'月額・年額',contacts:'電話・窓口',floorplan:'間取り図',delivery:'受取予定'};
  const displayName=c=>shortHome?(shortNames[c.id]??c.name):c.name;
@@ -76,9 +76,10 @@ export function PortalCategories({liveUid=null,reviewDemo=false,rows,meta,open,o
  {!shown.length&&<p>表示中のカテゴリがありません。すべてのカテゴリから開けます。</p>}
  {planned==='wedding'&&eventPreview&&(dashboard?<Modal title="イベント管理（架空デモ）" close={()=>setPlanned(null)} busy={false}><div className="concept-portal portal-event-detail"><ReviewEventView today={today} rows={rows} meta={meta} close={()=>setPlanned(null)}/></div></Modal>:<ReviewEventView today={today} rows={rows} meta={meta} close={()=>setPlanned(null)}/>)} 
  {planned&&!(planned==='wedding'&&eventPreview)&&<section className="portal-planned" aria-label="準備中の機能"><h3>{categories.find(c=>c.id===planned).name}（準備中）</h3><p>{categories.find(c=>c.id===planned).planned}</p><p>入口の試作のみ。登録・共有・通知はまだできません。</p><button type="button" className="button secondary" onClick={()=>setPlanned(null)}>閉じる</button></section>}
- {liveUid&&!directory&&<><button type="button" className="button secondary" aria-expanded={editingLayout} onClick={()=>setEditingLayout(v=>!v)}>{editingLayout?'表示設定を閉じる':'ホームの表示設定'}</button>{editingLayout&&<PortalLayoutControls layout={layout} apply={apply} notice={notice} liveUid={liveUid} initialOpen/>}</>}
+ {liveUid&&!directory&&<><button type="button" className="button secondary" aria-expanded={editingLayout} onClick={()=>setEditingLayout(v=>!v)}>{editingLayout?'表示設定を閉じる':'ホームの表示設定'}{!editingLayout&&<span aria-hidden="true" className="portal-layout-hint">（列数・並び順）</span>}</button>{editingLayout&&<PortalLayoutControls layout={layout} apply={apply} notice={notice} liveUid={liveUid} initialOpen/>}</>}
  {!liveUid&&<PortalLayoutControls layout={layout} apply={apply} notice={notice} liveUid={null}/>}
 
+ {!liveUid&&deadlineSummary}
  {!liveUid&&<button type="button" className="concept-line" disabled={disabled} onClick={onDate}>入居日を設定・編集 ›</button>}
  </section>;
 }
@@ -87,8 +88,9 @@ function PortalLayoutControls({layout,apply,notice,liveUid,initialOpen=false}){
  const entries=liveUid?liveCategories:categories;
  const ordered=layout.order.map(k=>entries.find(c=>c.id===k));
  return <details className="portal-settings" open={initialOpen||undefined}><summary>ホームの表示・並び順を変更</summary><p>{liveUid?'ホームに表示する機能の数に上限はありません。ホームの「すべての機能」から非表示の機能も開けます。':''}ホームから隠してもデータは削除されません。個人・共用のアクセス権限とは別です。{liveUid?'この端末の本人用表示設定だけを保存します。':'デモの表示設定だけをこのブラウザに保存します。'}</p>
+ {liveUid&&<div className="concept-chips" role="group" aria-label="ホームのタイル列数">{[2,3].map(columns=><button type="button" key={columns} aria-pressed={layout.columns===columns} onClick={()=>apply({...layout,columns})}>{columns}列</button>)}</div>}
  {ordered.map((c,i)=><div className="portal-setting" key={c.id}><label><input type="checkbox" checked={layout.visible.includes(c.id)} onChange={e=>apply({...layout,visible:e.target.checked?[...layout.visible,c.id]:layout.visible.filter(k=>k!==c.id)})}/>{c.name}</label><button type="button" aria-label={c.name+'を上へ'} disabled={i===0} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,-1)})}>↑</button><button type="button" aria-label={c.name+'を下へ'} disabled={i===ordered.length-1} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,1)})}>↓</button></div>)}
- <button type="button" className="button secondary" onClick={()=>apply(normalizePortalLayout(null,entries))}>初期表示に戻す</button>{notice&&<p role="status">{notice}</p>}</details>;
+ <button type="button" className="button secondary" onClick={()=>apply({...normalizePortalLayout(null,entries),...(liveUid?{columns:layout.columns}:{})})}>初期表示に戻す</button>{liveUid&&<p className="muted">表示する機能と並び順を初期化します。列数は変わりません。</p>}{notice&&<p role="status">{notice}</p>}</details>;
 }
 export function PortalLayoutSettings({liveUid}){
  const key='newlife-portal-layout-v1:'+liveUid;
