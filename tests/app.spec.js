@@ -293,7 +293,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('button',{name:'架空の商品の予算を編集',exact:true,includeHidden:true})).toHaveCount(0);
     await page.getByRole('button',{name:'未注文 74 件'}).click();
     // The redundant candidate panel was intentionally removed; keep shopping and migration checks.
-    await expect(page.locator('.essential-check')).toHaveCount(0);
+    await expect(page.getByText('生活必需品の登録確認',{exact:false})).toHaveCount(0);
+    await expect(page.getByText('購入候補・仮予算の見直し',{exact:true})).toBeVisible();
     await expect(page.getByRole('region',{name:'一覧の管理・確認'})).toBeVisible();
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('buy');
     await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(20);
@@ -301,7 +302,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.locator('.record-list')).toBeVisible();
     await page.getByRole('button',{name:'分類一覧を表示',exact:true}).click();
     await expect(page.getByLabel('分類一覧',{exact:true})).toBeVisible();
-    await expect(page.locator('.essential-check')).toHaveCount(0);
+    await expect(page.getByText('生活必需品の登録確認',{exact:false})).toHaveCount(0);
+    await expect(page.getByText('購入候補・仮予算の見直し',{exact:true})).toBeVisible();
     await expect(page.getByRole('region',{name:'一覧の管理・確認'})).toBeVisible();
     const categoryBulk=page.getByRole('button',{name:'複数選択・分類変更',exact:true});
     await categoryBulk.evaluate(el=>el.scrollIntoView({block:'center'}));
