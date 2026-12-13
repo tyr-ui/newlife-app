@@ -50,3 +50,22 @@ test('キーボードで復元に失敗しても行内の復元ボタンから�
  await page.evaluate(()=>window.finishFixtureRestore());
  await expect(page.getByRole('status').filter({hasText:'「架空の手続き」を復元しました。'})).toBeFocused();
 });
+
+for(const keyboard of [true,false])test('一括復元後のフォーカスを操作方法で分ける：'+(keyboard?'キーボード':'タッチ'),async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/tests/trash-restore-focus-fixture.html?multi');
+ await page.getByRole('button',{name:'ゴミ箱（2件）を開く',exact:true}).click();
+ await page.getByRole('button',{name:'複数選択・復元',exact:true}).click();
+ await page.getByRole('checkbox',{name:'表示中の項目をすべて選択'}).check();
+ await page.getByRole('button',{name:'選択した2件を復元',exact:true}).click();
+ const modal=page.getByRole('dialog',{name:'選択した項目をまとめて復元'});
+ const apply=modal.getByRole('button',{name:'2件を復元',exact:true});
+ if(keyboard){await apply.focus();await page.keyboard.press('Enter');}else await apply.tap();
+ await expect(apply).toBeDisabled();
+ await page.evaluate(()=>window.finishFixtureBatch());
+ await expect(modal).toHaveCount(0);
+ const result=page.getByRole('status').filter({hasText:'2件を復元しました。'});
+ await expect(result).toBeVisible();
+ if(keyboard){await expect(result).toBeFocused({timeout:1800});await expect(result).toBeInViewport();}
+ else await expect(result).not.toBeFocused();
+});
