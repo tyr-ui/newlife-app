@@ -11,6 +11,17 @@ test('通常購入品カードは商品名・価格・状態を優先し詳細�
   await expect(dialog).toHaveCount(0);
   const row=page.locator('.purchase-compact-row').filter({hasText:'架空のコンパクト品'});
   await expect(row).toHaveCount(1);
+  const controls=page.getByLabel('一覧の表示条件',{exact:true});
+  const advanced=controls.locator('.purchase-advanced-filters');
+  await expect(advanced).not.toHaveAttribute('open','');
+  await expect(controls.getByLabel('分類',{exact:true})).not.toBeVisible();
+  await expect(controls.getByLabel('状態',{exact:true})).not.toBeVisible();
+  await expect(controls.getByLabel('並び順',{exact:true})).not.toBeVisible();
+  await advanced.locator('summary').click();
+  await controls.getByLabel('並び順',{exact:true}).selectOption('amount');
+  await expect(advanced.locator('summary')).toContainText('金額順');
+  await advanced.locator('summary').click();
+  await expect(controls.getByLabel('並び順',{exact:true})).not.toBeVisible();
   const categories=page.getByRole('group',{name:'商品分類の絞り込み'});
   const unclassified=categories.getByRole('button',{name:/^未分類 1$/});
   await expect(unclassified).toBeVisible();
@@ -28,7 +39,7 @@ test('通常購入品カードは商品名・価格・状態を優先し詳細�
   await expect(row.getByLabel('架空のコンパクト品の購入状況')).toBeVisible();
   await row.getByLabel('架空のコンパクト品の購入状況').selectOption('注文済み');
   await expect(row).toContainText('受取待ち');await expect(row).toContainText('手配済み');
-  const states=page.getByRole('group',{name:'購入状態の絞り込み'});await states.getByRole('button',{name:'検討中',exact:true}).click();await expect(row).toHaveCount(0);await states.getByRole('button',{name:'手配済み',exact:true}).click();await expect(row).toHaveCount(1);
+  const states=page.getByRole('group',{name:'購入状態の絞り込み'});await states.getByRole('button',{name:'検討中',exact:true}).click();await expect(row).toHaveCount(0);await states.getByRole('button',{name:'手配済み',exact:true}).click();await expect(row).toHaveCount(1);await expect(advanced.locator('summary')).toContainText('手配済み');await expect(advanced.locator('summary')).toContainText('金額順');
   await edit.click();await expect(dialog.getByLabel('購入状況',{exact:true})).toHaveValue('注文済み');
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
