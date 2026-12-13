@@ -423,3 +423,7 @@ h3 {font-weight:650;}
 .live-custom-nav{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
 .live-custom-nav button{min-width:0;white-space:nowrap;padding-inline:.15rem}
 .live-nav-settings summary,.live-feature-directory summary{cursor:pointer}
+
+/* Programmatic focus must remain visible after a successful chore action. */
+.chore-result:focus, .chore-target-heading { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 3px; }
+.chore-result .record-actions { gap: .5rem; }

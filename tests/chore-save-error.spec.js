@@ -50,12 +50,22 @@ test('完了で期限一覧から消えた家事を結果から確認できる',
   await expect(page.getByLabel('表示する家事')).toHaveValue('due');
   const result=page.getByRole('region',{name:'家事の保存結果'});
   await expect(result).toContainText('残量確認を記録しました。次回予定：2026-12-15');
+  await expect(result).toBeFocused();
+  const buttons=result.getByRole('button');
+  expect(await buttons.evaluateAll(nodes=>{const [a,b]=nodes.map(n=>n.getBoundingClientRect());return Math.max(b.left-a.right,b.top-a.bottom)})).toBeGreaterThanOrEqual(4);
   await result.getByRole('button',{name:'対象の家事を確認'}).click();
   await expect(page.getByLabel('表示する家事')).toHaveValue('all');
   await expect(heading).toBeFocused();
   await expect(page.getByRole('button',{name:'今日は残量確認済み'})).toBeDisabled();
+  await expect(heading).toHaveClass('chore-target-heading');
+  await expect(heading).toHaveCSS('outline-style','solid');
+  await expect(result).toHaveCount(0);
+  await page.getByRole('button',{name:'買い足しが必要',exact:true}).click();
+  await expect(result).toBeFocused();
   await result.getByRole('button',{name:'通知を閉じる'}).click();
   await expect(result).toHaveCount(0);
+  await expect(page.getByLabel('表示する家事')).toBeFocused();
+  await expect(heading).not.toHaveClass('chore-target-heading');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
 });
