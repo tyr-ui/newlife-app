@@ -21,7 +21,8 @@ test('通常購入品カードは商品名・価格・状態を優先し詳細�
   await row.getByText('詳細・操作',{exact:true}).click();
   await expect(row.getByLabel('架空のコンパクト品の購入状況')).toBeVisible();
   await row.getByLabel('架空のコンパクト品の購入状況').selectOption('注文済み');
-  await expect(row).toContainText('受取待ち');
+  await expect(row).toContainText('受取待ち');await expect(row).toContainText('手配済み');
+  const states=page.getByRole('group',{name:'購入状態の絞り込み'});await states.getByRole('button',{name:'これから買う',exact:true}).click();await expect(row).toHaveCount(0);await states.getByRole('button',{name:'手配済み',exact:true}).click();await expect(row).toHaveCount(1);
   await edit.click();await expect(dialog.getByLabel('購入状況',{exact:true})).toHaveValue('注文済み');
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
