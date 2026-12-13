@@ -38,6 +38,12 @@ test('入居日未確定でも相対期限と予定日を表示し、確定後�
  await expect(row).toContainText('予定：02/03（未確定）');
  await expect(row.locator('strong')).toContainText('未確定');
  await expect(row).not.toHaveClass(/concept-urgent/);
+ const pending=page.locator('section.concept-card').filter({has:page.getByRole('heading',{name:/^期限なし・未確定/})});
+ await expect(pending.locator('button.concept-line').first()).toContainText('架空の住所変更');
+ await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+ await expect(page.locator('.hero-unset')).toContainText('入居日の確定待ち 1件');
+ await expect(page.locator('.hero-unset')).toContainText('最短予定 02/03・未確定');
+ await nav.getByRole('button',{name:'ToDo',exact:true}).click();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await editDate('2027-02-10',true);
  await expect(row.locator('strong')).toContainText('02/03');
