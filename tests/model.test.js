@@ -1,4 +1,4 @@
-import './measurement-transfer.test.js';
+import './todo-classification.test.js';
 import './cleanup-plan.test.js';
 import './quick-create-review.test.js';
 import './trash-retention.test.js';

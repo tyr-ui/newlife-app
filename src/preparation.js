@@ -1,6 +1,7 @@
 import {effectiveDay,listComplete,validDay,taskProgressPatch} from './model.js';
 import {tables} from './schema.js';
 import {feedbackMarker} from './offers.js';
+import {todoClassification,todoClassificationLabel} from './todo-classification.js';
 import {normalizeSearch,searchTerms} from './list-search.js';
 
 export const preparationKinds=['tasks','measurements','delivery','questions','network'];
@@ -35,8 +36,8 @@ export function preparationAssignee(row){
 export function preparationAssignees(entries){
  return [...new Set(entries.map(e=>preparationAssignee(e.row)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
 }
-export function preparationRows(rows,meta={},includeDaily=false){
-  return rows.filter(row=>!row.deleted&&(includeDaily||row.kind!=='tasks'||row.data.dailyTask!==true)&&preparationKinds.includes(row.kind)&&!(row.kind==='questions'&&row.data.to===feedbackMarker))
+export function preparationRows(rows,meta={},includeDaily=false,byClassification=false){
+  return rows.filter(row=>!row.deleted&&(includeDaily||(byClassification?todoClassification(row)!=='todo':row.kind!=='tasks'||row.data.dailyTask!==true))&&preparationKinds.includes(row.kind)&&!(row.kind==='questions'&&row.data.to===feedbackMarker))
     .map(row=>({row,done:listComplete(row.kind,row.data),day:['tasks','delivery'].includes(row.kind)?effectiveDay(row.kind,row.data,meta):''}))
     .map(entry=>({...entry,stage:preparationStage(entry.row,meta,entry.day),area:preparationArea(entry.row)}))
     .sort((a,b)=>Number(!a.day)-Number(!b.day)||a.day.localeCompare(b.day)||preparationKinds.indexOf(a.row.kind)-preparationKinds.indexOf(b.row.kind));
@@ -97,7 +98,7 @@ export function preparationDeadlineMatches(entry,deadline='',today=''){
   }
   return false;
 }
-export function filterPreparation(entries,{kind='',status='open',search='',stage='',area='',assignee='',deadline='',today=''}={}){
+export function filterPreparation(entries,{kind='',status='open',search='',stage='',area='',assignee='',deadline='',today='',byClassification=false}={}){
 
   const terms=searchTerms(normalizeSearch(search));
   return entries.filter(entry=>{
@@ -106,10 +107,10 @@ export function filterPreparation(entries,{kind='',status='open',search='',stage
     if(assignee&&(row.kind!=='tasks'||(assignee==='unset'?Boolean(preparationAssignee(row)):assignee!=='person:'+preparationAssignee(row))))return false;
     if(area==='unset'?rowArea:area&&area!==('place:'+rowArea))return false;
     if(stage&&rowStage!==stage)return false;
-    if(kind&&row.kind!==kind)return false;
+    if(kind&&(byClassification?todoClassification(row):row.kind)!==kind)return false;
     if(status==='open'&&done||status==='done'&&!done)return false;
     if(!terms.length)return true;
-    const haystack=normalizeSearch(tables[row.kind].label+' '+Object.values(row.data).filter(value=>typeof value==='string'||typeof value==='number').join(' '));
+    const haystack=normalizeSearch((byClassification?todoClassificationLabel(row)??tables[row.kind].label:tables[row.kind].label)+' '+Object.values(row.data).filter(value=>typeof value==='string'||typeof value==='number').join(' '));
     return terms.every(term=>haystack.includes(term));
   });
 }
