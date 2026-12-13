@@ -15,6 +15,7 @@ test('ToDoの種類をプルダウンで繰り返し変更し、元の内容を�
   await dialog.getByLabel('採寸結果',{exact:true}).fill('90');
   for(const [value,label] of [['questions','確認事項'],['tasks','手続き'],['todo','ToDo'],['measurements','採寸']]){
    await select.selectOption(value);
+   await expect(select).toHaveAccessibleDescription(new RegExp('保存すると一覧では「'+label+'」'));
    await dialog.getByRole('button',{name:'保存',exact:true}).click();
    await expect(dialog).toHaveCount(0);
    await expect(group.getByRole('button',{name:label,exact:true})).toHaveAttribute('aria-pressed','true');
@@ -22,6 +23,8 @@ test('ToDoの種類をプルダウンで繰り返し変更し、元の内容を�
    await expect(row).toContainText(label);
    await row.click();
    await expect(select).toHaveValue(value);
+   if(value!=='measurements')await expect(select).toHaveAccessibleDescription('一覧では「'+label+'」に表示しています。この画面では元の採寸用の入力欄を引き続き使います。');
+   else await expect(select).not.toHaveAttribute('aria-describedby');
    await expect(dialog.getByLabel('採寸結果',{exact:true})).toHaveValue('90');
    await expect(dialog.getByLabel('単位',{exact:true})).toHaveValue('cm');
    await expect(dialog.getByLabel('確認済み',{exact:true})).not.toBeChecked();
