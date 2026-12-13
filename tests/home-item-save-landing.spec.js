@@ -22,6 +22,9 @@ test('新版ホームから購入品を保存すると古い絞り込みを解�
   await expect(saved).toBeFocused();
   await expect(saved).toBeInViewport();
   await expect(saved).toHaveCSS('outline-style','solid');
+  const card=page.locator('.purchase-saved-row');await expect(card).toHaveCount(1);
+  await page.getByLabel('項目を検索',{exact:true}).focus();await expect(card).toHaveCount(1);
+  await expect(card.getByRole('button',{name:'登録結果を閉じる'})).toBeVisible();
   await result.getByRole('button',{name:'登録した品目を確認',exact:true}).click();
   await expect(dialog.getByLabel('商品名',{exact:true})).toHaveValue('架空の登録着地ライト');
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();

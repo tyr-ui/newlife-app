@@ -361,6 +361,12 @@ export function itemDisplayStatus(item) {
   if (ordered.includes(item.status)||ownsItem(item)) return 'owned';
   return 'consider';
 }
+// Everyday purchase group: a read-only projection, never a persisted status.
+export function purchaseDisplayGroup(item){
+ if(skipped.includes(item.status))return 'plan-skipped';
+ if(ordered.includes(item.status)||ownsItem(item))return 'plan-arranged';
+ return 'plan-buy';
+}
 // Only synchronize these legacy fields on an explicit completion/status action.
 // Reading, importing or editing an unrelated field never reinterprets old records.
 export function taskProgressPatch(data,key,value){
@@ -385,6 +391,7 @@ export function listMatchesStatus(kind,data,status) {
   if(kind==='items'){
     if(status==='wishlist')return isWishlistItem(data);
     if(status==='goods')return !isWishlistItem(data);
+    if(['plan-buy','plan-arranged','plan-skipped'].includes(status))return purchaseDisplayGroup(data)===status;
     if(['consider','owned','skipped'].includes(status))return itemDisplayStatus(data)===status;
     return ['buy','receive','amount'].includes(status)&&purchaseIssues(data).includes(status);
   }
