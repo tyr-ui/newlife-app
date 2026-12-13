@@ -1,0 +1,43 @@
+import {test,expect} from '@playwright/test';
+test('新版の下部タブを変更しても非表示の機能に移動でき横幅を超えない',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});
+  await page.goto('/?demo=1&ui=live&empty=1');
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  await expect(nav.getByRole('button')).toHaveCount(4);
+  await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();
+  await page.getByText('下部タブの表示・並び順',{exact:true}).click();
+  const prefs=page.locator('.live-nav-settings');
+  await expect(prefs.getByRole('checkbox',{name:'ホーム',exact:true})).toBeDisabled();
+  await expect(prefs.getByRole('checkbox',{name:'メモ',exact:true})).toBeDisabled();
+  await prefs.getByRole('checkbox',{name:'ToDo',exact:true}).uncheck();
+  await prefs.getByRole('checkbox',{name:'記録',exact:true}).uncheck();
+  await prefs.getByRole('checkbox',{name:'購入予算',exact:true}).check();
+  await expect(nav.getByRole('button')).toHaveCount(3);
+  await nav.getByRole('button',{name:'メモ',exact:true}).click();
+  await page.getByText('下部タブに表示していない機能',{exact:true}).click();
+  const directory=page.locator('.live-feature-directory');
+  await directory.getByRole('button',{name:'ToDo',exact:true}).click();
+  await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();
+  await nav.getByRole('button',{name:'購入予算',exact:true}).click();
+  await expect(nav.getByRole('button',{name:'購入予算',exact:true})).toHaveAttribute('aria-current','page');
+  await nav.getByRole('button',{name:'メモ',exact:true}).click();
+  const summary=page.getByText('下部タブに表示していない機能',{exact:true});
+  if(!(await directory.getByRole('button',{name:'記録',exact:true}).isVisible()))await summary.click();
+  await directory.getByRole('button',{name:'記録',exact:true}).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
+  await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();
+  await page.getByText('下部タブの表示・並び順',{exact:true}).click();
+  for(const name of ['ToDo','記録','購入品','固定費','家事','連絡先','引っ越し準備'])await prefs.getByRole('checkbox',{name,exact:true}).check();
+  await expect(nav.getByRole('button')).toHaveCount(10);
+  expect(await nav.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await nav.getByRole('button',{name:'固定費',exact:true}).click();
+  await expect(nav.getByRole('button',{name:'固定費',exact:true})).toHaveAttribute('aria-current','page');
+  await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();
+  await page.getByText('下部タブの表示・並び順',{exact:true}).click();
+  await prefs.getByRole('button',{name:'下部タブを初期表示に戻す',exact:true}).click();
+  await expect(nav.getByRole('button')).toHaveCount(4);
+ }
+});
