@@ -35,3 +35,27 @@ for(const [name,verb,label] of [
   await expect(page.getByTestId('chore-action-notice')).toBeVisible();
  });
 }
+
+test('完了で期限一覧から消えた家事を結果から確認できる',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});
+  await page.goto('/tests/chore-save-error-fixture.html');
+  await page.getByLabel('表示する家事').selectOption('due');
+  const heading=page.getByRole('heading',{name:'架空の消耗品',exact:true});
+  const action=page.getByRole('button',{name:'今日の残量確認を記録',exact:true});
+  await action.click();
+  await expect(page.getByRole('alert')).toContainText('残量確認を記録できませんでした');
+  await action.click();
+  await expect(heading).toHaveCount(0);
+  await expect(page.getByLabel('表示する家事')).toHaveValue('due');
+  const result=page.getByRole('region',{name:'家事の保存結果'});
+  await expect(result).toContainText('残量確認を記録しました。次回予定：2026-12-15');
+  await result.getByRole('button',{name:'対象の家事を確認'}).click();
+  await expect(page.getByLabel('表示する家事')).toHaveValue('all');
+  await expect(heading).toBeFocused();
+  await expect(page.getByRole('button',{name:'今日は残量確認済み'})).toBeDisabled();
+  await result.getByRole('button',{name:'通知を閉じる'}).click();
+  await expect(result).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+});
