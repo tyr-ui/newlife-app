@@ -717,6 +717,10 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByText('対応メモ：共有相手の架空の対応メモ',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'通知を閉じる',exact:true}).click();
     await expect(page.locator('.feedback-result')).toHaveCount(0);
+    // Both clients must share the same calendar day throughout the chore assertions.
+    // CI can cross midnight JST between creating, recording and observing completion.
+    const choreTestTime=new Date();
+    await Promise.all([page.clock.setFixedTime(choreTestTime),partner.clock.setFixedTime(choreTestTime)]);
     await choose(page,'家事');
     await page.getByRole('button',{name:'＋ 家事を追加',exact:true}).click();
     await dialog.getByLabel('家事名').fill('架空の定期家事');
