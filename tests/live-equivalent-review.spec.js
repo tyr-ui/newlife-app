@@ -34,7 +34,8 @@ test('通常新版と同じUIを架空データで確認し本番に接続しな
   await expect(prep.getByLabel('準備項目を検索')).toHaveValue('');
   await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();
   await expect(page.getByText('ホームの表示・並び順を変更',{exact:true})).toBeVisible();
-  await expect(page.getByText('下部タブの表示・並び順',{exact:true})).toHaveCount(0);
+  await expect(page.getByText('下部タブの表示・並び順',{exact:true})).toBeVisible();
+  await expect(nav.getByRole('button')).toHaveCount(4);
   await page.getByText('ホームの表示・並び順を変更',{exact:true}).click();
   await expect(page.getByRole('checkbox',{name:'固定費',exact:true})).toBeVisible();
   await nav.getByRole('button',{name:'メモ',exact:true}).click();
