@@ -115,6 +115,11 @@ test('連絡帳の権限: なりすまし・親のない投稿・編集削除・
   const topicData=(createdBy='trial-a',name='架空のテーマ')=>({name,createdBy,createdAt:serverTimestamp()});
   const body=(author='trial-a',value='架空の投稿')=>({body:value,author,createdAt:serverTimestamp()});
   await assertSucceeds(setDoc(topic(A),topicData()));
+  // Direct SDK writes must not introduce IDs that paging/backup cannot process.
+  for(const id of ['架空のID','bad.id','x'.repeat(101)]){
+   await assertFails(setDoc(topic(A,id),topicData()));
+   await assertFails(setDoc(message(A,id),body()));
+  }
   await assertFails(setDoc(topic(B,'fake'),topicData()));
   await assertFails(setDoc(topic(A,'long'),topicData('trial-a','a'.repeat(81))));
   await assertFails(setDoc(message(A,'orphan','missing'),body()));
@@ -141,6 +146,9 @@ test('連絡帳の権限: なりすまし・親のない投稿・編集削除・
   await storeB.createTopic('insurance','架空の保険');
   expect((await storeA.readTopics()).map(row=>row.id).sort()).toEqual(['insurance','topic']);
   expect(await storeA.readMessages('insurance')).toEqual([]);
+  const backedUp=JSON.parse(await storeA.exportBackup());
+  expect(backedUp.topics.map(row=>row.id).sort()).toEqual(['insurance','topic']);
+  expect(backedUp.topics.find(row=>row.id==='topic').messages).toHaveLength(2);
   expect(()=>storeA.send('topic','blank','  ')).toThrow();
   expect(()=>storeA.send('topic','large','x'.repeat(4001))).toThrow();
   expect(()=>storeA.createTopic('blank','  ')).toThrow();

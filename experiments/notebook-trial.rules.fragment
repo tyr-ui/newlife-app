@@ -2,6 +2,7 @@
     match /newlifeGroups/shared/notebookTrial/{topicId} {
       allow get, list: if canAccessRecords();
       allow create: if canAccessRecords()
+        && topicId.matches('^[a-zA-Z0-9_-]{1,100}$')
         && request.resource.data.keys().hasOnly(['name','createdBy','createdAt'])
         && request.resource.data.keys().hasAll(['name','createdBy','createdAt'])
         && request.resource.data.name is string
@@ -12,6 +13,8 @@
       match /messages/{messageId} {
         allow get, list: if canAccessRecords();
         allow create: if canAccessRecords()
+          && topicId.matches('^[a-zA-Z0-9_-]{1,100}$')
+          && messageId.matches('^[a-zA-Z0-9_-]{1,100}$')
           && exists(/databases/$(database)/documents/newlifeGroups/shared/notebookTrial/$(topicId))
           && request.resource.data.keys().hasOnly(['body','author','createdAt'])
           && request.resource.data.keys().hasAll(['body','author','createdAt'])
