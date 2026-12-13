@@ -8,7 +8,6 @@ import { itemStatuses, tables } from './schema.js';
 import {preparationRows,preparationDeadlineMatches} from './preparation.js';
 import { OfferComparison } from './offers.jsx';
 import { choreOverview, restockNeededRows } from './chores.js';
-import { EssentialCheck } from './essentials.jsx';
 import { itemComparisonUrl } from './comparison-links.js';
 import {categoryNameForList,categoryEntries,categoryKinds,linkedFixedCostId} from './list-organize.js';
 import {CategoryManager,LivingCostSummary,PurchaseCategoryCleanup} from './list-organize.jsx';
@@ -433,7 +432,6 @@ function StandardList({ kind, rows, meta, edit, add, change, enabled, onDelete, 
     {trashConfirm&&<BulkTrashConfirm demo={demo} rows={pageRows} selected={selected} saveBatch={saveBatch} enabled={enabled} busy={moving} close={()=>setTrashConfirm(false)} done={n=>{setTrashConfirm(false);setSelected([]);setSelecting(false);setMoveNotice(n+'件をゴミ箱へ移動しました。')}}/>}
     {(kind==='items'||purchaseReview||categoryKinds.includes(kind)||kind==='guides')&&<section className="list-support" aria-label="一覧の管理・確認">
       <h3>管理・確認</h3>
-    {kind==='items'&&!wishlistPage&&<EssentialCheck rows={rows} enabled={enabled} add={add} edit={edit}/>}
     {purchaseReview}
     {categoryKinds.includes(kind)&&<CategoryManager kind={kind} rows={rows} meta={meta} enabled={enabled} save={saveCategoryLayout} afterSave={()=>patchView({group:'',page:0})}/>}
     
