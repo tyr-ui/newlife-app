@@ -362,6 +362,7 @@ export function itemDisplayStatus(item) {
   return 'consider';
 }
 // Everyday purchase group: a read-only projection, never a persisted status.
+export const purchaseGroupLabels={'plan-buy':'検討中','plan-arranged':'手配済み','plan-skipped':'見送り'};
 export function purchaseDisplayGroup(item){
  if(skipped.includes(item.status))return 'plan-skipped';
  // An already-owned item with another unplaced purchase belongs in the pending list.
