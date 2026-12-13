@@ -175,3 +175,6 @@
 .portal-dashboard .portal-categories-live .portal-grid-three-demo .portal-tile{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:64px;padding:5px 3px;gap:4px;text-align:center}
 .portal-dashboard .portal-categories-live .portal-grid-three-demo .portal-tile strong{font-size:max(13px,.85rem);line-height:1.3;overflow-wrap:anywhere;word-break:normal}
 .portal-dashboard .portal-categories-live .portal-grid-three-demo .portal-tile small{font-size:max(13px,.75rem);line-height:1.2;overflow-wrap:anywhere}
+
+.portal-settings [aria-label="ホームのタイル列数"] button{min-height:44px}
+.portal-layout-hint{font-size:.8em;font-weight:400}

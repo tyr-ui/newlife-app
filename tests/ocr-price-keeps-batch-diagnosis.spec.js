@@ -128,10 +128,13 @@ test('金額が読み取れず画像を破棄しても買い物から手入力�
  const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
  await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空収納箱');
  await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+ const manual=dialog.getByRole('button',{name:'この商品の価格を手入力する'});
+ await expect(manual).toHaveCount(0);
  const file=dialog.getByLabel('金額部分だけの追加画像（商品候補は保持）',{exact:true});
  await file.setInputFiles({name:'missing-price.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')});
  const reason=dialog.getByText('金額を判別できませんでした。商品候補は保持しています。',{exact:true});
  await expect(reason).toBeVisible();
+ await expect(manual).toBeVisible();
  page.once('dialog',prompt=>prompt.accept());
  await dialog.getByRole('button',{name:'再試行待ちの金額画像を破棄'}).click();
  await expect(reason).toHaveCount(0);

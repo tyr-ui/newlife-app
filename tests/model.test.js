@@ -1931,8 +1931,8 @@ test('重複判定は更新メタデータを無視し、写真・購入候補�
  test('購入状態の表示3区分は旧状態・実額・受取待ち・追加購入の集計を変えない',()=>{
  const rows=[{status:'検討中',estimatedPrice:500},{status:'ordered',estimatedPrice:1000,actualPrice:0},{status:'受取済み',estimatedPrice:2000,actualPrice:0,actualPriceRecorded:true},{status:'所有',purchasePlanned:true,estimatedPrice:300},{status:'owned',estimatedPrice:400},{status:'skipped',purchasePlanned:true,estimatedPrice:900},{status:'検討中',purchasePlanned:false,wishCandidate:true,estimatedPrice:800}];
  const original=structuredClone(rows),before=budget(rows),issues=rows.map(purchaseIssues);
- assert.deepEqual(rows.map(purchaseDisplayGroup),['plan-buy','plan-arranged','plan-arranged','plan-arranged','plan-arranged','plan-skipped','plan-buy']);
+ assert.deepEqual(rows.map(purchaseDisplayGroup),['plan-buy','plan-arranged','plan-arranged','plan-buy','plan-arranged','plan-skipped','plan-buy']);
  for(const item of rows)assert.equal(['plan-buy','plan-arranged','plan-skipped'].filter(status=>listMatchesStatus('items',item,status)).length,1);
  assert.deepEqual(budget(rows),before);assert.deepEqual(rows.map(purchaseIssues),issues);assert.deepEqual(rows,original);
- assert.deepEqual(issues[1],['receive','amount']);assert.deepEqual(issues[2],[]);assert.deepEqual(issues[3],['buy']);assert.equal(before.pending,1800);assert.equal(before.missingActual,1);
+ assert.deepEqual(issues[1],['receive','amount']);assert.deepEqual(issues[2],[]);assert.deepEqual(issues[3],['buy']);assert.equal(listMatchesStatus('items',rows[3],'plan-buy'),true);assert.equal(listMatchesStatus('items',rows[3],'plan-arranged'),false);assert.equal(purchaseDisplayGroup({...rows[3],purchasePlanned:false}),'plan-arranged');assert.equal(before.pending,1800);assert.equal(before.missingActual,1);
  });
