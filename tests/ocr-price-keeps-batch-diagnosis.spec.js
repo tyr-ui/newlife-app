@@ -144,3 +144,36 @@ test('金額が読み取れず画像を破棄しても買い物から手入力�
  await input.fill('3190');
  await expect(input).toHaveValue('3190');
 });
+
+test('前の商品の金額画像を破棄しても、追加した別商品には手入力ショートカットが出ない',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({
+  contentType:'application/javascript; charset=utf-8',
+  body:"window.Tesseract={createWorker:async()=>({setParameters:async()=>{},recognize:async()=>({data:{text:'価格不明'}}),terminate:async()=>{}})};",
+ }));
+ await page.goto('/?demo=1&ui=legacy');
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true}).click();
+ await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
+ await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空収納箱');
+ await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+ const file=dialog.getByLabel('金額部分だけの追加画像（商品候補は保持）',{exact:true});
+ const manual=dialog.getByRole('button',{name:'この商品の価格を手入力する'});
+ const sample={name:'fixture.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')};
+ await file.setInputFiles(sample);
+ await expect(manual).toBeVisible();
+ page.once('dialog',prompt=>prompt.accept());
+ await dialog.getByRole('button',{name:'再試行待ちの金額画像を破棄'}).click();
+ await manual.click();
+ await dialog.getByLabel('価格を直接入力（円）',{exact:true}).fill('3190');
+ await dialog.getByText('別のページの文字を追加',{exact:true}).click();
+ await dialog.getByLabel('追加するページの文字').fill('商品名: 架空キッチン棚');
+ await dialog.getByRole('button',{name:'候補に追加する',exact:true}).click();
+ await expect(dialog.locator('article.bulk-candidate')).toHaveCount(2);
+ await expect(dialog.getByLabel('価格を直接入力（円）',{exact:true}).first()).toHaveValue('3190');
+ await expect(manual).toHaveCount(0);
+ await file.setInputFiles(sample);
+ await expect(manual).toBeVisible();
+ await manual.click();
+ await expect(dialog.getByLabel('価格を直接入力（円）',{exact:true}).last()).toBeFocused();
+});
