@@ -1,0 +1,36 @@
+import {test,expect} from '@playwright/test';
+
+test('採寸・確認事項をToDoから直接チェックし、元の記録に戻せる',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});
+  await page.goto('/?demo=1&ui=live');
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+  for(const name of ['架空の洗濯機置場','架空の搬入経路の確認']){
+   const check=page.getByRole('button',{name:name+'を完了',exact:true});
+   await expect(check).toBeVisible();
+   await check.click();
+   await expect(check).toHaveCount(0);
+   const toast=page.getByRole('region',{name:'直前の完了操作'});
+   await toast.getByRole('button',{name:'元に戻す',exact:true}).click();
+   await expect(check).toBeVisible();
+   await check.click();
+   await expect(check).toHaveCount(0);
+   await toast.getByRole('button',{name:'閉じる',exact:true}).click();
+  }
+  await page.getByRole('button',{name:/完了済みを見る/}).click();
+  const completed=page.getByRole('region',{name:'完了済みのToDo・手続き'});
+  await completed.getByRole('button',{name:/架空の洗濯機置場$/}).click();
+  const dialog=page.getByRole('dialog');
+  await expect(dialog.getByLabel('採寸箇所',{exact:true})).toHaveValue('架空の洗濯機置場');
+  await expect(dialog.getByLabel('確認済み',{exact:true})).toBeChecked();
+  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  for(const name of ['架空の洗濯機置場','架空の搬入経路の確認']){
+   await completed.getByRole('button',{name:name+'の完了を取り消す',exact:true}).click();
+  }
+  await page.getByRole('button',{name:'未完了の一覧へ'}).click();
+  await expect(page.getByRole('button',{name:'架空の洗濯機置場を完了',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'架空の搬入経路の確認を完了',exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+});
