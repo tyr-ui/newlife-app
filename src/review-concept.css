@@ -46,3 +46,6 @@
 /* Preserve readable states instead of reducing text opacity on disabled actions. */
 .concept-home form[aria-label="ToDoの直接追加"] input::placeholder{color:var(--muted);opacity:1}
 .concept-home form[aria-label="ToDoの直接追加"] .button.primary:disabled{opacity:1;background:var(--paper);color:var(--muted);border:1px dashed var(--border)}
+
+.todo-undo-toast:focus{outline:2px solid currentColor;outline-offset:2px}
+.todo-undo-toast>.todo-missing-answer{display:grid;grid-template-columns:minmax(0,1fr);gap:.2rem}.todo-missing-label{font-weight:600!important}
