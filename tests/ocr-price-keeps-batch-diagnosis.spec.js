@@ -206,9 +206,11 @@ test('金額画像の手入力導線は同じ候補の名称訂正で残り、�
  await expect(candidate.getByLabel('価格を直接入力（円）',{exact:true})).toBeFocused();
  await candidate.getByRole('button',{name:'この候補を除外'}).click();
  await expect(candidate).toHaveCount(0);
- await dialog.getByText('別のページの文字を追加',{exact:true}).click();
- await dialog.getByLabel('追加するページの文字').fill('商品名: 架空収納箱\n型番: BOX-101');
- await dialog.getByRole('button',{name:'候補に追加する',exact:true}).click();
+ // The append control is intentionally absent with zero candidates. Add the
+ // same name manually, without resetting the entire review or retry state.
+ await dialog.getByRole('button',{name:'商品候補を手動追加',exact:true}).click();
+ await candidate.getByLabel('品目名（必須）',{exact:true}).fill('架空収納箱');
+ await candidate.getByLabel('商品名・型番（任意）',{exact:true}).fill('BOX-101');
  await expect(candidate).toHaveCount(1);
  await expect(manual).toHaveCount(0);
  await expect(candidate.getByLabel('価格を直接入力（円）',{exact:true})).toBeVisible();
