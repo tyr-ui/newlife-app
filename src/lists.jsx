@@ -20,7 +20,7 @@ const ja = new Intl.Collator('ja', { numeric: true });
 const complete = (row, key) => key && row.data[key] === true;
 
 const pageSize=20;
-const purchaseGroupLabels={'plan-buy':'これから買う','plan-arranged':'手配済み','plan-skipped':'見送り'};
+const purchaseGroupLabels={'plan-buy':'検討中','plan-arranged':'手配済み','plan-skipped':'見送り'};
 const broadStatusLabels={consider:'検討・手配中',owned:'所有・購入済み',skipped:'見送り・不要'};
 const purchaseIssueLabels={buy:'未注文',receive:'受取待ち',amount:'実額未入力'};
 const unplacedOrderHelp='購入対象・検討中を含む未注文の品目です。';
