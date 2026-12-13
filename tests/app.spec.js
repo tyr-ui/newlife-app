@@ -292,48 +292,17 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByText('予算の内訳（分類・品目別）',{exact:true}).click();
     await expect(page.getByRole('button',{name:'架空の商品の予算を編集',exact:true,includeHidden:true})).toHaveCount(0);
     await page.getByRole('button',{name:'未注文 74 件'}).click();
-    const checklist=page.locator('.essential-check').filter({has:page.locator('summary').filter({hasText:'生活必需品の登録確認'})});
-    await expect(page.locator('.list-support').locator('.essential-check').filter({has:page.locator('summary').filter({hasText:'生活必需品の登録確認'})})).toHaveCount(1);
-    await expect(checklist).toContainText('未登録候補');
-    await expect(checklist).toContainText('登録済み候補 0');
-    await expect(checklist).not.toHaveAttribute('open','');
-    await checklist.locator('summary').first().click();
-    await expect(checklist.locator('.essential-registered')).not.toHaveAttribute('open','');
-    await checklist.locator('.essential-group').filter({has:page.locator('summary').filter({hasText:'家具・家電'})}).locator('summary').click();
-    await page.getByRole('button',{name:'冷蔵庫を見送りとして登録する',exact:true}).click();
-    await expect(dialog.getByLabel('商品名',{exact:true})).toHaveValue('冷蔵庫');
-    await expect(dialog.getByLabel('購入状況',{exact:true})).toHaveValue('見送り');
-    await expect(dialog.getByLabel('今回の購入に含める',{exact:true})).not.toBeChecked();
-    await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
-    await expect(checklist).toContainText('登録済み候補 0');
-    await page.getByRole('button',{name:'冷蔵庫を登録候補にする',exact:true}).click();
-    await expect(dialog.getByLabel('購入状況',{exact:true})).toHaveValue('検討中');
-    await expect(dialog.getByLabel('商品名',{exact:true})).toHaveValue('冷蔵庫');
-    await expect(dialog.getByLabel('分類',{exact:true})).toHaveValue('家具・家電');
-    await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
-    await page.getByText(/生活必需品の登録確認/).click();
+    // The redundant candidate panel was intentionally removed; keep shopping and migration checks.
+    await expect(page.locator('.essential-check')).toHaveCount(0);
+    await expect(page.getByRole('region',{name:'一覧の管理・確認'})).toBeVisible();
     await expect(page.getByLabel('状態',{exact:true})).toHaveValue('buy');
     await expect(page.getByRole('button',{name:'架空の商品',exact:true})).toHaveCount(20);
     await page.getByLabel('状態',{exact:true}).selectOption('');
     await expect(page.locator('.record-list')).toBeVisible();
     await page.getByRole('button',{name:'分類一覧を表示',exact:true}).click();
     await expect(page.getByLabel('分類一覧',{exact:true})).toBeVisible();
-    // Compare the same viewport and records with the collapsed checklist in its
-    // former location, then restore the DOM before React handles further events.
-    const firstScreen=await page.evaluate(()=>{
-      const category=document.querySelector('.purchase-category-overview');
-      const check=[...document.querySelectorAll('.essential-check')].find(el=>el.querySelector(':scope > summary')?.textContent.includes('生活必需品の登録確認'));
-      const controls=document.querySelector('.list-controls');
-      if(!category||!check||!controls||check.open)throw Error('expected collapsed checklist and category overview');
-      const parent=check.parentNode,next=check.nextSibling;
-      const current=category.getBoundingClientRect().top+window.scrollY;
-      let old;
-      try{controls.before(check);old=category.getBoundingClientRect().top+window.scrollY;}
-      finally{parent.insertBefore(check,next);}
-      return {current,old,viewport:innerHeight,delta:old-current};
-    });
-    expect(firstScreen.delta).toBeGreaterThanOrEqual(40);
-    console.log('SHOPPING_FIRST_SCREEN '+JSON.stringify(firstScreen));
+    await expect(page.locator('.essential-check')).toHaveCount(0);
+    await expect(page.getByRole('region',{name:'一覧の管理・確認'})).toBeVisible();
     const categoryBulk=page.getByRole('button',{name:'複数選択・分類変更',exact:true});
     await categoryBulk.evaluate(el=>el.scrollIntoView({block:'center'}));
     expect(await page.evaluate(()=>window.scrollY)).toBeGreaterThan(0);
