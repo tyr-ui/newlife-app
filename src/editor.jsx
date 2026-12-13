@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
 import {linkedFixedCostId} from './list-organize.js';
 import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget, isWishlistItem, taskProgressPatch } from './model.js';
@@ -101,6 +101,13 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const classifiable=live&&!feedback&&canClassifyTodo({kind,data:initial});
   const initialClass=classifiable?todoClassification({kind,data:initial}):'';
   const [classification,setClassification]=useState(initialClass);
+  const classificationHelpId=useId();
+  const originalClass=classifiable?todoClassification({kind,data:{...initial,todoClassification:undefined}}):'';
+  const selectedClassLabel=todoClassifications.find(([key])=>key===classification)?.[1];
+  const originalClassLabel=todoClassifications.find(([key])=>key===originalClass)?.[1];
+  const classificationChanged=classification!==initialClass;
+  const retainsOriginalFields=classification!==originalClass;
+  const showClassificationHelp=classifiable&&(classificationChanged||retainsOriginalFields);
   const linkedGuide=kind==='guides'&&Boolean(linkedFixedCostId(initial));
   const lockedGuideField=key=>linkedGuide&&['title','amount','costBasis'].includes(key);
   const plainCandidates = (Array.isArray(initial.candidates) ? initial.candidates : []).every((candidate) => typeof candidate === 'string' && !candidate.includes('\n'));
@@ -242,8 +249,12 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {linkedGuide&&<p className="muted">家計簿で管理中の固定費です。名称・金額・支払周期は共用固定費画面で変更してください。元の記録は対応付け解除のため保持しています。</p>}
         {kind==='tasks'&&Boolean(values.completed)!==(values.status==='完了')&&<p className="notice">以前の状況と完了記録が一致していません。状況または完了チェックを選び直すと、両方を揃えて保存できます。ほかの項目だけ編集する場合は既存の完了記録を変更しません。</p>}
         <fieldset className="editor-fields" disabled={busy}>
-          {classifiable&&<label>ToDoの種類<select aria-label="ToDoの種類" value={classification} onChange={event=>setClassification(event.target.value)}>{todoClassifications.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
-          {classifiable&&classification!==initialClass&&<p className="muted">保存すると選んだ分類に表示されます。入力済みの内容・期限・確認状態は変わりません。</p>}
+          {classifiable&&<label>ToDoの種類<select aria-label="ToDoの種類" aria-describedby={showClassificationHelp?classificationHelpId:undefined} value={classification} onChange={event=>setClassification(event.target.value)}>{todoClassifications.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
+          {showClassificationHelp&&<p className="muted" id={classificationHelpId}>
+            {classificationChanged?'保存すると一覧では「'+selectedClassLabel+'」に表示されます。':'一覧では「'+selectedClassLabel+'」に表示しています。'}
+            {retainsOriginalFields?'この画面では元の'+originalClassLabel+'用の入力欄を引き続き使います。':''}
+            {classificationChanged?'入力済みの内容・期限・確認状態は変わりません。':''}
+          </p>}
           {kind==='items' ? purchaseGroups.map(group => group.key==='basic' ?
             <section className="purchase-edit-section" key={group.key} aria-label={group.label}>
               <h3>{group.label}</h3>

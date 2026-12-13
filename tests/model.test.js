@@ -14,7 +14,7 @@ import { test } from 'node:test';
 import { parseScreenshot,intakePatch,extractPriceHints } from '../src/screenshot-intake.js';
 import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
 import { checkScreenshotImage, ocrImageSize, screenshotImageType } from '../src/screenshot-ocr.js';
-import { taskProgressPatch, hasEstimate, missingEstimateCount, canAdoptOfferBudget, itemDisplayStatus, ownedWithPendingPurchase, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, sortByEffectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
+import { taskProgressPatch, hasEstimate, missingEstimateCount, canAdoptOfferBudget, purchaseDisplayGroup, itemDisplayStatus, ownedWithPendingPurchase, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, sortByEffectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
 import {normalizeLayout,moveItem,defaultTabs,homeSections} from '../src/layout-preferences.js';
 import { suggestedPurchaseCategory, formatPurchaseHandoff } from '../src/purchase-transfer.js';
@@ -1927,3 +1927,12 @@ test('重複判定は更新メタデータを無視し、写真・購入候補�
  assert.equal(duplicateReview([a,{...b,data:{...b.data,thumbnail:'架空画像B'}}]).groups[0].type,'related');
  assert.equal(duplicateReview([a,{...b,data:{...b.data,offers:[{id:'offer',price:200}]}}]).groups[0].type,'related');
 });
+
+ test('購入状態の表示3区分は旧状態・実額・受取待ち・追加購入の集計を変えない',()=>{
+ const rows=[{status:'検討中',estimatedPrice:500},{status:'ordered',estimatedPrice:1000,actualPrice:0},{status:'受取済み',estimatedPrice:2000,actualPrice:0,actualPriceRecorded:true},{status:'所有',purchasePlanned:true,estimatedPrice:300},{status:'owned',estimatedPrice:400},{status:'skipped',purchasePlanned:true,estimatedPrice:900},{status:'検討中',purchasePlanned:false,wishCandidate:true,estimatedPrice:800}];
+ const original=structuredClone(rows),before=budget(rows),issues=rows.map(purchaseIssues);
+ assert.deepEqual(rows.map(purchaseDisplayGroup),['plan-buy','plan-arranged','plan-arranged','plan-arranged','plan-arranged','plan-skipped','plan-buy']);
+ for(const item of rows)assert.equal(['plan-buy','plan-arranged','plan-skipped'].filter(status=>listMatchesStatus('items',item,status)).length,1);
+ assert.deepEqual(budget(rows),before);assert.deepEqual(rows.map(purchaseIssues),issues);assert.deepEqual(rows,original);
+ assert.deepEqual(issues[1],['receive','amount']);assert.deepEqual(issues[2],[]);assert.deepEqual(issues[3],['buy']);assert.equal(before.pending,1800);assert.equal(before.missingActual,1);
+ });
