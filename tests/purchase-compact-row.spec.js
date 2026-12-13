@@ -11,6 +11,8 @@ test('通常購入品カードは商品名・価格・状態を優先し詳細�
   await expect(dialog).toHaveCount(0);
   const row=page.locator('.purchase-compact-row').filter({hasText:'架空のコンパクト品'});
   await expect(row).toHaveCount(1);
+  await expect(page.getByRole('region',{name:'一覧の管理・確認'})).toBeVisible();
+  await expect(page.getByText('生活必需品の登録確認',{exact:false})).toHaveCount(0);
   const controls=page.getByLabel('一覧の表示条件',{exact:true});
   const advanced=controls.locator('.purchase-advanced-filters');
   await expect(advanced).not.toHaveAttribute('open','');
