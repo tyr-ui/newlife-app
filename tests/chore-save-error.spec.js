@@ -60,6 +60,13 @@ test('完了で期限一覧から消えた家事を結果から確認できる',
   await expect(heading).toHaveClass('chore-target-heading');
   await expect(heading).toHaveCSS('outline-style','solid');
   await expect(result).toHaveCount(0);
+  const switched=page.getByRole('region',{name:'家事の表示条件の変更'});
+  await expect(switched).toContainText('すべて');
+  await switched.getByRole('button',{name:'元の表示（期限超過・今日）に戻る'}).click();
+  await expect(page.getByLabel('表示する家事')).toHaveValue('due');
+  await expect(heading).toHaveCount(0);
+  await expect(switched).toHaveCount(0);
+  await page.getByLabel('表示する家事').selectOption('all');
   await page.getByRole('button',{name:'買い足しが必要',exact:true}).click();
   await expect(result).toBeFocused();
   await result.getByRole('button',{name:'通知を閉じる'}).click();
@@ -69,3 +76,14 @@ test('完了で期限一覧から消えた家事を結果から確認できる',
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
 });
+
+ test('既に表示されている家事の確認では絞り込みを変更しない',async({page})=>{
+  await page.goto('/tests/chore-save-error-fixture.html');
+  await page.getByLabel('表示する家事').selectOption('consumables');
+  const action=page.getByRole('button',{name:'買い足しが必要',exact:true});
+  await action.click();await expect(page.getByRole('alert')).toBeVisible();await action.click();
+  await page.getByRole('button',{name:'対象の家事を確認'}).click();
+  await expect(page.getByLabel('表示する家事')).toHaveValue('consumables');
+  await expect(page.getByRole('heading',{name:'架空の消耗品'})).toBeFocused();
+  await expect(page.getByRole('region',{name:'家事の表示条件の変更'})).toHaveCount(0);
+ });
