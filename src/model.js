@@ -364,6 +364,8 @@ export function itemDisplayStatus(item) {
 // Everyday purchase group: a read-only projection, never a persisted status.
 export function purchaseDisplayGroup(item){
  if(skipped.includes(item.status))return 'plan-skipped';
+ // An already-owned item with another unplaced purchase belongs in the pending list.
+ if(ownedWithPendingPurchase(item))return 'plan-buy';
  if(ordered.includes(item.status)||ownsItem(item))return 'plan-arranged';
  return 'plan-buy';
 }
