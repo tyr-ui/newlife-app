@@ -1,7 +1,7 @@
 import {MemoBrowser} from './memo-browser.jsx';
 import {todoClassification,todoClassificationLabel,todoClassifications} from './todo-classification.js';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {budget,hasActual,includesPurchase,missingEstimateCount,purchaseOverview,todayIn,validDay,listMatchesStatus,budgetBreakdown} from './model.js';
+import {budget,hasActual,includesPurchase,missingEstimateCount,purchaseOverview,todayIn,validDay,listMatchesStatus,budgetBreakdown,offsetLabel,shiftCalendarDay} from './model.js';
 import {preparationRows} from './preparation.js';
 import {restockNeededRows} from './chores.js';
 import {LivingCostSummary} from './list-organize.jsx';
@@ -30,14 +30,18 @@ const matcher=createListSearchMatcher();
 const addDays=(today,n)=>new Date(Date.parse(today+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
 export function conceptActions(rows,meta,today){
  return [...preparationRows(rows,meta,true).filter(e=>!e.done),...rows.filter(r=>r.kind==='chores'&&!r.deleted&&r.data.active).map(row=>({row,day:validDay(row.data.nextDue)?row.data.nextDue:'',done:false}))]
- .map(e=>({...e,group:!e.day?'unset':e.day<today?'overdue':e.day===today?'today':e.day<=addDays(today,7)?'soon':'later'}))
+ .map(e=>{
+  const relative=!e.day&&['tasks','delivery'].includes(e.row.kind)?offsetLabel(e.row.data.dueOffsetDays):'';
+  const tentativeDay=relative?shiftCalendarDay(meta.moveInDate,e.row.data.dueOffsetDays):'';
+  return {...e,relative,tentativeDay,group:!e.day?'unset':e.day<today?'overdue':e.day===today?'today':e.day<=addDays(today,7)?'soon':'later'};
+ })
  .sort((a,b)=>Number(!a.day)-Number(!b.day)||a.day.localeCompare(b.day)||type(a.row).localeCompare(type(b.row),'ja')||title(a.row).localeCompare(title(b.row),'ja')||a.row.key.localeCompare(b.row.key));
 }
 const groups={overdue:'期限超過',today:'今日',soon:'近日（明日〜7日以内）',later:'それ以降',unset:'期限なし・未確定'};
 function ActionLine({entry,open,extra=false,actionHint=false}){
- const {row,day,group}=entry;
+ const {row,day,group,relative,tentativeDay}=entry;
  return <button className={'concept-line'+(group==='overdue'?' concept-urgent':'')+(extra?' concept-next-extra':'')} onClick={()=>row.kind==='chores'?open('chores',undefined,['overdue','today'].includes(group)?'due':group==='soon'?'soon':''):open(row.kind,row)}>
- <span><small>{type(row)} ／ {groups[group]}</small>{title(row)}{actionHint&&<small>{row.kind==='chores'?'家事の画面で実施を記録':row.kind==='delivery'?'配送の詳細で受取を記録':'詳細で確認済みにする'}</small>}</span><strong>{day?day.slice(5).replace('-','/'):'未設定'} ›</strong></button>;
+ <span><small>{type(row)} ／ {relative?relative:groups[group]}</small>{title(row)}{relative&&tentativeDay&&<small>予定：{tentativeDay.slice(5).replace('-','/')}（未確定）</small>}{actionHint&&<small>{row.kind==='chores'?'家事の画面で実施を記録':row.kind==='delivery'?'配送の詳細で受取を記録':'詳細で確認済みにする'}</small>}</span><strong>{day?day.slice(5).replace('-','/'):relative?'未確定':'未設定'} ›</strong></button>;
 }
 function AppLinks({live=false}){return <div className="concept-links"><a href={live?'https://meallife.web.app/':'https://meallife.web.app/?demo=1'} target="_blank" rel="noreferrer">{live?'献立':'献立（架空デモ）'}↗</a><a href={live?'https://futarikakeibo-f281b.web.app/':'https://futarikakeibo-f281b.web.app/?demo=1'} target="_blank" rel="noreferrer">{live?'家計簿':'家計簿（架空デモ）'}↗</a></div>}
 const recordKinds=[['items','購入品'],['tasks','手続き'],['delivery','配送'],['measurements','採寸'],['questions','確認事項'],['guides','契約・設備メモ'],['contacts','連絡先'],['chores','家事・消耗品']];

@@ -14,7 +14,7 @@ export function preparationStage(row,meta={},day=''){
   };
   const stated=preparationStages.find(([key,label])=>key!=='unknown'&&raw===label)?.[0]??(Object.hasOwn(aliases,raw)?aliases[raw]:undefined);
   if(stated)return stated;
-  if(raw)return 'unknown'; // Do not guess from ambiguous free-text timing.
+  if(raw&&!(['measurements','questions'].includes(kind)&&validDay(raw)))return 'unknown'; // Do not guess from ambiguous free-text timing.
   if(day&&meta.moveInConfirmed&&validDay(meta.moveInDate))return day<meta.moveInDate?'before':day===meta.moveInDate?'day':'after';
   return 'unknown';
 }
@@ -38,7 +38,7 @@ export function preparationAssignees(entries){
 }
 export function preparationRows(rows,meta={},includeDaily=false,byClassification=false){
   return rows.filter(row=>!row.deleted&&(includeDaily||(byClassification?todoClassification(row)!=='todo':row.kind!=='tasks'||row.data.dailyTask!==true))&&preparationKinds.includes(row.kind)&&!(row.kind==='questions'&&row.data.to===feedbackMarker))
-    .map(row=>({row,done:listComplete(row.kind,row.data),day:['tasks','delivery'].includes(row.kind)?effectiveDay(row.kind,row.data,meta):''}))
+    .map(row=>({row,done:listComplete(row.kind,row.data),day:['tasks','delivery'].includes(row.kind)?effectiveDay(row.kind,row.data,meta):['measurements','questions'].includes(row.kind)&&validDay(row.data.when)?row.data.when:''}))
     .map(entry=>({...entry,stage:preparationStage(entry.row,meta,entry.day),area:preparationArea(entry.row)}))
     .sort((a,b)=>Number(!a.day)-Number(!b.day)||a.day.localeCompare(b.day)||preparationKinds.indexOf(a.row.kind)-preparationKinds.indexOf(b.row.kind));
 }
