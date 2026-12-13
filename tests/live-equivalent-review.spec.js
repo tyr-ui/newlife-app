@@ -250,7 +250,9 @@ test('新版ToDoの近日範囲と種類別の完了手段が表示される',as
  await expect(page.getByText(/近日（7日以内）/)).toHaveCount(0);await expect(page.getByRole('heading',{name:/近日（明日〜7日以内）/})).toBeVisible();
  await expect(page.getByRole('button',{name:/家事の画面で実施を記録/}).first()).toBeVisible();
  await expect(page.getByRole('button',{name:/配送の詳細で受取を記録/})).toHaveCount(0);
- await expect(page.getByRole('button',{name:/詳細で確認済みにする/}).first()).toBeVisible();
+ await expect(page.getByRole('button',{name:'架空の洗濯機置場を完了',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'架空の搬入経路の確認を完了',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:/詳細で確認済みにする/})).toHaveCount(0);
 });
 
 
