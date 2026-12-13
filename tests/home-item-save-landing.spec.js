@@ -17,7 +17,11 @@ test('新版ホームから購入品を保存すると古い絞り込みを解�
   const result=page.getByRole('region',{name:'品目の登録結果'});
   await expect(result).toContainText('登録した品目名で一覧を表示しています。');
   await expect(page.getByLabel('項目を検索',{exact:true})).toHaveValue('架空の登録着地ライト');
-  await expect(page.locator('.record-list').getByText('架空の登録着地ライト',{exact:true})).toHaveCount(1);
+  const saved=page.locator('.record-list').getByRole('button',{name:'架空の登録着地ライト',exact:true});
+  await expect(saved).toHaveCount(1);
+  await expect(saved).toBeFocused();
+  await expect(saved).toBeInViewport();
+  await expect(saved).toHaveCSS('outline-style','solid');
   await result.getByRole('button',{name:'登録した品目を確認',exact:true}).click();
   await expect(dialog.getByLabel('商品名',{exact:true})).toHaveValue('架空の登録着地ライト');
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
