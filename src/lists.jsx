@@ -146,7 +146,7 @@ export function Home({ visible, meta, open, settings, order }) {
   return <>{normalizeOrder(order,homeSections).map(key=>sections[key])}</>;
 }
 
-function Row({ row, meta, edit, change, enabled, onDelete, detailed, category, targetRef }) {
+function Row({ row, meta, edit, change, enabled, onDelete, detailed, category, targetRef, compactPurchase=false, savedReceipt=null, dismissReceipt }) {
   const { kind, data } = row;
   const [quickIssue,setQuickIssue]=useState(false);
   const quickLock=useRef(false);
@@ -175,6 +175,30 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category, t
     questions: [data.current, data.answer], contacts: [data.phone, data.hours],
     network: [data.provider, data.answer], guides: linkedFixedCostId(data)?['家計簿で管理中・金額は共用固定費画面で確認',data.detail]:[data.costBasis, data.detail, Number.isSafeInteger(data.amount)&&data.amount>=0 ? yen(data.amount) : ''],
   }[kind].filter(Boolean);
+  // Compact purchase rows use the same underlying actions and data, not a second status model.
+  if(compactPurchase){
+    return <article className={'record record-compact purchase-compact-row'+(savedReceipt?' purchase-saved-row':'')}>
+      <div className="purchase-compact-top"><h3><button className={'text-button'+(targetRef?' saved-purchase-target':'')} ref={targetRef} onClick={()=>edit(row)}>{label}</button></h3><button type="button" className="button secondary purchase-edit-icon" aria-label={label+'を編集'} onClick={()=>edit(row)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20H4v-8L15 1l8 8-11 11zM13 3l8 8"/></svg></button></div>
+      <div className="purchase-compact-meta"><div className="record-amount"><small>{hasActual(data)?'実額':includesPurchase(data)?'仮予算':'予算対象外'}</small><strong>{hasActual(data)?yen(data.actualPrice):includesPurchase(data)?hasEstimate(data)?yen(Number(data.estimatedPrice)):'未入力':'—'}</strong></div><span className="tag">{ownedWithPendingPurchase(data)?'所有・追加購入予定':broadStatusLabels[itemDisplayStatus(data)]}</span></div>
+      {savedReceipt&&<div className="purchase-inline-receipt"><span>登録済み・{savedReceipt.category}</span><button type="button" className="button secondary" onClick={dismissReceipt}>登録結果を閉じる</button></div>}
+      {issues.length>0&&<p className="purchase-compact-issues">{issues.map(key=>key==='buy'&&ownedWithPendingPurchase(data)?'追加分は未注文':purchaseIssueLabels[key]).join(' ・ ')}</p>}
+      <details className="record-more purchase-compact-details"><summary>詳細・操作</summary>
+        {data[table.group]&&<p className="record-category">{category}</p>}
+        {thumbnail&&<ItemPhoto key={thumbnail} value={thumbnail} className="purchase-thumbnail" alt={label+"の登録写真"} placeholder={<p className="muted">写真を表示できません</p>}/>}
+        {summary.length>0&&<p className="record-summary">{summary.join(' ・ ')}</p>}
+        {data.notes&&<p className="record-note">{data.notes}</p>}
+        <OfferComparison offers={data.offers}/>
+        <div className="record-actions">
+          <select aria-label={label+'の購入状況'} value={data.status??''} disabled={!enabled||quickSaving} onChange={event=>void quickChange({status:event.target.value})}><option value="">購入状況</option>{picker.map(option=><option key={option}>{option}</option>)}</select>
+          <button className={completed?'button completed':'button secondary'} aria-label={label+'の確認作業を切り替え'} aria-pressed={Boolean(completed)} disabled={!enabled||quickSaving} onClick={()=>void quickChange({[table.completion]:!completed})}>{completed?'確認済み':'未確認'}</button>
+          {comparisonUrl&&<a className="button secondary" href={comparisonUrl} target="_blank" rel="noopener noreferrer">価格.comで比較</a>}
+          {href&&<a className="button secondary" href={href} target="_blank" rel="noopener noreferrer">登録済み商品ページ</a>}
+          <button className="button text-danger" disabled={!enabled} onClick={()=>onDelete(row)}>削除</button>
+        </div>
+      </details>
+      {quickIssue&&<p className="alert" role="alert">変更を確認できませんでした。現在の表示と画面上部の案内を確認して、もう一度お試しください。</p>}
+    </article>;
+  }
   return <article className={`record ${detailed?'record-detailed':'record-compact'}`}>
     <div className="record-main">
       <div>{thumbnail&&<ItemPhoto key={thumbnail} value={thumbnail} className="purchase-thumbnail" alt={label+"の登録写真"} placeholder={<p className="muted">写真を表示できません</p>}/> }{data[table.group] && <p className="record-category">{category}</p>}
@@ -217,7 +241,7 @@ export function List(props){
  if(props.live&&props.kind==='items'&&props.view?.status==='wishlist')return <WishlistCards {...props}/>;
  return <StandardList {...props}/>;
 }
-function StandardList({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout, saveBatch, sharedCosts, live=false, demo=false, landedItem=null }) {
+function StandardList({ kind, rows, meta, edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout, saveBatch, sharedCosts, live=false, demo=false, landedItem=null, dismissReceipt }) {
   const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState([]),[destination,setDestination]=useState(''),[moveError,setMoveError]=useState(''),[moving,setMoving]=useState(false);
   const [moveNotice,setMoveNotice]=useState('');
   const [trashConfirm,setTrashConfirm]=useState(false);
@@ -369,7 +393,7 @@ function StandardList({ kind, rows, meta, edit, add, change, enabled, onDelete, 
     {emptyPurchaseNotice}
     {categoryView?<div className={`category-overview${kind==='items'?' purchase-category-overview':''}`} aria-label="分類一覧"><p className="muted">{kind==='items'?'分類を選ぶか、上の検索欄で探す。':'分類を選んで品目を表示します。検索は全分類から探せます（分類指定時はその分類内）。'}</p>{kind==='items'&&<p className="muted">分類一覧{status?'（絞り込み中：'+purchaseStatusName+'）':''}</p>}{byGroup.size===0&&!emptyPurchase&&<p className="empty">条件に一致する項目がありません。</p>}{[...byGroup].sort(([a],[b])=>ja.compare(a,b)).map(([name,count])=><button type="button" className="category-link" key={name} onClick={()=>{scrollAfterCategoryAction.current=true;setGroup(name)}}><strong>{name}</strong><span>{count}件 ›</span></button>)}</div>:filtered.length > 0 ? <>
       <p className="muted" role="status">{currentPage*pageSize+1}〜{currentPage*pageSize+pageRows.length} / {filtered.length} 件</p>
-      <div className="record-list">{pageRows.map(row=>selecting?<div key={row.key} className="record"><label className="check-field"><input type="checkbox" aria-label={(row.data[table.title]||'無題')+'を選択'} checked={selection.some(s=>s.key===row.key)} disabled={!enabled||moving} onChange={e=>toggleRow(row,e.target.checked)}/><strong>{row.data[table.title]||'無題'}</strong></label><p className="muted">{categoryOf(row.data)}</p></div>:<Row key={row.key} targetRef={kind==='items'&&landedItem?.id===row.data.id?savedTarget:undefined} detailed={detailed} category={categoryOf(row.data)} row={row} meta={meta} edit={edit} change={change} enabled={enabled} onDelete={onDelete}/>)}</div>
+      <div className="record-list">{pageRows.map(row=>selecting?<div key={row.key} className="record"><label className="check-field"><input type="checkbox" aria-label={(row.data[table.title]||'無題')+'を選択'} checked={selection.some(s=>s.key===row.key)} disabled={!enabled||moving} onChange={e=>toggleRow(row,e.target.checked)}/><strong>{row.data[table.title]||'無題'}</strong></label><p className="muted">{categoryOf(row.data)}</p></div>:<Row key={row.key} compactPurchase={live&&kind==='items'&&!detailed} savedReceipt={kind==='items'&&landedItem?.id===row.data.id?landedItem:null} dismissReceipt={dismissReceipt} targetRef={kind==='items'&&landedItem?.id===row.data.id?savedTarget:undefined} detailed={detailed} category={categoryOf(row.data)} row={row} meta={meta} edit={edit} change={change} enabled={enabled} onDelete={onDelete}/>)}</div>
       {pages>1&&<div className="list-pagination"><button type="button" className="button secondary" disabled={moving||currentPage===0} onClick={()=>{patchView({page:currentPage-1});window.scrollTo(0,0)}}>前の20件</button><span>{currentPage+1} / {pages}</span><button type="button" className="button secondary" disabled={moving||currentPage+1===pages} onClick={()=>{patchView({page:currentPage+1});window.scrollTo(0,0)}}>次の20件</button></div>}
     </> : !emptyPurchase&&<p className="empty">{rows.length ? '条件に一致する項目がありません。' : '項目はまだありません。'}</p>}
     {categoryView&&kind==='items'&&<PurchaseCategoryCleanup rows={rows} meta={meta} enabled={enabled} save={saveCategoryLayout} afterSave={()=>patchView({group:'',page:0,layout:'categories'})}/>}

@@ -1,0 +1,29 @@
+import {test,expect} from '@playwright/test';
+test('通常購入品カードは商品名・価格・状態を優先し詳細操作を開ける',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live&empty=1');
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  await nav.getByRole('button',{name:'記録',exact:true}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByRole('button',{name:'購入品を登録',exact:true}).click();
+  await dialog.getByLabel('商品名',{exact:true}).fill('架空のコンパクト品');
+  await dialog.getByRole('button',{name:'保存',exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  const row=page.locator('.purchase-compact-row').filter({hasText:'架空のコンパクト品'});
+  await expect(row).toHaveCount(1);
+  await expect(row.locator('.record-amount')).toContainText('未入力');
+  await expect(row.getByLabel('架空のコンパクト品の購入状況')).not.toBeVisible();
+  await row.getByRole('button',{name:'登録結果を閉じる'}).click();
+  await expect(row).not.toHaveClass(/purchase-saved-row/);
+  await expect(page.getByRole('region',{name:'品目の登録結果'})).toHaveCount(0);
+  const edit=row.getByRole('button',{name:'架空のコンパクト品を編集'});
+  expect((await edit.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await row.getByText('詳細・操作',{exact:true}).click();
+  await expect(row.getByLabel('架空のコンパクト品の購入状況')).toBeVisible();
+  await row.getByLabel('架空のコンパクト品の購入状況').selectOption('注文済み');
+  await expect(row).toContainText('受取待ち');
+  await edit.click();await expect(dialog.getByLabel('購入状況',{exact:true})).toHaveValue('注文済み');
+  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+});
