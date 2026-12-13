@@ -80,3 +80,64 @@ test('金額画像を破棄すると同じ理由でも商品画像の失敗だ�
  await expect(candidate).toContainText('架空収納箱');
  expect(await page.evaluate(()=>window.mockOcrCalls)).toBe(2);
 });
+
+test('対応外の追加画像は以前の金額画像を置き換えず、再試行で選択エラーも解消する',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({
+  contentType:'application/javascript; charset=utf-8',
+  body:`window.mockOcrCalls=0;window.Tesseract={createWorker:async()=>({setParameters:async()=>{},recognize:async()=>{
+    if(++window.mockOcrCalls===1)throw Error('架空の一時エラー');
+    return {data:{text:'12,980円'}};
+  },terminate:async()=>{}})};`,
+ }));
+ await page.goto('/?demo=1&ui=legacy');
+ await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
+ await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空収納箱');
+ await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+ const file=dialog.getByLabel('金額部分だけの追加画像（商品候補は保持）',{exact:true});
+ await file.setInputFiles({name:'original.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')});
+ const retry=dialog.getByRole('button',{name:'同じ金額画像で再試行'});
+ const alert=dialog.getByRole('alert');
+ await expect(retry).toBeVisible();
+ const prompts=[];
+ page.on('dialog',async prompt=>{prompts.push(prompt.message());await prompt.dismiss()});
+ await file.setInputFiles({name:'unsupported.heic',mimeType:'image/heic',buffer:Buffer.from('fixture')});
+ await expect(alert).toContainText('新しく選んだ金額画像：JPEG・PNG・WebP画像を選んでください');
+ await expect(alert).toContainText('前の金額画像は再試行できます');
+ await expect(alert).toContainText('架空の一時エラー');
+ expect(prompts).toEqual([]);
+ expect(await page.evaluate(()=>window.mockOcrCalls)).toBe(1);
+ await retry.click();
+ await expect(dialog.getByRole('button',{name:'12,980円を使う'})).toBeVisible();
+ await expect(retry).toHaveCount(0);
+ await expect(alert).toHaveCount(0);
+ await expect(dialog.locator('article.bulk-candidate')).toContainText('架空収納箱');
+ expect(await page.evaluate(()=>window.mockOcrCalls)).toBe(2);
+});
+
+test('金額が読み取れず画像を破棄しても買い物から手入力に切り替えられる',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({
+  contentType:'application/javascript; charset=utf-8',
+  body:`window.Tesseract={createWorker:async()=>({setParameters:async()=>{},recognize:async()=>({data:{text:'価格不明'}}),terminate:async()=>{}})};`,
+ }));
+ await page.goto('/?demo=1&ui=legacy');
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true}).click();
+ await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
+ await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空収納箱');
+ await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+ const file=dialog.getByLabel('金額部分だけの追加画像（商品候補は保持）',{exact:true});
+ await file.setInputFiles({name:'missing-price.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')});
+ const reason=dialog.getByText('金額を判別できませんでした。商品候補は保持しています。',{exact:true});
+ await expect(reason).toBeVisible();
+ page.once('dialog',prompt=>prompt.accept());
+ await dialog.getByRole('button',{name:'再試行待ちの金額画像を破棄'}).click();
+ await expect(reason).toHaveCount(0);
+ await dialog.getByRole('button',{name:'この商品の価格を手入力する'}).click({timeout:2500});
+ const input=dialog.getByLabel('価格を直接入力（円）',{exact:true});
+ await expect(input).toBeFocused();
+ await input.fill('3190');
+ await expect(input).toHaveValue('3190');
+});
