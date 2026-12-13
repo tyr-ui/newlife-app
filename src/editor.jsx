@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
 import {linkedFixedCostId} from './list-organize.js';
-import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget, isWishlistItem, taskProgressPatch } from './model.js';
+import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget, isWishlistItem, taskProgressPatch, shiftCalendarDay } from './model.js';
 import { ItemThumbnail } from './item-thumbnail.jsx';
 import { OfferEditor } from './offers.jsx';
 import { DimensionCheck } from './dimensions.jsx';
@@ -94,7 +94,7 @@ const purchaseGroups = [
   { key: 'delivery', label: '購入時期・配送・担当', keys: ['phase','delivery','buyer','owner','check'] },
 ];
 
-export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, live=false, remove }) {
+export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, live=false, remove, noteSettings={}, relativeDeadlineCount=0 }) {
   const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (['items','tasks','measurements','guides'].includes(kind)?draft:undefined) ?? {};
@@ -124,6 +124,11 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     if (type === 'json') return [key, plainCandidates ? (Array.isArray(value) ? value : []).join('\n') : JSON.stringify(value ?? [], null, 2)];
     return [key, value ?? (!row ? fallback[key] : '') ?? ''];
   })));
+  const offsetValue=values.dueOffsetDays;
+  const relativeOffset=offsetValue===''||offsetValue==null?null:Number(offsetValue);
+  const relativeDate=Number.isInteger(relativeOffset)&&Math.abs(relativeOffset)<=36500?shiftCalendarDay(noteSettings.moveInDate,relativeOffset):'';
+  const fixedDate=kind==='delivery'?values.date:values.due;
+  const relativeHelp=validDay(fixedDate)?'固定の期限 '+fixedDate.replaceAll('-','/')+' を優先します。':relativeOffset===null?'相対日数を入力すると入居日から期限を計算します。':!Number.isInteger(relativeOffset)||Math.abs(relativeOffset)>36500?'相対日数は範囲内の整数で入力してください。':relativeDate?(noteSettings.moveInConfirmed?'計算した期限：':'予定：')+relativeDate.replaceAll('-','/')+(noteSettings.moveInConfirmed?'':'（入居日未確定）'):'入居日が未設定、または計算できない日付です。';
   const [id] = useState(() => row?.data.id ?? (kind === 'meta' ? null : crypto.randomUUID()));
   const [changed, setChanged] = useState({});
   const [validation, setValidation] = useState('');
@@ -284,7 +289,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
               <summary>{group.label}{group.key==='product'&&values.offers.length>0&&`（候補${values.offers.length}件）`}</summary>
               <div className="editor-fields">{group.keys.filter(key=>!(initial.wishCandidate===true&&key==='url')).map(key=>renderField(key,fields[key]))}{group.key==='product'&&initial.wishCandidate!==true&&<ItemThumbnail value={values.thumbnail} onPending={setThumbnailPending} disabled={busy||!online} onChange={value=>{setValues(old=>({...old,thumbnail:value}));setChanged(old=>({...old,thumbnail:true}))}}/>}</div>
             </details>
-          ) : Object.entries(fields).filter(([key])=>!lockedGuideField(key)&&!(kind==='tasks'&&initial.dailyTask===true&&key==='dueOffsetDays')).map(([key,field])=>renderField(key,field))}
+          ) : Object.entries(fields).filter(([key])=>!lockedGuideField(key)&&!(kind==='tasks'&&initial.dailyTask===true&&key==='dueOffsetDays')).map(([key,field])=>key==='dueOffsetDays'?<div key={key}>{renderField(key,field)}<p className="muted" aria-live="polite">{relativeHelp}</p></div>:key==='moveInConfirmed'?<div key={key}>{renderField(key,field)}{!values.moveInConfirmed&&relativeDeadlineCount>0&&<p className="muted" aria-live="polite">未完了の相対期限 {relativeDeadlineCount}件は、入居日を確定するまで要対応の期限集計に含まれません。</p>}</div>:renderField(key,field))}
         </fieldset>
         {categories.length>0&&<datalist id="editor-category-options">{categories.map(name=><option key={name} value={name}/>)}</datalist>}
         {kind==='guides'&&!linkedGuide&&<p className="muted">生活費は契約額・実際の固定費、仮試算は見込みとして区分を選んでください。月額・年額を区別します。集計区分を指定しない旧データは自動集計しません。</p>}

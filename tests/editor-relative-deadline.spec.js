@@ -1,0 +1,35 @@
+import {test,expect} from '@playwright/test';
+
+test('相対期限の編集画面で予定日を即時計算し固定期限を優先する',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.goto('/?demo=1&ui=live');
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();
+ await page.getByRole('button',{name:'入居日を設定・編集',exact:true}).click();
+ const settings=page.getByRole('dialog',{name:'ノート設定'});
+ await settings.getByLabel('入居日',{exact:true}).fill('2028-03-01');
+ await settings.getByLabel('入居日が確定した',{exact:true}).uncheck();
+ const help=settings.getByText('未完了の相対期限 1件は、入居日を確定するまで要対応の期限集計に含まれません。',{exact:true});
+ await expect(help).toBeVisible();
+ await settings.getByLabel('入居日が確定した',{exact:true}).check();
+ await expect(help).toHaveCount(0);
+ await settings.getByLabel('入居日が確定した',{exact:true}).uncheck();
+ await settings.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(settings).toHaveCount(0);
+ await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+ await page.locator('button.concept-line').filter({hasText:'架空の住所変更'}).click();
+ const dialog=page.getByRole('dialog',{name:'項目を編集'});
+ const offset=dialog.getByLabel('入居日からの相対日数',{exact:true});
+ await expect(offset).toHaveValue('-7');
+ await expect(dialog.getByText('予定：2028/02/23（入居日未確定）',{exact:true})).toBeVisible();
+ await offset.fill('-1');
+ await expect(dialog.getByText('予定：2028/02/29（入居日未確定）',{exact:true})).toBeVisible();
+ await offset.fill('0');
+ await expect(dialog.getByText('予定：2028/03/01（入居日未確定）',{exact:true})).toBeVisible();
+ await dialog.getByLabel('固定の期限',{exact:true}).fill('2028-02-20');
+ await expect(dialog.getByText('固定の期限 2028/02/20 を優先します。',{exact:true})).toBeVisible();
+ await dialog.getByLabel('固定の期限',{exact:true}).fill('');
+ await offset.fill('');
+ await expect(dialog.getByText('相対日数を入力すると入居日から期限を計算します。',{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
