@@ -208,6 +208,7 @@ test('金額画像の手入力導線は同じ候補の名称訂正で残り、�
  await expect(candidate).toHaveCount(0);
  // The append control is intentionally absent with zero candidates. Add the
  // same name manually, without resetting the entire review or retry state.
+ await dialog.getByText('候補を手動で追加',{exact:true}).click();
  await dialog.getByRole('button',{name:'商品候補を手動追加',exact:true}).click();
  await candidate.getByLabel('品目名（必須）',{exact:true}).fill('架空収納箱');
  await candidate.getByLabel('商品名・型番（任意）',{exact:true}).fill('BOX-101');
