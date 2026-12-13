@@ -9,11 +9,14 @@ test('相対期限の編集画面で予定日を即時計算し固定期限を�
  const settings=page.getByRole('dialog',{name:'ノート設定'});
  await settings.getByLabel('入居日',{exact:true}).fill('2028-03-01');
  await settings.getByLabel('入居日が確定した',{exact:true}).uncheck();
- const help=settings.getByText('未完了の相対期限 1件は、入居日を確定するまで要対応の期限集計に含まれません。',{exact:true});
+ const help=settings.getByText('未完了の相対期限 1件は、入居日を確定して保存するまで要対応の期限集計に含まれません。',{exact:true});
  await expect(help).toBeVisible();
  await settings.getByLabel('入居日が確定した',{exact:true}).check();
- await expect(help).toHaveCount(0);
+ await expect(settings.getByText('未完了の相対期限 1件は、この設定を保存すると要対応の期限集計の対象になります。',{exact:true})).toBeVisible();
  await settings.getByLabel('入居日が確定した',{exact:true}).uncheck();
+ await settings.getByLabel('入居日',{exact:true}).fill('');
+ await expect(settings.getByText('未完了の相対期限 1件は、入居日を入力・確定して保存するまで要対応の期限集計に含まれません。',{exact:true})).toBeVisible();
+ await settings.getByLabel('入居日',{exact:true}).fill('2028-03-01');
  await settings.getByRole('button',{name:'保存',exact:true}).click();
  await expect(settings).toHaveCount(0);
  await nav.getByRole('button',{name:'ToDo',exact:true}).click();
