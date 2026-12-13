@@ -179,7 +179,7 @@ test('AI相談は自由入力と選択記録を分離し、外部共有確認を
 test('新版ホームの分類名を390pxで読みやすくし比較試作を明示する',async({page})=>{
  await page.setViewportSize({width:390,height:844});await page.goto('/?demo=1');
  const grid=page.getByRole('region',{name:'生活カテゴリ'}).locator('.portal-grid');await expect(grid).toBeVisible();
- expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
+ expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(3);
  for(const title of ['住まい','家計']){const name=grid.locator('.portal-tile strong').filter({hasText:title});expect(await name.evaluate(el=>el.getBoundingClientRect().height<=parseFloat(getComputedStyle(el).lineHeight)+2)).toBe(true)}
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(page.locator('.review-demo-banner')).not.toContainText('比較試作・既定デモとは別構成');
  await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1');

@@ -36,7 +36,7 @@ const storageKey='newlife-review-portal-layout-v1';
 export function normalizePortalLayout(value,entries=categories){
  const keys=entries.map(c=>c.id),migrate=list=>Array.isArray(list)?list.map(k=>k==='restock'&&!keys.includes(k)?'chores':k==='delivery'&&!keys.includes(k)&&keys.includes('goods')?'goods':k):list,order=normalizeOrder(migrate(value?.order),entries.map(c=>[c.id,c.name]));
  const visible=Array.isArray(value?.visible)?[...new Set(migrate(value.visible).filter(k=>keys.includes(k)))]:defaults.filter(k=>keys.includes(k));
- return {order,visible};
+ return {order,visible,...(entries===liveCategories?{columns:value?.columns===2?2:3}:{})};
 }
 function read(key,entries=categories){try{return normalizePortalLayout(JSON.parse(localStorage.getItem(key)),entries)}catch{return normalizePortalLayout(null,entries)}}
 const iconPaths={
@@ -56,10 +56,10 @@ export function PortalCategories({liveUid=null,reviewDemo=false,rows,meta,open,o
  const dashboardStatuses={housing:'準備を確認',goods:'購入・比較',finance:compact?'家計簿を開く':'別アプリ',food:compact?'MealLifeを開く':'別アプリ',chores:'家事・買い足し',actions:'期限・手続き',contracts:'契約・設備メモ'};
  // Short labels on the everyday home only; directory and settings retain the full names.
  const shortHome=Boolean(liveUid&&!all&&!directory);
- // Explicitly opted-in synthetic comparison; production and ordinary demo stay unchanged.
+ // Comparison remains independent of the saved everyday layout.
  const compareTiles=Boolean(liveUid&&reviewDemo&&new URLSearchParams(location.search).get('tiles')==='compare');
  const [threeColumns,setThreeColumns]=useState(false);
- const denseTiles=compareTiles&&threeColumns&&shortHome;
+ const denseTiles=shortHome&&(compareTiles?threeColumns:layout.columns===3);
  const shortNames={housing:'住まい',finance:'家計',food:'献立',chores:'家事',contracts:'契約',wedding:'結婚',health:'健康',learning:'学習',travel:'旅行',family:'子育て',delivery:'配送'};
  const shortSubtitles={housing:'引っ越し・採寸',goods:'購入・比較',finance:'別アプリ',food:'別アプリ',chores:'掃除・消耗品',actions:'期限・手続き',contracts:'保険・設備',wishlist:'候補・比較',budget:'実額・仮予算','fixed-cost':'月額・年額',contacts:'電話・窓口',floorplan:'間取り図',delivery:'受取予定'};
  const displayName=c=>shortHome?(shortNames[c.id]??c.name):c.name;
@@ -87,6 +87,7 @@ function PortalLayoutControls({layout,apply,notice,liveUid,initialOpen=false}){
  const entries=liveUid?liveCategories:categories;
  const ordered=layout.order.map(k=>entries.find(c=>c.id===k));
  return <details className="portal-settings" open={initialOpen||undefined}><summary>ホームの表示・並び順を変更</summary><p>{liveUid?'ホームに表示する機能の数に上限はありません。ホームの「すべての機能」から非表示の機能も開けます。':''}ホームから隠してもデータは削除されません。個人・共用のアクセス権限とは別です。{liveUid?'この端末の本人用表示設定だけを保存します。':'デモの表示設定だけをこのブラウザに保存します。'}</p>
+ {liveUid&&<div className="concept-chips" role="group" aria-label="ホームのタイル列数">{[2,3].map(columns=><button type="button" key={columns} aria-pressed={layout.columns===columns} onClick={()=>apply({...layout,columns})}>{columns}列</button>)}</div>}
  {ordered.map((c,i)=><div className="portal-setting" key={c.id}><label><input type="checkbox" checked={layout.visible.includes(c.id)} onChange={e=>apply({...layout,visible:e.target.checked?[...layout.visible,c.id]:layout.visible.filter(k=>k!==c.id)})}/>{c.name}</label><button type="button" aria-label={c.name+'を上へ'} disabled={i===0} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,-1)})}>↑</button><button type="button" aria-label={c.name+'を下へ'} disabled={i===ordered.length-1} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,1)})}>↓</button></div>)}
  <button type="button" className="button secondary" onClick={()=>apply(normalizePortalLayout(null,entries))}>初期表示に戻す</button>{notice&&<p role="status">{notice}</p>}</details>;
 }

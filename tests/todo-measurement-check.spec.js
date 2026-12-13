@@ -34,3 +34,26 @@ test('採寸・確認事項をToDoから直接チェックし、元の記録に�
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
 });
+
+test('空欄のまま確認しても入力への導線と完了一覧の注意表示が残る',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live');
+  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();
+  const check=page.getByRole('button',{name:'架空の洗濯機置場を完了',exact:true});
+  await check.focus();await check.press('Enter');
+  const toast=page.getByRole('region',{name:'直前の完了操作'});
+  await expect(toast).toBeFocused();await expect(toast).toContainText('採寸結果が未入力');
+  await toast.getByRole('button',{name:'採寸結果を入力',exact:true}).click();
+  const dialog=page.getByRole('dialog');await expect(dialog.getByLabel('確認済み',{exact:true})).toBeChecked();
+  await expect(dialog.getByLabel('採寸結果',{exact:true})).toHaveValue('');
+  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await page.getByRole('button',{name:'架空の搬入経路の確認を完了',exact:true}).click();
+  await expect(toast).toContainText('回答が未入力');
+  await toast.getByRole('button',{name:'閉じる',exact:true}).click();
+  await page.getByRole('button',{name:/完了済みを見る/}).click();
+  const completed=page.getByRole('region',{name:'完了済みのToDo・手続き'});
+  await expect(completed.getByRole('button',{name:/架空の洗濯機置場$/})).toContainText('採寸結果が未入力');
+  await expect(completed.getByRole('button',{name:/架空の搬入経路の確認$/})).toContainText('回答が未入力');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+});
