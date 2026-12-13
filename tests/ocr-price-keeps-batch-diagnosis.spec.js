@@ -177,3 +177,43 @@ test('前の商品の金額画像を破棄しても、追加した別商品に�
  await manual.click();
  await expect(dialog.getByLabel('価格を直接入力（円）',{exact:true}).last()).toBeFocused();
 });
+
+
+test('金額画像の手入力導線は同じ候補の名称訂正で残り、除外して追加し直すと引き継がない',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({
+  contentType:'application/javascript; charset=utf-8',
+  body:"window.Tesseract={createWorker:async()=>({setParameters:async()=>{},recognize:async()=>({data:{text:'価格不明'}}),terminate:async()=>{}})};",
+ }));
+ await page.goto('/?demo=1&ui=legacy');
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true}).click();
+ await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
+ await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空収納箱\n型番: BOX-101');
+ await dialog.getByRole('button',{name:'候補を抽出する'}).click();
+ const sample={name:'fixture.png',mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')};
+ await dialog.getByLabel('金額部分だけの追加画像（商品候補は保持）',{exact:true}).setInputFiles(sample);
+ const manual=dialog.getByRole('button',{name:'この商品の価格を手入力する'});
+ await expect(manual).toBeVisible();
+ page.once('dialog',prompt=>prompt.accept());
+ await dialog.getByRole('button',{name:'再試行待ちの金額画像を破棄'}).click();
+ const candidate=dialog.locator('article.bulk-candidate');
+ await candidate.getByText('候補を修正・元の文字を確認',{exact:true}).click();
+ await candidate.getByLabel('名前',{exact:true}).fill('架空収納箱 改');
+ await candidate.getByLabel('商品名・型番',{exact:true}).fill('BOX-102');
+ await expect(manual).toBeVisible();
+ await manual.click();
+ await expect(candidate.getByLabel('価格を直接入力（円）',{exact:true})).toBeFocused();
+ await candidate.getByRole('button',{name:'この候補を除外'}).click();
+ await expect(candidate).toHaveCount(0);
+ // The append control is intentionally absent with zero candidates. Add the
+ // same name manually, without resetting the entire review or retry state.
+ await dialog.getByText('候補を手動で追加',{exact:true}).click();
+ await dialog.getByRole('button',{name:'商品候補を手動追加',exact:true}).click();
+ await candidate.getByLabel('品目名（必須）',{exact:true}).fill('架空収納箱');
+ await candidate.getByLabel('商品名・型番（任意）',{exact:true}).fill('BOX-101');
+ await expect(candidate).toHaveCount(1);
+ await expect(manual).toHaveCount(0);
+ await expect(candidate.getByLabel('価格を直接入力（円）',{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
