@@ -286,6 +286,17 @@ function StandardList({ kind, rows, meta, edit, add, change, enabled, onDelete, 
       return ja.compare(a.data[table.title]??'',b.data[table.title]??'');
     });
   },[rows,kind,meta,categoryOf,group,status,query,sort,matchesSearch,table.title]);
+  // Count each category under the current search/status, ignoring only the selected category.
+  const categoryChipCounts=useMemo(()=>{
+    if(!live||kind!=='items')return null;
+    const counts=new Map(),terms=searchTerms(query);let total=0;
+    for(const {data} of rows){
+      const name=categoryOf(data);
+      if(!listMatchesStatus(kind,data,status)||terms.length&&!matchesSearch(data,name,terms))continue;
+      counts.set(name,(counts.get(name)||0)+1);total++;
+    }
+    return {counts,total};
+  },[live,kind,rows,categoryOf,status,query,matchesSearch]);
   const showEmpty=categoryKinds.includes(kind)&&entries.some(e=>e.count===0);
   const byGroup=useMemo(()=>{
     const counts=new Map();
@@ -354,6 +365,7 @@ function StandardList({ kind, rows, meta, edit, add, change, enabled, onDelete, 
     {canComplete&&<div className="list-counts"><button type="button" className="button secondary" aria-pressed={status==='open'} onClick={()=>setStatus('open')}>未完了・未確認 {rows.length-doneCount}件</button><button type="button" className="button secondary" aria-pressed={status==='done'} onClick={()=>setStatus('done')}>完了・確認済み {doneCount}件</button></div>}
     {kind==='items'&&group&&<div className="purchase-category-return" aria-label="現在の買い物分類"><button type="button" className="button secondary" disabled={moving} onClick={returnToCategories}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button><span title={group}>{group}</span></div>}
     {live&&kind==='items'&&<div className="purchase-group-chips" role="group" aria-label="購入状態の絞り込み">{[['','全状態'],...Object.entries(purchaseGroupLabels)].map(([value,label])=><button type="button" key={value} className="button secondary" aria-pressed={status===value} disabled={moving} onClick={()=>setStatus(value)}>{label}</button>)}</div>}
+    {categoryChipCounts&&<div className="purchase-group-chips purchase-category-chips" role="group" aria-label="商品分類の絞り込み">{[['','全分類',categoryChipCounts.total],...Array.from(new Set([...groups,...(group?[group]:[])])).map(name=>[name,name,categoryChipCounts.counts.get(name)||0])].map(([value,label,count])=><button type="button" key={value} className="button secondary" aria-pressed={group===value} disabled={moving} onClick={()=>patchView({group:value,page:0,layout:'flat'})}>{label} <span className="purchase-chip-count">{count}</span></button>)}</div>}
     <div className="list-controls" aria-label="一覧の表示条件">
     <div className="filters">
       <input type="search" aria-label="項目を検索" placeholder={group?`${group}内を検索`:"項目名・分類・メモなど"} value={search} disabled={moving} onChange={(event) => setSearch(event.target.value)} />

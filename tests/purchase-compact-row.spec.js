@@ -11,6 +11,12 @@ test('通常購入品カードは商品名・価格・状態を優先し詳細�
   await expect(dialog).toHaveCount(0);
   const row=page.locator('.purchase-compact-row').filter({hasText:'架空のコンパクト品'});
   await expect(row).toHaveCount(1);
+  const categories=page.getByRole('group',{name:'商品分類の絞り込み'});
+  const unclassified=categories.getByRole('button',{name:/^未分類 1$/});
+  await expect(unclassified).toBeVisible();
+  await unclassified.click();await expect(unclassified).toHaveAttribute('aria-pressed','true');
+  await expect(row).toHaveCount(1);
+  await categories.getByRole('button',{name:/^全分類 1$/}).click();await expect(row).toHaveCount(1);
   await expect(row.locator('.record-amount')).toContainText('未入力');
   await expect(row.getByLabel('架空のコンパクト品の購入状況')).not.toBeVisible();
   await row.getByRole('button',{name:'登録結果を閉じる'}).click();
