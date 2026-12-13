@@ -7,7 +7,8 @@ const entry={key:'tasks~sample-1',kind:'tasks',data:{id:'sample-1',title:'架空
 function Fixture(){
  const [rows,setRows]=useState([entry]);
  return <main className="content"><Settings online rows={rows} actor="fixture" restore={row=>new Promise(resolve=>{
-  window.finishFixtureRestore=()=>{
+  window.finishFixtureRestore=(success=true)=>{
+   if(!success){resolve(false);return;}
    setRows(current=>current.filter(item=>item.key!==row.key));
    resolve(true);
   };

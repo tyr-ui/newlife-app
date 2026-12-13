@@ -132,9 +132,10 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
     if(!trashRestore||trashRestore.pending||!trashRestoreOrigin.current)return;
     const origin=trashRestoreOrigin.current;
     trashRestoreOrigin.current=null;
-    const target=trashRestoreResult.current;
     const active=document.activeElement;
-    if(!trashOpen||trashRestore.failed||!target||(active!==origin&&active!==document.body))return;
+    if(!trashOpen||(active!==origin&&active!==document.body))return;
+    const target=trashRestore.failed&&origin.isConnected&&!origin.disabled?origin:trashRestoreResult.current;
+    if(!target)return;
     target.focus({preventScroll:true});
     target.scrollIntoView({block:'nearest'});
   },[trashOpen,trashRestore]);
@@ -166,9 +167,9 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
   const toggleShown=checked=>setRestoreSelected(old=>checked?[...old.filter(s=>!shownTrash.some(r=>r.key===s.key)),...shownTrash.map(r=>({key:r.key,revision:r.revision}))]:old.filter(s=>!shownTrash.some(r=>r.key===s.key)));
   const inlineTrashFailure=trashRestore?.failed&&shownTrash.some(row=>row.key===trashRestore.key);
 
-  async function restoreFromTrash(row,trigger) {
+  async function restoreFromTrash(row,trigger,keyboard) {
     if(!online||working||trashRestore?.pending)return;
-    trashRestoreOrigin.current=document.activeElement===trigger?trigger:null;
+    trashRestoreOrigin.current=keyboard&&document.activeElement===trigger?trigger:null;
     const name=row.data[tables[row.kind].title]||'無題';
     setTrashRestore({pending:true,text:'「'+name+'」を復元中です。'});
     try {
@@ -320,7 +321,7 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
         {!!visibleTrash.length&&<ul className="trash">
           {shownTrash.map((row) => <li key={row.key}>
             {restoreSelecting?<label className="check-field"><input type="checkbox" checked={restoreKeys.has(row.key)} disabled={!online||busy||working||(!restoreKeys.has(row.key)&&restoreSelected.length>=50)} onChange={e=>chooseRestore(row,e.target.checked)}/><span>{tables[row.kind].label} ・ {row.data[tables[row.kind].title]||'無題'}</span></label>:<><span>{tables[row.kind].label} ・ {row.data[tables[row.kind].title] || '無題'}{['delivery','network'].includes(row.kind)&&<small>（復元先：廃止した記録の整理）</small>}</span>
-            <button className="button secondary" disabled={!online||working||trashRestore?.pending} onClick={event => void restoreFromTrash(row,event.currentTarget)}>復元</button></>}
+            <button className="button secondary" disabled={!online||working||trashRestore?.pending} onClick={event => void restoreFromTrash(row,event.currentTarget,event.detail===0)}>復元</button></>}
             {inlineTrashFailure&&trashRestore.key===row.key&&<p role="alert" className="alert trash-restore-error">{trashRestore.text}</p>}
           </li>)}
         </ul>}
