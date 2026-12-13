@@ -71,8 +71,6 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   const [retryPrices,setRetryPrices]=useState([]);
   const [priceDestination,setPriceDestination]=useState('');
   const [retryPriceImage,setRetryPriceImage]=useState(null);
-  const [attemptedPriceTargets,setAttemptedPriceTargets]=useState(()=>new Set());
-  const priceTargetKey=c=>JSON.stringify([c.data.name,c.data.product??'',c.evidence??'']);
   const [failedPriceError,setFailedPriceError]=useState('');
   const [rejectedPriceSelection,setRejectedPriceSelection]=useState('');
   const [failedBatchImages,setFailedBatchImages]=useState([]);
@@ -111,7 +109,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
   // Metadata-only updates keep the same immutable snapshot; reuse its preview.
   const currentPlan=useMemo(()=>rows===baseRows?plan:previewForMode(candidates,rows),[candidates,baseRows,rows,plan]);
   const changed=currentPlan!==plan&&bulkSignature(plan)!==bulkSignature(currentPlan);
-  const reset=()=>{setAttemptedPriceTargets(new Set());setFailedBatchImages([]);setFailedBatchError('');setRetryPriceImage(null);setFailedPriceError('');setRejectedPriceSelection('');setRetryPrices([]);setCandidates([]);setSelected([]);setUnassigned([]);setError('');setSaveIssue('');setNotice('')};
+  const reset=()=>{setFailedBatchImages([]);setFailedBatchError('');setRetryPriceImage(null);setFailedPriceError('');setRejectedPriceSelection('');setRetryPrices([]);setCandidates([]);setSelected([]);setUnassigned([]);setError('');setSaveIssue('');setNotice('')};
   const confirmReplacement=()=>!(candidates.length||unassigned.length||retryPrices.length||retryPriceImage||failedBatchImages.length)||window.confirm('未登録の候補・金額・文字・再試行待ちの画像と修正内容を破棄して置き換えますか？');
   function analyze(text=raw,kind=mode,confirmed=false){
     if(rawContainsRegistered)return;
@@ -173,8 +171,12 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     if(!files.length||!enabled||running.current||locked.current)return;
     if(files.length>5){setError('一度に選ぶ画像は5枚までです。');return;}
     const priceForExisting=readMode==='price'&&mode!=='price';
-    // The shortcut belongs to prices that were missing when this image was tried.
-    const rememberPriceTargets=()=>setAttemptedPriceTargets(new Set(priceDestinations.map(({c})=>priceTargetKey(c))));
+    // Keep the attempt on the local candidate, not its mutable name or model.
+    // Copying, removing or saving a candidate must not transfer the shortcut to a new one.
+    const rememberPriceTargets=()=>{
+      const attempted=new Set(priceDestinations.map(({i})=>i));
+      setCandidates(old=>old.map((c,i)=>({...c,priceReadAttempted:attempted.has(i)})));
+    };
     // Unsupported types and sizes cannot change on retry. Keep their error
     // with the original position, but queue only images that can be retried.
     const rejected=[],accepted=[];
@@ -448,7 +450,7 @@ export function BulkScreenshot({rows,enabled,busy,saveBatch,close,initialMode='a
     {readErrorMessage&&<div><p ref={readError} role="alert" className="alert">{readErrorMessage}</p><button type="button" className="button secondary" disabled={disabled} onClick={showPasteInput}>画像の代わりに文字を貼り付ける</button></div>}
     {shoppingEntry&&['auto','items','price'].includes(mode)&&!hasItemCandidate&&!priceHints.length&&<button type="button" className="button secondary" disabled={disabled||!enabled||candidates.length>=BULK_LIMIT} onClick={()=>add('items',true)}>商品名・価格を手入力する</button>}
     {showManualFallback&&(notice||readErrorMessage)&&!hasItemCandidate&&priceHints.length>0&&<p className="muted">商品名が読み取れなくても、下の金額候補を選んで品目名を入力できます。金額の再入力は不要です。</p>}
-    {showManualFallback&&manualPriceTarget&&(attemptedPriceTargets.has(priceTargetKey(manualPriceTarget.c))||readErrorMessage)&&<button type="button" className="button secondary" disabled={disabled||!enabled||changed} onClick={()=>focusManualPrice(manualPriceTarget.i)}>この商品の価格を手入力する</button>}
+    {showManualFallback&&manualPriceTarget&&manualPriceTarget.c.priceReadAttempted&&<button type="button" className="button secondary" disabled={disabled||!enabled||changed} onClick={()=>focusManualPrice(manualPriceTarget.i)}>この商品の価格を手入力する</button>}
     {(priceHints.length>0||plan.length>0)&&<h3 id={priceReviewId+'-results'} ref={resultHeading} className="ocr-result-heading" tabIndex={-1}>2. 読み取り結果を確認</h3>}
     {priceHints.length>0&&<section className="record" aria-label="読み取れた金額">
       <h3>読み取れた金額（要確認）</h3>
