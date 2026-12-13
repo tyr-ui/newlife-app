@@ -139,6 +139,19 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
     target.focus({preventScroll:true});
     target.scrollIntoView({block:'nearest'});
   },[trashOpen,trashRestore]);
+  const handledBulkLanding=useRef(null);
+  useEffect(()=>{
+    if(!trashOpen||!trashRestore?.bulkKeyboard||handledBulkLanding.current===trashRestore)return;
+    handledBulkLanding.current=trashRestore;
+    // Wait for the native dialog to close before focusing the result behind it.
+    const frame=requestAnimationFrame(()=>{
+      if(document.activeElement!==document.body)return;
+      const result=trashRestoreResult.current;
+      result?.focus({preventScroll:true});
+      result?.scrollIntoView({block:'nearest'});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[trashOpen,trashRestore]);
   const [restoreSelecting,setRestoreSelecting]=useState(false),[restoreSelected,setRestoreSelected]=useState([]),[restoreConfirm,setRestoreConfirm]=useState(false);
   const mounted=useRef(false);
   useLayoutEffect(()=>{mounted.current=true;return ()=>{mounted.current=false}},[]);
@@ -334,7 +347,7 @@ export function Settings({ homeMode, homeModeNotice, switchHomeMode, homeModeBlo
       {showUid && <p className="uid">{actor}</p>}
       <button className="button secondary" onClick={logout} disabled={working||busy||trashRestore?.pending}>ログアウト</button>
     </div>
-    {restoreConfirm&&<BulkRestoreConfirm rows={rows} selection={restoreSelected} saveBatch={saveBatch} enabled={online&&!working} busy={busy} close={()=>setRestoreConfirm(false)} done={n=>{setRestoreConfirm(false);setRestoreSelected([]);setRestoreSelecting(false);setTrashRestore({text:n+'件を復元しました。'})}}/>}
+    {restoreConfirm&&<BulkRestoreConfirm rows={rows} selection={restoreSelected} saveBatch={saveBatch} enabled={online&&!working} busy={busy} close={()=>setRestoreConfirm(false)} done={(n,keyboard)=>{setRestoreConfirm(false);setRestoreSelected([]);setRestoreSelecting(false);setTrashRestore({text:n+'件を復元しました。',bulkKeyboard:keyboard})}}/>}
     {preview && <Modal title="取り込む内容を確認" busy={working} close={() => { setPreview(null); setError(''); }}>
       {preview.plan?<p>整理計画の変更前データを現在の登録内容と照合しました。対象外の項目は保持し、変更競合があれば全件を中止します。</p>:<p>同じIDの項目を置き換え、新しいIDを追加します。JSONに含まれない既存項目は保持します。通常のバックアップは取得後の変更を上書きする可能性があります。</p>}
       {preview.plan&&<><p>ファイル：{preview.fileName} ／ 今回反映 {preview.changes.length}件 ／ 反映済み {preview.alreadyApplied.length}件</p>{preview.alreadyApplied.length>0&&<details><summary>反映済みの項目（{preview.alreadyApplied.length}件・変更しない）</summary><ul>{preview.alreadyApplied.map(e=><li key={e.key}>{e.label}</li>)}</ul></details>}</>}
