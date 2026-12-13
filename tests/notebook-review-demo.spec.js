@@ -44,8 +44,12 @@ test('連絡帳のテーマ追加と未送信入力の離脱保護を現行メ�
   const body=notebook.getByLabel('メッセージ',{exact:true});
   await expect(notebook.getByRole('button',{name:'送信',exact:true})).toBeDisabled();
   await body.fill('架空の未送信メモ');
-  page.once('dialog',async d=>{expect(d.message()).toContain('未送信');await d.dismiss()});
   await notebook.getByRole('button',{name:'‹ テーマ一覧',exact:true}).click();
+  const confirmation=notebook.getByRole('region',{name:'未送信メッセージの確認'});
+  await expect(confirmation).toBeVisible();
+  await expect(body).toHaveValue('架空の未送信メモ');
+  await confirmation.getByRole('button',{name:'入力を続ける'}).click();
+  await expect(confirmation).toHaveCount(0);
   await expect(body).toHaveValue('架空の未送信メモ');
   page.once('dialog',async d=>{expect(d.message()).toContain('未送信');await d.dismiss()});
   await nav.getByRole('button',{name:'ホーム',exact:true}).click();
@@ -57,6 +61,12 @@ test('連絡帳のテーマ追加と未送信入力の離脱保護を現行メ�
   await notebook.getByRole('button',{name:/架空の保険相談/}).click();
   await expect(body).toHaveValue('');
   await expect(notebook.getByText('架空の未送信メモ',{exact:true})).toHaveCount(0);
+  await body.fill('架空の破棄対象');
+  await notebook.getByRole('button',{name:'‹ テーマ一覧',exact:true}).click();
+  await confirmation.getByRole('button',{name:'破棄してテーマ一覧へ'}).click();
+  await expect(theme).toBeVisible();
+  await notebook.getByRole('button',{name:/架空の保険相談/}).click();
+  await expect(body).toHaveValue('');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
 });

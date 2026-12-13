@@ -10,12 +10,12 @@ export function SharedNotebook({store,uid,onToDo,leaveGuard,disabled=false,trial
  const [topics,setTopics]=useState([]),[selected,setSelected]=useState(null),[messages,setMessages]=useState([]),[name,setName]=useState(''),[body,setBody]=useState(''),[search,setSearch]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[reload,setReload]=useState(0),[cached,setCached]=useState(false);
  const [historyEnd,setHistoryEnd]=useState(false),[topicEnd,setTopicEnd]=useState(false);
  const pending=useRef(null),lock=useRef(false),revoked=useRef(false);
- const [accessDenied,setAccessDenied]=useState(false);
+ const [accessDenied,setAccessDenied]=useState(false),[leavePending,setLeavePending]=useState(false);
  useEffect(()=>{
   let current=true,stop=()=>{};
   revoked.current=false;setAccessDenied(false);setLoading(true);setError('');setCached(false);
   const receive=(rows,state={})=>{if(!current)return;const unconfirmed=Boolean(state.cached||state.pending);const setter=selected?setMessages:setTopics;setter(previous=>unconfirmed?previous:mergeHistory(previous,rows,Boolean(selected)));setCached(unconfirmed);setLoading(false)};
-  const fail=()=>{if(current){revoked.current=true;setAccessDenied(true);setMessages([]);setTopics([]);setName('');setBody('');setSearch('');pending.current=null;setHistoryEnd(false);setTopicEnd(false);setError('連絡帳を読み込めませんでした。再試行してください。');setLoading(false);setCached(true)}};
+  const fail=()=>{if(current){revoked.current=true;setAccessDenied(true);setLeavePending(false);setMessages([]);setTopics([]);setName('');setBody('');setSearch('');pending.current=null;setHistoryEnd(false);setTopicEnd(false);setError('連絡帳を読み込めませんでした。再試行してください。');setLoading(false);setCached(true)}};
   try{
    if(selected&&store.subscribeMessages)stop=store.subscribeMessages(selected.id,receive,fail);
    else if(!selected&&store.subscribeTopics)stop=store.subscribeTopics(receive,fail);
@@ -25,7 +25,8 @@ export function SharedNotebook({store,uid,onToDo,leaveGuard,disabled=false,trial
  },[store,selected,reload]);
  useEffect(()=>{const guard=e=>{if(name.trim()||body.trim()||lock.current){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard)},[name,body]);
  useEffect(()=>{if(!leaveGuard)return;const guard=()=>!lock.current&&(!(name.trim()||body.trim())||window.confirm('未送信の入力を破棄しますか？'));leaveGuard.current=guard;return()=>{if(leaveGuard.current===guard)leaveGuard.current=null}},[leaveGuard,name,body]);
- function leave(){if(lock.current)return;if(body.trim()&&!window.confirm('未送信のメッセージを破棄しますか？'))return;setSelected(null);setBody('');pending.current=null;setMessages([]);setHistoryEnd(false);setError('');}
+ function finishLeave(){if(lock.current)return;setLeavePending(false);setSelected(null);setBody('');pending.current=null;setMessages([]);setHistoryEnd(false);setError('');}
+ function leave(){if(lock.current)return;if(body.trim()){setLeavePending(true);return;}finishLeave();}
  async function write(kind){
   const value=(kind==='topic'?name:body).trim(),target=kind==='topic'?'topic':selected?.id;
   if(disabled||cached||loading||lock.current||!value||!target)return;
@@ -46,10 +47,10 @@ export function SharedNotebook({store,uid,onToDo,leaveGuard,disabled=false,trial
  const filtered=topics.filter(t=>t.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
  return <section className="notebook-view" aria-label="連絡帳">
   {trial&&<p className="muted">架空の試験画面です。投稿は本番へ送信されません。</p>}
-  {accessDenied?<p>アクセスできません。更新して権限を確認してください。</p>:selected?<><div className="notebook-heading"><button type="button" className="button secondary" disabled={busy} onClick={leave}>‹ テーマ一覧</button><h2>{selected.name}</h2></div><p className="muted">2人で相談・申し送り。実行する作業はToDoに転記できます。</p>
+  {accessDenied?<p>アクセスできません。更新して権限を確認してください。</p>:selected?<><div className="notebook-heading"><button type="button" className="button secondary" disabled={busy} onClick={leave}>‹ テーマ一覧</button><h2>{selected.name}</h2></div>{leavePending&&<section className="data-card" aria-label="未送信メッセージの確認"><p>未送信のメッセージを破棄しますか？</p><div className="record-actions"><button type="button" className="button secondary" onClick={()=>setLeavePending(false)}>入力を続ける</button><button type="button" className="button text-danger" disabled={busy} onClick={finishLeave}>破棄してテーマ一覧へ</button></div></section>}<p className="muted">2人で相談・申し送り。実行する作業はToDoに転記できます。</p>
    {store.readOlderMessages&&messages.length>=100&&!historyEnd&&<button type="button" className="button secondary" disabled={disabled||busy||cached||loading} onClick={loadOlder}>以前の投稿を表示</button>}
    <div className="notebook-messages" aria-label="会話履歴">{messages.map(row=><article key={row.id} className={'notebook-message'+(row.author===uid?' own':'')}><small>{row.author===uid?'自分':'相手'} ／ {stamp(row.createdAt)}</small><p>{row.body}</p>{onToDo&&<button type="button" className="button secondary" disabled={disabled||busy} onClick={()=>onToDo({title:row.body.slice(0,80),stage:selected.name,status:'未着手',completed:false,detail:row.body})}>ToDoに追加</button>}</article>)}{!loading&&!messages.length&&<p>まだメッセージはありません。</p>}</div>
-   <form onSubmit={e=>{e.preventDefault();write('message')}}><label>メッセージ<textarea value={body} maxLength={4000} rows={3} onChange={e=>setBody(e.target.value)} disabled={disabled||busy}/></label><button className="button primary" disabled={disabled||busy||cached||loading||!body.trim()}>送信</button></form>
+   <form onSubmit={e=>{e.preventDefault();write('message')}}><label>メッセージ<textarea value={body} maxLength={4000} rows={3} onChange={e=>setBody(e.target.value)} disabled={disabled||busy||leavePending}/></label><button className="button primary" disabled={disabled||busy||leavePending||cached||loading||!body.trim()}>送信</button></form>
   </>:<><h2>連絡帳</h2><p className="muted">旅行・保険・保育園など、テーマ別に2人でやり取りします。</p><label>テーマを検索<input type="search" value={search} onChange={e=>setSearch(e.target.value)} /></label>
    <div className="notebook-topics">{filtered.map(topic=><button key={topic.id} type="button" className="button secondary notebook-topic" disabled={busy} onClick={()=>{setMessages([]);setHistoryEnd(false);setSelected(topic);setError('');pending.current=null}}>{topic.name} <span aria-hidden="true">›</span></button>)}{!loading&&!filtered.length&&<p>テーマがありません。</p>}</div>
    {store.readOlderTopics&&topics.length>=100&&!topicEnd&&<><p className="muted">検索対象は読み込み済みのテーマです。</p><button type="button" className="button secondary" disabled={disabled||busy||cached||loading} onClick={loadOlder}>以前のテーマを表示</button></>}
