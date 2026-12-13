@@ -1,0 +1,32 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {measurementTransfer} from '../src/measurement-transfer.js';
+import {pack,createBackup,parseImport} from '../src/model.js';
+const data={id:'m1',title:'架空の採寸',area:'玄関',answer:'90',unit:'cm',when:'入居当日',impact:'搬入確認',carryIn:'要調整',notes:'架空メモ',checked:false,legacy:{extra:'保持'}};
+const row={kind:'measurements',key:pack({kind:'measurements',data}).key,data,revision:3,deleted:false};
+test('採寸から確認事項への移動は原本・未知欄と確認状態を保護する',()=>{
+ const [destination,source]=measurementTransfer(row);
+ assert.equal(destination.revision,0);
+ assert.equal(destination.record.kind,'questions');
+ assert.equal(destination.record.data.id,data.id);
+ assert.equal(destination.record.data.answer,'90 cm');
+ assert.equal(destination.record.data.current,'場所：玄関 ／ 搬入判定：要調整 ／ メモ：架空メモ');
+ assert.equal(destination.record.data.checked,false);
+ assert.equal(destination.record.data.when,data.when);
+ assert.equal(destination.record.data.impact,data.impact);
+ assert.deepEqual(destination.record.data.legacy,data.legacy);
+ assert.equal(source.revision,3);
+ assert.equal(source.record.deleted,true);
+ assert.deepEqual(source.record.data,data);
+ assert.equal(row.deleted,false);
+ const restored=parseImport(JSON.stringify(createBackup([destination.record,source.record])));
+ assert.equal(restored.length,2);
+ assert.equal(restored.find(r=>r.kind==='measurements').deleted,true);
+ assert.equal(restored.find(r=>r.kind==='questions').data.answer,'90 cm');
+});
+test('不正な元項目や曖昧な移動を拒否し空欄を補完しない',()=>{
+ for(const invalid of [{...row,deleted:true},{...row,kind:'questions'},{...row,revision:0},{...row,key:'wrong'},{...row,data:{...data,to:'架空の連絡先'}}])assert.throws(()=>measurementTransfer(invalid));
+ const target=measurementTransfer({...row,data:{...data,answer:'',checked:true}})[0].record.data;
+ assert.equal(target.answer,'');
+ assert.equal(target.checked,true);
+});
