@@ -1,0 +1,17 @@
+import {test,expect} from '@playwright/test';
+test('確定入居日はJSTの当日まで表示し翌日に隠すが設定には保持する',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.clock.setFixedTime(new Date('2027-01-16T14:59:00Z'));await page.goto('/?demo=1&ui=live&empty=1');
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ const editDate=async confirmed=>{await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();await page.getByRole('button',{name:'入居日を設定・編集',exact:true}).click();const modal=page.getByRole('dialog',{name:'ノート設定'});await modal.getByLabel('入居日',{exact:true}).fill('2027-01-16');await modal.getByLabel('入居日が確定した',{exact:true}).setChecked(confirmed);await modal.getByRole('button',{name:'保存',exact:true}).click();await expect(modal).toHaveCount(0);await nav.getByRole('button',{name:'ホーム',exact:true}).click()};
+ await editDate(true);await expect(page.locator('.concept-move-date')).toContainText('2027/01/16');await expect(page.locator('.hero-date time')).toContainText('2027/01/16');
+ await page.clock.setFixedTime(new Date('2027-01-16T15:00:00Z'));await nav.getByRole('button',{name:'ToDo',exact:true}).click();await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+ await expect(page.locator('.hero-date time')).toContainText('2027/01/17');await expect(page.locator('.concept-move-date')).toHaveCount(0);
+ await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();await page.getByRole('button',{name:'入居日を設定・編集',exact:true}).click();const modal=page.getByRole('dialog',{name:'ノート設定'});await expect(modal.getByLabel('入居日',{exact:true})).toHaveValue('2027-01-16');await expect(modal.getByLabel('入居日が確定した',{exact:true})).toBeChecked();
+ await modal.getByLabel('入居日が確定した',{exact:true}).uncheck();await modal.getByRole('button',{name:'保存',exact:true}).click();await nav.getByRole('button',{name:'ホーム',exact:true}).click();await expect(page.locator('.concept-move-date')).toContainText('未確定');
+});
+test('ToDoの完了操作は長い名称でも44px以上の独立した高さ',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live&empty=1');await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();
+ const form=page.getByRole('form',{name:'ToDoの直接追加'});const title='架空の長い手続き名：引っ越しに関する必要な確認事項をすべて確かめる';await form.getByLabel('やることを入力').fill(title);await form.getByRole('button',{name:'追加',exact:true}).click();
+ const button=page.getByRole('button',{name:title+'を完了',exact:true});await expect(button).toBeVisible();
+ for(const scale of ['100%','125%']){await page.evaluate(s=>document.documentElement.style.fontSize=s,scale);const b=await button.boundingBox();expect(b.height).toBeGreaterThanOrEqual(44);expect(b.height).toBeLessThanOrEqual(64);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)}
+});

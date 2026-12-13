@@ -12,3 +12,12 @@ test('価格検索の180 UTF-16境界で有効なサロゲート対を分断し�
  assert.equal(itemComparisonUrl({name:'あ'.repeat(181)}),urlFor('あ'.repeat(180)));
  assert.equal(itemComparisonUrl({name:'A\uD800'}),'');
 });
+
+test('価格検索でルートへ解決されるドットのみのパスを拒否する',()=>{
+ for(const name of ['.','..','．','．．','  ..  ']){
+  assert.equal(itemComparisonUrl({name}),'');
+  assert.equal(comparisonUrl({product:name}),'');
+ }
+ assert.equal(itemComparisonUrl({name:'A.B'}),urlFor('A.B'));
+ assert.equal(comparisonUrl({manufacturer:'ABC',product:'..'}),urlFor('ABC ..'));
+});
