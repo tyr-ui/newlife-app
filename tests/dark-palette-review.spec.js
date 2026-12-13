@@ -22,7 +22,22 @@ test('新版ダークモードの文字・背景の実測コントラストと�
   await page.setViewportSize({width,height:700});
   for(const scale of ['100%','125%']){
    await page.evaluate(s=>document.documentElement.style.fontSize=s,scale);
-   for(const selector of ['.live-home-hero h2','.hero-date','.hero-conclusion','.hero-counts button strong','.hero-counts button small','.portal-categories-live .portal-tile strong','.portal-categories-live .portal-tile small','.hero-due-chips button:not(:disabled)','.bottom-nav button[aria-current]']){
+   for(const selector of ['.live-home-hero h2','.hero-date','.hero-conclusion','.hero-counts button strong','.hero-counts button small','.portal-categories-live .portal-tile strong','.hero-due-chips button:not(:disabled)','.bottom-nav button[aria-current]']){
+    const target=page.locator(selector).first();await expect(target).toBeVisible();expect(await contrast(target),selector).toBeGreaterThanOrEqual(4.5);
+   }
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  }
+ }
+ // Preserve the subtitle contrast requirement in the supported two-column view.
+ await page.evaluate(()=>document.documentElement.style.fontSize='100%');
+ await page.getByRole('button',{name:'ホームの表示設定',exact:true}).click();
+ await page.getByRole('group',{name:'ホームのタイル列数'}).getByRole('button',{name:'2列',exact:true}).click();
+ await page.getByRole('button',{name:'表示設定を閉じる',exact:true}).click();
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});
+  for(const scale of ['100%','125%']){
+   await page.evaluate(s=>document.documentElement.style.fontSize=s,scale);
+   for(const selector of ['.portal-categories-live .portal-tile strong','.portal-categories-live .portal-tile small']){
     const target=page.locator(selector).first();await expect(target).toBeVisible();expect(await contrast(target),selector).toBeGreaterThanOrEqual(4.5);
    }
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
