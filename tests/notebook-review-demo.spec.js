@@ -11,6 +11,11 @@ test('連絡帳の隔離デモをメモから開き、投稿とToDo転記を確�
  const msg=notebook.locator('.notebook-message.own').filter({hasText:'架空の予約を確認する'});await expect(msg).toHaveCount(1);
  await msg.getByRole('button',{name:'ToDoに追加'}).click();
  const dialog=page.getByRole('dialog');await expect(dialog.getByLabel('手続き名')).toHaveValue('架空の予約を確認する');
+ await expect(dialog.getByLabel('分類',{exact:true})).toHaveValue('架空の旅行');
+ await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+ await expect(msg).toBeVisible();
+ await msg.getByRole('button',{name:'ToDoに追加'}).click();
+ await expect(dialog.getByLabel('分類',{exact:true})).toHaveValue('架空の旅行');
  await dialog.getByRole('button',{name:'保存',exact:true}).click();
  await nav.getByRole('button',{name:'ToDo',exact:true}).click();await expect(page.getByRole('button',{name:'架空の予約を確認するを完了',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(remote).toEqual([]);
@@ -69,6 +74,10 @@ test('連絡帳のテーマ追加と未送信入力の離脱保護を現行メ�
   await expect(theme).toBeVisible();
   await notebook.getByRole('button',{name:/架空の保険相談/}).click();
   await expect(body).toHaveValue('');
+  await notebook.getByRole('button',{name:'‹ テーマ一覧',exact:true}).click();
+  await notebook.getByRole('button',{name:/架空の旅行/}).click();
+  await expect(notebook.getByText('宿泊先の候補を比較しよう',{exact:true})).toBeVisible();
+  await expect(notebook.getByText('架空の未送信メモ',{exact:true})).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
 });
