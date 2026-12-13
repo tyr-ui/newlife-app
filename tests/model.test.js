@@ -1936,3 +1936,20 @@ test('重複判定は更新メタデータを無視し、写真・購入候補�
  assert.deepEqual(budget(rows),before);assert.deepEqual(rows.map(purchaseIssues),issues);assert.deepEqual(rows,original);
  assert.deepEqual(issues[1],['receive','amount']);assert.deepEqual(issues[2],[]);assert.deepEqual(issues[3],['buy']);assert.equal(listMatchesStatus('items',rows[3],'plan-buy'),true);assert.equal(listMatchesStatus('items',rows[3],'plan-arranged'),false);assert.equal(purchaseDisplayGroup({...rows[3],purchasePlanned:false}),'plan-arranged');assert.equal(before.pending,1800);assert.equal(before.missingActual,1);
  });
+
+
+test('explicit ISO dates in measurement and confirmation timing are fixed deadlines, not move-in offsets',()=>{
+ const rows=[{key:'m',kind:'measurements',data:{title:'架空の幅',when:'2028-02-29',checked:false}},{key:'q',kind:'questions',data:{title:'架空の設備',when:'2028-02-29',checked:false}},{key:'free',kind:'measurements',data:{title:'架空の確認',when:'購入前',checked:false}},{key:'invalid',kind:'measurements',data:{title:'架空の確認2',when:'2028-02-30',checked:false}}];
+ const before=JSON.stringify(rows),meta={moveInDate:'2028-03-10',moveInConfirmed:false};
+ const entries=preparationRows(rows,meta,true);
+ assert.equal(entries.find(e=>e.row.key==='m').day,'2028-02-29');
+ assert.equal(entries.find(e=>e.row.key==='q').day,'2028-02-29');
+ assert.equal(entries.find(e=>e.row.key==='free').day,'');
+ assert.equal(entries.find(e=>e.row.key==='free').stage,'purchase');
+ assert.equal(entries.find(e=>e.row.key==='invalid').day,'');
+ assert.deepEqual(filterPreparation(entries,{deadline:'soon',today:'2028-02-23'}).map(e=>e.row.key),['m','q']);
+ const confirmed=preparationRows(rows,{moveInDate:'2028-03-12',moveInConfirmed:true},true);
+ assert.equal(confirmed.find(e=>e.row.key==='m').day,'2028-02-29');
+ assert.equal(confirmed.find(e=>e.row.key==='m').stage,'before');
+ assert.equal(JSON.stringify(rows),before);
+});
