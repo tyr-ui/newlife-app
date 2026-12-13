@@ -67,8 +67,11 @@ test('完了で期限一覧から消えた家事を結果から確認できる',
   await expect(heading).toHaveCount(0);
   await expect(switched).toHaveCount(0);
   await page.getByLabel('表示する家事').selectOption('all');
-  await page.getByRole('button',{name:'買い足しが必要',exact:true}).click();
-  await expect(result).toBeFocused();
+  const restock=page.getByRole('button',{name:'買い足しが必要',exact:true});
+  await restock.focus();
+  await restock.press('Enter');
+  await expect(restock).toBeFocused();
+  await expect(result).toBeVisible();
   await result.getByRole('button',{name:'通知を閉じる'}).click();
   await expect(result).toHaveCount(0);
   await expect(page.getByLabel('表示する家事')).toBeFocused();

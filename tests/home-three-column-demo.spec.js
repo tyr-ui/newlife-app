@@ -63,3 +63,50 @@ test('2列・3列のタイル寸法と名称折り返しを同一条件で記録
  console.log('HOME_TILE_COMPARISON_EVIDENCE '+JSON.stringify(evidence));
  await testInfo.attach('home-tile-comparison',{body:JSON.stringify(evidence,null,2),contentType:'application/json'});
 });
+
+test('通常のホームは3列、端末設定から2列に戻せる',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});
+  await page.goto('/?demo=1&ui=live');
+  await page.evaluate(()=>localStorage.clear());
+  await page.reload();
+  const home=page.getByRole('region',{name:'生活カテゴリ'}),grid=home.locator('.portal-grid');
+  const cols=()=>grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  expect(await cols()).toBe(3);
+  const names=await grid.locator('.portal-tile strong').allTextContents();
+  await expect(grid.locator('.portal-tile small')).toHaveCount(0);
+  await home.getByRole('button',{name:'ホームの表示設定',exact:true}).click();
+  const settings=home.getByRole('group',{name:'ホームのタイル列数'});
+  await settings.getByRole('button',{name:'2列',exact:true}).click();
+  expect(await cols()).toBe(2);
+  await expect(grid.locator('.portal-tile small')).toHaveCount(names.length);
+  await page.reload();
+  expect(await cols()).toBe(2);
+  await home.getByRole('button',{name:'ホームの表示設定',exact:true}).click();
+  await settings.getByRole('button',{name:'3列',exact:true}).click();
+  expect(await cols()).toBe(3);
+  await home.getByRole('button',{name:'表示設定を閉じる',exact:true}).click();
+  expect(await grid.locator('.portal-tile strong').allTextContents()).toEqual(names);
+  await page.evaluate(()=>document.documentElement.style.fontSize='125%');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await home.getByRole('button',{name:'すべての機能',exact:true}).click();
+  await expect(page.getByRole('region',{name:'すべての機能'}).locator('.portal-tile')).toHaveCount(17);
+  await expect(page.getByRole('region',{name:'すべての機能'}).locator('.portal-grid-three-demo')).toHaveCount(0);
+ }
+});
+
+test('ホーム表示の初期化は選択した列数を維持する',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live');
+ const home=page.getByRole('region',{name:'生活カテゴリ'}),grid=home.locator('.portal-grid');
+ await home.getByRole('button',{name:'ホームの表示設定',exact:true}).click();
+ const group=home.getByRole('group',{name:'ホームのタイル列数'});
+ const two=group.getByRole('button',{name:'2列',exact:true});await two.click();
+ expect((await two.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ const goods=home.getByRole('checkbox',{name:'家具・家電',exact:true});await goods.uncheck();
+ await expect(grid.locator('.portal-tile')).toHaveCount(5);
+ await home.getByRole('button',{name:'初期表示に戻す',exact:true}).click();
+ await expect(two).toHaveAttribute('aria-pressed','true');await expect(goods).toBeChecked();
+ await expect(grid.locator('.portal-tile')).toHaveCount(6);
+ expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
+ await page.reload();expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
+});
