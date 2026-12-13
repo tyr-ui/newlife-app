@@ -9,6 +9,7 @@ import { PurchaseHandoff } from './purchase-handoff.jsx';
 import { ScreenshotIntake } from './screenshot-intake.jsx';
 import { intakePatch } from './screenshot-intake.js';
 import { feedbackMarker, validateOffers } from './offers.js';
+import {canClassifyTodo,todoClassification,todoClassifications,classifyTodo} from './todo-classification.js';
 
 // Only warn while an unsaved draft exists; do not persist private input.
 export function useUnsavedClose(dirty, close) {
@@ -93,10 +94,13 @@ const purchaseGroups = [
   { key: 'delivery', label: '購入時期・配送・担当', keys: ['phase','delivery','buyer','owner','check'] },
 ];
 
-export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, remove }) {
+export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, live=false, remove }) {
   const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (['items','tasks','measurements','guides'].includes(kind)?draft:undefined) ?? {};
+  const classifiable=live&&!feedback&&canClassifyTodo({kind,data:initial});
+  const initialClass=classifiable?todoClassification({kind,data:initial}):'';
+  const [classification,setClassification]=useState(initialClass);
   const linkedGuide=kind==='guides'&&Boolean(linkedFixedCostId(initial));
   const lockedGuideField=key=>linkedGuide&&['title','amount','costBasis'].includes(key);
   const plainCandidates = (Array.isArray(initial.candidates) ? initial.candidates : []).every((candidate) => typeof candidate === 'string' && !candidate.includes('\n'));
@@ -134,7 +138,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     target.scrollIntoView({block:'center'});
   };
   const jumpToOffers = () => focusOffers(offerHeading.current);
-  const dirty = JSON.stringify(values) !== initialSignature || ocrPending || thumbnailPending;
+  const dirty = JSON.stringify(values) !== initialSignature || classification!==initialClass || ocrPending || thumbnailPending;
   const requestClose = useUnsavedClose(dirty||handoffPending, close);
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
@@ -168,7 +172,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     // Viewing an existing item should not make another member's draft stale.
     if(row&&!dirty){requestClose();return;}
     if(handoffPending&&!window.confirm('家計簿連携用の未コピー入力があります。品目を保存して連携用の入力を破棄しますか？'))return;
-    const next = { ...initial, ...(feedback ? {to:feedbackMarker} : {}) };
+    const next = { ...(classifiable?classifyTodo({kind,data:initial},classification):initial), ...(feedback ? {to:feedbackMarker} : {}) };
     try {
       for (const [key, field] of Object.entries(fields)) {
         if (lockedGuideField(key)||row && !Object.hasOwn(changed, key)) continue;
@@ -238,6 +242,8 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {linkedGuide&&<p className="muted">家計簿で管理中の固定費です。名称・金額・支払周期は共用固定費画面で変更してください。元の記録は対応付け解除のため保持しています。</p>}
         {kind==='tasks'&&Boolean(values.completed)!==(values.status==='完了')&&<p className="notice">以前の状況と完了記録が一致していません。状況または完了チェックを選び直すと、両方を揃えて保存できます。ほかの項目だけ編集する場合は既存の完了記録を変更しません。</p>}
         <fieldset className="editor-fields" disabled={busy}>
+          {classifiable&&<label>ToDoの種類<select aria-label="ToDoの種類" value={classification} onChange={event=>setClassification(event.target.value)}>{todoClassifications.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
+          {classifiable&&classification!==initialClass&&<p className="muted">保存すると選んだ分類に表示されます。入力済みの内容・期限・確認状態は変わりません。</p>}
           {kind==='items' ? purchaseGroups.map(group => group.key==='basic' ?
             <section className="purchase-edit-section" key={group.key} aria-label={group.label}>
               <h3>{group.label}</h3>
