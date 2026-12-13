@@ -367,8 +367,9 @@ function StandardList({ kind, rows, meta, edit, add, change, enabled, onDelete, 
     {live&&kind==='items'&&<div className="purchase-group-chips" role="group" aria-label="購入状態の絞り込み">{[['','全状態'],...Object.entries(purchaseGroupLabels)].map(([value,label])=><button type="button" key={value} className="button secondary" aria-pressed={status===value} disabled={moving} onClick={()=>setStatus(value)}>{label}</button>)}</div>}
     {categoryChipCounts&&<div className="purchase-group-chips purchase-category-chips" role="group" aria-label="商品分類の絞り込み">{[['','全分類',categoryChipCounts.total],...Array.from(new Set([...groups,...(group?[group]:[])])).map(name=>[name,name,categoryChipCounts.counts.get(name)||0])].map(([value,label,count])=><button type="button" key={value} className="button secondary" aria-pressed={group===value} disabled={moving} onClick={()=>patchView({group:value,page:0,layout:'flat'})}>{label} <span className="purchase-chip-count">{count}</span></button>)}</div>}
     <div className="list-controls" aria-label="一覧の表示条件">
-    <div className="filters">
+    <div className={"filters"+(live&&kind==='items'?" purchase-search-filters":"")}>
       <input type="search" aria-label="項目を検索" placeholder={group?`${group}内を検索`:"項目名・分類・メモなど"} value={search} disabled={moving} onChange={(event) => setSearch(event.target.value)} />
+      {live&&kind==='items'?<details className="purchase-advanced-filters"><summary>詳細な絞り込み・並び順 <span className="muted">（{purchaseStatusName}・{({updated:'更新順',title:'名前順',group:'分類順',amount:'金額順',due:'期限順'})[sort]??'更新順'}）</span></summary><div className="purchase-advanced-controls">
       <select aria-label="分類" value={group} disabled={moving} onChange={(event) => setGroup(event.target.value)}>
         <option value="">全分類</option>
         {group&&!groups.includes(group)&&<option value={group}>{group}（該当なし）</option>}
@@ -386,6 +387,24 @@ function StandardList({ kind, rows, meta, edit, add, change, enabled, onDelete, 
         {(kind === 'tasks' || kind === 'delivery') && <option value="due">期限順</option>}
         {kind === 'items' && <option value="amount">金額順</option>}
       </select>
+      </div></details>:<>      <select aria-label="分類" value={group} disabled={moving} onChange={(event) => setGroup(event.target.value)}>
+        <option value="">全分類</option>
+        {group&&!groups.includes(group)&&<option value={group}>{group}（該当なし）</option>}
+        {groups.map((value) => <option key={value}>{value}</option>)}
+      </select>
+      {kind!=='guides'&&<select aria-label="状態" value={status} disabled={moving} onChange={(event) => setStatus(event.target.value)}>
+        <option value="">全状態</option>
+        {canComplete&&<><option value="open">未完了・未確認</option><option value="done">完了・確認済み</option></>}
+        {kind==='items'&&<>{live&&<><option value="goods">購入・所有品</option><option value="wishlist">ほしい物</option>{Object.entries(purchaseGroupLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</>}<option value="consider">検討・手配中</option><option value="owned">所有・購入済み</option><option value="skipped">見送り・不要</option><optgroup label="購入の確認（詳細）"><option value="buy">未注文</option><option value="receive">受取待ち</option><option value="amount">実額未入力</option></optgroup></>}
+      </select>}
+      <select aria-label="並び順" value={sort} disabled={moving} onChange={(event) => setSort(event.target.value)}>
+        <option value="updated">更新順</option>
+        <option value="title">名前順</option>
+        <option value="group">分類順</option>
+        {(kind === 'tasks' || kind === 'delivery') && <option value="due">期限順</option>}
+        {kind === 'items' && <option value="amount">金額順</option>}
+      </select></>}
+
     </div>
     <button className="button secondary display-toggle" aria-pressed={detailed} onClick={()=>patchView({detailed:!detailed})}>{detailed?'コンパクト表示にする':'詳細表示にする'}</button>
     {hasFilters&&!emptyPurchase&&<button className="button secondary" disabled={moving} onClick={resetFilters}>{resetFilterLabel}</button>}
