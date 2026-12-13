@@ -126,6 +126,25 @@ test('連絡帳の権限: なりすまし・親のない投稿・編集削除・
   await assertSucceeds(setDoc(message(B,'m2'),body('trial-b')));
   for(const db of [A,B]){await assertSucceeds(getDoc(topic(db)));await assertSucceeds(getDoc(message(db)));await assertSucceeds(getDocs(collection(db,root,'topic','messages')));await assertFails(updateDoc(message(db),{body:'変更'}));await assertFails(deleteDoc(message(db)));await assertFails(updateDoc(topic(db),{name:'変更'}));await assertFails(deleteDoc(topic(db)))}
   for(const db of [C,other,anon]){await assertFails(getDoc(topic(db)));await assertFails(getDocs(collection(db,root)));await assertFails(getDoc(message(db)));await assertFails(setDoc(message(db,'forbidden'),body()))}
+  // Preserve the old #384 adapter-level idempotency and topic-isolation coverage.
+  const storeA=createTrialNotebook(A,'trial-a'),storeB=createTrialNotebook(B,'trial-b');
+  const before=(await storeA.readMessages('topic')).find(row=>row.id==='m1');
+  expect(await storeA.send('topic','m1','架空の投稿')).toBe('m1');
+  await expect(storeA.send('topic','m1','別本文')).rejects.toThrow();
+  await expect(storeB.send('topic','m1','架空の投稿')).rejects.toThrow();
+  const after=await storeB.readMessages('topic');
+  expect(after).toHaveLength(2);
+  expect(after.find(row=>row.id==='m1')).toEqual(before);
+  expect(await storeA.createTopic('topic','架空のテーマ')).toBe('topic');
+  await expect(storeA.createTopic('topic','別テーマ')).rejects.toThrow();
+  await expect(storeB.createTopic('topic','架空のテーマ')).rejects.toThrow();
+  await storeB.createTopic('insurance','架空の保険');
+  expect((await storeA.readTopics()).map(row=>row.id).sort()).toEqual(['insurance','topic']);
+  expect(await storeA.readMessages('insurance')).toEqual([]);
+  expect(()=>storeA.send('topic','blank','  ')).toThrow();
+  expect(()=>storeA.send('topic','large','x'.repeat(4001))).toThrow();
+  expect(()=>storeA.createTopic('blank','  ')).toThrow();
+  expect(()=>storeA.createTopic('long','x'.repeat(81))).toThrow();
   await members(['trial-a','trial-c']);
   await assertFails(getDoc(message(B)));await assertFails(getDocs(collection(B,root)));await assertFails(setDoc(message(B,'after-removal'),body('trial-b')));
   await expect(createTrialNotebook(B,'trial-b').exportBackup()).rejects.toThrow();
