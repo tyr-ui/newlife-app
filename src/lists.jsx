@@ -3,7 +3,7 @@ import {WishlistCards} from './wishlist-cards.jsx';
 import {ItemPhoto} from './item-thumbnail.jsx';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {normalizeOrder,homeSections} from './layout-preferences.js';
-import { budget, budgetBreakdown, effectiveDay, offsetLabel, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, purchaseDisplayGroup, itemDisplayStatus, ownedWithPendingPurchase, listComplete, listDefaultStatus, listMatchesStatus, taskProgressPatch } from './model.js';
+import { budget, budgetBreakdown, effectiveDay, offsetLabel, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, purchaseDisplayGroup, purchaseGroupLabels, itemDisplayStatus, ownedWithPendingPurchase, listComplete, listDefaultStatus, listMatchesStatus, taskProgressPatch } from './model.js';
 import { itemStatuses, tables } from './schema.js';
 import {preparationRows,preparationDeadlineMatches} from './preparation.js';
 import { OfferComparison } from './offers.jsx';
@@ -20,7 +20,6 @@ const ja = new Intl.Collator('ja', { numeric: true });
 const complete = (row, key) => key && row.data[key] === true;
 
 const pageSize=20;
-const purchaseGroupLabels={'plan-buy':'検討中','plan-arranged':'手配済み','plan-skipped':'見送り'};
 const broadStatusLabels={consider:'検討・手配中',owned:'所有・購入済み',skipped:'見送り・不要'};
 const purchaseIssueLabels={buy:'未注文',receive:'受取待ち',amount:'実額未入力'};
 const unplacedOrderHelp='購入対象・検討中を含む未注文の品目です。';
@@ -180,7 +179,7 @@ function Row({ row, meta, edit, change, enabled, onDelete, detailed, category, t
   if(compactPurchase){
     return <article className={'record record-compact purchase-compact-row'+(savedReceipt?' purchase-saved-row':'')}>
       <div className="purchase-compact-top"><h3><button className={'text-button'+(targetRef?' saved-purchase-target':'')} ref={targetRef} onClick={()=>edit(row)}>{label}</button></h3><button type="button" className="button secondary purchase-edit-icon" aria-label={label+'を編集'} onClick={()=>edit(row)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20H4v-8L15 1l8 8-11 11zM13 3l8 8"/></svg></button></div>
-      <div className="purchase-compact-meta"><div className="record-amount"><small>{hasActual(data)?'実額':includesPurchase(data)?'仮予算':'予算対象外'}</small><strong>{hasActual(data)?yen(data.actualPrice):includesPurchase(data)?hasEstimate(data)?yen(Number(data.estimatedPrice)):'未入力':'—'}</strong></div><span className="tag">{purchaseGroupLabels[purchaseDisplayGroup(data)]}</span></div>
+      <div className="purchase-compact-meta"><div className="record-amount"><small>{hasActual(data)?'実額':includesPurchase(data)?'仮予算':'予算対象外'}</small><strong>{hasActual(data)?yen(data.actualPrice):includesPurchase(data)?hasEstimate(data)?yen(Number(data.estimatedPrice)):'未入力':'—'}</strong></div><span className="tag">{ownedWithPendingPurchase(data)?'所有・追加分検討中':purchaseGroupLabels[purchaseDisplayGroup(data)]}</span></div>
       {savedReceipt&&<div className="purchase-inline-receipt"><span>登録済み・{savedReceipt.category}</span><button type="button" className="button secondary" onClick={dismissReceipt}>登録結果を閉じる</button></div>}
       {issues.length>0&&<p className="purchase-compact-issues">{issues.map(key=>key==='buy'&&ownedWithPendingPurchase(data)?'所有・追加購入予定（追加分は未注文）':purchaseIssueLabels[key]).join(' ・ ')}</p>}
       <details className="record-more purchase-compact-details"><summary>詳細・操作</summary>
@@ -365,7 +364,7 @@ function StandardList({ kind, rows, meta, edit, add, change, enabled, onDelete, 
     {canComplete&&<div className="list-counts"><button type="button" className="button secondary" aria-pressed={status==='open'} onClick={()=>setStatus('open')}>未完了・未確認 {rows.length-doneCount}件</button><button type="button" className="button secondary" aria-pressed={status==='done'} onClick={()=>setStatus('done')}>完了・確認済み {doneCount}件</button></div>}
     {kind==='items'&&group&&<div className="purchase-category-return" aria-label="現在の買い物分類"><button type="button" className="button secondary" disabled={moving} onClick={returnToCategories}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button><span title={group}>{group}</span></div>}
     {live&&kind==='items'&&<div className="purchase-group-chips" role="group" aria-label="購入状態の絞り込み">{[['','全状態'],...Object.entries(purchaseGroupLabels)].map(([value,label])=><button type="button" key={value} className="button secondary" aria-pressed={status===value} disabled={moving} onClick={()=>setStatus(value)}>{label}</button>)}</div>}
-    {categoryChipCounts&&!categoryView&&<><p className="purchase-chip-help">商品分類（{query||status?'現在の検索・状態条件での件数':'全件の件数'}・横にスクロールできます）</p><div className="purchase-group-chips purchase-category-chips" role="group" aria-label="商品分類の絞り込み">{[['','全分類',categoryChipCounts.total],...Array.from(new Set([...groups,...(group?[group]:[])])).map(name=>[name,name,categoryChipCounts.counts.get(name)||0])].map(([value,label,count])=><button type="button" key={value} className="button secondary" aria-pressed={group===value} disabled={moving} onClick={()=>patchView({group:value,page:0,layout:'flat'})}>{label} <span className="purchase-chip-count">{count}</span></button>)}</div></>}
+    {categoryChipCounts&&!categoryView&&<><p className="purchase-chip-help">商品分類（{query||status?'現在の絞り込みでの件数':'全件の件数'}・横にスクロールできます）</p><div className="purchase-group-chips purchase-category-chips" role="group" aria-label="商品分類の絞り込み">{[['','全分類',categoryChipCounts.total],...Array.from(new Set([...groups,...(group?[group]:[])])).map(name=>[name,name,categoryChipCounts.counts.get(name)||0])].map(([value,label,count])=><button type="button" key={value} className="button secondary" aria-pressed={group===value} disabled={moving} onClick={()=>patchView({group:value,page:0,layout:'flat'})}>{label} <span className="purchase-chip-count">{count}</span></button>)}</div></>}
     <div className="list-controls" aria-label="一覧の表示条件">
     <div className={"filters"+(live&&kind==='items'?" purchase-search-filters":"")}>
       <input type="search" aria-label="項目を検索" placeholder={group?`${group}内を検索`:"項目名・分類・メモなど"} value={search} disabled={moving} onChange={(event) => setSearch(event.target.value)} />
