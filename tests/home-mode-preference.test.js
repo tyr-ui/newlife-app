@@ -45,3 +45,6 @@ test('通常版の配色は本人・端末単位で保存しホームモード�
  assert.equal(writeLiveTheme('a','light',device),true);
  assert.equal(readLiveTheme('a',device),'light');
 });
+
+import {normalizeLiveNav,visibleLiveNav,readLiveNav,writeLiveNav} from '../src/live-nav-preference.js';
+test('新版下部タブは既定名称・必須入口・端末の本人単位の設定を維持する',()=>{const device=memoryStorage(),other=memoryStorage();assert.deepEqual(visibleLiveNav(null).map(x=>x[2]),['ホーム','ToDo','記録','メモ']);const n=normalizeLiveNav({order:['money','home','money','unknown'],visible:['money','unknown']});assert.deepEqual(visibleLiveNav(n).map(x=>x[0]),['money','home','other']);assert.equal(writeLiveNav('a',n,device),true);assert.deepEqual(readLiveNav('a',device),n);assert.deepEqual(readLiveNav('b',device),normalizeLiveNav(null));assert.deepEqual(readLiveNav('a',other),normalizeLiveNav(null));assert.equal(writeLiveNav('',n,device),false);assert.equal(writeLiveNav('a',n,{setItem(){throw Error('blocked')}}),false);});

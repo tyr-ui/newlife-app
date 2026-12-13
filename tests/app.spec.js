@@ -176,7 +176,15 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await choose(page,'ホーム');
     await expect(page.getByText('ホームの表示・並び順を変更',{exact:true})).toHaveCount(0);
     await expect(partner.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true})).toBeVisible();
+    await settings(page);
+    await page.getByText('下部タブの表示・並び順',{exact:true}).click();
+    await page.locator('.live-nav-settings').getByRole('checkbox',{name:'購入予算',exact:true}).check();
     await page.reload();await synced(page,'new-home-reload');
+    await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'購入予算',exact:true})).toBeAttached();
+    await settings(page);
+    await page.getByText('下部タブの表示・並び順',{exact:true}).click();
+    await page.getByRole('button',{name:'下部タブを初期表示に戻す',exact:true}).click();
+    await choose(page,'ホーム');
     await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
     await expect(page.locator('.portal-compact')).toBeVisible();
     await expect(page.getByRole('region',{name:'生活カテゴリ'}).locator('.portal-tile')).toHaveCount(9);
