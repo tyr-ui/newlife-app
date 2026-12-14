@@ -33,10 +33,12 @@ test('新版ホームから購入品を保存すると古い絞り込みを解�
 });
 
 
-test('ToDo画面から購入品を記録しても買い物一覧に着地する',async({page})=>{
+test('完了済みToDo画面から購入品を記録しても買い物一覧に着地する',async({page})=>{
  for(const width of [320,390]){
   await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live&empty=1');
   const nav=page.getByRole('navigation',{name:'主な画面'});await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+  await page.getByRole('button',{name:/^完了済みを見る（\d+件）$/}).click();
+  await expect(page.getByRole('heading',{name:/完了済みのToDo・手続き/})).toBeVisible();
   await nav.getByRole('button',{name:'記録',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'購入品を登録',exact:true}).click();
   await dialog.getByLabel('商品名',{exact:true}).fill('架空のToDo起点ライト');await dialog.getByRole('button',{name:'保存',exact:true}).click();await expect(dialog).toHaveCount(0);
   const result=page.getByRole('region',{name:'品目の登録結果'}),saved=page.locator('.record-list').getByRole('button',{name:'架空のToDo起点ライト',exact:true});

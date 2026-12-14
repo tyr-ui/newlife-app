@@ -86,7 +86,7 @@ test('ほしい物は既存購入予算と分離し同じ品目を購入計画�
  await expect(dialog.getByLabel('今回の購入に含める')).not.toBeChecked();
  await dialog.getByRole('button',{name:'保存',exact:true}).click();
  await expect(page.getByRole('region',{name:'品目の登録結果'})).toContainText('予算対象外');
- await page.getByRole('button',{name:'登録した品目を確認',exact:true}).click();
+ await page.getByRole('button',{name:'登録した品目を編集',exact:true}).click();
  await dialog.getByLabel('今回の購入に含める').check();
  await dialog.getByRole('button',{name:'保存',exact:true}).click();
  await expect(page.getByRole('heading',{name:'ほしい物',exact:true})).toBeVisible();
