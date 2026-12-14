@@ -178,3 +178,8 @@
 
 .portal-settings [aria-label="ホームのタイル列数"] button{min-height:44px}
 .portal-layout-hint{font-size:.8em;font-weight:400}
+
+/* Live record sheet: short labels with consistent icons; existing review variants unchanged. */
+.portal-quick-add section.quick-record-icons:first-of-type .portal-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+.quick-record-icons .portal-quick-grid button{min-height:64px;justify-items:center;align-content:center;text-align:center;gap:4px;padding:8px;}
+.quick-record-manage{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;}
