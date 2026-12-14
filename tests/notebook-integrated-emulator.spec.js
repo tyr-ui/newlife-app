@@ -91,7 +91,13 @@ test('連絡帳: 独立した2画面がエミュレーターで投稿を相互�
   await expect(C.getByRole('button',{name:'テーマを作成'})).toHaveCount(0);
   await expect(C.getByRole('button',{name:/架空の旅行/})).toHaveCount(0);
   const denied=C.getByRole('region',{name:'連絡帳のバックアップ試作'});await expect(denied.getByRole('alert')).toContainText('アクセス権がありません');await expect(denied.getByLabel('全件読み取りと保存内容を確認した')).toBeDisabled();await expect(denied.getByRole('button',{name:'JSONを保存'})).toHaveCount(0);await expect(denied.getByRole('button',{name:'バックアップを取得'})).toBeDisabled();
-  await A.getByRole('button',{name:/架空の旅行/}).click();await A.getByLabel('メッセージ').fill('失効前の架空下書き');
+  await A.getByRole('button',{name:/架空の旅行/}).click();
+  await A.getByRole('button',{name:'テーマ名を変更',exact:true}).click();await A.getByLabel('変更後のテーマ名').fill('架空の古い案');
+  await B.getByRole('button',{name:'テーマ名を変更',exact:true}).click();await B.getByLabel('変更後のテーマ名').fill('架空の旅行計画');await B.getByRole('button',{name:'名称を保存',exact:true}).click();
+  for(const page of [A,B])await expect(page.getByRole('heading',{name:'架空の旅行計画',exact:true})).toBeVisible();
+  await expect(A.getByLabel('変更後のテーマ名')).toHaveValue('架空の古い案');await expect(A.getByRole('button',{name:'名称を保存',exact:true})).toBeDisabled();
+  A.once('dialog',d=>d.accept());await A.getByRole('button',{name:'名称変更を取り消す',exact:true}).click();
+  await A.getByLabel('メッセージ').fill('失効前の架空下書き');
   await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'newlifeGroups/shared'),{memberUids:['trial-b','trial-c']}));
   await expect(A.getByRole('region',{name:'連絡帳',exact:true})).toContainText('アクセスできません');await expect(A.locator('.notebook-message')).toHaveCount(0);await expect(A.getByLabel('メッセージ')).toHaveCount(0);await expect(panel.getByRole('button',{name:'バックアップを取得'})).toBeDisabled();await expect(B.getByText('履歴を開いた後の新着',{exact:true})).toBeVisible();
   await expect(notebook.exportBackup()).rejects.toThrow();

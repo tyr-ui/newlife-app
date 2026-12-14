@@ -98,3 +98,19 @@ test('新しいテーマの入力中に既存テーマを開くときは破棄�
  await notebook.getByRole('button',{name:'‹ テーマ一覧',exact:true}).click();
  await expect(name).toHaveValue('');await expect(notebook.getByRole('button',{name:/架空の新規テーマ/})).toHaveCount(0);
 });
+
+
+test('連絡帳の名称変更後も投稿とToDo転記先を保持する',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live&notebook=1&empty=1');
+  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'メモ',exact:true}).click();await page.getByRole('region',{name:'連絡帳の試作'}).getByRole('button',{name:/連絡帳/}).click();
+  const notebook=page.getByRole('region',{name:'連絡帳',exact:true});await notebook.getByRole('button',{name:/架空の旅行/}).click();
+  await notebook.getByRole('button',{name:'テーマ名を変更',exact:true}).click();await notebook.getByLabel('変更後のテーマ名').fill('架空の旅行計画');
+  await notebook.getByRole('button',{name:'名称を保存',exact:true}).click();await expect(notebook.getByRole('heading',{name:'架空の旅行計画',exact:true})).toBeVisible();
+  await expect(notebook.getByText('宿泊先の候補を比較しよう',{exact:true})).toBeVisible();
+  await notebook.getByRole('button',{name:'ToDoに追加'}).click();await expect(page.getByRole('dialog').getByLabel('分類',{exact:true})).toHaveValue('架空の旅行計画');
+  await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
+  await notebook.getByRole('button',{name:'‹ テーマ一覧',exact:true}).click();await expect(notebook.getByRole('button',{name:/架空の旅行計画/})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+});

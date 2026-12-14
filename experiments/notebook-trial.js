@@ -29,13 +29,13 @@ export function createTrialNotebook(db,uid){
  async function older(source,before,reverse=false){if(!before?.createdAt||typeof before.createdAt.toMillis!=='function')throw Error('履歴の取得位置を確認してください');const entries=await readPage(source,before);return {rows:reverse?entries.reverse():entries,hasMore:entries.length===pageSize};}
  const rows=snapshot=>snapshot.docs.map(d=>({id:d.id,...d.data()}));
  // Do not present cache-only results as a completed server read.
- function subscribe(source,callback,onError,reverse=false){
+ function subscribe(source,callback,onError,reverse=false,single=false){
   let active=true,memberReady=false,pageReady=false,entries=[],stopMember=()=>{},stopPage=()=>{};
   const publish=()=>{if(active)callback(memberReady&&pageReady?entries:[],{cached:!memberReady||!pageReady,pending:false})};
   const revoke=()=>{if(!active)return;active=false;entries=[];stopMember();stopPage();onError?.()};
   stopMember=watchAccess(state=>{if(!active)return;if(state==='denied'){revoke();return}memberReady=state==='confirmed';publish()});
   if(!active){stopMember();return ()=>{}}
-  stopPage=onSnapshot(recent(source),{includeMetadataChanges:true},snapshot=>{if(!active)return;pageReady=!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites;if(pageReady){entries=rows(snapshot);if(reverse)entries.reverse()}publish()},revoke);
+  stopPage=onSnapshot(single?source:recent(source),{includeMetadataChanges:true},snapshot=>{if(!active)return;pageReady=!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites;if(pageReady){if(single&&!snapshot.exists()){revoke();return}entries=single?[{id:snapshot.id,...snapshot.data()}]:rows(snapshot);if(reverse)entries.reverse()}publish()},revoke);
   return ()=>{active=false;entries=[];stopMember();stopPage()};
  }
  async function insert(ref,fields,authorKey){
@@ -108,6 +108,7 @@ export function createTrialNotebook(db,uid){
   async readMessages(topicId){return (await readPage(messages(topicId))).reverse();},
   readOlderTopics:before=>older(topics,before),
   readOlderMessages:(topicId,before)=>older(messages(topicId),before,true),
+  subscribeTopic(id,callback,onError){return subscribe(topic(id),callback,onError,false,true);},
   subscribeTopics(callback,onError){return subscribe(topics,callback,onError);},
   subscribeMessages(topicId,callback,onError){return subscribe(messages(topicId),callback,onError,true);}
  };
