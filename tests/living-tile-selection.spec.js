@@ -120,3 +120,24 @@ test('暮らしの並べ替えを続けても操作する矢印が固定バー�
   await expect(move).toBeFocused();
  }
 });
+
+test('暮らしの初期化確認はキャンセルへフォーカスし、表示切替で古い保存通知を消す',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&living-layout=custom&screens-density=compact');
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true}).click();
+ const menu=page.getByRole('region',{name:'暮らしのメニュー'});
+ await menu.getByRole('button',{name:'表示・並び順を編集'}).click();
+ const prefs=menu.getByRole('group',{name:'暮らしの表示設定'});
+ await prefs.getByRole('checkbox',{name:'連絡先',exact:true}).uncheck();
+ await expect(menu.getByRole('status')).toContainText('非表示にしました');
+ await prefs.getByRole('button',{name:'暮らしの初期表示に戻す'}).click();
+ const cancel=prefs.getByRole('button',{name:'キャンセル',exact:true});
+ await expect(cancel).toBeFocused();
+ await cancel.click();
+ await expect(prefs.getByRole('button',{name:'暮らしの初期表示に戻す'})).toBeFocused();
+ await menu.getByRole('button',{name:'編集を閉じる'}).click();
+ await expect(menu.getByRole('status')).toHaveCount(0);
+ await menu.getByRole('button',{name:'すべての機能を見る（非表示1件）',exact:true}).click();
+ await expect(menu.getByRole('status')).toHaveCount(0);
+ await expect(menu.locator('.portal-tile').filter({hasText:'連絡先'})).toBeVisible();
+});
