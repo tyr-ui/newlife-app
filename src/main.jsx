@@ -25,7 +25,7 @@ import {QuickCreateReview} from './quick-create-review.jsx';
 import {ConceptHome,ConceptDirectory,ConceptActions,ConceptMoney,PurchaseBudgetOverview,conceptTabs,conceptActiveTab} from './review-concept.jsx';
 import {PortalCategories,PortalLayoutSettings} from './review-portal.jsx';
 import {readHomeMode,writeHomeMode,readLiveTheme,writeLiveTheme} from './home-mode-preference.js';
-import {normalizeLiveNav,readLiveNav,writeLiveNav,visibleLiveNav} from './live-nav-preference.js';
+import {normalizeLiveNav,readLiveNav,writeLiveNav,visibleLiveNav,defaultLiveNav} from './live-nav-preference.js';
 import {LiveNavSettings,LiveFeatureDirectory} from './live-nav-settings.jsx';
 import './style.css';
 import './review-dark.css';
@@ -129,7 +129,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const openQuickAdd=()=>{quickAddTrigger.current=document.activeElement;setQuickAdd(true)};
   const dismissQuickAdd=()=>{const trigger=quickAddTrigger.current;quickAddTrigger.current=null;setQuickAdd(false);requestAnimationFrame(()=>{if(trigger?.isConnected&&(document.activeElement===document.body||document.activeElement===trigger))trigger.focus({preventScroll:true})})};
   const uid = demo ? parityDemo?'review-live-ui':'review-demo' : user.uid;
-  const [liveNav,setLiveNav]=useState(()=>demo?normalizeLiveNav(null):readLiveNav(uid));
+  const [liveNav,setLiveNav]=useState(()=>demo?defaultLiveNav(splitHomeReview):readLiveNav(uid,undefined,splitHomeReview));
   const [liveNavNotice,setLiveNavNotice]=useState('');
   const liveTabs=useMemo(()=>visibleLiveNav(liveNav),[liveNav]);
   const navTabs=concept?(livePortal?(splitHomeReview?liveTabs.map(([id,icon,label])=>[id,icon,id==='other'?'暮らし':label]):liveTabs):conceptTabs(cards,livePortal)):null;
@@ -229,7 +229,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     const next=['legacy','portal','split'].includes(requested)?requested:livePortal?'legacy':'portal';
     if(next===homeMode)return;
     if(!writeHomeMode(uid,next)){setHomeModeNotice('端末に保存できません。画面は変更していません。');return;}
-    setHomeMode(next);setHomeModeNotice(next==='split'?'ホームと暮らしを分ける画面を選択しました。ホームから確認できます。':next==='portal'?'新しいホームを選択しました。ホームから確認できます。':'従来の画面に戻しました。');
+    setLiveNav(readLiveNav(uid,undefined,next==='split'));setHomeMode(next);setHomeModeNotice(next==='split'?'ホームと暮らしを分ける画面を選択しました。ホームから確認できます。':next==='portal'?'新しいホームを選択しました。ホームから確認できます。':'従来の画面に戻しました。');
   };
   const editorOpen=Boolean(editor);
   const stores=useMemo(()=>editorOpen?[...new Set([...defaultStores,...visible.filter(row=>row.kind==='items').map(row=>row.data.store).filter(Boolean)])].sort():[],[visible,editorOpen]);
