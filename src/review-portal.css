@@ -188,42 +188,32 @@
 .quick-record-icons .quick-record-label{display:block;font-size:.86rem;line-height:1.4;font-weight:700;color:inherit;}
 .living-jump-target{scroll-margin-top:16px;}
 
-/* Information-first daily home prototype (demo only). */
-.daily-home-review{gap:10px}.daily-home-review .daily-weather-main{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px}.daily-home-review .daily-weather-main strong{font-size:1.6rem;font-variant-numeric:tabular-nums}.daily-home-review .daily-weather p,.daily-home-review .daily-rail p,.daily-home-review .daily-todos p{margin:4px 0}.daily-home-review .daily-week{display:grid;gap:4px;padding:6px 0}.daily-home-review .daily-week>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;gap:4px;align-items:center}.daily-home-review details summary,.daily-home-review .concept-heading button{min-height:44px;align-content:center}.daily-home-review .daily-todos .concept-line{min-height:44px}.daily-home-review .daily-weather .concept-muted{display:block;margin-top:4px}
-
-/* Muted forest green and warm paper: isolated daily preview only. */
-:root:not([data-review-theme="dark"]) .concept-portal.portal-neutral.daily-home-review{background:#f4f1e9;color:#302f29;--portal-card:#fcfaf5;--portal-border:#d6d0c4;--daily-muted:#625e54;--daily-accent:#254c40}
-:root[data-review-theme="dark"] .concept-portal.portal-neutral.daily-home-review{background:#202925;color:#f2eee4;--portal-card:#29352f;--portal-border:#53645a;--daily-muted:#c3cabf;--daily-accent:#c1d9c9}
-.daily-home-review .concept-intro.live-home-hero.daily-date-strip{background:#21483d;border-color:#36574c;border-radius:9px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px}
-.daily-home-review .daily-date-strip h2{font-size:1rem;line-height:1.4;color:#f7f4ed;margin:0}
-.daily-home-review .daily-date-strip .hero-date{font-size:.85rem;font-weight:400;line-height:1.4;white-space:normal}
-.daily-home-review .concept-card{box-shadow:none;border-radius:9px;padding:10px}
-.daily-home-review .concept-heading h2{font-size:1rem;line-height:1.4;color:inherit}
-.daily-home-review .concept-muted,.daily-home-review .concept-heading small,.daily-home-review .daily-weather-main small{color:var(--daily-muted)}
-.daily-home-review .daily-weather-main strong{color:var(--daily-accent)}
-.daily-home-review .concept-move-date p{font-size:.85rem;font-weight:400;color:var(--daily-muted)}
-.daily-home-review .concept-line{background:var(--portal-card);color:inherit;border-color:var(--portal-border)}
-.daily-home-review .concept-line small{color:var(--daily-muted)}
-.daily-home-review .concept-heading button{color:var(--daily-accent)}
-
-/* Compare restrained palettes on the daily demo only. No dark hero fill. */
+/* Isolated daily home preview: role-based surfaces; normal home unchanged. */
 :root:not([data-review-theme="dark"]) .concept-portal.portal-neutral.daily-home-review{background:#f3f1eb;color:#35382f;--portal-card:#fdfbf7;--portal-border:#c3c4b8;--daily-muted:#5d6156;--daily-accent:#536d59}
 :root:not([data-review-theme="dark"]) .concept-portal.portal-neutral.daily-home-review[data-daily-palette="greige"]{background:#eeece7;color:#393a36;--portal-card:#faf9f6;--portal-border:#c5c5ba;--daily-muted:#60625b;--daily-accent:#626f68}
 :root:not([data-review-theme="dark"]) .concept-portal.portal-neutral.daily-home-review[data-daily-palette="sage"]{background:#e9eee8;color:#303d34;--portal-card:#f7f9f5;--portal-border:#bccbbd;--daily-muted:#526457;--daily-accent:#456950}
-:root .concept-portal.portal-neutral.daily-home-review .daily-date-strip{background:transparent;border:0;border-radius:0;padding:2px 2px 4px}
-:root .concept-portal.portal-neutral.daily-home-review .daily-date-strip h2{color:inherit}
-:root:not([data-review-theme="dark"]) .concept-portal.portal-neutral.daily-home-review .daily-date-strip .hero-date,:root[data-review-theme="dark"] .concept-portal.portal-neutral.daily-home-review .daily-date-strip .hero-date{color:var(--daily-muted)}
-.concept-portal.portal-dashboard.daily-home-review{gap:6px;padding:6px}
-.daily-home-review .concept-card{padding:8px 10px}
-.daily-home-review .daily-weather p,.daily-home-review .daily-rail p{margin:2px 0}
-.daily-home-review .concept-move-date p{margin:0;overflow-wrap:anywhere}
-
-/* Sage-first daily preview: one date/weather surface; show attention only when due. */
+:root[data-review-theme="dark"] .concept-portal.portal-neutral.daily-home-review{background:#202925;color:#f2eee4;--portal-card:#29352f;--portal-border:#53645a;--daily-muted:#c3cabf;--daily-accent:#c1d9c9}
 :root[data-review-theme="dark"] .concept-portal.portal-neutral.daily-home-review[data-daily-palette="sage"]{background:#1c2420;color:#e6ece5;--portal-card:#27332c;--portal-border:#46594c;--daily-muted:#bbc9be;--daily-accent:#a8c9af}
-.daily-home-review .daily-date-strip{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;color:var(--daily-muted);font-size:.85rem}
-.daily-home-review .daily-date-strip .hero-date{margin:0;font-size:.85rem;font-weight:400}
-.daily-home-review .daily-weather-main{grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:4px 0}
+:root:not([data-review-theme="dark"]) .concept-portal.portal-neutral.daily-home-review[data-daily-palette="layered"]{background:#f1efe9;color:#303a32;--portal-card:#faf8f3;--portal-border:#b6beb2;--daily-muted:#505d53;--daily-accent:#385d48;--weather-surface:#dce8dc;--rail-surface:#e4e9eb;--action-surface:#f8f4e8}
+:root[data-review-theme="dark"] .concept-portal.portal-neutral.daily-home-review[data-daily-palette="layered"]{background:#1e2421;color:#e8ece5;--portal-card:#2a302c;--portal-border:#58675c;--daily-muted:#c4cec3;--daily-accent:#b1cfb7;--weather-surface:#303f36;--rail-surface:#303a40;--action-surface:#39382e}
+.concept-portal.portal-dashboard.daily-home-review{gap:6px;padding:6px}
+.daily-home-review .concept-card{box-shadow:none;border-radius:9px;padding:8px 10px}
+:root .concept-portal.portal-neutral.daily-home-review[data-daily-palette="layered"] .daily-weather{background:var(--weather-surface)}
+:root .concept-portal.portal-neutral.daily-home-review[data-daily-palette="layered"] .daily-rail{background:var(--rail-surface)}
+:root .concept-portal.portal-neutral.daily-home-review[data-daily-palette="layered"] .daily-action{background:var(--action-surface)}
+.daily-home-review .concept-heading h2{font-size:1rem;line-height:1.4;color:inherit}
+.daily-home-review .concept-muted,.daily-home-review .concept-heading small,.daily-home-review .daily-weather-main small{color:var(--daily-muted)}
+:root .concept-portal.portal-neutral.daily-home-review .daily-date-strip{background:transparent;border:0;border-radius:0;padding:2px 2px 4px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;color:var(--daily-muted);font-size:.85rem}
+:root .concept-portal.portal-neutral.daily-home-review .daily-date-strip .hero-date{color:var(--daily-muted);margin:0;font-size:.85rem;font-weight:400;line-height:1.4;white-space:normal}
+.daily-home-review .daily-weather-main{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 12px;padding:4px 0}
 .daily-home-review .daily-weather-main>div{display:grid;gap:2px;min-width:0}
-.daily-home-review .daily-weather-main strong{font-size:1.7rem;font-weight:650}
-.daily-home-review .daily-action .concept-line{min-height:44px}
-.daily-home-review .daily-action .concept-heading button{min-height:44px}
+.daily-home-review .daily-weather-main strong{font-size:1.7rem;font-weight:650;font-variant-numeric:tabular-nums;color:var(--daily-accent)}
+.daily-home-review .daily-weather p,.daily-home-review .daily-rail p{margin:2px 0}
+.daily-home-review .daily-week{display:grid;gap:4px;padding:6px 0}
+.daily-home-review .daily-week>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;gap:4px;align-items:center}
+.daily-home-review details summary,.daily-home-review .concept-heading button,.daily-home-review .daily-action .concept-line,.daily-home-review .daily-action .hero-unset{min-height:44px;align-content:center}
+.daily-home-review .daily-weather .concept-muted{display:block;margin-top:4px}
+.daily-home-review .concept-move-date p{font-size:.85rem;font-weight:400;color:var(--daily-muted);margin:0;overflow-wrap:anywhere}
+.daily-home-review .concept-line{background:var(--portal-card);color:inherit;border-color:var(--portal-border)}
+.daily-home-review .concept-line small{color:var(--daily-muted)}
+.daily-home-review .concept-heading button{color:var(--daily-accent)}
