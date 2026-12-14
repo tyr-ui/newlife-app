@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 test('カテゴリ追加試作: 明示デモだけ、12分類、最短登録、既存データへ反映',async({page})=>{
  const remote=[];await page.route('**/*',route=>{if(new URL(route.request().url()).origin==='http://localhost:4173')return route.continue();remote.push(route.request().url());return route.abort()});
  await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&empty=1');
- const nav=page.getByRole('navigation',{name:'主な画面'});await nav.getByRole('button',{name:'記録',exact:true}).click();await expect(page.getByRole('dialog')).toContainText('画像からまとめて登録');await page.getByRole('button',{name:'閉じる',exact:true}).click();
+ const nav=page.getByRole('navigation',{name:'主な画面'});await nav.getByRole('button',{name:'記録',exact:true}).click();await expect(page.getByRole('dialog').getByRole('button',{name:'画像からまとめて登録',exact:true})).toBeVisible();await page.getByRole('button',{name:'閉じる',exact:true}).click();
  await page.goto('/?demo=1&empty=1&quick-create=1');await nav.getByRole('button',{name:'記録',exact:true}).click();
  const dialog=page.getByRole('dialog'),save=dialog.getByRole('button',{name:'保存',exact:true}),tiles=dialog.locator('.quick-category-tiles button');
  await expect(tiles).toHaveCount(12);await expect(dialog.locator('.quick-category-icon svg')).toHaveCount(12);await expect(save).toBeDisabled();await dialog.getByLabel('タイトル（必須）').fill('架空の旅行予約');await expect(save).toBeDisabled();
