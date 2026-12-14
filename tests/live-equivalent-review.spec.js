@@ -329,3 +329,15 @@ test('暮らし分離時も下部タブから非表示にしたToDoと記録を�
  await nav.getByRole('button',{name:'暮らし',exact:true}).click();const hidden=page.locator('.live-feature-directory');await hidden.getByText('下部タブに表示していない機能',{exact:true}).click();await hidden.getByRole('button',{name:'記録',exact:true}).click();await expect(page.getByRole('dialog',{name:'何を記録しますか？'})).toBeVisible();await page.keyboard.press('Escape');await hidden.getByRole('button',{name:'ToDo',exact:true}).click();await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();
  await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();if(!await settings.evaluate(el=>el.open))await page.getByText('下部タブの表示・並び順',{exact:true}).click();await settings.getByRole('button',{name:'下部タブを初期表示に戻す'}).click();await expect(nav.getByRole('button',{name:'ToDo',exact:true})).toBeVisible();await expect(nav.getByRole('button',{name:'記録',exact:true})).toBeVisible();
 });
+
+
+test('ホームやメモから連絡先画面を開くと見出しへフォーカスする',async({page})=>{
+ for(const width of [320,390])for(const url of ['/?demo=1&ui=live','/?demo=1&ui=live&home-layout=split','/?demo=1&concept=portal']){
+  await page.setViewportSize({width,height:844});await page.goto(url);
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  if(url.includes('concept=portal')){await nav.getByRole('button',{name:'暮らし',exact:true}).click();await page.getByRole('button',{name:/^連絡先.*件/}).last().click()}
+  else if(url.includes('split')){await nav.getByRole('button',{name:'暮らし',exact:true}).click();await page.getByRole('region',{name:'すべての機能'}).getByRole('button',{name:/^連絡先/}).click()}
+  else{await page.getByRole('button',{name:'すべての機能',exact:true}).click();await page.getByRole('region',{name:'すべての機能'}).getByRole('button',{name:/^連絡先/}).click()}
+  const heading=page.getByRole('heading',{name:'連絡先',exact:true});await expect(heading).toBeFocused();await expect(heading).toBeInViewport({ratio:1});
+ }
+});
