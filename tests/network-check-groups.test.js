@@ -8,3 +8,8 @@ test('未確認の住まい項目を表示だけで分け、曖昧な項目を�
  assert.deepEqual(networkCheckGroups(rows).map(g=>g.rows.map(r=>r.id)),[['a'],['b'],['c','d']]);
  assert.equal(JSON.stringify(rows),before);
 });
+
+test('LAN端子・ポート・コンセントの表記をネット回線に分類する',()=>{
+ const rows=['LAN端子','LANポート','ＬＡＮコンセント','LANポートと防犯カメラ','収納コンセント'].map((title,id)=>({id,kind:'network',data:{title}}));
+ assert.deepEqual(networkCheckGroups(rows).map(g=>g.rows.map(r=>r.id)),[[0,1,2],[],[3,4]]);
+});

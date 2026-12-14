@@ -73,3 +73,32 @@ test('従来デモでも期限内訳と並び順を確認できる',async({page}
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
 });
+
+
+test('入居日未入力の確定保存は日付欄にエラーを関連付け、再入力で解除する',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live&empty=1');
+  await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();await page.getByRole('button',{name:'入居日を設定・編集',exact:true}).click();
+  const modal=page.getByRole('dialog',{name:'ノート設定'}),date=modal.getByLabel('入居日',{exact:true}),confirmed=modal.getByLabel('入居日が確定した',{exact:true}),save=modal.getByRole('button',{name:'保存',exact:true});
+  await date.fill('');await confirmed.check();
+  await save.click();await expect(date).toBeFocused();await expect(date).toHaveAttribute('aria-invalid','true');await expect(date).toHaveAccessibleDescription('確定した入居日を入力してください。');await expect(confirmed).toBeChecked();
+  await save.click();await expect(date).toBeFocused();
+  await date.fill('2027-01-16');await expect(date).not.toHaveAttribute('aria-invalid','true');await expect(modal.getByRole('alert')).toHaveCount(0);
+  await save.click();await expect(modal).toHaveCount(0);
+ }
+});
+
+
+test('ホームの期限なし内訳からToDoへ移動すると見出しにフォーカスし、通常のタブ移動では再発火しない',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live');
+  const nav=page.getByRole('navigation',{name:'主な画面'}),breakdown=page.locator('.hero-unset'),heading=page.getByRole('heading',{name:/^ToDoリスト/});
+  await expect(breakdown).toBeVisible();await breakdown.click();
+  await expect(heading).toBeFocused();await expect(page.getByRole('heading',{name:/^期限なし・未確定/})).toBeVisible();
+  await expect(heading).toBeInViewport({ratio:1});
+  await page.getByLabel('やることを入力').focus();await expect(page.getByLabel('やることを入力')).toBeFocused();
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+  await expect(heading).not.toBeFocused();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+});
