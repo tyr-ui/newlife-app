@@ -12,6 +12,7 @@ function Fixture(){
   enabled busy={false} filter={filter} setFilter={setFilter} remove={()=>{}} save={async record=>{
    setAttempts(attempts+1);
    if(!attempts)return false;
+   if(attempts===2&&new URLSearchParams(location.search).has('failUndo'))return false;
    setRows(old=>record.key?old.map(row=>row.key===record.key?{...record,revision:row.revision+1}:row):[...old,{...record,key:'fixture-chore',revision:1}]);return true;
   }}/></main>;
 }
