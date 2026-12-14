@@ -12,28 +12,13 @@
         && request.resource.data.createdAt == request.time;
       // Both members may rename a shared theme. Creation identity and ordering never change.
       allow update: if canAccessRecords()
-        && topicId.matches('^[a-zA-Z0-9_-]{1,100}
-        allow get, list: if canAccessRecords();
-        allow create: if canAccessRecords()
-          && topicId.matches('^[a-zA-Z0-9_-]{1,100}$')
-          && messageId.matches('^[a-zA-Z0-9_-]{1,100}$')
-          && exists(/databases/$(database)/documents/newlifeGroups/shared/notebookTrial/$(topicId))
-          && request.resource.data.keys().hasOnly(['body','author','createdAt'])
-          && request.resource.data.keys().hasAll(['body','author','createdAt'])
-          && request.resource.data.body is string
-          && request.resource.data.body.size() > 0
-          && request.resource.data.body.size() <= 4000
-          && request.resource.data.author == request.auth.uid
-          && request.resource.data.createdAt == request.time;
-      }
-    }
-)
+        && topicId.matches('^[a-zA-Z0-9_-]{1,100}$')
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','nameRevision','nameUpdatedBy','nameUpdatedAt'])
         && request.resource.data.keys().hasAll(['name','createdBy','createdAt','nameRevision','nameUpdatedBy','nameUpdatedAt'])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 80
-        && request.resource.data.name.matches('.*[^\\\\s].*')
+        && request.resource.data.name.matches('.*[^\\s].*')
         && request.resource.data.name != resource.data.name
         && request.resource.data.nameRevision is int
         && request.resource.data.nameRevision == resource.data.get('nameRevision',0)+1
