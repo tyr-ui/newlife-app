@@ -153,6 +153,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const [other, setOther] = useState('menu');
   const scrollPositions=useRef({});
   const pendingScroll=useRef(null);
+  const [directoryFocus,setDirectoryFocus]=useState(false);
   const [actionLanding,setActionLanding]=useState(0);
   const consumeActionLanding=()=>setActionLanding(0);
   const screen=tab==='other'?other:tab;
@@ -247,6 +248,8 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     if(next==='chores'&&['due','soon','restock','all'].includes(filter))patchList('chores',{filter});
     if(target===screen){if(filter)window.scrollTo(0,0);return true;}
     scrollPositions.current[screen]=window.scrollY;
+    const focusDirectory=splitHomeReview&&screen==='home'&&target==='menu'&&filter==='directory-focus';
+    setDirectoryFocus(focusDirectory);
     pendingScroll.current=filter?0:(scrollPositions.current[target]??0);
     if (next==='other') {setTab('other');setOther('menu');}
     else if (tabs.some(([key]) => key === next)) setTab(next);
@@ -360,7 +363,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       {cards&&!livePortal&&kind==='menu'&&<div className="concept-home concept-portal portal-dashboard"><PortalCategories liveUid={livePortal?uid:null} rows={visible} meta={settings} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onDate={editMoveDate} disabled={busy||!canWrite} dashboard showAll/><button className="concept-line" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button></div>}
       
       {livePortal&&kind==='menu'&&!splitHomeReview&&<LiveFeatureDirectory value={liveNav} open={openLiveFeature} disabled={busy} canWrite={canWrite}/>}
-      {concept&&kind==='menu'&&<ConceptDirectory splitHome={splitHomeReview} live={livePortal} liveUid={livePortal?uid:null} reviewDemo={demo} rows={visible} meta={settings} stage={conceptStage} query={listViews.conceptDirectory?.query??''} setQuery={query=>patchList('conceptDirectory',{query})} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} disabled={busy||!canWrite} add={addConcept}/>}
+      {concept&&kind==='menu'&&<ConceptDirectory focusHeading={directoryFocus} splitHome={splitHomeReview} live={livePortal} liveUid={livePortal?uid:null} reviewDemo={demo} rows={visible} meta={settings} stage={conceptStage} query={listViews.conceptDirectory?.query??''} setQuery={query=>patchList('conceptDirectory',{query})} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} disabled={busy||!canWrite} add={addConcept}/>}
       {concept&&['items','guides','chores'].includes(tab)&&<button className="button secondary" onClick={()=>select(livePortal?(tab==='guides'&&listViews.guides?.status!=='guide-cost'?'other':'home'):tab==='chores'?'actions':tab==='guides'&&listViews.guides?.status==='guide-cost'?'money':'other')}>‹ {livePortal?(tab==='guides'&&listViews.guides?.status!=='guide-cost'?(splitHomeReview?'暮らし':'メモ'):'ホーム'):tab==='chores'?'やること':tab==='guides'&&listViews.guides?.status==='guide-cost'?'お金':'暮らし'}{livePortal&&tab==='items'?'へ':'に戻る'}</button>}
       {!(concept&&['home','menu'].includes(kind))&&['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>{setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}>画像からまとめて登録</button></div>}
       {tab === 'home' ? (concept?<ConceptHome splitHome={splitHomeReview} liveUid={livePortal?uid:null} reviewDemo={demo} portal={portal} stage={conceptStage} setStage={setConceptStage} rows={visible} meta={settings} disabled={busy||!canWrite} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onImage={()=>{if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}} onManual={()=>{if(select('items'))edit('items')}} onDate={editMoveDate} add={addConcept}/>:<Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
