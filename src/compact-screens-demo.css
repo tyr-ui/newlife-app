@@ -34,3 +34,7 @@
  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
  overflow:hidden; overflow-wrap:anywhere; line-height:1.35;
 }
+
+/* Keep the success verb visible even for a 200-character ToDo. The full title remains in the DOM. */
+.compact-screens-demo .todo-add-success {margin:0;min-width:0;overflow-wrap:anywhere}
+.compact-screens-demo .todo-add-success .todo-compact-title { -webkit-line-clamp:1; }
