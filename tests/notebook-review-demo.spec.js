@@ -81,3 +81,20 @@ test('連絡帳のテーマ追加と未送信入力の離脱保護を現行メ�
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
 });
+
+
+test('新しいテーマの入力中に既存テーマを開くときは破棄を確認する',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.goto('/?demo=1&ui=live&notebook=1&empty=1');
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'メモ',exact:true}).click();
+ await page.getByRole('region',{name:'連絡帳の試作'}).getByRole('button',{name:/連絡帳/}).click();
+ const notebook=page.getByRole('region',{name:'連絡帳',exact:true}),name=notebook.getByLabel('新しいテーマ',{exact:true}),existing=notebook.getByRole('button',{name:/架空の旅行/});
+ await name.fill('架空の新規テーマ');
+ page.once('dialog',async d=>{expect(d.message()).toContain('入力中のテーマ名');await d.dismiss()});
+ await existing.click();await expect(name).toHaveValue('架空の新規テーマ');
+ await expect(notebook.getByRole('textbox',{name:'メッセージ',exact:true})).toHaveCount(0);
+ page.once('dialog',async d=>{expect(d.message()).toContain('入力中のテーマ名');await d.accept()});
+ await existing.click();await expect(notebook.getByText('宿泊先の候補を比較しよう',{exact:true})).toBeVisible();
+ await notebook.getByRole('button',{name:'‹ テーマ一覧',exact:true}).click();
+ await expect(name).toHaveValue('');await expect(notebook.getByRole('button',{name:/架空の新規テーマ/})).toHaveCount(0);
+});
