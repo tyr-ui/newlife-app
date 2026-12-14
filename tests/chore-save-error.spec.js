@@ -62,6 +62,9 @@ test('完了で期限一覧から消えた家事を結果から確認できる',
   await expect(result).toHaveCount(0);
   const switched=page.getByRole('region',{name:'家事の表示条件の変更'});
   await expect(switched).toContainText('すべて');
+  await expect(switched).toBeInViewport({ratio:1});
+  await expect(heading).toBeInViewport({ratio:1});
+  await expect(heading.locator('..').getByRole('region',{name:'家事の表示条件の変更'})).toHaveCount(1);
   await switched.getByRole('button',{name:'元の表示（期限超過・今日）に戻る'}).click();
   await expect(page.getByLabel('表示する家事')).toHaveValue('due');
   await expect(heading).toHaveCount(0);
