@@ -109,7 +109,8 @@ test('ホームの入居日編集は日付欄に着地し、閉じると起点�
   await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live&empty=1');
   const trigger=page.getByRole('button',{name:/入居日を設定・編集/});await trigger.focus();await trigger.press('Enter');
   const modal=page.getByRole('dialog',{name:'ノート設定'}),date=modal.getByLabel('入居日',{exact:true});await expect(date).toBeFocused();await expect(date).toBeInViewport();
-  await modal.getByRole('button',{name:'閉じる',exact:true}).click();await expect(modal).toHaveCount(0);await expect(trigger).toBeFocused();await expect(trigger).toBeInViewport();
+  const close=modal.getByRole('button',{name:'閉じる',exact:true});await expect(close).toHaveAttribute('aria-label','閉じる');await expect(close.locator('svg')).toHaveCount(1);const box=await close.boundingBox();expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);
+  await close.click();await expect(modal).toHaveCount(0);await expect(trigger).toBeFocused();await expect(trigger).toBeInViewport();
   await trigger.click();await expect(date).toBeFocused();await date.fill('2027-01-16');await modal.getByRole('button',{name:'保存',exact:true}).click();await expect(modal).toHaveCount(0);await expect(trigger).toBeFocused();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
