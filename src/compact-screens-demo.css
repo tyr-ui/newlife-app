@@ -1,0 +1,25 @@
+/* Explicit fictional demo only. Keep dialogs, navigation, and safe-area bottom padding intact. */
+.content.compact-screens-demo { padding-top:8px; padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right)); }
+.compact-screens-demo .concept-home { gap:6px; }
+.compact-screens-demo .concept-home .concept-card { padding:8px; gap:4px; border-radius:9px; }
+.compact-screens-demo .concept-chips { gap:4px; }
+.compact-screens-demo .concept-chips button { min-height:44px; padding-block:4px; }
+.compact-screens-demo .concept-home > details > summary,
+.compact-screens-demo .concept-card > summary { min-height:44px; padding-block:6px; align-content:center; }
+.compact-screens-demo .concept-home form[aria-label="ToDoの直接追加"] {
+ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end;
+}
+.compact-screens-demo .concept-home form[aria-label="ToDoの直接追加"] label { min-width:0; }
+.compact-screens-demo .concept-home form[aria-label="ToDoの直接追加"] button { min-height:46px; }
+.compact-screens-demo .section { margin-top:12px; gap:6px; }
+.compact-screens-demo .list-controls { padding:8px; margin:6px 0; }
+.compact-screens-demo .filters { gap:4px; margin-bottom:6px; }
+.compact-screens-demo .record-list { gap:5px; }
+.compact-screens-demo .record-compact, .compact-screens-demo .data-card { padding:8px; }
+.compact-screens-demo .data-card { gap:6px; }
+.compact-screens-demo .record-compact .record-actions { gap:4px; }
+.compact-screens-demo .portal-grid { gap:6px; }
+/* At narrow effective widths (including zoom), do not force form controls into one row. */
+@media(max-width:280px) {
+ .compact-screens-demo .concept-home form[aria-label="ToDoの直接追加"] { grid-template-columns:minmax(0,1fr); }
+}
