@@ -42,7 +42,7 @@ test('完了済みToDo画面から購入品を記録しても買い物一覧に�
   await nav.getByRole('button',{name:'記録',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'購入品を登録',exact:true}).click();
   await dialog.getByLabel('商品名',{exact:true}).fill('架空のToDo起点ライト');await dialog.getByRole('button',{name:'保存',exact:true}).click();await expect(dialog).toHaveCount(0);
   const result=page.getByRole('region',{name:'品目の登録結果'}),saved=page.locator('.record-list').getByRole('button',{name:'架空のToDo起点ライト',exact:true});
-  await expect(result).toContainText('登録した品目名で一覧を表示しています。');await expect(page.getByLabel('項目を検索',{exact:true})).toHaveValue('架空のToDo起点ライト');await expect(saved).toBeFocused();await expect(saved).toBeInViewport();await expect(page.locator('.purchase-saved-row')).toHaveCount(1);
+  await expect(result).toContainText('登録した品目名で一覧を表示しています。');await expect(result.getByRole('button',{name:'登録結果を閉じる',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'‹ ホームへ',exact:true})).toBeVisible();await expect(page.getByText('1〜1 / 1 件',{exact:true})).toHaveCount(0);await expect(page.getByLabel('項目を検索',{exact:true})).toHaveValue('架空のToDo起点ライト');await expect(saved).toBeFocused();await expect(saved).toBeInViewport();await expect(page.locator('.purchase-saved-row')).toHaveCount(1);
   await result.getByRole('button',{name:'登録した品目を編集',exact:true}).click();await expect(dialog.getByLabel('商品名',{exact:true})).toHaveValue('架空のToDo起点ライト');await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
