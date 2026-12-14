@@ -348,7 +348,7 @@ test('日常ホーム試作は天気・運行を優先し予定・機能一覧�
  for(const width of [320,390])for(const theme of ['light','dark']){
   await page.setViewportSize({width,height:844});await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&theme='+theme);await expect(page.getByRole('region',{name:'天気・服装'})).toContainText('実際の天気は未取得');await expect(page.getByRole('region',{name:'運行情報'})).toContainText('運行状況未取得');await expect(page.getByRole('region',{name:'今日の予定・ToDo'})).toHaveCount(0);await expect(page.locator('.daily-home-review .concept-move-date')).not.toContainText('未確定');await expect(page.getByRole('group',{name:'暮らしの進捗'})).toHaveCount(0);await expect(page.getByRole('region',{name:'要対応の内訳'})).toHaveCount(0);await expect(page.locator('.portal-tile')).toHaveCount(0);await expect(page.getByRole('region',{name:'AIに相談する'})).toHaveCount(0);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   const style=await page.locator('.daily-home-review').evaluate(el=>({background:getComputedStyle(el).backgroundColor,date:parseFloat(getComputedStyle(el.querySelector('.hero-date')).fontSize),temperature:parseFloat(getComputedStyle(el.querySelector('.daily-weather-main strong')).fontSize),move:el.querySelector('.concept-move-date p')?parseFloat(getComputedStyle(el.querySelector('.concept-move-date p')).fontSize):null}));expect(style.background).toBe(theme==='dark'?'rgb(28, 36, 32)':'rgb(233, 238, 232)');expect(style.date).toBeLessThan(style.temperature);if(style.move!==null)expect(style.move).toBeLessThan(style.temperature);
-  await page.getByText('週間予報（表示例）',{exact:true}).click();await expect(page.locator('.daily-week>div')).toHaveCount(7);await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true}).click();await expect(page.getByRole('region',{name:'すべての機能'})).toBeVisible();await expect(page.getByRole('region',{name:'すべての機能'}).getByRole('button',{name:/^連絡先/})).toBeVisible();await expect(page.getByRole('region',{name:'AIに相談する'})).toBeVisible();
+  await expect(page.getByRole('group',{name:'週間予報（表示例）'})).toBeVisible();await expect(page.locator('.daily-week>div')).toHaveCount(7);await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true}).click();await expect(page.getByRole('region',{name:'すべての機能'})).toBeVisible();await expect(page.getByRole('region',{name:'すべての機能'}).getByRole('button',{name:/^連絡先/})).toBeVisible();await expect(page.getByRole('region',{name:'AIに相談する'})).toBeVisible();
  }
  await page.goto('/?demo=1&ui=live&home-layout=split');await expect(page.locator('.daily-home-review')).toHaveCount(0);await expect(page.getByRole('group',{name:'暮らしの進捗'})).toBeVisible();
 });
@@ -365,14 +365,14 @@ test('日常ホームの3配色はヘッダーの濃色面をなくし、既存�
 test('日付と天気を同じ領域にまとめ、未完了と期限なし件数を出し、全完了なら非表示',async({page})=>{
  for(const width of [320,390])for(const theme of ['light','dark']){
   await page.setViewportSize({width,height:700});const url='/?demo=1&ui=live&home-layout=split&home-variant=daily&theme='+theme;await page.goto(url);
-  const weather=page.getByRole('region',{name:'天気・服装'});await expect(weather.locator('.hero-date time')).toBeVisible();const attention=page.getByRole('region',{name:'未完了のToDo'});await expect(attention.getByRole('heading',{name:/^未完了 [1-9]\d*件$/})).toBeVisible();await expect(attention).toContainText('今日・期限超過 2件');await expect(attention.getByRole('button',{name:/^うち期限なし・未確定 [1-9]\d*件/})).toBeVisible();await expect(attention).toContainText('架空の手続き（期限超過）');await expect(attention).not.toContainText('架空の電気契約');await attention.getByRole('button',{name:'ToDo一覧 ›'}).click();await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();
+  const weather=page.getByRole('region',{name:'天気・服装'});await expect(weather.locator('.hero-date time')).toBeVisible();const attention=page.getByRole('region',{name:'未完了のToDo'});await expect(attention.getByRole('button',{name:/^未完了 [1-9]\d*件$/})).toBeVisible();await expect(attention.getByRole('button',{name:'うち今日・期限超過 2件 ›'})).toBeVisible();await expect(attention.getByRole('button',{name:/^うち期限なし・未確定 [1-9]\d*件/})).toBeVisible();await expect(attention).not.toContainText('架空の手続き（期限超過）');await expect(attention).not.toContainText('架空の電気契約');await attention.getByRole('button',{name:/^未完了 [1-9]\d*件$/}).click();await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();
   await page.goto(url+'&empty=1');await expect(attention).toHaveCount(0);await expect(weather).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
 });
 
 
 test('分離ホームの下部タブ初期順と期限未定のみの未完了導線を維持する',async({page})=>{
- await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&empty=1');const nav=page.getByRole('navigation',{name:'主な画面'});await expect(nav.getByRole('button')).toHaveCount(4);for(const [i,name] of ['ホーム','暮らし','ToDo','記録'].entries())await expect(nav.getByRole('button').nth(i)).toHaveAccessibleName(name);await nav.getByRole('button',{name:'ToDo',exact:true}).click();const form=page.getByRole('form',{name:'ToDoの直接追加'});await form.getByLabel('やることを入力').fill('架空の期限未定ToDo');await form.getByRole('button',{name:'追加',exact:true}).click();await expect(page.getByRole('button',{name:'架空の期限未定ToDoを完了',exact:true})).toBeVisible();await nav.getByRole('button',{name:'ホーム',exact:true}).click();const attention=page.getByRole('region',{name:'未完了のToDo'});await expect(attention.getByRole('heading',{name:'未完了 1件'})).toBeVisible();await expect(attention).not.toContainText('今日・期限超過');await attention.getByRole('button',{name:'うち期限なし・未確定 1件 ›'}).click();await expect(page.getByRole('heading',{name:'ToDoリスト 1件'})).toBeVisible();await page.getByRole('button',{name:'架空の期限未定ToDoを完了',exact:true}).click();await nav.getByRole('button',{name:'ホーム',exact:true}).click();await expect(attention).toHaveCount(0);
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&empty=1');const nav=page.getByRole('navigation',{name:'主な画面'});await expect(nav.getByRole('button')).toHaveCount(4);for(const [i,name] of ['ホーム','暮らし','ToDo','記録'].entries())await expect(nav.getByRole('button').nth(i)).toHaveAccessibleName(name);await nav.getByRole('button',{name:'ToDo',exact:true}).click();const form=page.getByRole('form',{name:'ToDoの直接追加'});await form.getByLabel('やることを入力').fill('架空の期限未定ToDo');await form.getByRole('button',{name:'追加',exact:true}).click();await expect(page.getByRole('button',{name:'架空の期限未定ToDoを完了',exact:true})).toBeVisible();await nav.getByRole('button',{name:'ホーム',exact:true}).click();const attention=page.getByRole('region',{name:'未完了のToDo'});await expect(attention.getByRole('button',{name:'未完了 1件'})).toBeVisible();await expect(attention.getByRole('button',{name:'うち今日・期限超過 0件 ›'})).toBeVisible();await expect(attention.getByRole('button',{name:'うち今後の期限付き 0件 ›'})).toBeVisible();await attention.getByRole('button',{name:'うち期限なし・未確定 1件 ›'}).click();await expect(page.getByRole('heading',{name:'ToDoリスト 1件'})).toBeVisible();await page.getByRole('button',{name:'架空の期限未定ToDoを完了',exact:true}).click();await nav.getByRole('button',{name:'ホーム',exact:true}).click();await expect(attention).toHaveCount(0);
 });
 
 
@@ -398,4 +398,32 @@ test('設定から開いた元のホーム・暮らし・ToDoに戻り設定ボ�
   }
   await settings.click();await page.getByRole('button',{name:'アプリ改善要望',exact:true}).click();await page.getByRole('button',{name:'‹ 設定に戻る',exact:true}).click();await page.getByRole('button',{name:'‹ ToDoに戻る',exact:true}).click();await expect(nav.getByRole('button',{name:'ToDo',exact:true})).toHaveAttribute('aria-current','page');await expect(settings).toBeFocused();
  }
+});
+
+
+test('日常ホームは7日分の予報と未完了件数を横並びにし、通常文字サイズで下部ナビの上に収める',async({page})=>{
+ for(const [width,height] of [[320,568],[390,844]])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height});await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&daily-palette=sage&theme='+theme);const home=page.locator('.daily-home-review');await expect(home.locator('.daily-week>div')).toHaveCount(7);const m=await home.evaluate(el=>{const geometry=Object.fromEntries(['.review-demo-banner','.header','.content','.daily-home-review','.daily-weather','.daily-date-strip','.daily-weather-main','.daily-clothing','.daily-week','.daily-rail','.daily-action','.concept-move-date'].map(s=>{const node=document.querySelector(s);if(!node)return [s,null];const r=node.getBoundingClientRect(),cs=getComputedStyle(node);return [s,{top:r.top,bottom:r.bottom,height:r.height,padding:cs.padding,gap:cs.gap,lineHeight:cs.lineHeight}]}));const week=[...el.querySelectorAll('.daily-week>div')].map(x=>x.getBoundingClientRect());const buttons=[...el.querySelectorAll('.daily-task-counts button')].map(x=>x.getBoundingClientRect());return {geometry,weekRow:week.every(x=>Math.abs(x.top-week[0].top)<2),taskRow:buttons.every(x=>Math.abs(x.top-buttons[0].top)<2&&x.height>=44),bottom:el.getBoundingClientRect().bottom,nav:document.querySelector('nav[aria-label="主な画面"]').getBoundingClientRect().top,overflow:document.documentElement.scrollWidth>innerWidth+1}});expect(m.weekRow).toBe(true);expect(m.taskRow).toBe(true);expect(m.overflow).toBe(false);console.log('DAILY_HOME_GEOMETRY',JSON.stringify({width,height,theme,...m}));expect(m.bottom).toBeLessThanOrEqual(m.nav+1);
+ }
+});
+
+
+test('日常ホームの件数内訳は合計と一致し、今後の期限付き一覧に遷移する',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily');
+ const attention=page.getByRole('region',{name:'未完了のToDo'});
+ const names=await attention.getByRole('button').evaluateAll(nodes=>nodes.map(n=>Number(n.getAttribute('aria-label').match(/(\d+)件/)[1])));
+ expect(names).toHaveLength(4);expect(names[0]).toBe(names.slice(1).reduce((a,b)=>a+b,0));
+ await attention.getByRole('button',{name:/^うち今後の期限付き/}).click();
+ await expect(page.getByRole('heading',{name:'ToDoリスト '+names[2]+'件'})).toBeVisible();
+ await page.getByText('詳細フィルター（指定中）',{exact:true}).click();
+ await expect(page.getByRole('button',{name:'今後の期限付き',exact:true})).toHaveAttribute('aria-pressed','true');
+});
+test('旧portal比較もホームから設定を開くと元の画面とフォーカスに戻る',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/?demo=1&concept=portal');
+ const trigger=page.getByRole('button',{name:'設定・バックアップ',exact:true});
+ await trigger.click();
+ await page.getByRole('button',{name:'‹ ホームに戻る',exact:true}).click();
+ await expect(trigger).toBeFocused();
 });

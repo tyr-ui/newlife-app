@@ -14,12 +14,15 @@ test('暮らしタイルの表示選択はホームと独立し、非表示も�
   await edit.click();
   const prefs=menu.getByRole('group',{name:'暮らしの表示設定'});
   await prefs.getByRole('checkbox',{name:'連絡先',exact:true}).uncheck();
-  await expect(tiles).toHaveCount(original-1);
+  await expect(tiles).toHaveCount(0);
+  await expect(menu.getByText('表示する機能 '+(original-1)+'件（非表示1件）',{exact:false})).toBeVisible();
   await prefs.getByRole('button',{name:'家具・家電を上へ',exact:true}).click();
-  await expect(tiles.first()).toContainText('家具・家電');
+  await expect(prefs.getByRole('button',{name:'家具・家電を下へ',exact:true})).toBeFocused();
+  await expect(menu.getByRole('status')).toContainText('家具・家電を1番目へ移動');
   await menu.getByRole('button',{name:'編集を閉じる'}).click();
   await expect(prefs).toHaveCount(0);
-  await menu.getByRole('button',{name:'すべての機能を見る'}).click();
+  await expect(tiles.first()).toContainText('家具・家電');
+  await menu.getByRole('button',{name:'すべての機能を見る（非表示1件）',exact:true}).click();
   await expect(tiles).toHaveCount(original);
   await expect(tiles.filter({hasText:'連絡先'})).toContainText('暮らしに非表示');
   await menu.getByRole('button',{name:'選択した機能に戻す'}).click();
@@ -30,9 +33,15 @@ test('暮らしタイルの表示選択はホームと独立し、非表示も�
   expect(await page.evaluate(()=>Object.entries(localStorage).filter(([k])=>k.startsWith('newlife-portal-layout-v1:')))).toEqual(homeBefore);
   await edit.click();
   await prefs.getByRole('button',{name:'暮らしの初期表示に戻す'}).click();
+  await prefs.getByRole('button',{name:'キャンセル',exact:true}).click();
+  await expect(prefs.getByRole('checkbox',{name:'連絡先',exact:true})).not.toBeChecked();
+  await prefs.getByRole('button',{name:'暮らしの初期表示に戻す'}).click();
+  await prefs.getByRole('button',{name:'初期化する',exact:true}).click();
+  await expect(prefs.getByRole('checkbox',{name:'連絡先',exact:true})).toBeChecked();
+  await menu.getByRole('button',{name:'編集を閉じる'}).click();
   await expect(tiles).toHaveCount(original);
   await expect(tiles.first()).toContainText('住まい');
-  await menu.getByRole('button',{name:'編集を閉じる'}).click();
+  await expect(menu.getByRole('button',{name:/すべての機能を見る/})).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
  await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily');

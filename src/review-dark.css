@@ -99,3 +99,8 @@
 :root[data-review-theme="dark"] .portal-neutral .hero-due-chips button:disabled {color:var(--dark-secondary)}
 :root[data-review-theme="dark"] .concept-portal.portal-neutral .text-danger {background:#452a30;color:var(--danger);border-color:#a16c75}
 :root[data-review-theme="dark"] .concept-portal.portal-neutral .portal-setting input {accent-color:var(--dark-accent)}
+
+/* Preserve urgency after the neutral dark surface overrides. */
+:root[data-review-theme="dark"] .concept-home .concept-line.concept-urgent,
+:root[data-review-theme="dark"] .concept-portal.portal-neutral .concept-line.concept-urgent {background:#493724;color:#ffe2ad;border-color:#a38556;border-inline-start:3px solid #e6bb72}
+:root[data-review-theme="dark"] .concept-home .concept-line.concept-urgent small {color:#ffe2ad}
