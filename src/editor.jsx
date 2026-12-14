@@ -54,7 +54,7 @@ export function CategorySelect({label,value,set,categories}){
   }}><option value="">未分類</option>{choices.map(n=><option key={n} value={n}>{n}</option>)}<option value="__new_category__">＋ 新しい分類を入力</option></select></label>
   {custom&&<label>新しい分類名<input maxLength={80} value={value} onChange={e=>set(e.target.value)} required/></label>}</>;
 }
-function Field({ name, field, initial, value, set, required, stores, plainCandidates, categories, categoryField, categoryDropdown, adoptBudget, reviewTarget }) {
+function Field({ name, field, initial, value, set, required, stores, plainCandidates, categories, categoryField, categoryDropdown, adoptBudget, reviewTarget, inputRef, invalid, describedBy }) {
   const { label, type, options, min, max } = fieldSpec(field);
   if (categoryDropdown) return <CategorySelect label={label} value={value} set={set} categories={categories}/>;
   if (type === 'offers') return <OfferEditor value={value} set={set} adoptBudget={adoptBudget} reviewTarget={reviewTarget}/>;
@@ -83,7 +83,7 @@ function Field({ name, field, initial, value, set, required, stores, plainCandid
     return <label>{type === 'json' && plainCandidates ? '候補リスト（1行に1件）' : label}<textarea rows={type === 'json' ? 2 : 3} value={value} onChange={(event) => set(event.target.value)} /></label>;
   }
   const inputType = type === 'date' && initial && !validDay(initial) ? 'text' : type === 'date' || type === 'number' ? type : 'text';
-  return <label>{label}<input type={inputType} min={value === initial && initial < min ? initial : min} max={value === initial && initial > max ? initial : max} step={type === 'number' ? 1 : undefined}
+  return <label>{label}<input ref={inputRef} aria-invalid={invalid||undefined} aria-describedby={describedBy} type={inputType} min={value === initial && initial < min ? initial : min} max={value === initial && initial > max ? initial : max} step={type === 'number' ? 1 : undefined}
     inputMode={name === 'url' ? 'url' : name === 'phone' ? 'tel' : undefined}
     value={value} required={required} list={categoryField&&categories.length?'editor-category-options':undefined} onChange={(event) => set(event.target.value)} /></label>;
 }
@@ -132,6 +132,9 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [id] = useState(() => row?.data.id ?? (kind === 'meta' ? null : crypto.randomUUID()));
   const [changed, setChanged] = useState({});
   const [validation, setValidation] = useState('');
+  const moveDateRef=useRef(null),validationId=useId();
+  const moveDateError=kind==='meta'&&validation==='確定した入居日を入力してください。';
+  useEffect(()=>{if(moveDateError){moveDateRef.current?.focus({preventScroll:true});moveDateRef.current?.scrollIntoView({block:'center'})}},[moveDateError]);
   const [trashConfirm,setTrashConfirm]=useState(false);
   const canTrash=Boolean(row&&kind!=='meta'&&!linkedGuide&&remove);
   const [initialSignature] = useState(() => JSON.stringify(values));
@@ -155,6 +158,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
     reviewTarget={key==='offers'?offerHeading:undefined}
+    inputRef={kind==='meta'&&key==='moveInDate'?moveDateRef:undefined} invalid={key==='moveInDate'&&moveDateError} describedBy={key==='moveInDate'&&moveDateError?validationId:undefined}
     initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates} categories={categories} categoryField={!feedback&&kind!=='meta'&&key===tables[kind].group} categoryDropdown={kind==='items'&&key==='category'||kind==='tasks'&&key==='stage'}
     adoptBudget={kind==='items'&&key==='offers'&&canAdoptOfferBudget({...values,actualPrice:values.actualPrice===''?null:Number(values.actualPrice),actualPriceRecorded:changed.actualPrice?values.actualPrice!=='':initial.actualPriceRecorded})?({amount,complete})=>{
       const before=values.estimatedPrice;
@@ -163,6 +167,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
       setChanged(previous=>({...previous,estimatedPrice:true,purchasePlanned:true}));
     }:undefined}
     set={value => {
+      if(moveDateError&&['moveInDate','moveInConfirmed'].includes(key))setValidation('');
       if(kind==='tasks'&&['status','completed'].includes(key)){
         setValues(previous=>({...previous,...taskProgressPatch(previous,key,value)}));
         setChanged(previous=>({...previous,status:true,completed:true}));
@@ -221,7 +226,11 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
       }
       if (changed.url && next.url && !safeUrl(next.url)) throw new Error('URLは http:// または https:// から入力してください。');
       if (kind === 'meta') {
-        if (next.moveInConfirmed && !validDay(next.moveInDate)) throw new Error('確定した入居日を入力してください。');
+        if (next.moveInConfirmed && !validDay(next.moveInDate)) {
+          // A repeated invalid submission must also return focus to the date.
+          if(moveDateError){moveDateRef.current?.focus({preventScroll:true});moveDateRef.current?.scrollIntoView({block:'center'})}
+          throw new Error('確定した入居日を入力してください。');
+        }
         if (changed.timezone && next.timezone) {
           try { new Intl.DateTimeFormat('ja', { timeZone: next.timezone }).format(); }
           catch { throw new Error('タイムゾーンを Asia/Tokyo のように入力してください。'); }
@@ -297,7 +306,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {kind==='items'&&<DimensionCheck rows={measurements}/>}
         {!reviewDemo&&kind==='items'&&row&&<PurchaseHandoff item={initial} dirty={stale||Object.keys(changed).length>0} onPending={setHandoffPending} onCopying={setHandoffCopying}/>}
         {row?.updatedAt && <p className="muted">更新 {row.updatedAt.toDate().toLocaleString('ja-JP')}・{row.updatedBy === actor ? '自分' : '共有相手'}</p>}
-        {(validation || error) && <p className="alert" role="alert">{validation || error}</p>}
+        {(validation || error) && <p id={validationId} className="alert" role="alert">{validation || error}</p>}
         {!online && <p className="muted">通信が戻ると保存できます。</p>}
         {ocrPending&&<p className="muted" role="status">画像の読み取り中、または未反映の文字・金額の選択があります。取り込みを完了するか、未反映の内容を取り消してから保存してください。</p>}
         {canTrash&&trashConfirm&&<section className="data-card" aria-label="編集項目のゴミ箱移動確認"><p>「{initial[titleField]||'無題'}」をゴミ箱へ移動します。{reviewDemo?'デモは再読み込みで初期化されます。':'設定のゴミ箱から復元できます。'}</p>{(dirty||handoffPending)&&<p className="alert">未保存の入力は反映せず、保存済みの内容をゴミ箱へ移動します。</p>}<div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>setTrashConfirm(false)}>キャンセル</button><button type="button" className="button text-danger" disabled={busy||!online||stale||ocrPending||thumbnailPending||handoffCopying} onClick={()=>void remove(row)}>ゴミ箱へ移動する</button></div></section>}
