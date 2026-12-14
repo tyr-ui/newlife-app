@@ -187,3 +187,11 @@
 /* Keep the secondary record labels visible, including inherited compact styles. */
 .quick-record-icons .quick-record-label{display:block;font-size:.86rem;line-height:1.4;font-weight:700;color:inherit;}
 .living-jump-target{scroll-margin-top:16px;}
+
+/* Isolated split-home demo comparisons; normal users keep the baseline. */
+.concept-portal[data-home-variant="date"] .concept-intro.live-home-hero .hero-date{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:.85rem}
+.concept-portal[data-home-variant="date"] .hero-date time{font-size:1.45rem;font-weight:750;letter-spacing:-.035em;font-variant-numeric:tabular-nums;line-height:1.2}
+.concept-portal[data-home-variant="date"] .live-home-hero h2{font-size:1rem}
+.concept-portal[data-home-variant="date"] .hero-counts button,.concept-portal[data-home-variant="action"] .hero-counts button{min-height:56px;gap:1px;padding:4px}
+.concept-portal[data-home-variant="date"] .hero-counts button strong,.concept-portal[data-home-variant="action"] .hero-counts button strong{font-size:1.15rem}
+.concept-portal[data-home-variant="action"] .hero-due-breakdown .hero-next{margin:0 0 6px}
