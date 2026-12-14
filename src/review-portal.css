@@ -190,3 +190,18 @@
 
 /* Information-first daily home prototype (demo only). */
 .daily-home-review{gap:10px}.daily-home-review .daily-weather-main{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px}.daily-home-review .daily-weather-main strong{font-size:1.6rem;font-variant-numeric:tabular-nums}.daily-home-review .daily-weather p,.daily-home-review .daily-rail p,.daily-home-review .daily-todos p{margin:4px 0}.daily-home-review .daily-week{display:grid;gap:4px;padding:6px 0}.daily-home-review .daily-week>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;gap:4px;align-items:center}.daily-home-review details summary,.daily-home-review .concept-heading button{min-height:44px;align-content:center}.daily-home-review .daily-todos .concept-line{min-height:44px}.daily-home-review .daily-weather .concept-muted{display:block;margin-top:4px}
+
+/* Muted forest green and warm paper: isolated daily preview only. */
+:root:not([data-review-theme="dark"]) .concept-portal.portal-neutral.daily-home-review{background:#f4f1e9;color:#302f29;--portal-card:#fcfaf5;--portal-border:#d6d0c4;--daily-muted:#625e54;--daily-accent:#254c40}
+:root[data-review-theme="dark"] .concept-portal.portal-neutral.daily-home-review{background:#202925;color:#f2eee4;--portal-card:#29352f;--portal-border:#53645a;--daily-muted:#c3cabf;--daily-accent:#c1d9c9}
+.daily-home-review .concept-intro.live-home-hero.daily-date-strip{background:#21483d;border-color:#36574c;border-radius:9px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px}
+.daily-home-review .daily-date-strip h2{font-size:1rem;line-height:1.4;color:#f7f4ed;margin:0}
+.daily-home-review .daily-date-strip .hero-date{font-size:.85rem;font-weight:400;line-height:1.4;white-space:normal}
+.daily-home-review .concept-card{box-shadow:none;border-radius:9px;padding:10px}
+.daily-home-review .concept-heading h2{font-size:1rem;line-height:1.4;color:inherit}
+.daily-home-review .concept-muted,.daily-home-review .concept-heading small,.daily-home-review .daily-weather-main small{color:var(--daily-muted)}
+.daily-home-review .daily-weather-main strong{color:var(--daily-accent)}
+.daily-home-review .concept-move-date p{font-size:.85rem;font-weight:400;color:var(--daily-muted)}
+.daily-home-review .concept-line{background:var(--portal-card);color:inherit;border-color:var(--portal-border)}
+.daily-home-review .concept-line small{color:var(--daily-muted)}
+.daily-home-review .concept-heading button{color:var(--daily-accent)}
