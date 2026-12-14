@@ -64,3 +64,7 @@ NOTEBOOK_REVOCATION_EVIDENCE は legacyOutcome=returned-existing / freshOutcome=
 6. 公開: 実際のRules差分をレビューし利用者承認を得た後に、手動経路で対象Rulesのみを反映。Hosting限定自動公開ではRulesを変更できない。RulesとHostingの順序・失敗時の復旧を決め、同一の最新版でCI・2端末・第三者拒否を再検証。既存公開機能と連絡帳の双方が安全な状態まで公開判断を保留。
 
 上記は設計・レビュー結果であり、本番接続・本番Rules・費用実測・バックアップ復元を実施した記録ではない。
+
+
+## 試験接続・入力境界の強化
+試験アダプタ自体を demo-newlife-notebook-* の projectId に限定し、非試験プロジェクトへの参照構築前に拒否する。これはエミュレーター接続そのものの証明ではなく、既存harnessのDEV/localhost/接続先制限も維持する。隔離Rulesでは作成と変更の両方にECMAScript trim相当の空白のみ拒否を適用する。全角空白・改行・NBSP・BOM等を直接SDK試験で検証し、日本語・改行を含む正常投稿も確認する。Unicodeの長さ単位などの完全一致は別途検証。本番Rulesは変更しない。

@@ -138,7 +138,18 @@ test('連絡帳の権限: なりすまし・親のない投稿・編集削除・
   const topic=(db,id='topic')=>doc(db,root,id),message=(db,id='m1',parent='topic')=>doc(db,root,parent,'messages',id);
   const topicData=(createdBy='trial-a',name='架空のテーマ')=>({name,createdBy,createdAt:serverTimestamp()});
   const body=(author='trial-a',value='架空の投稿')=>({body:value,author,createdAt:serverTimestamp()});
+  // Fail before constructing a Firestore reference, even for a production-like fake object.
+  for(const projectId of ['shinseikatsu-a8922','futarikakeibo-f281b','demo-other','demo-newlife-notebook-',undefined])expect(()=>createTrialNotebook({app:{options:{projectId}}},'trial-a')).toThrow('隔離試験専用');
   await assertSucceeds(setDoc(topic(A),topicData()));
+  // Direct writes obey the same nonblank constraint as String.trim(), including Japanese full-width space.
+  for(const blank of [' ','\t\n','\u00a0','\u3000','\u2000\ufeff','\u2028\u2029']){
+   await assertFails(setDoc(topic(A,'blank'),topicData('trial-a',blank)));
+   await assertFails(setDoc(message(A,'blank'),body('trial-a',blank)));
+  }
+  await assertSucceeds(setDoc(message(A,'multiline'),body('trial-a','架空の本文\n追記')));
+  await assertSucceeds(setDoc(topic(A,'unicode'),topicData('trial-a','架空の予定')));
+  await assertFails(updateDoc(topic(A),{name:'\u3000',nameRevision:1,nameUpdatedBy:'trial-a',nameUpdatedAt:serverTimestamp()}));
+  await env.withSecurityRulesDisabled(async c=>{await deleteDoc(message(c.firestore(),'multiline'));await deleteDoc(topic(c.firestore(),'unicode'))});
   // Direct SDK writes must not introduce IDs that paging/backup cannot process.
   for(const id of ['架空のID','bad.id','x'.repeat(101)]){
    await assertFails(setDoc(topic(A,id),topicData()));

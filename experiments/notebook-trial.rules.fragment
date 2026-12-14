@@ -1,5 +1,8 @@
     // Trial only: separate paths, same two existing Google-authenticated members.
     match /newlifeGroups/shared/notebookTrial/{topicId} {
+      function hasText(value) {
+        return value.matches('(?s).*[^\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}].*');
+      }
       allow get, list: if canAccessRecords();
       allow create: if canAccessRecords()
         && topicId.matches('^[a-zA-Z0-9_-]{1,100}$')
@@ -8,6 +11,7 @@
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 80
+        && hasText(request.resource.data.name)
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time;
       // Both members may rename a shared theme. Creation identity and ordering never change.
@@ -18,7 +22,7 @@
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 80
-        && request.resource.data.name.matches('.*[^\\s].*')
+        && hasText(request.resource.data.name)
         && request.resource.data.name != resource.data.name
         && request.resource.data.nameRevision is int
         && request.resource.data.nameRevision == resource.data.get('nameRevision',0)+1
@@ -36,6 +40,7 @@
           && request.resource.data.body is string
           && request.resource.data.body.size() > 0
           && request.resource.data.body.size() <= 4000
+          && hasText(request.resource.data.body)
           && request.resource.data.author == request.auth.uid
           && request.resource.data.createdAt == request.time;
         // Legacy append-only posts have implicit revision 0. Do not change author or creation time.
@@ -49,7 +54,7 @@
           && request.resource.data.body is string
           && request.resource.data.body.size() > 0
           && request.resource.data.body.size() <= 4000
-          && request.resource.data.body.matches('(?s).*[^\\s].*')
+          && hasText(request.resource.data.body)
           && request.resource.data.revision is int
           && request.resource.data.revision == resource.data.get('revision',0)+1
           && request.resource.data.revision <= 9007199254740991

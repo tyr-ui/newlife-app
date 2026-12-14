@@ -6,6 +6,7 @@ function checkedId(value){if(typeof value!=='string'||!idPattern.test(value))thr
 function checkedText(value,max){if(typeof value!=='string'||!value.trim()||value.trim().length>max)throw Error('入力内容を確認してください');return value.trim();}
 // Only a separate, emulator-only trial namespace. No production records integration.
 export function createTrialNotebook(db,uid){
+ if(!/^demo-newlife-notebook-[a-z0-9-]+$/.test(db?.app?.options?.projectId??''))throw Error('隔離試験専用です');
  if(typeof uid!=='string'||!uid)throw Error('ログインが必要です');
  const group=doc(db,'newlifeGroups/shared');
  const topics=collection(db,'newlifeGroups/shared/notebookTrial');
