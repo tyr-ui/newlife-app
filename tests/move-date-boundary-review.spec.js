@@ -133,3 +133,14 @@ test('採寸や確認事項や家事も、ToDo一覧の同名項目として種�
   const line=page.locator('.concept-line').filter({has:page.locator('small').filter({hasText:new RegExp('^'+kind+' ／')})}).first();await expect(line).toBeVisible();const name=await line.locator('span').first().evaluate(node=>[...node.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.textContent).join('').trim());expect(name).not.toBe('');await input.fill(name);await form.getByRole('button',{name:'追加',exact:true}).click();const warning=page.getByRole('dialog',{name:'同じ名前の項目を確認'});await expect(warning).toContainText(name);await expect(warning).toContainText(kind+' ／');await expect(warning.getByRole('button',{name:'入力を続ける'})).toBeFocused();await page.keyboard.press('Escape');await expect(warning).toHaveCount(0);await expect(input).toHaveValue(name);
  }
 });
+
+
+test('同名確認の取消3経路は名前入力の末尾に戻り、そのまま修正できる',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live&empty=1');await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();
+  const form=page.getByRole('form',{name:'ToDoの直接追加'}),input=form.getByLabel('やることを入力'),add=form.getByRole('button',{name:'追加',exact:true}),name='架空の重複確認';await input.fill(name);await add.click();await expect(page.getByRole('button',{name:name+'を完了',exact:true})).toHaveCount(1);
+  for(const close of ['入力を続ける','Escape','閉じる']){
+   await input.fill(name);await add.click();const dialog=page.getByRole('dialog',{name:'同じ名前の項目を確認'});await expect(dialog).toBeVisible();if(close==='Escape')await page.keyboard.press('Escape');else await dialog.getByRole('button',{name:close,exact:true}).click();await expect(dialog).toHaveCount(0);await expect(input).toBeFocused();await expect(input).toHaveValue(name);expect(await input.evaluate(el=>[el.selectionStart,el.selectionEnd])).toEqual([name.length,name.length]);await page.keyboard.type('A');await expect(input).toHaveValue(name+'A');await expect(page.getByRole('button',{name:name+'を完了',exact:true})).toHaveCount(1);
+  }
+ }
+});
