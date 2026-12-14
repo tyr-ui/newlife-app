@@ -4,10 +4,10 @@ import {pack,unpack,todayIn,wishlistDraft,safeThumbnail} from './model.js';
 // Synthetic desk lamp illustration, 64px JPEG; no real product or personal image.
 const demoLampPhoto="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCABAAEADASIAAhEBAxEB/8QAGgABAAMBAQEAAAAAAAAAAAAAAAUGBwMEAv/EADcQAAECBAMBDgQHAAAAAAAAAAEAAgMEBREGEiExExQWIiM2QVFUYXSjstIHMlKBFSRCcXKh8P/EABkBAAMBAQEAAAAAAAAAAAAAAAABAgMEBf/EABsRAQEBAQADAQAAAAAAAAAAAAEAAhEDEiEx/9oADAMBAAIRAxEAPwDbkRFlVEVfxbW4lHprBLPyzUd1obrXygWLjqCD0C3f3KlcMa92/wAlntVGFO2O/PnDxtVRZVwxr3b/ACWe1WrB2IZiq74lZ6LukyzlGOygXZoCLAAaG375u5DhDssefOnhWtERTbxEUViOHPxqNGl6dB3WNG5N3Ga3Kw/MeNodNPvfoQSXh2zfEdV/F6zGmGm8FvJwf4Dp2A6m5167KKU7wOr3YPOZ7lxmcL1mTlI01Hk8kGCx0SI7dWGzQLk2BvsC6BD5ebrG16jRC9dMn4lMqUCchi7oTrlv1DYR3XBIuvqkUierso6apsDd4LHmG52drbOABtZxB2EKQ4HV7sHnM9yFJGNn0G1GBGhzECHHhOzQ4jQ9jrWuCLhdFX8JStTkKa+TqMvuTYbrwXZ2uuDckcXqOtz9XcrAudON6WXoLEREVRReJeatY8DG9BUoovEvNWseBjegoJVW+EvNWa8c/wBDFfVQvhLzVmvHP9DFfU9fsH5EREpxcJrfGT8vlv032/boXdERZXiinY2mavFiU+NPbyLG5Gwpkww0W1BFxc3ub66Ea9Ar0Sh41iw3Q4jpx7Hgtc106CCDtBGdbqiZpJcsGlsOYwk4ZhyrJmAwnMWwptrQT12Du5TVDpePIVUlIkWPPtlGxAYmeazsLf1DKHG9xcbNvVtWvoj2ZepeWT31l5e2W2l/m/39r1Iimq//2Q==";
 const shift=(day,offset)=>new Date(Date.parse(day+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
-function fixtures(today){
+function fixtures(today,live){
  const item=(id,name,category,estimatedPrice,status='検討中',actualPrice=null)=>({kind:'items',data:{id,name,category,estimatedPrice,status,actualPrice,qty:1,purchasePlanned:status!=='見送り',owned:status==='所有',completed:false,notes:'レビュー用の架空データ'}});
  return [
-  {kind:'meta',data:{settings:{title:'新生活ノート（デモ）',moveInDate:shift(today,30),moveInConfirmed:false,timezone:'Asia/Tokyo'},extras:{}}},
+  {kind:'meta',data:{settings:{title:live?'新生活ノート':'新生活ノート（デモ）',moveInDate:shift(today,30),moveInConfirmed:false,timezone:'Asia/Tokyo'},extras:{}}},
   item('review-table','架空のダイニングテーブル','家具',29800),
   item('review-fridge','架空の冷蔵庫','家電',68000,'注文済み'),
   item('review-washer','架空の洗濯機','家電',55000,'受取済み',52000),
@@ -30,7 +30,7 @@ export function createReviewStore(today=todayIn('Asia/Tokyo'),concept=false,empt
  // Packed snapshots avoid accidental mutation and use the production schema validation.
  const examples=concept?[{kind:'guides',data:{id:'review-guide-ac',title:'架空のエアコン説明書',topic:'設備',detail:'型番 REVIEW-AC、説明書は入居書類ファイルに保管。保証期限は原本を確認。',costBasis:'集計対象外'}},{kind:'guides',data:{id:'review-guide-insurance',title:'架空の火災保険',topic:'契約',detail:'契約条件と更新日は保険証券を参照。',costBasis:'集計対象外'}}]:[];
  const wishes=live?[{kind:'items',data:wishlistDraft({id:'review-wish-lamp',name:'架空のデスクライト',category:'家具',estimatedPrice:4800,qty:1,thumbnail:safeThumbnail(photoFixture)})},{kind:'items',data:wishlistDraft({id:'review-wish-kettle',name:'架空の電気ケトル',category:'家電',estimatedPrice:6900,qty:1})}]:[];
- let rows=new Map((empty?[]:[...fixtures(today),...examples,...wishes]).map(record=>{const {key,...payload}=pack(record);return [key,{...payload,revision:1}]}));
+ let rows=new Map((empty?[]:[...fixtures(today,live),...examples,...wishes]).map(record=>{const {key,...payload}=pack(record);return [key,{...payload,revision:1}]}));
  const subscribers=new Set(),images=new Set();
  const read=(key,value)=>unpack(key,value);
  const list=()=>[...rows].map(([key,value])=>read(key,value));
