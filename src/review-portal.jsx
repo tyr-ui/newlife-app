@@ -52,7 +52,7 @@ export function PortalCategories({splitHome=false,liveUid=null,reviewDemo=false,
  const today=todayIn(meta.timezone),prep=preparationRows(rows,meta).filter(e=>!e.done),purchase=purchaseOverview(rows),chores=choreOverview(rows,today),restock=restockNeededRows(rows);
  const statuses={housing:'準備 未完了 '+prep.length+'件',goods:'未注文 '+purchase.buy.length+'件',finance:liveUid?'別アプリ':'別アプリ・架空デモ',food:liveUid?'別アプリ':'別アプリ・架空デモ',chores:'今日・期限超過 '+(chores.overdue+chores.today)+'件／買い足し '+restock.length+'件',actions:'期限付き作業・家事',contracts:'参照メモ '+rows.filter(r=>r.kind==='guides'&&listMatchesStatus('guides',r.data,'guide-memo')).length+'件・更新管理未実装'};
  const ordered=layout.order.map(k=>entries.find(c=>c.id===k));
- const shown=directory||all?ordered:ordered.filter(c=>layout.visible.includes(c.id)).slice(0,splitHome?4:undefined);
+ const shown=directory||all?ordered:ordered.filter(c=>layout.visible.includes(c.id)).slice(0,splitHome?5:undefined);
  const dashboardStatuses={housing:'準備を確認',goods:'購入・比較',finance:compact?'家計簿を開く':'別アプリ',food:compact?'MealLifeを開く':'別アプリ',chores:'家事・買い足し',actions:'期限・手続き',contracts:'契約・設備メモ'};
  // Short labels on the everyday home only; directory and settings retain the full names.
  const shortHome=Boolean(liveUid&&!all&&!directory);
