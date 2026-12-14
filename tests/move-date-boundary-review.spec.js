@@ -87,3 +87,18 @@ test('入居日未入力の確定保存は日付欄にエラーを関連付け�
   await save.click();await expect(modal).toHaveCount(0);
  }
 });
+
+
+test('ホームの期限なし内訳からToDoへ移動すると見出しにフォーカスし、通常のタブ移動では再発火しない',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live');
+  const nav=page.getByRole('navigation',{name:'主な画面'}),breakdown=page.locator('.hero-unset'),heading=page.getByRole('heading',{name:/^ToDoリスト/});
+  await expect(breakdown).toBeVisible();await breakdown.click();
+  await expect(heading).toBeFocused();await expect(page.getByRole('heading',{name:/^期限なし・未確定/})).toBeVisible();
+  await expect(heading).toBeInViewport({ratio:1});
+  await page.getByLabel('やることを入力').focus();await expect(page.getByLabel('やることを入力')).toBeFocused();
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+  await expect(heading).not.toBeFocused();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+});
