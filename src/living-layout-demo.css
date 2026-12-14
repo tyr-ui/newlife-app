@@ -1,0 +1,10 @@
+/* Scope to the explicit fictional living-layout comparison. */
+.living-layout-demo .concept-chips { gap:4px; }
+.living-layout-demo .concept-chips button { min-height:44px; }
+.living-layout-demo .portal-settings { display:grid; gap:4px; border-color:var(--border); }
+.living-layout-demo .portal-settings p { color:var(--muted); }
+.living-layout-demo .portal-setting { min-height:48px; gap:4px; }
+.living-layout-demo .portal-setting label { min-height:44px; }
+.living-layout-demo .portal-setting button { min-width:44px; min-height:44px; background:var(--paper); color:var(--green); border-color:var(--border); }
+.living-layout-demo .portal-setting input { flex:none; }
+.living-layout-demo .portal-grid { gap:6px; }

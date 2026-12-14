@@ -406,3 +406,23 @@ test('日常ホームは7日分の予報と未完了件数を横並びにし、�
   await page.setViewportSize({width,height});await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&daily-palette=sage&theme='+theme);const home=page.locator('.daily-home-review');await expect(home.locator('.daily-week>div')).toHaveCount(7);const m=await home.evaluate(el=>{const geometry=Object.fromEntries(['.review-demo-banner','.header','.content','.daily-home-review','.daily-weather','.daily-date-strip','.daily-weather-main','.daily-clothing','.daily-week','.daily-rail','.daily-action','.concept-move-date'].map(s=>{const node=document.querySelector(s);if(!node)return [s,null];const r=node.getBoundingClientRect(),cs=getComputedStyle(node);return [s,{top:r.top,bottom:r.bottom,height:r.height,padding:cs.padding,gap:cs.gap,lineHeight:cs.lineHeight}]}));const week=[...el.querySelectorAll('.daily-week>div')].map(x=>x.getBoundingClientRect());const buttons=[...el.querySelectorAll('.daily-task-counts button')].map(x=>x.getBoundingClientRect());return {geometry,weekRow:week.every(x=>Math.abs(x.top-week[0].top)<2),taskRow:buttons.every(x=>Math.abs(x.top-buttons[0].top)<2&&x.height>=44),bottom:el.getBoundingClientRect().bottom,nav:document.querySelector('nav[aria-label="主な画面"]').getBoundingClientRect().top,overflow:document.documentElement.scrollWidth>innerWidth+1}});expect(m.weekRow).toBe(true);expect(m.taskRow).toBe(true);expect(m.overflow).toBe(false);console.log('DAILY_HOME_GEOMETRY',JSON.stringify({width,height,theme,...m}));expect(m.bottom).toBeLessThanOrEqual(m.nav+1);
  }
 });
+
+
+test('日常ホームの件数内訳は合計と一致し、今後の期限付き一覧に遷移する',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily');
+ const attention=page.getByRole('region',{name:'未完了のToDo'});
+ const names=await attention.getByRole('button').evaluateAll(nodes=>nodes.map(n=>Number(n.getAttribute('aria-label').match(/(\\d+)件/)[1])));
+ expect(names).toHaveLength(4);expect(names[0]).toBe(names.slice(1).reduce((a,b)=>a+b,0));
+ await attention.getByRole('button',{name:/^うち今後の期限付き/}).click();
+ await expect(page.getByRole('heading',{name:'ToDoリスト '+names[2]+'件'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'今後の期限付き',exact:true})).toBeAttached();
+});
+test('旧portal比較もホームから設定を開くと元の画面とフォーカスに戻る',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/?demo=1&concept=portal');
+ const trigger=page.getByRole('button',{name:'設定・バックアップ',exact:true});
+ await trigger.click();
+ await page.getByRole('button',{name:'‹ ホームに戻る',exact:true}).click();
+ await expect(trigger).toBeFocused();
+});
