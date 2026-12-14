@@ -3,11 +3,12 @@ test('確定入居日はJSTの当日まで表示し翌日に隠すが設定に�
  await page.setViewportSize({width:320,height:700});await page.clock.setFixedTime(new Date('2027-01-16T14:59:00Z'));await page.goto('/?demo=1&ui=live&empty=1');
  const nav=page.getByRole('navigation',{name:'主な画面'});
  const editDate=async confirmed=>{await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();await page.getByRole('button',{name:'入居日を設定・編集',exact:true}).click();const modal=page.getByRole('dialog',{name:'ノート設定'});await modal.getByLabel('入居日',{exact:true}).fill('2027-01-16');await modal.getByLabel('入居日が確定した',{exact:true}).setChecked(confirmed);await modal.getByRole('button',{name:'保存',exact:true}).click();await expect(modal).toHaveCount(0);await nav.getByRole('button',{name:'ホーム',exact:true}).click()};
- await editDate(true);await expect(page.locator('.concept-move-date')).toContainText('2027/01/16');await expect(page.locator('.hero-date time')).toContainText('2027/01/16');
+ await editDate(true);await expect(page.locator('.concept-move-date')).toContainText('2027/01/16');await expect(page.locator('.concept-move-date')).toContainText('今日');await expect(page.locator('.concept-move-date')).not.toContainText('あと0日');await expect(page.locator('.hero-date time')).toContainText('2027/01/16');
  await page.clock.setFixedTime(new Date('2027-01-16T15:00:00Z'));await nav.getByRole('button',{name:'ToDo',exact:true}).click();await nav.getByRole('button',{name:'ホーム',exact:true}).click();
  await expect(page.locator('.hero-date time')).toContainText('2027/01/17');await expect(page.locator('.concept-move-date')).toHaveCount(0);
  await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();await page.getByRole('button',{name:'入居日を設定・編集',exact:true}).click();const modal=page.getByRole('dialog',{name:'ノート設定'});await expect(modal.getByLabel('入居日',{exact:true})).toHaveValue('2027-01-16');await expect(modal.getByLabel('入居日が確定した',{exact:true})).toBeChecked();
  await modal.getByLabel('入居日が確定した',{exact:true}).uncheck();await modal.getByRole('button',{name:'保存',exact:true}).click();await nav.getByRole('button',{name:'ホーム',exact:true}).click();await expect(page.locator('.concept-move-date')).toContainText('未確定');
+ await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();await page.getByRole('button',{name:'入居日を設定・編集',exact:true}).click();await modal.getByLabel('入居日',{exact:true}).fill('2027-01-20');await modal.getByLabel('入居日が確定した',{exact:true}).check();await modal.getByRole('button',{name:'保存',exact:true}).click();await nav.getByRole('button',{name:'ホーム',exact:true}).click();await expect(page.locator('.concept-move-date')).toContainText('あと3日');
 });
 test('ToDoの完了操作は長い名称でも44px以上の独立した高さ',async({page})=>{
  await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live&empty=1');await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();
@@ -114,4 +115,13 @@ test('ホームの入居日編集は日付欄に着地し、閉じると起点�
   await trigger.click();await expect(date).toBeFocused();await date.fill('2027-01-16');await modal.getByRole('button',{name:'保存',exact:true}).click();await expect(modal).toHaveCount(0);await expect(trigger).toBeFocused();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
+});
+
+
+test('同名の未完了ToDoは確認してから追加し、キャンセルしても入力を保持する',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live&empty=1');await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();
+ const form=page.getByRole('form',{name:'ToDoの直接追加'}),input=form.getByLabel('やることを入力'),add=form.getByRole('button',{name:'追加',exact:true}),name='架空の重複確認';
+ await input.fill(name);await add.click();await expect(page.getByRole('button',{name:name+'を完了',exact:true})).toHaveCount(1);
+ await input.fill(name);page.once('dialog',async dialog=>{expect(dialog.message()).toContain('同じ名前の未完了');await dialog.dismiss()});await add.click();await expect(input).toHaveValue(name);await expect(page.getByRole('button',{name:name+'を完了',exact:true})).toHaveCount(1);
+ page.once('dialog',dialog=>dialog.accept());await add.click();await expect(page.getByRole('button',{name:name+'を完了',exact:true})).toHaveCount(2);await expect(input).toHaveValue('');
 });
