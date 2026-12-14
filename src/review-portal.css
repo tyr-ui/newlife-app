@@ -217,3 +217,16 @@
 .daily-home-review .concept-line{background:var(--portal-card);color:inherit;border-color:var(--portal-border)}
 .daily-home-review .concept-line small{color:var(--daily-muted)}
 .daily-home-review .concept-heading button{color:var(--daily-accent)}
+
+/* Compact daily preview: one horizontal forecast, equal-weight count links. */
+.concept-portal.portal-dashboard.daily-home-review{gap:5px!important;align-content:start;padding:5px}
+.concept-portal.daily-home-review .concept-card{gap:4px;padding:7px 9px}
+.daily-home-review .daily-week{grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:5px 0 2px;border-top:1px solid var(--portal-border)}
+.daily-home-review .daily-week>div{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;text-align:center;justify-items:center;font-size:.75rem;line-height:1.25}
+.daily-home-review .daily-week>div small{font-size:.7rem;white-space:nowrap;color:var(--daily-muted)}
+.daily-home-review .daily-weather-symbol{font-size:1.3rem;line-height:1.2;color:var(--daily-accent)}
+.daily-home-review .daily-task-counts{display:flex;align-items:stretch;gap:0;min-width:0}
+.daily-home-review .daily-task-counts button{flex:1;min-width:0;min-height:44px;border:0;border-radius:0;background:transparent;color:inherit;display:grid;align-content:center;justify-items:center;gap:2px;padding:3px 2px;font-size:.8rem;font-weight:400;line-height:1.3;overflow-wrap:anywhere}
+.daily-home-review .daily-task-counts button+button{border-left:1px solid var(--portal-border)}
+.daily-home-review .concept-move-date{margin:0;padding:0 4px;align-self:start}
+.daily-home-review .daily-weather-main{padding:2px 0}
