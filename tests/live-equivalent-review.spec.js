@@ -342,3 +342,12 @@ test('ホームやメモから連絡先画面を開くと見出しへフォー�
   const heading=page.getByRole('heading',{name:'連絡先',exact:true});await expect(heading).toBeFocused();await expect(heading).toBeInViewport({ratio:1});
  }
 });
+
+
+test('日常ホーム試作は天気・運行・少数のToDoを優先し機能一覧は暮らしに集約する',async({page})=>{
+ for(const width of [320,390])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:844});await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&theme='+theme);await expect(page.getByRole('region',{name:'天気・服装'})).toContainText('実際の天気は未取得');await expect(page.getByRole('region',{name:'運行情報'})).toContainText('運行状況未取得');await expect(page.getByRole('region',{name:'今日の予定・ToDo'})).toBeVisible();await expect(page.getByRole('group',{name:'暮らしの進捗'})).toHaveCount(0);await expect(page.getByRole('region',{name:'要対応の内訳'})).toHaveCount(0);await expect(page.locator('.portal-tile')).toHaveCount(0);await expect(page.getByRole('region',{name:'AIに相談する'})).toHaveCount(0);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.getByText('週間予報（表示例）',{exact:true}).click();await expect(page.locator('.daily-week>div')).toHaveCount(7);await page.getByRole('button',{name:'ToDo一覧 ›'}).click();await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true}).click();await expect(page.getByRole('region',{name:'すべての機能'})).toBeVisible();await expect(page.getByRole('region',{name:'すべての機能'}).getByRole('button',{name:/^連絡先/})).toBeVisible();await expect(page.getByRole('region',{name:'AIに相談する'})).toBeVisible();
+ }
+ await page.goto('/?demo=1&ui=live&home-layout=split');await expect(page.locator('.daily-home-review')).toHaveCount(0);await expect(page.getByRole('group',{name:'暮らしの進捗'})).toBeVisible();
+});
