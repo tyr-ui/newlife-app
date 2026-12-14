@@ -295,3 +295,13 @@ test('記録のその他の項目は短い文字を表示し、閉じると起�
   await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(start).toBeFocused();await start.click();await dialog.getByRole('button',{name:'閉じる',exact:true}).click();await expect(start).toBeFocused();
  }
 });
+
+
+test('暮らしの通常タブ切替では見出しへ強制移動せず、保存したスクロール位置を維持する',async({page})=>{
+ await page.setViewportSize({width:320,height:568});await page.goto('/?demo=1&ui=live&home-layout=split');
+ const nav=page.getByRole('navigation',{name:'主な画面'}),living=nav.getByRole('button',{name:'暮らし',exact:true}),home=nav.getByRole('button',{name:'ホーム',exact:true}),heading=page.getByRole('heading',{name:'暮らし',exact:true});
+ await living.click();await expect(heading).not.toBeFocused();
+ await page.evaluate(()=>window.scrollTo(0,450));await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(300);const previous=await page.evaluate(()=>window.scrollY);
+ await home.click();await living.click();await expect(heading).not.toBeFocused();await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(previous);
+ await home.click();await page.getByRole('button',{name:/暮らしを開く/}).click();await expect(heading).toBeFocused();await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);
+});
