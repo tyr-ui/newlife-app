@@ -14,7 +14,10 @@ export function watchAppUpdates(serviceWorkers,onAvailable,documentRef=document)
   detect();
  }
  function check(){
-  if(stopped||!registration||documentRef.visibilityState!=='visible'||Date.now()-lastCheck<15*60*1000)return;
+  if(stopped||!registration||documentRef.visibilityState!=='visible')return;
+  // A suspended tab can miss the waiting transition. Only throttle network checks.
+  detect();
+  if(Date.now()-lastCheck<15*60*1000)return;
   lastCheck=Date.now();
   void registration.update().catch(()=>{});
  }
