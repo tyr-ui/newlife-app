@@ -24,11 +24,12 @@ export function useUnsavedClose(dirty, close) {
   };
 }
 
-export function Modal({ title, close, busy, children }) {
+export function Modal({ title, close, busy, children, initialFocusRef }) {
   const dialog = useRef(null);
   useEffect(() => {
     const element = dialog.current;
     element.showModal();
+    if(initialFocusRef?.current){initialFocusRef.current.focus({preventScroll:true});initialFocusRef.current.scrollIntoView({block:'nearest'});}
     return () => element.close();
   }, []);
   return (
@@ -94,7 +95,7 @@ const purchaseGroups = [
   { key: 'delivery', label: '購入時期・配送・担当', keys: ['phase','delivery','buyer','owner','check'] },
 ];
 
-export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, live=false, remove, noteSettings={}, relativeDeadlineCount=0 }) {
+export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, live=false, remove, noteSettings={}, relativeDeadlineCount=0, focusMoveDate=false }) {
   const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (['items','tasks','measurements','guides'].includes(kind)?draft:undefined) ?? {};
@@ -248,7 +249,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     }, row?.revision ?? 0);
   };
   return (
-    <Modal title={feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : kind==='items'&&initial.wishCandidate===true?'ほしい物に追加':`${tables[kind].label}に追加`} close={requestClose} busy={busy||handoffCopying||thumbnailPending}>
+    <Modal title={feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : kind==='items'&&initial.wishCandidate===true?'ほしい物に追加':`${tables[kind].label}に追加`} close={requestClose} busy={busy||handoffCopying||thumbnailPending} initialFocusRef={focusMoveDate?moveDateRef:undefined}>
       <form onSubmit={submit} onInvalidCapture={revealInvalid}>
         {dirty&&<p className="muted" role="status">未保存の入力があります。</p>}
         {stale&&<p className="alert" role="alert">別の編集が先に保存されました。入力内容は保持しています。必要な内容を控え、閉じて最新の項目を開き直してください。</p>}
