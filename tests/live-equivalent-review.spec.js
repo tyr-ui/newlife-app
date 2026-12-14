@@ -320,3 +320,12 @@ test('暮らしのメモ・連絡先ショートカットは短い末尾セク�
   }
  }
 });
+
+
+test('暮らし分離時も下部タブから非表示にしたToDoと記録を開ける',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live&home-layout=split');
+ const nav=page.getByRole('navigation',{name:'主な画面'});await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();await page.getByText('下部タブの表示・並び順',{exact:true}).click();const settings=page.locator('.live-nav-settings');await expect(settings).toContainText('ホームと暮らしは常に表示');await expect(settings.getByRole('checkbox',{name:'暮らし',exact:true})).toBeDisabled();
+ await settings.getByRole('checkbox',{name:'ToDo',exact:true}).uncheck();await settings.getByRole('checkbox',{name:'記録',exact:true}).uncheck();await expect(nav.getByRole('button',{name:'ToDo',exact:true})).toHaveCount(0);await expect(nav.getByRole('button',{name:'記録',exact:true})).toHaveCount(0);
+ await nav.getByRole('button',{name:'暮らし',exact:true}).click();const hidden=page.locator('.live-feature-directory');await hidden.getByText('下部タブに表示していない機能',{exact:true}).click();await hidden.getByRole('button',{name:'記録',exact:true}).click();await expect(page.getByRole('dialog',{name:'何を記録しますか？'})).toBeVisible();await page.keyboard.press('Escape');await hidden.getByRole('button',{name:'ToDo',exact:true}).click();await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();
+ await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();if(!await settings.evaluate(el=>el.open))await page.getByText('下部タブの表示・並び順',{exact:true}).click();await settings.getByRole('button',{name:'下部タブを初期表示に戻す'}).click();await expect(nav.getByRole('button',{name:'ToDo',exact:true})).toBeVisible();await expect(nav.getByRole('button',{name:'記録',exact:true})).toBeVisible();
+});

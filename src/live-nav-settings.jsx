@@ -1,9 +1,9 @@
 import {fixedNavKeys,liveNavEntries,normalizeLiveNav} from './live-nav-preference.js';
 import {moveItem} from './layout-preferences.js';
-export function LiveNavSettings({value,apply,notice,disabled}){
+export function LiveNavSettings({splitHome=false,value,apply,notice,disabled}){
  const n=normalizeLiveNav(value);
- return <details className="data-card live-nav-settings"><summary>下部タブの表示・並び順</summary><p className="muted">ホームとメモは常に表示します。非表示の機能はメモの「下部タブに表示していない機能」から開けます。5つ以上のタブは横にスクロールできます。設定はこの端末の本人用です。</p>
- {n.order.map((key,i)=>{const [,,label]=liveNavEntries.find(e=>e[0]===key);return <div key={key} className="portal-setting"><label><input type="checkbox" checked={n.visible.includes(key)} disabled={disabled||fixedNavKeys.includes(key)} onChange={e=>apply({...n,visible:e.target.checked?[...n.visible,key]:n.visible.filter(k=>k!==key)})}/>{label}</label><button type="button" aria-label={label+'を上へ'} disabled={disabled||i===0} onClick={()=>apply({...n,order:moveItem(n.order,key,-1)})}>↑</button><button type="button" aria-label={label+'を下へ'} disabled={disabled||i===n.order.length-1} onClick={()=>apply({...n,order:moveItem(n.order,key,1)})}>↓</button></div>})}
+ return <details className="data-card live-nav-settings"><summary>下部タブの表示・並び順</summary><p className="muted">ホームと{splitHome?'暮らし':'メモ'}は常に表示します。非表示の機能は{splitHome?'暮らし':'メモ'}の「下部タブに表示していない機能」から開けます。5つ以上のタブは横にスクロールできます。設定はこの端末の本人用です。</p>
+ {n.order.map((key,i)=>{const [,,originalLabel]=liveNavEntries.find(e=>e[0]===key),label=splitHome&&key==='other'?'暮らし':originalLabel;return <div key={key} className="portal-setting"><label><input type="checkbox" checked={n.visible.includes(key)} disabled={disabled||fixedNavKeys.includes(key)} onChange={e=>apply({...n,visible:e.target.checked?[...n.visible,key]:n.visible.filter(k=>k!==key)})}/>{label}</label><button type="button" aria-label={label+'を上へ'} disabled={disabled||i===0} onClick={()=>apply({...n,order:moveItem(n.order,key,-1)})}>↑</button><button type="button" aria-label={label+'を下へ'} disabled={disabled||i===n.order.length-1} onClick={()=>apply({...n,order:moveItem(n.order,key,1)})}>↓</button></div>})}
  <button type="button" className="button secondary" disabled={disabled} onClick={()=>apply(normalizeLiveNav(null))}>下部タブを初期表示に戻す</button>{notice&&<p role="status">{notice}</p>}</details>
 }
 export function LiveFeatureDirectory({value,open,disabled,canWrite}){
