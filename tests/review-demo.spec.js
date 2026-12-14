@@ -15,7 +15,7 @@ test('review demo uses the normal screens without login or production requests a
  await dialog.getByLabel('商品名',{exact:true}).fill('架空の追加商品');
  await dialog.getByRole('button',{name:'保存',exact:true}).click();
  await expect(page.getByRole('region',{name:'品目の登録結果'})).toContainText('架空の追加商品');
- await page.getByRole('button',{name:'登録した品目を確認'}).click();
+ await page.getByRole('button',{name:'登録した品目を編集'}).click();
  await expect(dialog.getByLabel('商品名',{exact:true})).toHaveValue('架空の追加商品');
  await expect(dialog.getByText('家計簿に購入情報を渡す',{exact:true})).toHaveCount(0);
  await page.reload();

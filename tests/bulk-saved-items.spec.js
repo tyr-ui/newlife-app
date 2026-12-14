@@ -69,7 +69,7 @@ test('短縮版の購入品登録成功はホームのまま確認できる',asy
   await expect(categories.locator('.portal-tile')).toHaveCount(12);
   const results=page.getByRole('region',{name:'品目の登録結果'});
   await expect(results).toContainText('架空のホーム登録確認品');
-  await results.getByRole('button',{name:'登録した品目を確認',exact:true}).click();
+  await results.getByRole('button',{name:'登録した品目を編集',exact:true}).click();
   await expect(editor.getByLabel('商品名',{exact:true})).toHaveValue('架空のホーム登録確認品');
   await editor.getByRole('button',{name:'閉じる',exact:true}).click();
   await expect(nav.getByRole('button',{name:'ホーム',exact:true})).toHaveAttribute('aria-current','page');
