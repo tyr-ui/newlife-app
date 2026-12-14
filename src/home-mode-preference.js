@@ -3,7 +3,7 @@
 const key=uid=>'newlife-home-mode-v1:'+uid;
 const themeKey=uid=>'newlife-live-theme-v1:'+uid;
 const validUid=uid=>typeof uid==='string'&&uid.trim().length>0;
-const validMode=mode=>mode==='legacy'||mode==='portal';
+const validMode=mode=>['legacy','portal','split'].includes(mode);
 
 export function readHomeMode(uid,storage){
  if(!validUid(uid))return 'legacy';

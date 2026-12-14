@@ -35,7 +35,7 @@ const reviewParams=new URLSearchParams(location.search);
 const reviewDemo = reviewParams.get('demo') === '1';
 // Default to the normal modern UI; legacy and comparison designs require an explicit URL.
 const parityDemo=reviewDemo&&(reviewParams.get('ui')==='live'||(!reviewParams.has('ui')&&!reviewParams.has('concept')));
-const splitHomeReview=parityDemo&&reviewParams.get('home-layout')==='split';
+const splitDemo=parityDemo&&reviewParams.get('home-layout')==='split';
 const firebase = reviewDemo ? null : setupFirebase();
 const tabs=defaultTabs;
 const quickRecordPaths={image:'M4 4h16v16H4z M4 16l5-5 4 4 3-3 4 4 M15 8h.01',items:'M3 4h18v16H3z M3 9h18 M9 4v5 M15 4v5 M9 14h6', 'free-task':'M5 5h14v15H5z M8 10l2 2 4-4 M8 16h8',guides:'M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h8',measurements:'M3 8h18v8H3z M7 8v4 M11 8v3 M15 8v4 M19 8v3',questions:'M4 4h16v13H9l-5 4z M9 9a3 3 0 1 1 4 3v1 M12 15h.01',contacts:'M4 4h16v16H4z M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6 M7 17a5 5 0 0 1 10 0',chores:'M4 10l8-7 8 7v10H4z M9 14l2 2 4-4'};
@@ -97,7 +97,8 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const demo = Boolean(reviewStore);
   const [homeMode,setHomeMode]=useState(()=>demo?'legacy':readHomeMode(user.uid));
   const [homeModeNotice,setHomeModeNotice]=useState('');
-  const livePortal=demo?parityDemo:homeMode==='portal';
+  const livePortal=demo?parityDemo:['portal','split'].includes(homeMode);
+  const splitHomeReview=demo?splitDemo:homeMode==='split';
   const requestedConcept=livePortal?'portal':demo?new URLSearchParams(location.search).get('concept'):null;
   const portal=requestedConcept==='portal';
   const concept=requestedConcept==='plan'||portal;
@@ -223,11 +224,12 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const settings = useMemo(()=>({timezone:'Asia/Tokyo',...meta?.data.settings}),[meta]);
   const kind = tab === 'other' ? other : tab;
   const listRows = useMemo(()=>visible.filter(row=>row.kind===kind&&!(kind==='questions'&&row.data.to===feedbackMarker)),[visible,kind]);
-  const switchHomeMode=()=>{
+  const switchHomeMode=requested=>{
     if(demo||busy||writing.current||editor||deleteRow||bulkOpen||quickAdd||kind!=='settings'||!canLeaveLedger())return;
-    const next=livePortal?'legacy':'portal';
+    const next=['legacy','portal','split'].includes(requested)?requested:livePortal?'legacy':'portal';
+    if(next===homeMode)return;
     if(!writeHomeMode(uid,next)){setHomeModeNotice('端末に保存できません。画面は変更していません。');return;}
-    setHomeMode(next);setHomeModeNotice(next==='portal'?'新しいホームを選択しました。ホームから確認できます。':'従来の画面に戻しました。');
+    setHomeMode(next);setHomeModeNotice(next==='split'?'ホームと暮らしを分ける画面を選択しました。ホームから確認できます。':next==='portal'?'新しいホームを選択しました。ホームから確認できます。':'従来の画面に戻しました。');
   };
   const editorOpen=Boolean(editor);
   const stores=useMemo(()=>editorOpen?[...new Set([...defaultStores,...visible.filter(row=>row.kind==='items').map(row=>row.data.store).filter(Boolean)])].sort():[],[visible,editorOpen]);

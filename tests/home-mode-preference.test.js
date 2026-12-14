@@ -48,3 +48,9 @@ test('通常版の配色は本人・端末単位で保存しホームモード�
 
 import {normalizeLiveNav,visibleLiveNav,readLiveNav,writeLiveNav} from '../src/live-nav-preference.js';
 test('新版下部タブは既定名称・必須入口・端末の本人単位の設定を維持する',()=>{const device=memoryStorage(),other=memoryStorage();assert.deepEqual(visibleLiveNav(null).map(x=>x[2]),['ホーム','ToDo','記録','メモ']);const n=normalizeLiveNav({order:['money','home','money','unknown'],visible:['money','unknown']});assert.deepEqual(visibleLiveNav(n).map(x=>x[0]),['money','home','other']);assert.equal(writeLiveNav('a',n,device),true);assert.deepEqual(readLiveNav('a',device),n);assert.deepEqual(readLiveNav('b',device),normalizeLiveNav(null));assert.deepEqual(readLiveNav('a',other),normalizeLiveNav(null));assert.equal(writeLiveNav('',n,device),false);assert.equal(writeLiveNav('a',n,{setItem(){throw Error('blocked')}}),false);});
+
+
+test('分離モードの明示選択と復元は他端末・本人以外・既存レイアウトに影響しない',()=>{
+ const storage=memoryStorage(),other=memoryStorage();writeHomeMode('a','portal',storage);writeLiveTheme('a','dark',storage);const n=normalizeLiveNav({order:['other','home','actions','quick-add'],visible:['home','other']});writeLiveNav('a',n,storage);
+ assert.equal(writeHomeMode('a','split',storage),true);assert.equal(readHomeMode('a',storage),'split');assert.equal(readHomeMode('b',storage),'legacy');assert.equal(readHomeMode('a',other),'legacy');assert.equal(readLiveTheme('a',storage),'dark');assert.deepEqual(readLiveNav('a',storage),n);assert.equal(writeHomeMode('a','portal',storage),true);assert.equal(readHomeMode('a',storage),'portal');assert.equal(writeHomeMode('a','legacy',storage),true);assert.equal(readHomeMode('a',storage),'legacy');
+});
