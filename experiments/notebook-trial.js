@@ -88,6 +88,20 @@ export function createTrialNotebook(db,uid){
  }
  return {
   exportBackup,checkAccess,watchAccess,
+  async renameTopic(id,name,expectedRevision){
+   const ref=topic(id),next=checkedText(name,80);
+   if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||expectedRevision>=Number.MAX_SAFE_INTEGER)throw Error('テーマの更新版が不正です');
+   return runTransaction(db,async tx=>{
+    await checkMember(tx);
+    const snapshot=await tx.get(ref);
+    if(!snapshot.exists())throw Error('テーマがありません');
+    const previous=snapshot.data(),revision=Object.hasOwn(previous,'nameRevision')?previous.nameRevision:0;
+    if(!Number.isSafeInteger(revision)||revision!==expectedRevision)throw Error('他の端末でテーマ名が変更されました。開き直してください');
+    if(previous.name===next)return revision;
+    tx.update(ref,{name:next,nameRevision:revision+1,nameUpdatedBy:uid,nameUpdatedAt:serverTimestamp()});
+    return revision+1;
+   });
+  },
   createTopic:(id,name)=>insert(topic(id),{name:checkedText(name,80)},'createdBy'),
   send:(topicId,id,body)=>insert(doc(messages(topicId),checkedId(id)),{body:checkedText(body,4000)},'author'),
   async readTopics(){return readPage(topics);},
