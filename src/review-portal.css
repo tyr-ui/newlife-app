@@ -205,3 +205,15 @@
 .daily-home-review .concept-line{background:var(--portal-card);color:inherit;border-color:var(--portal-border)}
 .daily-home-review .concept-line small{color:var(--daily-muted)}
 .daily-home-review .concept-heading button{color:var(--daily-accent)}
+
+/* Compare restrained palettes on the daily demo only. No dark hero fill. */
+:root:not([data-review-theme="dark"]) .concept-portal.portal-neutral.daily-home-review{background:#f3f1eb;color:#35382f;--portal-card:#fdfbf7;--portal-border:#c3c4b8;--daily-muted:#5d6156;--daily-accent:#536d59}
+:root:not([data-review-theme="dark"]) .concept-portal.portal-neutral.daily-home-review[data-daily-palette="greige"]{background:#eeece7;color:#393a36;--portal-card:#faf9f6;--portal-border:#c5c5ba;--daily-muted:#60625b;--daily-accent:#626f68}
+:root:not([data-review-theme="dark"]) .concept-portal.portal-neutral.daily-home-review[data-daily-palette="sage"]{background:#e9eee8;color:#303d34;--portal-card:#f7f9f5;--portal-border:#bccbbd;--daily-muted:#526457;--daily-accent:#456950}
+:root .concept-portal.portal-neutral.daily-home-review .daily-date-strip{background:transparent;border:0;border-radius:0;padding:2px 2px 4px}
+:root .concept-portal.portal-neutral.daily-home-review .daily-date-strip h2{color:inherit}
+:root:not([data-review-theme="dark"]) .concept-portal.portal-neutral.daily-home-review .daily-date-strip .hero-date,:root[data-review-theme="dark"] .concept-portal.portal-neutral.daily-home-review .daily-date-strip .hero-date{color:var(--daily-muted)}
+.concept-portal.portal-dashboard.daily-home-review{gap:6px;padding:6px}
+.daily-home-review .concept-card{padding:8px 10px}
+.daily-home-review .daily-weather p,.daily-home-review .daily-rail p{margin:2px 0}
+.daily-home-review .concept-move-date p{margin:0;overflow-wrap:anywhere}
