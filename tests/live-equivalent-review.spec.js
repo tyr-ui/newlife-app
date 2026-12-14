@@ -332,10 +332,11 @@ test('暮らし分離時も下部タブから非表示にしたToDoと記録を�
 
 
 test('ホームやメモから連絡先画面を開くと見出しへフォーカスする',async({page})=>{
- for(const width of [320,390])for(const url of ['/?demo=1&ui=live','/?demo=1&ui=live&home-layout=split','/?demo=1&concept=portal']){
+ for(const width of [320,390])for(const url of ['/?demo=1&ui=live','/?demo=1&ui=live&home-layout=split','/?demo=1&concept=portal','/?demo=1&ui=live&contact-test=menu']){
   await page.setViewportSize({width,height:844});await page.goto(url);
   const nav=page.getByRole('navigation',{name:'主な画面'});
   if(url.includes('concept=portal')){await nav.getByRole('button',{name:'暮らし',exact:true}).click();await page.getByRole('button',{name:/^連絡先.*件/}).last().click()}
+  else if(url.includes('contact-test=menu')){await nav.getByRole('button',{name:'メモ',exact:true}).click();await page.getByRole('button',{name:/^連絡先.*件/}).last().click()}
   else if(url.includes('split')){await nav.getByRole('button',{name:'暮らし',exact:true}).click();await page.getByRole('region',{name:'すべての機能'}).getByRole('button',{name:/^連絡先/}).click()}
   else{await page.getByRole('button',{name:'すべての機能',exact:true}).click();await page.getByRole('region',{name:'すべての機能'}).getByRole('button',{name:/^連絡先/}).click()}
   const heading=page.getByRole('heading',{name:'連絡先',exact:true});await expect(heading).toBeFocused();await expect(heading).toBeInViewport({ratio:1});
