@@ -242,7 +242,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     setError('');setBulkNotice('');setBulkSavedItems([]);setSavedItem(null);setEditorNotice('');setPurchaseReceipt(null);
     // An explicit home shortcut must show its promised set, not a hidden old search.
     if(next==='preparation'&&['all-open','due-soon','due-overdue'].includes(filter))patchList('preparation',{kind:'',status:'open',search:'',stage:'',area:'',assignee:'',deadline:filter==='due-overdue'?'overdue':filter==='due-soon'?'soon':'',duplicates:false,page:0});
-    if(concept&&next==='actions'&&['all','overdue','today','upcoming','soon','unset','completed','due-now'].includes(filter)){patchList('actions',{period:filter,kind:'',category:''});if(screen==='home')setActionLanding(n=>n+1);}
+    if(concept&&next==='actions'&&['all','overdue','today','upcoming','soon','unset','completed','due-now','future'].includes(filter)){patchList('actions',{period:filter,kind:'',category:''});if(screen==='home')setActionLanding(n=>n+1);}
     if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter,page:0,layout:'flat'});
     if(concept&&next==='network'&&['open','done'].includes(filter))patchList('network',{search:'',group:'',status:filter,page:0});
     if(['tasks','measurements'].includes(next)&&filter==='done')patchList(next,{search:'',group:'',status:'done',page:0});
@@ -251,7 +251,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     if(next==='chores'&&['due','soon','restock','all'].includes(filter))patchList('chores',{filter});
     if(target===screen){if(filter)window.scrollTo(0,0);return true;}
     scrollPositions.current[screen]=window.scrollY;
-    if(livePortal&&target==='settings'&&screen!=='feedback')settingsOrigin.current=screen;
+    if((livePortal||demo&&portal)&&target==='settings'&&screen!=='feedback')settingsOrigin.current=screen;
     pendingContactFocus.current=concept&&target==='contacts'&&fromContent;
     const focusDirectory=splitHomeReview&&screen==='home'&&target==='menu'&&filter==='directory-focus';
     setDirectoryFocus(focusDirectory);
@@ -262,7 +262,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     return true;
   };
   const returnSettings=()=>{const origin=settingsOrigin.current;if(select(origin==='menu'?'other':origin)){pendingSettingsFocus.current=true;}};
-  const settingsReturnLabel=settingsOrigin.current==='home'?'ホーム':settingsOrigin.current==='menu'?(splitHomeReview?'暮らし':'メモ'):settingsOrigin.current==='actions'?'ToDo':'前の画面';
+  const settingsReturnLabel=settingsOrigin.current==='home'?'ホーム':settingsOrigin.current==='menu'?(splitHomeReview?'暮らし':'メモ'):settingsOrigin.current==='actions'?(livePortal?'ToDo':'やること'):'前の画面';
   const openLiveFeature=key=>{if(key==='quick-add'){if(!busy&&!writing.current&&canWrite&&canLeaveLedger())openQuickAdd();return;}select(key,key==='guides'?'guide-cost':'');};
   const edit = (kind, row, feedback = false, draft) => { setError(''); setSavedItem(null); setEditorNotice(''); setEditor({ kind, row, feedback, draft }); };
   const addConcept = kind => {if(busy||!canWrite||livePortal&&isRetiredKind(kind))return;if(kind==='free-task'){edit('tasks',undefined,false,{dailyTask:true,status:'未着手',completed:false});return;}if(kind==='chores'){select('chores','all');return;}if(kind==='items'){if(compactCards)edit('items');else if(select('items'))edit('items');return;}edit(kind,undefined,false,kind==='guides'?{costBasis:'集計対象外'}:undefined);};
@@ -365,8 +365,8 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       </section>}
       {(kind==='items'||compactCards)&&savedItem&&<section className="data-card" aria-label="品目の登録結果"><p role="status">「{savedItem.name}」を{demo?'デモ':'共有ノート'}に登録しました。{savedItem.landed?'登録した品目名で一覧を表示しています。':'現在の絞り込み条件は保持しています。'}</p><p className="muted">登録先：買い物／{savedItem.category}／{savedItem.planned?'購入対象':'予算対象外'}（保存時点）</p><div className="row"><button type="button" className="button secondary" disabled={!savedItemRow||busy} onClick={()=>edit('items',savedItemRow)}>登録した品目を編集</button><button type="button" className="button secondary" onClick={()=>setSavedItem(null)}>登録結果を閉じる</button></div></section>}
       {tab==='other'&&!concept&&<OtherNav section={other} select={select} rows={visible} disabled={busy}/>}
-      {livePortal&&kind==='settings'&&<button type="button" className="button secondary" disabled={busy} onClick={returnSettings}>‹ {settingsReturnLabel}に戻る</button>}
-      {concept&&tab==='other'&&!['menu','actions','money'].includes(other)&&!(livePortal&&other==='settings')&&<button className="button secondary" disabled={busy} onClick={()=>select((other==='network'&&listViews.network?.status==='done')?'other':['tasks','measurements','delivery','questions','network','preparation'].includes(other)?'actions':other==='feedback'?'settings':'other')}>‹ {(other==='network'&&listViews.network?.status==='done')?(livePortal&&!splitHomeReview?'メモ':'暮らし'):['tasks','measurements','delivery','questions','network','preparation'].includes(other)?(livePortal?'ToDo':'やること'):other==='feedback'?'設定':(livePortal&&!splitHomeReview?'メモ':'暮らし')}に戻る</button>}
+      {(livePortal||demo&&portal)&&kind==='settings'&&<button type="button" className="button secondary" disabled={busy} onClick={returnSettings}>‹ {settingsReturnLabel}に戻る</button>}
+      {concept&&tab==='other'&&!['menu','actions','money'].includes(other)&&!((livePortal||demo&&portal)&&other==='settings')&&<button className="button secondary" disabled={busy} onClick={()=>select((other==='network'&&listViews.network?.status==='done')?'other':['tasks','measurements','delivery','questions','network','preparation'].includes(other)?'actions':other==='feedback'?'settings':'other')}>‹ {(other==='network'&&listViews.network?.status==='done')?(livePortal&&!splitHomeReview?'メモ':'暮らし'):['tasks','measurements','delivery','questions','network','preparation'].includes(other)?(livePortal?'ToDo':'やること'):other==='feedback'?'設定':(livePortal&&!splitHomeReview?'メモ':'暮らし')}に戻る</button>}
       {compactCards&&kind==='items'&&!(livePortal&&listViews.items?.status==='wishlist')&&(livePortal?<section className="data-card" aria-label="購入予算の概要"><h2>購入予算</h2><PurchaseBudgetOverview rows={visible}/><button className="button secondary" onClick={()=>select('money')}>分類別の内訳を見る ›</button></section>:<button className="button secondary" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button>)}
       {cards&&!livePortal&&kind==='menu'&&<div className="concept-home concept-portal portal-dashboard"><PortalCategories liveUid={livePortal?uid:null} rows={visible} meta={settings} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter,true)}} onDate={editMoveDate} disabled={busy||!canWrite} dashboard showAll/><button className="concept-line" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button></div>}
       
