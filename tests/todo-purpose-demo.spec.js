@@ -31,8 +31,32 @@ test('暮らしの統合機能一覧から非表示ナビの全入口を開け�
  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
  await expect(page.getByText('下部タブに表示していない機能',{exact:true})).toHaveCount(0);
  const menu=page.getByRole('region',{name:'暮らしのメニュー'});
- for(const label of ['住まい','家具・家電','購入予算','固定費','家事・消耗品','連絡先','ToDo','記録'])await expect(menu.locator('.portal-tile').filter({hasText:label}).first()).toBeVisible();
+ for(const label of ['住まい','購入・備品','購入予算','固定費','家事・消耗品','連絡先','ToDo','記録'])await expect(menu.locator('.portal-tile').filter({hasText:label}).first()).toBeVisible();
  await menu.locator('.portal-tile').filter({hasText:'記録'}).click();
  await expect(page.getByRole('dialog')).toBeVisible();
  await expect(page.getByRole('button',{name:'ToDoを登録',exact:true})).toBeVisible();
+});
+
+test('暮らし再編の配色とメモ入口はライト・ダークで読める',async({page})=>{
+ for(const theme of ['light','dark']){
+  await page.setViewportSize({width:320,height:700});
+  await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&living-layout=custom&living-directory=unified&theme='+theme);
+  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true}).click();
+  const menu=page.getByRole('region',{name:'暮らしのメニュー'});
+  const tiles=menu.locator('.portal-tile');
+  const metrics=await tiles.evaluateAll(nodes=>{
+   const lum=rgb=>{const values=rgb.match(/\d+(?:\.\d+)?/g).slice(0,3).map(Number).map(n=>{const s=n/255;return s<=.04045?s/12.92:((s+.055)/1.055)**2.4});return .2126*values[0]+.7152*values[1]+.0722*values[2]};
+   const contrast=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+   return nodes.map(n=>{const style=getComputedStyle(n),small=n.querySelector('small');return {bg:style.backgroundColor,ratio:contrast(style.color,style.backgroundColor),secondary:contrast(getComputedStyle(small).color,style.backgroundColor),height:n.getBoundingClientRect().height}});
+  });
+  expect(new Set(metrics.map(m=>m.bg)).size).toBe(6);
+  expect(metrics.every(m=>m.ratio>=4.5&&m.secondary>=4.5&&m.height>=44)).toBe(true);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await tiles.filter({hasText:'メモ・リンク'}).click();
+  const memo=page.getByRole('dialog',{name:'メモ・リンク'});
+  await expect(memo.getByRole('searchbox',{name:'メモ・リンク内を検索'})).toBeVisible();
+  await memo.getByRole('button',{name:'閉じる',exact:true}).click();
+  await tiles.filter({hasText:'保険・契約・保証'}).click();
+  await expect(page.getByRole('region',{name:'準備中の機能'})).toContainText('期限・更新・保証管理は準備中');
+ }
 });
