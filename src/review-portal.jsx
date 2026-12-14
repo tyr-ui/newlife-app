@@ -4,6 +4,7 @@ import {preparationRows} from './preparation.js';
 import {choreOverview,restockNeededRows} from './chores.js';
 import {normalizeOrder,moveItem} from './layout-preferences.js';
 import './review-portal.css';
+import './living-layout-demo.css';
 import {ReviewEventView} from './review-event-view.jsx';
 import {Modal} from './editor.jsx';
 
@@ -69,7 +70,7 @@ export function PortalCategories({splitHome=false,liveUid=null,reviewDemo=false,
  // Keep semantic chunks intact on narrow live tiles; legacy comparison text stays unchanged.
  const subtitleText=value=>liveUid&&typeof value==='string'?value.split('・').map((part,i,parts)=><span key={i} className="portal-word">{part}{i<parts.length-1?'・':''}</span>):value;
  const tile=c=><><span className={'portal-symbol '+c.color} aria-hidden="true">{dashboard&&iconPaths[c.id]?<PortalIcon id={c.id}/>:c.icon}</span><strong>{!shortHome&&liveUid&&c.id==='housing'?<>住まい・<wbr/>引っ越し</>:displayName(c)}{compact&&c.href&&' ↗'}</strong>{(!denseTiles||c.planned)&&<small>{subtitleText(subtitle(c))}</small>}{all&&(!directory||customDirectory)&&!layout.visible.includes(c.id)&&<small className="portal-hidden-label">{customDirectory?'暮らしに非表示':'ホームに非表示'}</small>}</>;
- return <section className={"concept-card portal-categories"+(liveUid?" portal-categories-live":"")} aria-label={customDirectory?'暮らしのメニュー':directory||liveUid&&all?'すべての機能':'生活カテゴリ'}>
+ return <section className={"concept-card portal-categories"+(liveUid?" portal-categories-live":"")+(customDirectory?" living-layout-demo":"")} aria-label={customDirectory?'暮らしのメニュー':directory||liveUid&&all?'すべての機能':'生活カテゴリ'}>
  <div className="concept-heading"><h2>{customDirectory?'暮らしのメニュー':directory?'すべての機能':splitHome?'ショートカット':dashboard?'暮らしのメニュー':'カテゴリから見る'}</h2>{!directory&&(splitHome?<button type="button" onClick={()=>open('other',undefined,'directory-focus')}>暮らしを開く ›</button>:<button type="button" onClick={()=>setAll(v=>!v)}>{all?'ホーム表示に戻す':liveUid?'すべての機能':'すべてのカテゴリ'}</button>)}</div>
  {customDirectory&&<><div className="concept-chips" role="group" aria-label="暮らしの表示操作"><button type="button" aria-expanded={editingLayout} onClick={()=>{setEditingLayout(v=>!v);setAll(false)}}>{editingLayout?'編集を閉じる':'表示・並び順を編集'}</button><button type="button" aria-pressed={all} onClick={()=>setAll(v=>!v)}>{all?'選択した機能に戻す':'すべての機能を見る'}</button></div>{editingLayout&&<LivingLayoutControls layout={layout} entries={entries} apply={apply}/>}<p className="concept-muted">{all?'全機能を一時表示中':'表示する機能 '+layout.visible.length+'件'}。非表示にしても記録は削除されません。</p>{notice&&<p role="status">{notice}</p>}</>}
  {(!customDirectory&&(!compact||all||directory))&&<p className="concept-muted">{liveUid?'非表示の機能も表示。別アプリはリンクのみ。':(directory?'ホームの表示設定に関係なく開けます':all?'非表示のカテゴリも含めて表示中':'ホームに表示するカテゴリ '+layout.visible.length+'件')+'。他アプリのデータは取得していません。'}</p>}
