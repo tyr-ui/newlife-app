@@ -23,3 +23,14 @@
 @media(max-width:280px) {
  .compact-screens-demo .concept-home form[aria-label="ToDoの直接追加"] { grid-template-columns:minmax(0,1fr); }
 }
+
+.compact-screens-demo .todo-extra-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.compact-screens-demo .todo-extra-actions details { min-width:0; grid-column:auto; }
+.compact-screens-demo .todo-extra-actions details[open] { grid-column:1/-1; }
+.compact-screens-demo .todo-extra-actions summary { display:list-item; min-height:44px; align-content:center; cursor:pointer; }
+.compact-screens-demo .todo-active-filters { margin:0; font-size:.875rem; overflow-wrap:anywhere; }
+.compact-screens-demo .concept-line > span { min-width:0; }
+.compact-screens-demo .todo-compact-title {
+ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+ overflow:hidden; overflow-wrap:anywhere; line-height:1.35;
+}

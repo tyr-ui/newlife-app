@@ -1,0 +1,52 @@
+import {test,expect} from '@playwright/test';
+
+const compact='/?demo=1&ui=live&home-layout=split&home-variant=daily&screens-density=compact';
+test('コンパクト表示では初期画面に先頭の用事を出し、長文も詳細で全文を読める',async({page})=>{
+ for(const [width,height] of [[320,568],[390,844]])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height});
+  await page.goto(compact+'&theme='+theme);
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+  const first=page.locator('.todo-state-row').first();
+  await expect(first).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);
+  const rect=await first.boundingBox(),bar=await nav.boundingBox();
+  console.log('TODO_FIRST_ROW',{width,theme,top:rect.y,bottom:rect.y+rect.height,nav:bar.y});
+  expect(rect.y).toBeGreaterThanOrEqual(0);
+  expect(rect.y+rect.height).toBeLessThanOrEqual(bar.y);
+  await expect(page.getByRole('button',{name:'完了済みを見る（0件）'})).toHaveCount(0);
+  const title='日用品の購入前に確認すること'.repeat(10)+'最後まで表示';
+  const form=page.getByRole('form',{name:'ToDoの直接追加'});
+  await form.getByLabel('やることを入力').fill(title);
+  await form.getByRole('button',{name:'追加',exact:true}).click();
+  const item=page.locator('.todo-state-row .concept-line').filter({hasText:title});
+  await expect(item).toBeVisible();
+  await expect(item).toHaveAccessibleName(new RegExp(title));
+  const lines=await item.locator('.todo-compact-title').evaluate(el=>el.clientHeight/parseFloat(getComputedStyle(el).lineHeight));
+  expect(lines).toBeGreaterThan(0);
+  expect(lines).toBeLessThanOrEqual(2.1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await item.click();
+  await expect(page.getByRole('dialog').locator('input').filter({visible:true}).first()).toHaveValue(title);
+ }
+});
+
+test('ホームからの絞り込み条件を折りたたみ中も表示し全件で解除できる',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto(compact+'&theme=dark');
+ await page.getByRole('button',{name:/^うち今後の期限付き/}).click();
+ const active=page.getByRole('status').filter({hasText:'絞り込み中：'});
+ await expect(active).toHaveText('絞り込み中：今後の期限付き');
+ const filter=page.getByText('絞り込み',{exact:true});
+ await filter.click();
+ await expect(page.getByRole('button',{name:'今後の期限付き',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('group',{name:'ToDoの種類'}).getByRole('button',{name:'手続き',exact:true}).click();
+ await filter.click();
+ await expect(active).toHaveText('絞り込み中：今後の期限付き ／ 手続き');
+ await page.getByRole('button',{name:'全件',exact:true}).click();
+ await expect(active).toHaveCount(0);
+ await page.getByText('詳細追加',{exact:true}).click();
+ await expect(page.getByRole('button',{name:'自由なToDo（詳細入力）を追加'})).toBeVisible();
+ await page.evaluate(()=>document.documentElement.style.fontSize='125%');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
