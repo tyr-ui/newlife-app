@@ -272,3 +272,16 @@ test('新版では旧配送・住まい確認を廃止し、設定で明示確�
  await nav.getByRole('button',{name:'メモ',exact:true}).click();await expect(page.getByRole('button',{name:/確認済みの住まいの記録/})).toHaveCount(0);
  await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();const retirement=page.getByRole('region',{name:'廃止した記録の整理'});await expect(retirement).toContainText('2件');await retirement.getByRole('button',{name:'旧項目を整理する',exact:true}).click();const modal=page.getByRole('dialog',{name:'選択した項目をゴミ箱へ移動'});await expect(modal).toContainText('架空の冷蔵庫');await expect(modal).toContainText('架空の通信環境確認');await expect(modal).toContainText('日付：');await expect(modal).toContainText('配送料：');await expect(modal).not.toContainText('家具・家電の配送予定は消えません');await expect(modal).toContainText('処理対象外の旧記録 0件');await expect(modal).toContainText('復元後は設定の旧記録から確認できます。');await expect(modal.getByRole('button',{name:'2件をゴミ箱へ移動',exact:true})).toBeDisabled();await modal.getByRole('button',{name:'キャンセル',exact:true}).click();await expect(retirement).toContainText('2件');await retirement.getByRole('button',{name:'旧項目を整理する',exact:true}).click();await modal.getByLabel('全件をゴミ箱へ移動してよい').check();await modal.getByRole('button',{name:'2件をゴミ箱へ移動',exact:true}).click();await expect(retirement).toContainText('残り0件');
 });
+
+
+test('明示的な比較デモだけホームと暮らしを分離し、既存カテゴリとメモを開ける',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live&home-layout=split');
+  const nav=page.getByRole('navigation',{name:'主な画面'}),home=page.getByRole('region',{name:'生活カテゴリ'});
+  await expect(nav.getByRole('button',{name:'暮らし',exact:true})).toBeVisible();await expect(home.getByRole('heading',{name:'ショートカット'})).toBeVisible();await expect(home.locator('.portal-tile')).toHaveCount(4);
+  await home.getByRole('button',{name:/暮らしを開く/}).click();const directory=page.getByRole('region',{name:'すべての機能'});await expect(directory).toBeVisible();await expect(directory.getByRole('button',{name:/ほしい物/})).toBeVisible();await expect(page.getByRole('region',{name:'メモ・リンク'})).toBeVisible();await expect(page.getByRole('searchbox',{name:'保存済みの記録を検索'})).toBeVisible();
+  await page.evaluate(()=>document.documentElement.style.fontSize='125%');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await page.evaluate(()=>document.documentElement.style.fontSize='');
+  await directory.getByRole('button',{name:/ほしい物/}).click();await expect(page.getByRole('heading',{name:'ほしい物',exact:true})).toBeVisible();await nav.getByRole('button',{name:'暮らし',exact:true}).click();await expect(directory).toBeVisible();
+  await page.goto('/?demo=1&ui=live');await expect(nav.getByRole('button',{name:'メモ',exact:true})).toBeVisible();await expect(home.getByRole('button',{name:'すべての機能',exact:true})).toBeVisible();
+ }
+});
