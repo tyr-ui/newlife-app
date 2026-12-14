@@ -49,3 +49,46 @@ test('暮らしタイルの表示選択はホームと独立し、非表示も�
  await expect(page.getByRole('region',{name:'すべての機能'})).toBeVisible();
  await expect(page.getByRole('button',{name:'表示・並び順を編集'})).toHaveCount(0);
 });
+
+test('暮らしの編集で非表示を文字でも示し、保存失敗時は表示を変えない',async({page})=>{
+ const url='/?demo=1&ui=live&home-layout=split&home-variant=daily&living-layout=custom&screens-density=compact';
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ const menu=page.getByRole('region',{name:'暮らしのメニュー'});
+ const open=async()=>{
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+  await menu.getByRole('button',{name:'表示・並び順を編集'}).click();
+ };
+ const box=menu.getByRole('checkbox',{name:'連絡先',exact:true});
+ const row=menu.locator('.portal-setting').filter({hasText:'連絡先'});
+ const badge=row.getByText('非表示',{exact:true});
+ for(const width of [320,390])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:700});
+  await page.goto(url+'&theme='+theme);
+  await expect(page.locator('.review-demo-banner')).toContainText('記録は再読込で初期化');
+  await expect(page.locator('.review-demo-banner')).toContainText('表示設定は端末に保存');
+  await open();
+  await expect(badge).toHaveCount(0);
+  await row.locator('label').click();
+  await expect(box).not.toBeChecked();
+  await expect(badge).toBeVisible();
+  const bounds=await box.boundingBox();
+  expect(Math.min(bounds.width,bounds.height)).toBeGreaterThanOrEqual(24);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.reload();
+  await open();
+  await expect(badge).toBeVisible();
+  await box.check();
+  await expect(badge).toHaveCount(0);
+ }
+ await page.evaluate(()=>{
+  const original=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(key,value){
+   if(key==='newlife-review-living-layout-v1')throw new DOMException('full','QuotaExceededError');
+   return original.call(this,key,value);
+  };
+ });
+ await box.click();
+ await expect(menu.getByRole('status')).toContainText('端末に保存できませんでした');
+ await expect(box).toBeChecked();
+ await expect(badge).toHaveCount(0);
+});
