@@ -54,12 +54,13 @@ export function createTrialNotebook(db,uid){
   });
  }
  // Explicit read-only backup from confirmed server pages; never an atomic cross-document snapshot.
- async function exportBackup(){
+ async function exportBackup(version=2){
+  if(![1,2].includes(version))throw Error('未対応のバックアップ形式です');
   await checkAccess();
   const {topics:maxTopics,messages:maxMessages,bytes:maxBytes}=LIMITS;
   const source={projectId:db.app.options.projectId,groupPath:'newlifeGroups/shared',namespace:'notebookTrial'};
   let messageCount=0,bytes=0;
-  const encoder=new TextEncoder(),backup={format:FORMAT,version:1,consistency:CONSISTENCY,order:ORDER,exportedAt:new Date().toISOString(),exportedBy:uid,source,topics:[]};
+  const encoder=new TextEncoder(),backup={format:FORMAT,version,consistency:CONSISTENCY,order:ORDER,exportedAt:new Date().toISOString(),exportedBy:uid,source,topics:[]};
   const account=value=>{if(typeof value!=='string'||!value||value.length>128)throw Error('投稿者情報が不正です');return value};
   const stamp=value=>{if(!Number.isSafeInteger(value?.seconds)||!Number.isInteger(value?.nanoseconds)||value.nanoseconds<0||value.nanoseconds>=1e9)throw Error('日時が不正です');return {seconds:value.seconds,nanoseconds:value.nanoseconds}};
   const exactText=(value,max)=>{checkedText(value,max);if(value.length>max)throw Error('入力内容を確認してください');return value};
@@ -75,11 +76,16 @@ export function createTrialNotebook(db,uid){
   for await(const entry of all(topics)){
    if(backup.topics.length>=maxTopics)throw Error('テーマ数の上限を超えています');
    const record={id:checkedId(entry.id),name:exactText(entry.name,80),createdBy:account(entry.createdBy),createdAt:stamp(entry.createdAt),messages:[]};
+   const renamed=['nameRevision','nameUpdatedBy','nameUpdatedAt'].some(key=>Object.hasOwn(entry,key));
+   if(version===1&&renamed)throw Error('名称変更済みのテーマがあるため、旧形式のバックアップは出力できません');
+   if(version===2)Object.assign(record,renamed?{nameRevision:entry.nameRevision,nameUpdatedBy:account(entry.nameUpdatedBy),nameUpdatedAt:stamp(entry.nameUpdatedAt)}:{nameRevision:0,nameUpdatedBy:null,nameUpdatedAt:null});
    charge(record);
    for await(const msg of all(messages(entry.id))){
     if(++messageCount>maxMessages)throw Error('投稿数の上限を超えています');
-    if(Object.hasOwn(msg,'revision')||Object.hasOwn(msg,'deleted')||Object.hasOwn(msg,'updatedAt'))throw Error('編集・削除済みの投稿があるため、旧形式のバックアップは出力できません');
+    const changed=['revision','deleted','updatedAt'].some(key=>Object.hasOwn(msg,key));
+    if(version===1&&changed)throw Error('編集・削除済みの投稿があるため、旧形式のバックアップは出力できません');
     const data={id:checkedId(msg.id),body:exactText(msg.body,4000),author:account(msg.author),createdAt:stamp(msg.createdAt)};
+    if(version===2)Object.assign(data,changed?{revision:msg.revision,deleted:msg.deleted,updatedAt:stamp(msg.updatedAt)}:{revision:0,deleted:false,updatedAt:null});
     charge(data);record.messages.push(data)
    }
    record.messages.sort(chronological);backup.topics.push(record)

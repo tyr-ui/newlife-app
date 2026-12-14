@@ -17,7 +17,7 @@ export function NotebookBackupPanel({store}){
   if(access.current!=='confirmed'||!confirmed||lock.current||Date.now()<deadline.current)return;
   lock.current=true;deadline.current=Date.now()+COOLDOWN_MS;saveDeadline(deadline.current);setBusy(true);setError('');setReady(null);setSaveConfirmed(false);setConfirmed(false);
   try{
-   const json=await store.exportBackup(),value=validateNotebookBackup(json,source);
+   const json=await store.exportBackup(2),value=validateNotebookBackup(json,source);
    const count={topics:value.topics.length,messages:value.topics.reduce((n,t)=>n+t.messages.length,0)};
    if(mounted.current&&access.current==='confirmed'){setReady({json,name:filename(value),count,bytes:new TextEncoder().encode(json).length});setLastCount(count)}
   }catch{if(mounted.current)setError('バックアップを取得できませんでした。権限・通信・上限を確認してください。ファイルは作成していません。')}
@@ -43,14 +43,14 @@ export function NotebookBackupPanel({store}){
   <p>全テーマと全投稿をサーバーから読み直します。画面に表示済みの履歴だけではありません。</p>
   <p>{lastCount?'前回取得：'+lastCount.topics+'テーマ・'+lastCount.messages+'投稿（現在の件数は未確認）':'現在の件数は未確認です。追加の件数調査は行いません。'}</p>
   <p>出力上限：{LIMITS.topics}テーマ・{LIMITS.messages.toLocaleString('ja-JP')}投稿・5MiB。取得対象の上限は5,400文書（上限超過確認のページを含む）。実際の課金対象読み取り数は空ページ・権限確認・索引などにより前後し、費用の上限ではありません。</p>
-  <p>取得中の新着は同一時点の内容になる保証がありません。本文と投稿者IDを含む暗号化していないJSONです。編集・論理削除を正式導入する場合は、削除済み本文を含むかも保存前に明示します。この試作は編集・削除に未対応です。</p>
+  <p>取得中の新着は同一時点の内容になる保証がありません。本文と投稿者IDを含む暗号化していないJSONです。形式v2は変更後の名称・本文、更新番号・更新日時・削除状態を保持します。削除済みの投稿も復元に備えて元の本文を含みます。過去の編集前本文の履歴は含みません。復元機能は未提供です。</p>
   <label><input type="checkbox" checked={confirmed} disabled={busy||cooling||accessState!=='confirmed'} onChange={e=>setConfirmed(e.target.checked)}/> 全件読み取りと保存内容を確認した</label>
   <button type="button" className="button primary" disabled={!confirmed||busy||cooling||accessState!=='confirmed'} onClick={start}>バックアップを取得</button>
   {busy&&<p role="status">取得中…</p>}
   {cooling&&<p role="status">同じタブでは連続取得防止のため最大60秒間は再取得できません。別タブ・端末を含む厳密な制限ではありません。</p>}
   {ready&&<div aria-label="バックアップ取得結果" role="group">
    <p>取得完了：{ready.count.topics}テーマ・{ready.count.messages}投稿（{ready.bytes.toLocaleString('ja-JP')}バイト）</p>
-   <p>保存先は自分で管理してください。共有フォルダ・第三者への送信には注意してください。</p>
+   <p>削除済みの投稿の本文も含まれます。保存先は自分で管理してください。共有フォルダ・第三者への送信には注意してください。</p>
    <label><input type="checkbox" checked={saveConfirmed} onChange={e=>setSaveConfirmed(e.target.checked)}/> 平文のファイルを端末に保存することを確認した</label>
    <button type="button" className="button primary" disabled={!saveConfirmed||busy||accessState!=='confirmed'} onClick={download}>JSONを保存</button>
    <button type="button" className="button secondary" onClick={()=>{setReady(null);setSaveConfirmed(false)}}>取得結果を破棄</button>

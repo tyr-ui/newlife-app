@@ -42,3 +42,7 @@ NOTEBOOK_REVOCATION_EVIDENCE は legacyOutcome=returned-existing / freshOutcome=
 
 ## 識別子の制約を隔離Rules側にも適用
 クライアントのcheckedIdとバックアップ検証がASCII英数字・ハイフン・アンダースコア1〜100文字を要求する一方、旧試験Rulesは直接SDK書込で制約外IDを作成できた。バックアップやカーソル操作が失敗するリスクを減らすためテーマ・投稿のcreate条件へ同じID制約を追加。異常IDの直接SDK書込拒否、正常データのみのバックアップ成功を隔離試験で確認する。既存文書の削除や移行、本文の全Unicode空白の整合、実環境Rulesは変更しない。CI未確認。
+
+
+## 形式v2（編集・論理削除対応の試作）
+既定の出力をv2へ変更し、旧投稿はrevision=0/deleted=false/updatedAt=null、旧テーマはnameRevision=0/nameUpdatedBy=null/nameUpdatedAt=nullとして正規化する。変更済みの名称・最新本文・更新版・時刻・削除状態を厳格検証し、削除本文も出力に含む（平文・保存前注意表示）。過去の編集前本文や真正性を保証する監査ログではない。v1の読取・事前比較は維持するが変更済みデータのv1出力と異形式間の比較を拒否する。比較・候補組立は書込み0、正式復元なし。既存の件数・容量上限・権限再確認・クールダウンを維持。エミュレーターと単体試験を追加。CI未確認、本番変更なし。

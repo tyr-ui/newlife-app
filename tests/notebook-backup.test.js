@@ -41,3 +41,16 @@ test('比較後の新着・欠損・競合・結合時の上限超過を拒否�
  assert.throws(()=>stageNotebookRestore(old,latest,latest,source),/テーマ数/);
  assert.equal(JSON.parse(latest).topics.length,101);
 });
+
+
+test('形式v2は名称変更・編集・論理削除の情報を保持し、旧形式との比較や削除状態の脱落を拒否する',()=>{
+ const topic={...t('a'),nameRevision:1,nameUpdatedBy:'trial-b',nameUpdatedAt:time,messages:[{...m('a','削除済みの元本文'),revision:2,deleted:true,updatedAt:time},{...m('b'),revision:0,deleted:false,updatedAt:null}]};
+ const valid={...data([topic]),version:2},raw=JSON.stringify(valid);
+ assert.deepEqual(validateNotebookBackup(raw,source),valid);
+ assert.equal(planNotebookRestore(raw,raw,source).blocked,false);
+ assert.throws(()=>planNotebookRestore(raw,json([t('a',[m('a')])]),source),/異なる/);
+ const changed=structuredClone(valid);changed.topics[0].messages[0].deleted=false;
+ assert.equal(planNotebookRestore(raw,JSON.stringify(changed),source).blocked,true);
+ assert.throws(()=>stageNotebookRestore(raw,raw,JSON.stringify(changed),source),/変化/);
+ for(const mutate of [x=>delete x.topics[0].messages[0].deleted,x=>x.topics[0].messages[0].revision=0,x=>x.topics[0].messages[0].body='',x=>x.topics[0].nameUpdatedBy=null,x=>x.topics[0].messages[0].updatedAt=null,x=>x.topics[0].nameRevision=-1]){const bad=structuredClone(valid);mutate(bad);assert.throws(()=>validateNotebookBackup(JSON.stringify(bad),source))}
+});

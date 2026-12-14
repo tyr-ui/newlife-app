@@ -55,20 +55,20 @@ test('連絡帳: 独立した2画面がエミュレーターで投稿を相互�
   await expect(A.getByText('履歴を開いた後の新着',{exact:true})).toHaveCount(1);
   // A server-read backup must include older messages, not only the 100-row live window.
   const member=env.authenticatedContext('trial-a',{firebase:{sign_in_provider:'google.com'}}).firestore();
-  const notebook=createTrialNotebook(member,'trial-a'),backup=JSON.parse(await notebook.exportBackup());
+  const notebook=createTrialNotebook(member,'trial-a'),backup=JSON.parse(await notebook.exportBackup(1));
   expect(backup).toMatchObject({format:'newlife-notebook-trial',version:1,consistency:'paged-non-atomic'});
   expect(backup).toMatchObject({order:'createdAt-asc-id-asc',exportedBy:'trial-a',source:{projectId:'demo-newlife-notebook-ui',groupPath:'newlifeGroups/shared',namespace:'notebookTrial'}});
   expect(backup.topics).toHaveLength(1);expect(backup.topics[0].name).toBe('架空の旅行');
   const entries=backup.topics[0].messages;expect(entries).toHaveLength(108);expect(new Set(entries.map(r=>r.id)).size).toBe(108);
   expect(entries[0].id).toBe('history-000');expect(entries[104].id).toBe('history-104');
-  expect(planNotebookRestore(JSON.stringify(backup),await notebook.exportBackup(),backup.source)).toEqual({topics:{missing:0,identical:1,conflict:0},messages:{missing:0,identical:108,conflict:0},blocked:false,writeCount:0});
+  expect(planNotebookRestore(JSON.stringify(backup),await notebook.exportBackup(1),backup.source)).toEqual({topics:{missing:0,identical:1,conflict:0},messages:{missing:0,identical:108,conflict:0},blocked:false,writeCount:0});
   // Stage against a synthetic missing-row copy, not against changed Firestore data.
   const missing=JSON.parse(JSON.stringify(backup));missing.topics[0].messages=missing.topics[0].messages.filter(r=>r.id!=='history-000');
   const missingJson=JSON.stringify(missing);
   const staged=stageNotebookRestore(JSON.stringify(backup),missingJson,missingJson,backup.source);
   expect(staged.addedMessages).toBe(1);expect(staged.writeCount).toBe(0);expect(staged.topics).toEqual(backup.topics);
   expect(()=>stageNotebookRestore(JSON.stringify(backup),missingJson,JSON.stringify(backup),backup.source)).toThrow('再比較');
-  const after=JSON.parse(await notebook.exportBackup());expect(after.topics).toEqual(backup.topics);
+  const after=JSON.parse(await notebook.exportBackup(1));expect(after.topics).toEqual(backup.topics);
   expect(entries.find(r=>r.id==='history-000')).toMatchObject({body:'架空履歴 000',author:'trial-a',createdAt:{seconds:1700000000,nanoseconds:0}});
   // Explicit consent before read, separate consent before saving; cooldown also covers failed reads.
   const panel=A.getByRole('region',{name:'連絡帳のバックアップ試作'}),start=panel.getByRole('button',{name:'バックアップを取得',exact:true});
@@ -80,7 +80,7 @@ test('連絡帳: 独立した2画面がエミュレーターで投稿を相互�
   await result.getByLabel('平文のファイルを端末に保存することを確認した').check();
   const [download]=await Promise.all([A.waitForEvent('download'),save.click()]);
   expect(download.suggestedFilename()).toMatch(/^newlife-notebook-trial-\d{4}-\d\d-\d\dT.*\.json$/);
-  const saved=JSON.parse(await readFile(await download.path(),'utf8'));expect(saved.topics).toEqual(backup.topics);
+  const saved=JSON.parse(await readFile(await download.path(),'utf8'));expect(saved.version).toBe(2);expect(saved.topics).toEqual(JSON.parse(await notebook.exportBackup(2)).topics);
   await expect(result).toHaveCount(0);await expect(start).toBeDisabled();
   await expect(panel.getByText(/前回取得：1テーマ・108投稿/)).toBeVisible();
   await A.reload();await expect(panel.getByText(/60秒間は再取得/)).toBeVisible();await expect(panel.getByLabel('全件読み取りと保存内容を確認した')).toBeDisabled();await expect(start).toBeDisabled();
@@ -203,7 +203,8 @@ test('連絡帳のテーマ名称変更は2人に許可し、古い版・権限�
   await expect(createTrialNotebook(C,'outsider').renameTopic('travel','拒否',2)).rejects.toThrow();
   await expect(a.renameTopic('travel','   ',2)).rejects.toThrow();
   await expect(a.renameTopic('travel','x'.repeat(81),2)).rejects.toThrow();
-  const backup=JSON.parse(await a.exportBackup());expect(backup.topics[0].name).toBe(current.name);expect(backup.topics[0].messages).toHaveLength(1);
+  await expect(a.exportBackup(1)).rejects.toThrow('旧形式のバックアップ');
+  const backup=JSON.parse(await a.exportBackup(2));expect(backup.topics[0]).toMatchObject({name:current.name,nameRevision:current.nameRevision,nameUpdatedBy:current.nameUpdatedBy});expect(backup.topics[0].messages).toHaveLength(1);
   await members(['trial-a','trial-c']);await expect(b.renameTopic('travel','退会後の変更',2)).rejects.toThrow();
   await assertFails(updateDoc(doc(B,root,'travel'),{...patch,nameUpdatedBy:'trial-b'}));
   expect((await a.readTopics())[0].nameRevision).toBe(2);
@@ -235,7 +236,9 @@ test('連絡帳の既存投稿を本人だけが編集・論理削除・復元�
   if(!row.deleted)await a.changeMessage('travel','m1',2,'delete');
   row=(await b.readMessages('travel')).find(x=>x.id==='m1');expect(row.deleted).toBe(true);expect(row.body).toBe('');
   const raw=(await getDoc(doc(A,root,'travel','messages','m1'))).data();expect(raw.body).not.toBe('');expect(raw.createdAt).toEqual(original.createdAt);
-  await expect(a.exportBackup()).rejects.toThrow('旧形式のバックアップ');
+  await expect(a.exportBackup(1)).rejects.toThrow('旧形式のバックアップ');
+  const archive=JSON.parse(await a.exportBackup(2)),archived=archive.topics[0].messages.find(x=>x.id==='m1');expect(archive.version).toBe(2);expect(archived).toMatchObject({body:raw.body,revision:row.revision,deleted:true,author:original.author});
+  expect(archived.updatedAt).toEqual({seconds:raw.updatedAt.seconds,nanoseconds:raw.updatedAt.nanoseconds});
   await expect(a.changeMessage('travel','m1',row.revision,'edit','削除中の変更')).rejects.toThrow('状態');
   const patch={revision:row.revision+1,updatedAt:serverTimestamp(),deleted:false};
   await assertFails(updateDoc(doc(A,root,'travel','messages','m1'),{...patch,body:'復元時の改変'}));
