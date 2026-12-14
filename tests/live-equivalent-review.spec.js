@@ -388,3 +388,14 @@ test('複数色の試作はライト・ダークで天気・運行・未完了�
 test('デモ設定から配色比較を別タブで開いても現在の架空入力を失わない',async({page})=>{
  await page.setViewportSize({width:390,height:844});await page.goto('/?demo=1&ui=live&empty=1');const nav=page.getByRole('navigation',{name:'主な画面'});await nav.getByRole('button',{name:'ToDo',exact:true}).click();const form=page.getByRole('form',{name:'ToDoの直接追加'});await form.getByLabel('やることを入力').fill('比較前の架空ToDo');await form.getByRole('button',{name:'追加',exact:true}).click();await expect(page.getByRole('button',{name:'比較前の架空ToDoを完了',exact:true})).toBeVisible();await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();await page.getByText('ホームの配色・構成を比較する',{exact:true}).click();const link=page.getByRole('link',{name:'複数色・ダーク（別タブ）',exact:true});await expect(link).toHaveAttribute('target','_blank');const [preview]=await Promise.all([page.waitForEvent('popup'),link.click()]);await expect(preview.locator('.daily-home-review')).toHaveAttribute('data-daily-palette','layered');await expect(preview.locator('html')).toHaveAttribute('data-review-theme','dark');await expect(preview.getByRole('navigation',{name:'主な画面'}).getByRole('button').nth(1)).toHaveAccessibleName('暮らし');await preview.close();await nav.getByRole('button',{name:'ToDo',exact:true}).click();await expect(page.getByRole('button',{name:'比較前の架空ToDoを完了',exact:true})).toBeVisible();
 });
+
+
+test('設定から開いた元のホーム・暮らし・ToDoに戻り設定ボタンへフォーカスする',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily');const nav=page.getByRole('navigation',{name:'主な画面'}),settings=page.getByRole('button',{name:'設定・バックアップ',exact:true});
+  for(const name of ['ホーム','暮らし','ToDo']){
+   await nav.getByRole('button',{name,exact:true}).click();await settings.click();await page.getByRole('button',{name:'‹ '+name+'に戻る',exact:true}).click();await expect(nav.getByRole('button',{name,exact:true})).toHaveAttribute('aria-current','page');await expect(settings).toBeFocused();
+  }
+  await settings.click();await page.getByRole('button',{name:'アプリ改善要望',exact:true}).click();await page.getByRole('button',{name:'‹ 設定に戻る',exact:true}).click();await page.getByRole('button',{name:'‹ ToDoに戻る',exact:true}).click();await expect(nav.getByRole('button',{name:'ToDo',exact:true})).toHaveAttribute('aria-current','page');await expect(settings).toBeFocused();
+ }
+});
