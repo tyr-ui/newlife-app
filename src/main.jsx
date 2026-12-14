@@ -29,6 +29,7 @@ import {normalizeLiveNav,readLiveNav,writeLiveNav,visibleLiveNav,defaultLiveNav}
 import {LiveNavSettings,LiveFeatureDirectory} from './live-nav-settings.jsx';
 import './style.css';
 import './review-dark.css';
+import './compact-screens-demo.css';
 
 // Review mode is selected before authentication or production store initialization.
 const reviewParams=new URLSearchParams(location.search);
@@ -343,7 +344,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
         <button ref={settingsTrigger} className={'settings-button'+(livePortal?' live-settings-button':'')} disabled={busy} onClick={() => select('settings')} aria-label="設定・バックアップ">{livePortal?'⚙ 設定':'⚙'}</button>
       </div>
     </div></header>
-    <main className={'content'+(compactCards&&tab==='home'?' compact-home-content':'')}>
+    <main className={'content'+(compactCards&&tab==='home'?' compact-home-content':'')+(demo&&livePortal&&tab!=='home'&&new URLSearchParams(location.search).get('screens-density')==='compact'?' compact-screens-demo':'')}>
       {updateAvailable&&<details className="app-update-note" aria-label="アプリの更新"><summary>新しいバージョンがあります（更新方法）</summary><p className="muted">編集中の内容を保存してから、このアプリとSafariで開いている新生活ノートの画面をすべて閉じ、開き直してください。自動では再読み込みしません。</p></details>}
       {!canWrite && <p className="offline-note" role="status">最後に同期した内容を表示しています。編集・保存は通信の再開後にできます。</p>}
       {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
