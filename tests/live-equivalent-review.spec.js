@@ -342,3 +342,17 @@ test('ホームやメモから連絡先画面を開くと見出しへフォー�
   const heading=page.getByRole('heading',{name:'連絡先',exact:true});await expect(heading).toBeFocused();await expect(heading).toBeInViewport({ratio:1});
  }
 });
+
+
+test('ホーム比較3案は同じ情報・操作を保ち、日付と最優先の表示順を比較できる',async({page})=>{
+ for(const width of [320,390])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:844});const metrics={};
+  for(const variant of ['baseline','date','action']){
+   await page.goto('/?demo=1&ui=live&home-layout=split&theme='+theme+'&home-variant='+variant);const home=page.locator('.concept-home[data-home-variant]');await expect(home).toHaveAttribute('data-home-variant',variant);const progress=page.getByRole('group',{name:'暮らしの進捗'}),due=page.getByRole('region',{name:'要対応の内訳'});await expect(progress.getByRole('button')).toHaveCount(3);await expect(due.getByRole('button',{name:/期限超過/})).toBeVisible();await expect(page.getByRole('button',{name:/暮らしを開く/})).toBeVisible();
+   metrics[variant]=await page.evaluate(()=>({date:parseFloat(getComputedStyle(document.querySelector('.hero-date time')).fontSize),counts:document.querySelector('.hero-counts').getBoundingClientRect().top,dues:document.querySelector('.hero-due-chips').getBoundingClientRect().top,shortcuts:document.querySelector('.portal-categories').getBoundingClientRect().top,overflow:document.documentElement.scrollWidth>innerWidth+1,targets:[...document.querySelectorAll('.hero-counts button,.hero-due-chips button')].every(e=>e.getBoundingClientRect().height>=44)}));expect(metrics[variant].overflow).toBe(false);expect(metrics[variant].targets).toBe(true);
+   await progress.getByRole('button',{name:/未完了/}).click();await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();
+  }
+  expect(metrics.date.date).toBeGreaterThan(metrics.baseline.date);expect(metrics.action.dues).toBeLessThan(metrics.action.counts);expect(metrics.baseline.counts).toBeLessThan(metrics.baseline.dues);console.log('HOME_VARIANT_METRICS '+JSON.stringify({width,theme,metrics}));
+ }
+ await page.goto('/?demo=1&ui=live&home-variant=action');await expect(page.locator('.concept-home[data-home-variant]')).toHaveAttribute('data-home-variant','baseline');
+});
