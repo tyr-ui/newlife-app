@@ -129,6 +129,15 @@ export function createTrialNotebook(db,uid){
   },
   createTopic:(id,name)=>insert(topic(id),{name:checkedText(name,80)},'createdBy'),
   send:(topicId,id,body)=>insert(doc(messages(topicId),checkedId(id)),{body:checkedText(body,4000)},'author'),
+  async readMessage(topicId,id){
+   const ref=messageRef(topicId,id);
+   return runTransaction(db,async tx=>{
+    await checkMember(tx);
+    const snapshot=await tx.get(ref);
+    if(!snapshot.exists())throw Error('投稿が見つかりません');
+    return visibleMessage({id:snapshot.id,...snapshot.data()});
+   });
+  },
   async readTopics(){return readPage(topics);},
   async readMessages(topicId){return (await readPage(messages(topicId))).map(visibleMessage).reverse();},
   readOlderTopics:before=>older(topics,before),

@@ -104,6 +104,17 @@ test('連絡帳: 独立した2画面がエミュレーターで投稿を相互�
   const edited=A.locator('.notebook-message.own').filter({hasText:'宿泊先を予約済み'});await edited.getByRole('button',{name:'投稿を編集・削除'}).click();A.once('dialog',d=>d.accept());await editPanel.getByRole('button',{name:'投稿を削除',exact:true}).click();
   await expect(B.locator('.notebook-message:not(.own)').filter({hasText:'削除済みの投稿'})).toHaveCount(1);await expect(edited).toHaveCount(0);
   await A.locator('.notebook-message.own').filter({hasText:'削除済みの投稿'}).getByRole('button',{name:'削除を取り消す'}).click();await editPanel.getByRole('button',{name:'投稿を復元'}).click();await expect(B.locator('.notebook-message:not(.own)').filter({hasText:'宿泊先を予約済み'})).toHaveCount(1);await expect(editPanel).toHaveCount(0);
+  await A.getByRole('button',{name:'以前の投稿を表示',exact:true}).click();
+  const oldRow=A.locator('.notebook-message').filter({hasText:'架空履歴 000'});
+  await expect(oldRow).toContainText('取得時点の履歴・自動更新対象外');
+  await notebook.changeMessage(backup.topics[0].id,'history-000',0,'delete');
+  await expect(oldRow).toBeVisible();
+  await oldRow.getByRole('button',{name:'最新の投稿を確認'}).click();
+  await expect(oldRow).toHaveCount(0);
+  const historicalDeleted=A.locator('.notebook-message.own').filter({hasText:'削除済みの投稿'});
+  await expect(historicalDeleted).toHaveCount(1);
+  await expect(historicalDeleted).toContainText('取得時点の履歴・自動更新対象外');
+  await expect(historicalDeleted).not.toContainText('架空履歴 000');
   await A.getByLabel('メッセージ').fill('失効前の架空下書き');
   await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'newlifeGroups/shared'),{memberUids:['trial-b','trial-c']}));
   await expect(A.getByRole('region',{name:'連絡帳',exact:true})).toContainText('アクセスできません');await expect(A.locator('.notebook-message')).toHaveCount(0);await expect(A.getByLabel('メッセージ')).toHaveCount(0);await expect(panel.getByRole('button',{name:'バックアップを取得'})).toBeDisabled();await expect(B.getByText('履歴を開いた後の新着',{exact:true})).toBeVisible();
