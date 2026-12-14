@@ -86,3 +86,86 @@ test('目的別と暮らし再編を同時に選んでも先頭の用事と選�
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
 });
+
+test('比較デモのホーム内訳は追加・完了・取消の後も各入口の表示行数と一致する',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&todo-purpose=compare&screens-density=compact');
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ const home=()=>nav.getByRole('button',{name:'ホーム',exact:true}).click();
+ const counters=page.getByRole('region',{name:'未完了のToDo'}).getByRole('button');
+ const counts=async()=>{
+  await expect(counters).toHaveCount(4);
+  return counters.evaluateAll(nodes=>nodes.map(n=>Number(n.getAttribute('aria-label').match(/(\d+)件/)[1])));
+ };
+ const before=await counts();
+ expect(before).toEqual([5,1,1,3]);
+ await counters.first().click();
+ const quick=page.getByRole('form',{name:'ToDoの直接追加'});
+ await quick.getByLabel('やることを入力').fill('架空の分類前の予定');
+ await quick.getByRole('button',{name:'追加',exact:true}).click();
+ const complete=page.getByRole('button',{name:'架空の分類前の予定を完了',exact:true});
+ await complete.click();
+ await page.getByRole('region',{name:'直前の完了操作'}).getByRole('button',{name:'元に戻す'}).click();
+ await expect(complete).toBeVisible();
+ await home();
+ const after=await counts();
+ expect(after).toEqual([6,1,1,4]);
+ for(const [index,n] of after.entries()){
+  await counters.nth(index).click();
+  await expect(page.getByRole('heading',{name:'ToDoリスト '+n+'件'})).toBeVisible();
+  await expect(page.locator('.todo-state-row')).toHaveCount(n);
+  if(index>0)await expect(page.getByText(/^絞り込み中：/)).toBeVisible();
+  await home();
+ }
+ await counters.last().click();
+ await complete.click();
+ await home();
+ expect(await counts()).toEqual(before);
+ await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+ await page.getByRole('button',{name:'家事・履歴',exact:true}).click();
+ const chore=page.locator('article.record').filter({has:page.getByRole('heading',{name:'架空の定期掃除',exact:true})});
+ await chore.getByRole('button',{name:'今日の完了を記録',exact:true}).click();
+ await expect(page.getByTestId('chore-action-notice')).toContainText('「架空の定期掃除」の完了を記録しました');
+ await home();
+ expect(await counts()).toEqual(before);
+});
+
+test('分類変更で最後の1件が外れても絞り込みと移動先が分かり、移動先の操作に戻れる',async({page})=>{
+ for(const [width,height,theme] of [[320,568,'dark'],[390,844,'light']]){
+  await page.setViewportSize({width,height});
+  await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&todo-purpose=compare&screens-density=compact&theme='+theme);
+  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();
+  const filters=page.getByText('絞り込み',{exact:true});
+  await filters.click();
+  const purposes=page.getByRole('group',{name:'目的別の絞り込み'});
+  await purposes.getByRole('button',{name:'引っ越し 5件'}).click();
+  await page.getByRole('group',{name:'ToDoの種類'}).getByRole('button',{name:'手続き'}).click();
+  const category=page.locator('select[aria-label="ToDoの分類"]');
+  await category.selectOption('入居準備');
+  await expect(page.locator('.todo-state-row')).toHaveCount(1);
+  await filters.click();
+  const select=page.getByRole('combobox',{name:'架空の住所変更の大分類'});
+  await select.focus();
+  await select.selectOption('daily');
+  await expect(page.getByRole('heading',{name:'ToDoリスト 0件'})).toBeVisible();
+  await expect(category).toHaveValue('入居準備');
+  const jump=page.getByRole('button',{name:'日常生活で見る',exact:true});
+  await expect(jump).toBeFocused();
+  await expect(jump).toBeInViewport();
+  await jump.click();
+  await expect(jump).toHaveCount(0);
+  await expect(select).toBeFocused();
+  await expect(select).toHaveValue('daily');
+  await expect(page.getByText('絞り込み中：日常生活',{exact:true})).toBeVisible();
+  await select.selectOption('');
+  await page.getByRole('button',{name:'未分類で見る',exact:true}).click();
+  await expect(select).toBeFocused();
+  await expect(select).toHaveValue('');
+  await page.getByRole('button',{name:'全件',exact:true}).click();
+  await select.focus();
+  await select.selectOption('move');
+  await expect(select).toBeFocused();
+  await expect(page.locator('.todo-state-row')).toHaveCount(5);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+});

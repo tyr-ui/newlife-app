@@ -427,3 +427,38 @@ test('旧portal比較もホームから設定を開くと元の画面とフォ�
  await page.getByRole('button',{name:'‹ ホームに戻る',exact:true}).click();
  await expect(trigger).toBeFocused();
 });
+
+test('比較デモの検索ラベルを残し、ホームの比較と端末設定を区別する',async({page})=>{
+ for(const [width,height] of [[320,568],[390,844]])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height});
+  await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&living-layout=custom&living-directory=unified&theme='+theme);
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+  const title=page.locator('.brand h1');
+  await expect(title).toBeVisible();
+  expect(await title.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await expect(page.locator('.header-actions .sync')).toHaveText('デモ');
+  if(theme==='light')await page.evaluate(()=>document.documentElement.style.fontSize='125%');
+  const search=page.getByRole('searchbox',{name:'保存済みの記録を検索'});
+  await search.fill('架空');
+  const label=page.getByText('保存済みの記録を検索',{exact:true});
+  await expect(label).toBeVisible();
+  await search.blur();
+  await label.click();
+  await expect(search).toBeFocused();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  const settings=page.getByRole('button',{name:'設定・バックアップ'});
+  await settings.click();
+  await page.getByText('ホームの配色・構成を比較する',{exact:true}).click();
+  await expect(page.getByText(/「ホームの画面構成」はログイン後の設定/)).toBeVisible();
+  const legacy=page.getByRole('link',{name:'従来の画面（別タブ）',exact:true});
+  await expect(legacy).toHaveAttribute('href','?demo=1&ui=legacy');
+  await expect(legacy).toHaveAttribute('rel',/noopener/);
+  const [preview]=await Promise.all([page.waitForEvent('popup'),legacy.click()]);
+  await expect(preview.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物'})).toBeVisible();
+  await preview.close();
+  await expect(page.getByText('表示設定はこの端末に残ります。',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('newlife-home-mode-v1:')))).toBe(false);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+});
