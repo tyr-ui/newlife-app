@@ -588,7 +588,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     const savedItem=page.getByRole('region',{name:'品目の登録結果'});
     await expect(savedItem.getByRole('status')).toContainText('「追加の照明」を共有ノートに登録しました');
     await expect(page.getByRole('button',{name:'追加の照明',exact:true})).toHaveCount(0);
-    await savedItem.getByRole('button',{name:'登録した品目を確認'}).click();
+    await savedItem.getByRole('button',{name:'登録した品目を編集'}).click();
     await expect(dialog.getByLabel('商品名')).toHaveValue('追加の照明');
     await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
     await expect(dialog).toHaveCount(0);
