@@ -5,6 +5,7 @@ import {choreOverview,restockNeededRows} from './chores.js';
 import {normalizeOrder,moveItem} from './layout-preferences.js';
 import './review-portal.css';
 import './living-layout-demo.css';
+import {ReviewContractDeadlines} from './review-contract-deadlines.jsx';
 import {ReviewEventView} from './review-event-view.jsx';
 import {Modal} from './editor.jsx';
 
@@ -45,8 +46,18 @@ const iconPaths={
 };
 export function PortalIcon({id}){return <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={iconPaths[id]}/></svg>}
 export function PortalCategories({unifiedLivingDemo=false,openRecord,openMemo,splitHome=false,liveUid=null,reviewDemo=false,rows,meta,open,onDate,disabled,dashboard=false,showAll=false,compact=false,directory=false,deadlineSummary=null}){
+ const contractDemo=reviewDemo&&unifiedLivingDemo&&directory&&liveUid&&new URLSearchParams(location.search).get('contract-layout')==='deadlines';
+ const contractTile=useRef(null);
+ const [showContracts,setShowContracts]=useState(false);
  const entries=unifiedLivingDemo&&directory&&liveUid?[
- ...liveCategories.map(c=>c.id==='goods'?{...c,name:'購入・備品',subtitle:'検討・注文・所有'}:c.id==='contracts'?{...c,name:'保険・契約・保証',planned:'期限・更新・保証管理は準備中。既存の契約・設備メモは「メモ・リンク」から確認できます。'}:c),
+ ...liveCategories.map(c=>{
+  if(c.id==='goods')return {...c,name:'購入・備品',subtitle:'検討・注文・所有'};
+  if(c.id!=='contracts')return c;
+  const comparison=contractDemo
+   ? {subtitle:'期限を確認'}
+   : {planned:'期限・更新・保証管理は準備中。既存の契約・設備メモは「メモ・リンク」から確認できます。'};
+  return {...c,name:'保険・契約・保証',...comparison};
+ }),
  {id:'record',name:'記録',icon:'＋',color:'mint',target:'quick-add',subtitle:'画像・購入品・ToDoの追加'},
  {id:'memo',name:'メモ・リンク',icon:'▧',color:'mint',subtitle:'保存した資料・参照先'}
  ]:liveUid?liveCategories:categories;
@@ -75,14 +86,28 @@ export function PortalCategories({unifiedLivingDemo=false,openRecord,openMemo,sp
  const tones={goods:'purchase',wishlist:'purchase',chores:'chores',food:'chores',finance:'finance',budget:'finance','fixed-cost':'finance',contracts:'contracts',contacts:'memo',memo:'memo',record:'memo',wedding:'life',family:'life',learning:'life',travel:'life',health:'life',housing:'memo',floorplan:'memo',actions:'memo'};
  // Keep semantic chunks intact on narrow live tiles; legacy comparison text stays unchanged.
  const subtitleText=value=>liveUid&&typeof value==='string'?value.split('・').map((part,i,parts)=><span key={i} className="portal-word">{part}{i<parts.length-1?'・':''}</span>):value;
+ const activate=(c,button)=>{
+  if(c.id==='contracts'&&contractDemo){contractTile.current=button;setShowContracts(true)}
+  else if(c.id==='record')openRecord?.();
+  else if(c.id==='memo')openMemo?.();
+  else if(c.planned)setPlanned(c.id);
+  else open(c.target,undefined,c.filter);
+ };
+ const closeContracts=()=>{
+  setShowContracts(false);
+  requestAnimationFrame(()=>{if(document.activeElement===document.body)contractTile.current?.focus({preventScroll:true})});
+ };
  const tile=c=><><span className={'portal-symbol '+c.color} aria-hidden="true">{dashboard&&iconPaths[c.id]?<PortalIcon id={c.id}/>:c.icon}</span><strong>{!shortHome&&liveUid&&c.id==='housing'?<>住まい・<wbr/>引っ越し</>:displayName(c)}{compact&&c.href&&' ↗'}</strong>{(!denseTiles||c.planned)&&<small>{subtitleText(subtitle(c))}</small>}{all&&(!directory||customDirectory)&&!layout.visible.includes(c.id)&&<small className="portal-hidden-label">{customDirectory?'暮らしに非表示':'ホームに非表示'}</small>}</>;
  return <section className={"concept-card portal-categories"+(liveUid?" portal-categories-live":"")+(customDirectory?" living-layout-demo":"")+(unifiedLivingDemo?" living-unified-demo":"")} aria-label={customDirectory?'暮らしのメニュー':directory||liveUid&&all?'すべての機能':'生活カテゴリ'}>
  <div className="concept-heading"><h2>{customDirectory?'暮らしのメニュー':directory?'すべての機能':splitHome?'ショートカット':dashboard?'暮らしのメニュー':'カテゴリから見る'}</h2>{!directory&&(splitHome?<button type="button" onClick={()=>open('other',undefined,'directory-focus')}>暮らしを開く ›</button>:<button type="button" onClick={()=>setAll(v=>!v)}>{all?'ホーム表示に戻す':liveUid?'すべての機能':'すべてのカテゴリ'}</button>)}</div>
  {customDirectory&&<><div className="concept-chips" role="group" aria-label="暮らしの表示操作"><button type="button" aria-expanded={editingLayout} onClick={()=>{setEditingLayout(v=>!v);setAll(false);setNotice('')}}>{editingLayout?'編集を閉じる':'表示・並び順を編集'}</button>{!editingLayout&&(hiddenCount>0||all)&&<button type="button" aria-pressed={all} onClick={()=>{setAll(v=>!v);setNotice('')}}>{all?'選択した機能に戻す':'すべての機能を見る（非表示'+hiddenCount+'件）'}</button>}</div><p className="concept-muted" aria-live="polite">{all?'全機能を一時表示中':'表示する機能 '+layout.visible.length+'件（非表示'+hiddenCount+'件）'}。非表示にしても記録は削除されません。</p>{notice&&<p role="status">{notice}</p>}{editingLayout&&<LivingLayoutControls layout={layout} entries={entries} apply={apply}/>}</>}
  {(!customDirectory&&(!compact||all||directory))&&<p className="concept-muted">{liveUid?'非表示の機能も表示。別アプリはリンクのみ。':(directory?'ホームの表示設定に関係なく開けます':all?'非表示のカテゴリも含めて表示中':'ホームに表示するカテゴリ '+layout.visible.length+'件')+'。他アプリのデータは取得していません。'}</p>}
  {compareTiles&&shortHome&&<div className="concept-chips" role="group" aria-label="架空デモのタイル列数"><button type="button" aria-pressed={!threeColumns} onClick={()=>setThreeColumns(false)}>2列</button><button type="button" aria-pressed={threeColumns} onClick={()=>setThreeColumns(true)}>3列</button></div>}
- {!(customDirectory&&editingLayout)&&<div className={"portal-grid"+(denseTiles?" portal-grid-three-demo":"")}>{shown.map(c=>c.href?<a className="portal-tile" data-tone={unifiedLivingDemo?tones[c.id]:undefined} key={c.id} aria-label={tileLabel(c)} href={liveUid&&!reviewDemo?new URL(c.href).origin+'/':c.href} target="_blank" rel="noreferrer">{tile(c)}</a>:<button type="button" className="portal-tile" data-tone={unifiedLivingDemo?tones[c.id]:undefined} key={c.id} aria-label={tileLabel(c)} disabled={c.id==='record'&&disabled} onClick={()=>c.id==='record'?openRecord?.():c.id==='memo'?openMemo?.():c.planned?setPlanned(c.id):open(c.target,undefined,c.filter)}>{tile(c)}</button>)}</div>}
+ {!(customDirectory&&editingLayout)&&<div className={"portal-grid"+(denseTiles?" portal-grid-three-demo":"")}>{shown.map(c=>c.href?<a className="portal-tile" data-tone={unifiedLivingDemo?tones[c.id]:undefined} key={c.id} aria-label={tileLabel(c)} href={liveUid&&!reviewDemo?new URL(c.href).origin+'/':c.href} target="_blank" rel="noreferrer">{tile(c)}</a>:<button type="button" className="portal-tile" data-tone={unifiedLivingDemo?tones[c.id]:undefined} key={c.id} aria-label={tileLabel(c)} disabled={c.id==='record'&&disabled} onClick={event=>activate(c,event.currentTarget)}>{tile(c)}</button>)}</div>}
  {!shown.length&&!(customDirectory&&editingLayout)&&<p>{customDirectory?'表示中の機能がありません。「すべての機能を見る」から開けます。':'表示中のカテゴリがありません。すべてのカテゴリから開けます。'}</p>}
+ {contractDemo&&showContracts&&<Modal title="保険・契約・保証" close={closeContracts} busy={false}>
+  <ReviewContractDeadlines rows={rows} today={today} empty={new URLSearchParams(location.search).get('empty')==='1'}/>
+ </Modal>}
  {planned==='wedding'&&eventPreview&&(dashboard?<Modal title="イベント管理（架空デモ）" close={()=>setPlanned(null)} busy={false}><div className="concept-portal portal-event-detail"><ReviewEventView today={today} rows={rows} meta={meta} close={()=>setPlanned(null)}/></div></Modal>:<ReviewEventView today={today} rows={rows} meta={meta} close={()=>setPlanned(null)}/>)} 
  {planned&&!(planned==='wedding'&&eventPreview)&&<section className="portal-planned" aria-label="準備中の機能"><h3>{entries.find(c=>c.id===planned).name}（準備中）</h3><p>{entries.find(c=>c.id===planned).planned}</p><p>入口の試作のみ。登録・共有・通知はまだできません。</p><button type="button" className="button secondary" onClick={()=>setPlanned(null)}>閉じる</button></section>}
  {liveUid&&!directory&&!splitHome&&<><button type="button" className="button secondary" aria-expanded={editingLayout} onClick={()=>setEditingLayout(v=>!v)}>{editingLayout?'表示設定を閉じる':'ホームの表示設定'}{!editingLayout&&<span aria-hidden="true" className="portal-layout-hint">（列数・並び順）</span>}</button>{editingLayout&&<PortalLayoutControls layout={layout} apply={apply} notice={notice} liveUid={liveUid} initialOpen/>}</>}
