@@ -149,9 +149,9 @@ export function ConceptActions({landing=0,consumeLanding,live=false,cards=new UR
  </div>;
 }
 const searchKinds=['items','tasks','chores','delivery','measurements','questions','network','guides','contacts'];
-export function ConceptDirectory({splitHome=false,live=false,liveUid=null,reviewDemo=false,rows,meta,stage,query,setQuery,open,disabled,add}){
+export function ConceptDirectory({focusHeading=false,splitHome=false,live=false,liveUid=null,reviewDemo=false,rows,meta,stage,query,setQuery,open,disabled,add}){
  const directoryHeading=useRef(null),memoJump=useRef(null),contactJump=useRef(null);
- useLayoutEffect(()=>{if(splitHome){directoryHeading.current?.focus({preventScroll:true});directoryHeading.current?.scrollIntoView({block:'start'})}},[splitHome]);
+ useLayoutEffect(()=>{if(splitHome&&focusHeading)directoryHeading.current?.focus({preventScroll:true})},[splitHome,focusHeading]);
  const jumpTo=ref=>{ref.current?.focus({preventScroll:true});ref.current?.scrollIntoView({block:'start'})};
  const memoRows=live?rows.filter(r=>r.kind==='guides'&&listMatchesStatus('guides',r.data,'guide-memo')):[];
  const terms=searchTerms(normalizeSearch(query)),records=rows.filter(r=>searchKinds.includes(r.kind)&&!(r.kind==='questions'&&r.data.to===feedbackMarker)),results=terms.length?records.filter(r=>matcher(r.data,categoryNameForList(r.kind,meta)(r.data),terms)):[];
