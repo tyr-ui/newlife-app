@@ -26,8 +26,10 @@ export function createTrialNotebook(db,uid){
  const messages=id=>collection(topic(id),'messages');
  const pageSize=100;
  const recent=(source,before)=>query(source,orderBy('createdAt','desc'),orderBy(documentId(),'desc'),...(before?[startAfter(before.createdAt,checkedId(before.id))]:[]),limit(pageSize));
- async function older(source,before,reverse=false){if(!before?.createdAt||typeof before.createdAt.toMillis!=='function')throw Error('履歴の取得位置を確認してください');const entries=await readPage(source,before);return {rows:reverse?entries.reverse():entries,hasMore:entries.length===pageSize};}
+ async function older(source,before,reverse=false){if(!before?.createdAt||typeof before.createdAt.toMillis!=='function')throw Error('履歴の取得位置を確認してください');const entries=await readPage(source,before);return {rows:reverse?entries.map(visibleMessage).reverse():entries,hasMore:entries.length===pageSize};}
  const rows=snapshot=>snapshot.docs.map(d=>({id:d.id,...d.data()}));
+ const visibleMessage=row=>row.deleted?{...row,body:''}:row;
+ const messageRef=(topicId,id)=>doc(messages(topicId),checkedId(id));
  // Do not present cache-only results as a completed server read.
  function subscribe(source,callback,onError,reverse=false,single=false){
   let active=true,memberReady=false,pageReady=false,entries=[],stopMember=()=>{},stopPage=()=>{};
@@ -35,7 +37,7 @@ export function createTrialNotebook(db,uid){
   const revoke=()=>{if(!active)return;active=false;entries=[];stopMember();stopPage();onError?.()};
   stopMember=watchAccess(state=>{if(!active)return;if(state==='denied'){revoke();return}memberReady=state==='confirmed';publish()});
   if(!active){stopMember();return ()=>{}}
-  stopPage=onSnapshot(single?source:recent(source),{includeMetadataChanges:true},snapshot=>{if(!active)return;pageReady=!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites;if(pageReady){if(single&&!snapshot.exists()){revoke();return}entries=single?[{id:snapshot.id,...snapshot.data()}]:rows(snapshot);if(reverse)entries.reverse()}publish()},revoke);
+  stopPage=onSnapshot(single?source:recent(source),{includeMetadataChanges:true},snapshot=>{if(!active)return;pageReady=!snapshot.metadata.fromCache&&!snapshot.metadata.hasPendingWrites;if(pageReady){if(single&&!snapshot.exists()){revoke();return}entries=single?[{id:snapshot.id,...snapshot.data()}]:rows(snapshot);if(reverse)entries=entries.map(visibleMessage).reverse()}publish()},revoke);
   return ()=>{active=false;entries=[];stopMember();stopPage()};
  }
  async function insert(ref,fields,authorKey){
@@ -76,6 +78,7 @@ export function createTrialNotebook(db,uid){
    charge(record);
    for await(const msg of all(messages(entry.id))){
     if(++messageCount>maxMessages)throw Error('投稿数の上限を超えています');
+    if(Object.hasOwn(msg,'revision')||Object.hasOwn(msg,'deleted')||Object.hasOwn(msg,'updatedAt'))throw Error('編集・削除済みの投稿があるため、旧形式のバックアップは出力できません');
     const data={id:checkedId(msg.id),body:exactText(msg.body,4000),author:account(msg.author),createdAt:stamp(msg.createdAt)};
     charge(data);record.messages.push(data)
    }
@@ -102,14 +105,31 @@ export function createTrialNotebook(db,uid){
     return revision+1;
    });
   },
+  async changeMessage(topicId,id,expectedRevision,action,body){
+   if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||expectedRevision>=Number.MAX_SAFE_INTEGER||!['edit','delete','restore'].includes(action))throw Error('変更内容を確認してください');
+   const ref=messageRef(topicId,id),value=action==='edit'?checkedText(body,4000):null;
+   return runTransaction(db,async tx=>{
+    await checkMember(tx);
+    const snapshot=await tx.get(ref);if(!snapshot.exists())throw Error('投稿が見つかりません');
+    const current=snapshot.data(),revision=current.revision??0,deleted=current.deleted??false;
+    if(current.author!==uid)throw Error('自分の投稿のみ変更できます');
+    if(revision!==expectedRevision)throw Error('他の端末で投稿が変更されました。開き直してください');
+    if(action==='restore'?!deleted:deleted)throw Error('投稿の状態が変化しました');
+    if(action==='edit'&&current.body===value)return revision;
+    const patch={revision:revision+1,updatedAt:serverTimestamp(),deleted:action==='edit'?false:action==='delete'};
+    if(action==='edit')patch.body=value;
+    tx.update(ref,patch);return patch.revision;
+   });
+  },
   createTopic:(id,name)=>insert(topic(id),{name:checkedText(name,80)},'createdBy'),
   send:(topicId,id,body)=>insert(doc(messages(topicId),checkedId(id)),{body:checkedText(body,4000)},'author'),
   async readTopics(){return readPage(topics);},
-  async readMessages(topicId){return (await readPage(messages(topicId))).reverse();},
+  async readMessages(topicId){return (await readPage(messages(topicId))).map(visibleMessage).reverse();},
   readOlderTopics:before=>older(topics,before),
   readOlderMessages:(topicId,before)=>older(messages(topicId),before,true),
   subscribeTopic(id,callback,onError){return subscribe(topic(id),callback,onError,false,true);},
   subscribeTopics(callback,onError){return subscribe(topics,callback,onError);},
+  subscribeMessage(topicId,id,callback,onError){return subscribe(messageRef(topicId,id),(entries,state)=>callback(entries.map(visibleMessage),state),onError,false,true);},
   subscribeMessages(topicId,callback,onError){return subscribe(messages(topicId),callback,onError,true);}
  };
 }

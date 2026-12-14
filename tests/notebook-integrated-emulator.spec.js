@@ -203,3 +203,41 @@ test('連絡帳のテーマ名称変更は2人に許可し、古い版・権限�
   await env.withSecurityRulesDisabled(async c=>{expect((await getDocs(collection(c.firestore(),group,'records'))).size).toBe(0)});
  }finally{await env.cleanup()}
 });
+
+
+test('連絡帳の既存投稿を本人だけが編集・論理削除・復元でき、旧バックアップに削除状態を落とさない',async()=>{
+ const base=await readFile('firestore.rules','utf8'),fragment=await readFile('experiments/notebook-trial.rules.fragment','utf8'),marker='    match /newlifeGroups/shared {';
+ expect(base.split(marker)).toHaveLength(2);expect(process.env.FIRESTORE_EMULATOR_HOST).toBeTruthy();
+ const env=await initializeTestEnvironment({projectId:'demo-newlife-notebook-message-change',firestore:{rules:base.replace(marker,()=>fragment+marker)}});
+ try{
+  await env.clearFirestore();const group='newlifeGroups/shared',root=group+'/notebookTrial';
+  const members=memberUids=>env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),group),{memberUids}));await members(['trial-a','trial-b']);
+  const actor=uid=>env.authenticatedContext(uid,{firebase:{sign_in_provider:'google.com'}}).firestore();
+  const A=actor('trial-a'),B=actor('trial-b'),C=actor('outsider'),a=createTrialNotebook(A,'trial-a'),b=createTrialNotebook(B,'trial-b');
+  await a.createTopic('travel','架空の旅行');await a.send('travel','m1','架空の予約');await b.send('travel','m2','架空の返信');
+  const original=(await a.readMessages('travel')).find(x=>x.id==='m1');
+  expect(await a.changeMessage('travel','m1',0,'edit','架空の予約')).toBe(0);
+  await expect(b.changeMessage('travel','m1',0,'delete')).rejects.toThrow('自分の投稿');
+  await expect(createTrialNotebook(C,'outsider').changeMessage('travel','m1',0,'edit','拒否')).rejects.toThrow();
+  expect(await a.changeMessage('travel','m1',0,'edit','変更した予約\\n追記')).toBe(1);
+  let row=(await b.readMessages('travel')).find(x=>x.id==='m1');expect(row).toMatchObject({body:'変更した予約\\n追記',revision:1,deleted:false,author:original.author,createdAt:original.createdAt});
+  await expect(a.changeMessage('travel','m1',0,'delete')).rejects.toThrow('他の端末');
+  const results=await Promise.allSettled([a.changeMessage('travel','m1',1,'edit','架空の新案'),a.changeMessage('travel','m1',1,'delete')]);
+  expect(results.filter(x=>x.status==='fulfilled')).toHaveLength(1);expect(results.filter(x=>x.status==='rejected')).toHaveLength(1);
+  row=(await b.readMessages('travel')).find(x=>x.id==='m1');expect(row.revision).toBe(2);
+  if(!row.deleted)await a.changeMessage('travel','m1',2,'delete');
+  row=(await b.readMessages('travel')).find(x=>x.id==='m1');expect(row.deleted).toBe(true);expect(row.body).toBe('');
+  const raw=(await getDoc(doc(A,root,'travel','messages','m1'))).data();expect(raw.body).not.toBe('');expect(raw.createdAt).toEqual(original.createdAt);
+  await expect(a.exportBackup()).rejects.toThrow('旧形式のバックアップ');
+  await expect(a.changeMessage('travel','m1',row.revision,'edit','削除中の変更')).rejects.toThrow('状態');
+  const patch={revision:row.revision+1,updatedAt:serverTimestamp(),deleted:false};
+  await assertFails(updateDoc(doc(A,root,'travel','messages','m1'),{...patch,body:'復元時の改変'}));
+  await assertFails(updateDoc(doc(B,root,'travel','messages','m1'),patch));
+  await assertFails(deleteDoc(doc(A,root,'travel','messages','m1')));
+  expect(await a.changeMessage('travel','m1',row.revision,'restore')).toBe(row.revision+1);
+  const restored=(await b.readMessages('travel')).find(x=>x.id==='m1');expect(restored).toMatchObject({body:raw.body,deleted:false,author:original.author,createdAt:original.createdAt});
+  expect((await b.readMessages('travel')).find(x=>x.id==='m2').body).toBe('架空の返信');
+  await members(['trial-b','trial-c']);await expect(a.changeMessage('travel','m1',restored.revision,'delete')).rejects.toThrow();
+  await env.withSecurityRulesDisabled(async c=>{expect((await getDocs(collection(c.firestore(),group,'records'))).size).toBe(0)});
+ }finally{await env.cleanup()}
+});

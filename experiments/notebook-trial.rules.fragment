@@ -38,5 +38,26 @@
           && request.resource.data.body.size() <= 4000
           && request.resource.data.author == request.auth.uid
           && request.resource.data.createdAt == request.time;
+        // Legacy append-only posts have implicit revision 0. Do not change author or creation time.
+        allow update: if canAccessRecords()
+          && topicId.matches('^[a-zA-Z0-9_-]{1,100}$')
+          && messageId.matches('^[a-zA-Z0-9_-]{1,100}$')
+          && resource.data.author == request.auth.uid
+          && request.resource.data.keys().hasOnly(['body','author','createdAt','revision','updatedAt','deleted'])
+          && request.resource.data.keys().hasAll(['body','author','createdAt','revision','updatedAt','deleted'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body','revision','updatedAt','deleted'])
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0
+          && request.resource.data.body.size() <= 4000
+          && request.resource.data.body.matches('(?s).*[^\\s].*')
+          && request.resource.data.revision is int
+          && request.resource.data.revision == resource.data.get('revision',0)+1
+          && request.resource.data.revision <= 9007199254740991
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.deleted is bool
+          && ((request.resource.data.deleted != resource.data.get('deleted',false)
+              && request.resource.data.body == resource.data.body)
+            || (!resource.data.get('deleted',false) && !request.resource.data.deleted
+              && request.resource.data.body != resource.data.body));
       }
     }
