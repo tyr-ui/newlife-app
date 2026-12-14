@@ -6,7 +6,18 @@
 .living-layout-demo .portal-setting { min-height:48px; gap:4px; }
 .living-layout-demo .portal-setting label { min-height:44px; }
 .living-layout-demo .portal-setting button { min-width:44px; min-height:44px; background:var(--paper); color:var(--green); border-color:var(--border); }
-.living-layout-demo .portal-setting input { flex:none; }
+.living-layout-demo .portal-setting input { flex:none; width:24px; height:24px; }
+.living-layout-demo .portal-setting label span { min-width:0; }
+.living-layout-demo .living-hidden-badge {
+  display:inline-block;
+  margin-inline-start:4px;
+  padding:1px 4px;
+  border:1px dashed currentColor;
+  border-radius:6px;
+  font-size:.8rem;
+  font-weight:600;
+  white-space:nowrap;
+}
 .living-layout-demo .portal-grid { gap:6px; }
 
 .living-layout-demo [role='status'] { margin:0; overflow-wrap:anywhere; }
