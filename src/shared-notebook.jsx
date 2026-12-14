@@ -10,7 +10,10 @@ const stamp=value=>{const date=value?.toDate?.()??(value instanceof Date?value:n
 export function SharedNotebook({store,uid,onToDo,leaveGuard,disabled=false,trial=false}){
  const [topics,setTopics]=useState([]),[selected,setSelected]=useState(null),[messages,setMessages]=useState([]),[name,setName]=useState(''),[body,setBody]=useState(''),[search,setSearch]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[reload,setReload]=useState(0),[cached,setCached]=useState(false);
  const [rename,setRename]=useState(null),[topicReady,setTopicReady]=useState(false);
- const selectedId=selected?.id;
+ const [postEditor,setPostEditor]=useState(null),[postReady,setPostReady]=useState(false),[postCurrent,setPostCurrent]=useState(null);
+ const selectedId=selected?.id,postId=postEditor?.id;
+ const postStale=Boolean(postEditor&&postCurrent&&(postCurrent.revision??0)!==postEditor.revision);
+ const postDirty=Boolean(postEditor&&postEditor.value!==postEditor.original);
  const renameDirty=Boolean(rename&&rename.value.trim()!==rename.original);
  const renameStale=Boolean(rename&&nameRevision(selected)!==rename.revision);
  const [historyEnd,setHistoryEnd]=useState(false),[topicEnd,setTopicEnd]=useState(false);
@@ -21,7 +24,7 @@ export function SharedNotebook({store,uid,onToDo,leaveGuard,disabled=false,trial
   let current=true,stop=()=>{},stopTopic=()=>{};
   revoked.current=false;setAccessDenied(false);setLoading(true);setError('');setCached(false);setTopicReady(false);
   const receive=(rows,state={})=>{if(!current||revoked.current)return;const unconfirmed=Boolean(state.cached||state.pending);const setter=selected?setMessages:setTopics;setter(previous=>unconfirmed?previous:mergeHistory(previous,rows,Boolean(selected)));setCached(unconfirmed);setLoading(false)};
-  const fail=()=>{if(current){revoked.current=true;setAccessDenied(true);setLeavePending(false);setRename(null);setTopicReady(false);setMessages([]);setTopics([]);setName('');setBody('');setSearch('');pending.current=null;setHistoryEnd(false);setTopicEnd(false);setError('連絡帳を読み込めませんでした。再試行してください。');setLoading(false);setCached(true)}};
+  const fail=()=>{if(current){revoked.current=true;setPostEditor(null);setPostCurrent(null);setPostReady(false);setAccessDenied(true);setLeavePending(false);setRename(null);setTopicReady(false);setMessages([]);setTopics([]);setName('');setBody('');setSearch('');pending.current=null;setHistoryEnd(false);setTopicEnd(false);setError('連絡帳を読み込めませんでした。再試行してください。');setLoading(false);setCached(true)}};
   const receiveTopic=(rows,state={})=>{if(!current||revoked.current)return;const confirmed=!state.cached&&!state.pending&&rows[0]?.id===selectedId;setTopicReady(confirmed);if(confirmed){const row=rows[0];setSelected(old=>old?.id===row.id&&nameRevision(row)>=nameRevision(old)?row:old);setTopics(old=>mergeHistory(old,[row],false))}};
   try{
    if(selectedId&&store.subscribeTopic)stopTopic=store.subscribeTopic(selectedId,receiveTopic,fail);
@@ -31,10 +34,16 @@ export function SharedNotebook({store,uid,onToDo,leaveGuard,disabled=false,trial
   }catch{fail()}
   return()=>{current=false;stop();stopTopic()};
  },[store,selectedId,reload]);
- useEffect(()=>{const guard=e=>{if(name.trim()||body.trim()||renameDirty||lock.current){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard)},[name,body,renameDirty]);
- useEffect(()=>{if(!leaveGuard)return;const guard=()=>!lock.current&&(!(name.trim()||body.trim()||renameDirty)||window.confirm('未送信の入力を破棄しますか？'));leaveGuard.current=guard;return()=>{if(leaveGuard.current===guard)leaveGuard.current=null}},[leaveGuard,name,body,renameDirty]);
- function finishLeave(){if(lock.current)return;setLeavePending(false);setRename(null);setTopicReady(false);setSelected(null);setBody('');pending.current=null;setMessages([]);setHistoryEnd(false);setError('');}
- function leave(){if(lock.current)return;if(renameDirty&&!window.confirm('変更中のテーマ名を破棄しますか？'))return;if(body.trim()){setLeavePending(true);return;}finishLeave();}
+ useEffect(()=>{
+  if(!selectedId||!postId||!store.subscribeMessage)return;
+  let active=true;setPostReady(false);setPostCurrent(null);
+  const stop=store.subscribeMessage(selectedId,postId,(rows,state={})=>{if(!active||revoked.current)return;const row=rows[0];const confirmed=!state.cached&&!state.pending&&row?.id===postId;setPostReady(confirmed);if(confirmed){setPostCurrent(old=>old&&(old.revision??0)>(row.revision??0)?old:row);setMessages(old=>mergeHistory(old,[row],true));setPostEditor(old=>old?.awaitRestore!==undefined&&(row.revision??0)>=old.awaitRestore?null:old)}},()=>{if(active&&!revoked.current){setPostEditor(null);setPostCurrent(null);setPostReady(false);setError('投稿を読み込めません。最新状態を確認してください。');}});
+  return()=>{active=false;stop()};
+ },[store,selectedId,postId,reload]);
+ useEffect(()=>{const guard=e=>{if(name.trim()||body.trim()||renameDirty||postDirty||lock.current){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard)},[name,body,renameDirty,postDirty]);
+ useEffect(()=>{if(!leaveGuard)return;const guard=()=>!lock.current&&(!(name.trim()||body.trim()||renameDirty||postDirty)||window.confirm('未送信の入力を破棄しますか？'));leaveGuard.current=guard;return()=>{if(leaveGuard.current===guard)leaveGuard.current=null}},[leaveGuard,name,body,renameDirty,postDirty]);
+ function finishLeave(){if(lock.current)return;setPostEditor(null);setPostCurrent(null);setPostReady(false);setLeavePending(false);setRename(null);setTopicReady(false);setSelected(null);setBody('');pending.current=null;setMessages([]);setHistoryEnd(false);setError('');}
+ function leave(){if(lock.current)return;if(renameDirty&&!window.confirm('変更中のテーマ名を破棄しますか？'))return;if(postDirty&&!window.confirm('編集中の投稿を破棄しますか？'))return;if(body.trim()){setLeavePending(true);return;}finishLeave();}
  async function write(kind){
   const value=(kind==='topic'?name:body).trim(),target=kind==='topic'?'topic':selected?.id;
   if(disabled||cached||loading||lock.current||!value||!target)return;
@@ -51,6 +60,29 @@ export function SharedNotebook({store,uid,onToDo,leaveGuard,disabled=false,trial
   catch{if(!revoked.current)setError('テーマ名を保存できませんでした。現在の名称を確認してください。入力は保持しています。')}
   finally{lock.current=false;setBusy(false)}
  }
+ function openPost(row){
+  if(disabled||busy||cached||loading||lock.current||postEditor||row.author!==uid)return;
+  setError('');setPostReady(false);setPostCurrent(null);setPostEditor({id:row.id,revision:row.revision??0,original:row.body,value:row.body,deleted:Boolean(row.deleted)});
+ }
+ async function changePost(action){
+  if(!postEditor||!postCurrent||!postReady||postStale||postCurrent.author!==uid||disabled||busy||cached||loading||lock.current||leavePending)return;
+  if(action==='edit'&&(!postDirty||!postEditor.value.trim()||postCurrent.deleted))return;
+  if(action==='delete'&&!window.confirm('投稿を削除しますか？ 本文は保存され、本人が復元できます。'))return;
+  if(action==='restore'&&!postCurrent.deleted)return;
+  lock.current=true;setBusy(true);setError('');
+  try{
+   const revision=await store.changeMessage(selectedId,postEditor.id,postEditor.revision,action,postEditor.value);
+   if(!revoked.current){
+    // The latest window may no longer include this older post; update the confirmed local mutation
+    // while the dedicated listener supplies its server timestamp and any newer revision.
+    if(action!=='restore')setMessages(previous=>mergeHistory(previous,[{...postCurrent,revision,deleted:action==='delete',body:action==='delete'?'':postEditor.value.trim()}],true));
+    // Restore needs the original body from the confirmed individual listener, not a fabricated value.
+    if(action==='restore'){setPostReady(false);setPostEditor(old=>old?{...old,awaitRestore:revision}:old);setReload(n=>n+1)}
+    else {setPostEditor(null);setPostCurrent(null);setPostReady(false)}
+   }
+  }catch{if(!revoked.current)setError('投稿を変更できませんでした。最新状態を確認してください。入力は保持しています。')}
+  finally{lock.current=false;setBusy(false)}
+ }
  async function loadOlder(){
   const target=selected?.id,read=target?store.readOlderMessages:store.readOlderTopics,before=target?messages[0]:topics.at(-1);
   if(!read||!before||disabled||cached||loading||lock.current)return;
@@ -64,7 +96,7 @@ export function SharedNotebook({store,uid,onToDo,leaveGuard,disabled=false,trial
   {trial&&<p className="muted">架空の試験画面です。投稿は本番へ送信されません。</p>}
   {accessDenied?<p>アクセスできません。更新して権限を確認してください。</p>:selected?<><div className="notebook-heading"><button type="button" className="button secondary" disabled={busy} onClick={leave}>‹ テーマ一覧</button><h2>{selected.name}</h2></div>{store.renameTopic&&store.subscribeTopic&&!leavePending&&(!rename?<button type="button" className="button secondary" disabled={disabled||busy||cached||loading||!topicReady} onClick={()=>{setError('');setRename({original:selected.name,value:selected.name,revision:nameRevision(selected)})}}>テーマ名を変更</button>:<form className="data-card" aria-label="テーマ名称変更" onSubmit={saveName}><label>変更後のテーマ名<input value={rename.value} maxLength={80} disabled={busy||disabled} onChange={e=>setRename(old=>({...old,value:e.target.value}))}/></label>{renameStale&&<p role="status">相手の端末でテーマ名が変更されました。変更を取り消し、最新の名前から開き直してください。</p>}<div className="record-actions"><button type="submit" className="button primary" disabled={busy||disabled||cached||loading||!topicReady||renameStale||!rename.value.trim()||!renameDirty}>名称を保存</button><button type="button" className="button secondary" disabled={busy} onClick={()=>{if(!renameDirty||window.confirm('変更中のテーマ名を破棄しますか？')){setRename(null);setError('')}}}>名称変更を取り消す</button></div></form>)}{leavePending&&<section className="data-card" aria-label="未送信メッセージの確認"><p>未送信のメッセージを破棄しますか？</p><div className="record-actions"><button type="button" className="button secondary" onClick={()=>setLeavePending(false)}>入力を続ける</button><button type="button" className="button text-danger" disabled={busy} onClick={finishLeave}>破棄してテーマ一覧へ</button></div></section>}<p className="muted">2人で相談・申し送り。実行する作業はToDoに転記できます。</p>
    {store.readOlderMessages&&messages.length>=100&&!historyEnd&&<button type="button" className="button secondary" disabled={disabled||busy||cached||loading} onClick={loadOlder}>以前の投稿を表示</button>}
-   <div className="notebook-messages" aria-label="会話履歴">{messages.map(row=><article key={row.id} className={'notebook-message'+(row.author===uid?' own':'')}><small>{row.author===uid?'自分':'相手'} ／ {stamp(row.createdAt)}</small><p>{row.deleted?'削除済みの投稿':row.body}</p>{!row.deleted&&onToDo&&<button type="button" className="button secondary" disabled={disabled||busy} onClick={()=>onToDo({title:row.body.slice(0,80),stage:selected.name,status:'未着手',completed:false,detail:row.body})}>ToDoに追加</button>}</article>)}{!loading&&!messages.length&&<p>まだメッセージはありません。</p>}</div>
+   <div className="notebook-messages" aria-label="会話履歴">{messages.map(row=><article key={row.id} className={'notebook-message'+(row.author===uid?' own':'')}><small>{row.author===uid?'自分':'相手'} ／ {stamp(row.createdAt)}</small><p>{row.deleted?'削除済みの投稿':row.body}</p>{row.author===uid&&store.changeMessage&&store.subscribeMessage&&<button type="button" className="button secondary" disabled={disabled||busy||cached||loading||Boolean(postEditor)||leavePending} onClick={()=>openPost(row)}>{row.deleted?'削除を取り消す':'投稿を編集・削除'}</button>}{!row.deleted&&onToDo&&<button type="button" className="button secondary" disabled={disabled||busy} onClick={()=>onToDo({title:row.body.slice(0,80),stage:selected.name,status:'未着手',completed:false,detail:row.body})}>ToDoに追加</button>}</article>)}{!loading&&!messages.length&&<p>まだメッセージはありません。</p>}</div>{postEditor&&!leavePending&&<section className="data-card" aria-label="投稿の編集・削除"><h3>投稿の編集・削除</h3>{!postReady&&<p role="status">最新の投稿を確認中…</p>}{postStale&&<p role="alert">別の端末で投稿が変更されました。編集を取り消して最新状態を確認してください。</p>}{!postEditor.deleted&&<label>編集する本文<textarea rows={4} maxLength={4000} value={postEditor.value} disabled={busy||disabled} onChange={e=>setPostEditor(old=>({...old,value:e.target.value}))}/></label>}<div className="record-actions">{postEditor.deleted?<button type="button" className="button primary" disabled={busy||disabled||!postReady||postStale||cached||loading} onClick={()=>void changePost('restore')}>投稿を復元</button>:<><button type="button" className="button primary" disabled={busy||disabled||!postReady||postStale||cached||loading||!postDirty||!postEditor.value.trim()} onClick={()=>void changePost('edit')}>編集を保存</button><button type="button" className="button text-danger" disabled={busy||disabled||!postReady||postStale||cached||loading} onClick={()=>void changePost('delete')}>投稿を削除</button></>}<button type="button" className="button secondary" disabled={busy} onClick={()=>{if(!postDirty||window.confirm('編集中の投稿を破棄しますか？')){setPostEditor(null);setPostCurrent(null);setPostReady(false);setError('')}}}>編集を取り消す</button></div></section>}
    <form onSubmit={e=>{e.preventDefault();write('message')}}><label htmlFor={messageId}>メッセージ</label><textarea id={messageId} value={body} maxLength={4000} rows={3} onChange={e=>setBody(e.target.value)} disabled={disabled||busy||leavePending}/><button className="button primary" disabled={disabled||busy||leavePending||cached||loading||!body.trim()}>送信</button></form>
   </>:<><h2>連絡帳</h2><p className="muted">旅行・保険・保育園など、テーマ別に2人でやり取りします。</p><label>テーマを検索<input type="search" value={search} onChange={e=>setSearch(e.target.value)} /></label>
    <div className="notebook-topics">{filtered.map(topic=><button key={topic.id} type="button" className="button secondary notebook-topic" disabled={busy} onClick={()=>{if(lock.current)return;if(name.trim()&&!window.confirm('入力中のテーマ名を破棄して、別のテーマを開きますか？'))return;setName('');setRename(null);setTopicReady(false);setMessages([]);setHistoryEnd(false);setSelected(topic);setError('');pending.current=null}}>{topic.name} <span aria-hidden="true">›</span></button>)}{!loading&&!filtered.length&&<p>テーマがありません。</p>}</div>

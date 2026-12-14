@@ -97,6 +97,13 @@ test('連絡帳: 独立した2画面がエミュレーターで投稿を相互�
   for(const page of [A,B])await expect(page.getByRole('heading',{name:'架空の旅行計画',exact:true})).toBeVisible();
   await expect(A.getByLabel('変更後のテーマ名')).toHaveValue('架空の古い案');await expect(A.getByRole('button',{name:'名称を保存',exact:true})).toBeDisabled();
   A.once('dialog',d=>d.accept());await A.getByRole('button',{name:'名称変更を取り消す',exact:true}).click();
+  const own=A.locator('.notebook-message.own').filter({hasText:'宿泊先の候補を比較'}),other=B.locator('.notebook-message:not(.own)').filter({hasText:'宿泊先の候補を比較'});
+  await own.getByRole('button',{name:'投稿を編集・削除'}).click();const editPanel=A.getByRole('region',{name:'投稿の編集・削除'});
+  await editPanel.getByLabel('編集する本文').fill('宿泊先を予約済み');await editPanel.getByRole('button',{name:'編集を保存'}).click();
+  await expect(B.locator('.notebook-message:not(.own)').filter({hasText:'宿泊先を予約済み'})).toHaveCount(1);await expect(other).toHaveCount(0);
+  const edited=A.locator('.notebook-message.own').filter({hasText:'宿泊先を予約済み'});await edited.getByRole('button',{name:'投稿を編集・削除'}).click();A.once('dialog',d=>d.accept());await editPanel.getByRole('button',{name:'投稿を削除',exact:true}).click();
+  await expect(B.locator('.notebook-message:not(.own)').filter({hasText:'削除済みの投稿'})).toHaveCount(1);await expect(edited).toHaveCount(0);
+  await A.locator('.notebook-message.own').filter({hasText:'削除済みの投稿'}).getByRole('button',{name:'削除を取り消す'}).click();await editPanel.getByRole('button',{name:'投稿を復元'}).click();await expect(B.locator('.notebook-message:not(.own)').filter({hasText:'宿泊先を予約済み'})).toHaveCount(1);await expect(editPanel).toHaveCount(0);
   await A.getByLabel('メッセージ').fill('失効前の架空下書き');
   await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'newlifeGroups/shared'),{memberUids:['trial-b','trial-c']}));
   await expect(A.getByRole('region',{name:'連絡帳',exact:true})).toContainText('アクセスできません');await expect(A.locator('.notebook-message')).toHaveCount(0);await expect(A.getByLabel('メッセージ')).toHaveCount(0);await expect(panel.getByRole('button',{name:'バックアップを取得'})).toBeDisabled();await expect(B.getByText('履歴を開いた後の新着',{exact:true})).toBeVisible();

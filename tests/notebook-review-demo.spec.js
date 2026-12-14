@@ -114,3 +114,20 @@ test('連絡帳の名称変更後も投稿とToDo転記先を保持する',async
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
 });
+
+
+test('連絡帳の自分の投稿を編集・削除・復元でき、相手の投稿は変更できない',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live&notebook=1&empty=1');
+  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'メモ',exact:true}).click();await page.getByRole('region',{name:'連絡帳の試作'}).getByRole('button',{name:/連絡帳/}).click();
+  const notebook=page.getByRole('region',{name:'連絡帳',exact:true});await notebook.getByRole('button',{name:/架空の旅行/}).click();
+  await expect(notebook.locator('.notebook-message:not(.own)').getByRole('button',{name:'投稿を編集・削除'})).toHaveCount(0);
+  await notebook.getByLabel('メッセージ',{exact:true}).fill('架空の予約');await notebook.getByRole('button',{name:'送信',exact:true}).click();
+  const row=notebook.locator('.notebook-message.own'),editor=notebook.getByRole('region',{name:'投稿の編集・削除'});await row.getByRole('button',{name:'投稿を編集・削除'}).click();
+  await editor.getByLabel('編集する本文').fill('架空の予約変更');await editor.getByRole('button',{name:'編集を保存'}).click();await expect(row).toContainText('架空の予約変更');await expect(editor).toHaveCount(0);
+  await row.getByRole('button',{name:'投稿を編集・削除'}).click();page.once('dialog',d=>d.accept());await editor.getByRole('button',{name:'投稿を削除',exact:true}).click();
+  await expect(row).toContainText('削除済みの投稿');await expect(row).not.toContainText('架空の予約変更');await expect(row.getByRole('button',{name:'ToDoに追加'})).toHaveCount(0);
+  await row.getByRole('button',{name:'削除を取り消す'}).click();await editor.getByRole('button',{name:'投稿を復元'}).click();await expect(row).toContainText('架空の予約変更');await expect(editor).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+});
