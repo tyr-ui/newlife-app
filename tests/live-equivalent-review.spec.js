@@ -383,3 +383,8 @@ test('複数色の試作はライト・ダークで天気・運行・未完了�
   await page.getByRole('button',{name:'うち今日・期限超過 2件 ›'}).click();await expect(page.getByRole('heading',{name:'ToDoリスト 2件'})).toBeVisible();await expect(page.getByRole('button',{name:'架空の電気契約を完了'})).toHaveCount(0);
  }
 });
+
+
+test('デモ設定から配色比較を別タブで開いても現在の架空入力を失わない',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto('/?demo=1&ui=live&empty=1');const nav=page.getByRole('navigation',{name:'主な画面'});await nav.getByRole('button',{name:'ToDo',exact:true}).click();const form=page.getByRole('form',{name:'ToDoの直接追加'});await form.getByLabel('やることを入力').fill('比較前の架空ToDo');await form.getByRole('button',{name:'追加',exact:true}).click();await expect(page.getByRole('button',{name:'比較前の架空ToDoを完了',exact:true})).toBeVisible();await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();await page.getByText('ホームの配色・構成を比較する',{exact:true}).click();const link=page.getByRole('link',{name:'複数色・ダーク（別タブ）',exact:true});await expect(link).toHaveAttribute('target','_blank');const [preview]=await Promise.all([page.waitForEvent('popup'),link.click()]);await expect(preview.locator('.daily-home-review')).toHaveAttribute('data-daily-palette','layered');await expect(preview.locator('html')).toHaveAttribute('data-review-theme','dark');await expect(preview.getByRole('navigation',{name:'主な画面'}).getByRole('button').nth(1)).toHaveAccessibleName('暮らし');await preview.close();await nav.getByRole('button',{name:'ToDo',exact:true}).click();await expect(page.getByRole('button',{name:'比較前の架空ToDoを完了',exact:true})).toBeVisible();
+});
