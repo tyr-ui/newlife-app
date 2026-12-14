@@ -134,7 +134,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.locator('.bottom-nav.portal-neutral-nav')).toBeVisible();
     await expect(page.getByRole('region',{name:'生活費と入居日'})).toHaveCount(0);
     await expect(page.getByText(/入居日：/)).toBeVisible();
-    const moveDateTrigger=page.getByRole('button',{name:'入居日を設定・編集 ›',exact:true});
+    const moveDateTrigger=page.getByRole('button',{name:'入居日を設定・編集',exact:true});
     await expect(moveDateTrigger).toBeVisible();
     await moveDateTrigger.click();
     const moveDateDialog=page.getByRole('dialog',{name:'ノート設定'});

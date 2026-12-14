@@ -107,7 +107,7 @@ test('ホームの期限なし内訳からToDoへ移動すると見出しにフ�
 test('ホームの入居日編集は日付欄に着地し、閉じると起点に戻る',async({page})=>{
  for(const width of [320,390]){
   await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live&empty=1');
-  const trigger=page.getByRole('button',{name:/入居日を設定・編集/});await trigger.focus();await trigger.press('Enter');
+  const trigger=page.getByRole('button',{name:'入居日を設定・編集',exact:true});await expect(trigger.locator('svg')).toHaveCount(1);for(const scale of ['100%','125%']){await page.evaluate(s=>document.documentElement.style.fontSize=s,scale);const row=await page.locator('.concept-move-date').boundingBox(),box=await trigger.boundingBox();expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);expect(row.height).toBeLessThanOrEqual(72);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);}await page.evaluate(()=>document.documentElement.style.fontSize='');await trigger.focus();await trigger.press('Enter');
   const modal=page.getByRole('dialog',{name:'ノート設定'}),date=modal.getByLabel('入居日',{exact:true});await expect(date).toBeFocused();await expect(date).toBeInViewport();
   const close=modal.getByRole('button',{name:'閉じる',exact:true});await expect(close).toHaveAttribute('aria-label','閉じる');await expect(close.locator('svg')).toHaveCount(1);const box=await close.boundingBox();expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);
   await close.click();await expect(modal).toHaveCount(0);await expect(trigger).toBeFocused();await expect(trigger).toBeInViewport();
