@@ -42,3 +42,9 @@
 :root .living-unified-demo .portal-tile[data-tone] .portal-symbol {background:transparent;color:var(--tile-accent)}
 :root .living-unified-demo .portal-tile:focus-visible {outline:2px solid #456950;outline-offset:2px}
 :root[data-review-theme="dark"] .living-unified-demo .portal-tile:focus-visible {outline-color:#A8C9AF}
+
+.living-unified-demo .contract-review { display:grid; gap:8px; grid-template-columns:minmax(0,1fr); }
+.contract-review .concept-chips button, .contract-review summary { min-height:44px; }
+.contract-review .data-card { gap:4px; }
+.contract-review .concept-chips button[aria-pressed="true"] { text-decoration:underline; text-underline-offset:3px; }
+.contract-review time { display:inline-block; }
