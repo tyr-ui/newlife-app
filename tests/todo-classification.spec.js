@@ -42,3 +42,16 @@ test('ToDoの種類をプルダウンで繰り返し変更し、元の内容を�
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }
 });
+
+
+test('直接追加したToDoは保存通知と対象行へ案内される',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live&empty=1');
+  const nav=page.getByRole('navigation',{name:'主な画面'});await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+  await page.getByRole('button',{name:'今日・7日以内',exact:true}).click();
+  await page.getByLabel('やることを入力').fill('架空の予約確認');await page.getByRole('button',{name:'追加',exact:true}).click();
+  const result=page.getByRole('region',{name:'ToDoの追加結果'});await expect(result.getByRole('status')).toContainText('「架空の予約確認」を追加しました。');
+  const row=page.locator('.todo-state-row .concept-line').filter({hasText:'架空の予約確認'});await expect(row).toHaveCount(1);await result.getByRole('button',{name:'追加したToDoを見る'}).click();await expect(row).toBeFocused();await expect(row).toBeInViewport();
+  await expect(page.getByLabel('やることを入力')).toHaveValue('');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+});
