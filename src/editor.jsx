@@ -39,7 +39,7 @@ export function Modal({ title, close, busy, children, initialFocusRef }) {
     }}>
       <div className="dialog-head">
         <h2 id="dialog-title">{title}</h2>
-        <button className="button secondary" type="button" onClick={close} disabled={busy}>閉じる</button>
+        <button className="button secondary dialog-close-icon" type="button" onClick={close} disabled={busy} aria-label="閉じる" title="閉じる"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
       {children}
     </dialog>

@@ -203,6 +203,7 @@ dialog {
 dialog::backdrop { background: #0b241db0; }
 .dialog-head, .dialog-foot { position: sticky; z-index: 1; background: var(--paper); }
 .dialog-head { top: 0; padding-block: .75rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.dialog-head .dialog-close-icon { flex: 0 0 44px; width: 44px; height: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; }
 .dialog-foot { bottom: -.1rem; padding-top: .75rem; }
 .dialog-foot button { width: 100%; }
 .editor-fields, .store-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; min-inline-size: 0; }
