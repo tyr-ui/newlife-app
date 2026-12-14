@@ -45,10 +45,31 @@ test('入居日未確定でも相対期限と予定日を表示し、確定後�
  await expect(page.locator('.hero-unset')).toContainText('最短予定 02/03・未確定');
  await nav.getByRole('button',{name:'ToDo',exact:true}).click();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await editDate('',false);
+ await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+ await expect(page.locator('.hero-unset')).toContainText('入居日未設定 1件');
+ await expect(page.locator('.hero-unset')).not.toContainText('最短予定');
+ await editDate('2028-02-10',false);
+ await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+ await expect(page.locator('.hero-unset')).toContainText('最短予定 2028/02/03・未確定');
  await editDate('2027-02-10',true);
  await expect(row.locator('strong')).toContainText('02/03');
  await expect(row).not.toContainText('未確定');
  await editDate('2027-02-05',true);
  await expect(row.locator('strong')).toContainText('01/29');
  await expect(row).toHaveClass(/concept-urgent/);
+});
+
+
+test('従来デモでも期限内訳と並び順を確認できる',async({page})=>{
+ for(const extra of ['', '&home=cards&density=compact']){
+  await page.setViewportSize({width:320,height:700});
+  await page.goto('/?demo=1&concept=portal'+extra);
+  const breakdown=page.locator('.hero-unset');
+  await expect(breakdown).toBeVisible();
+  await expect(breakdown).toContainText('期限未設定');
+  await breakdown.click();
+  await expect(page.getByText(/未確定は予定日の早い順、未設定は後ろ/)).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
 });
