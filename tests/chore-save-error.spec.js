@@ -134,3 +134,20 @@ test('家事完了後に別端末の更新があれば元に戻さない',async(
  await page.goto('/tests/chore-save-error-fixture.html');const action=page.getByRole('button',{name:'今日の残量確認を記録',exact:true});await action.click();await expect(page.getByRole('alert')).toBeVisible();await action.click();
  const result=page.getByRole('region',{name:'家事の保存結果'}),undo=result.getByRole('button',{name:'元に戻す',exact:true});await expect(undo).toBeEnabled();await page.getByRole('button',{name:'別端末の変更を再現'}).click();await expect(undo).toBeDisabled();await expect(result).toContainText('記録が変更されたため取り消せません');await expect(page.getByText('架空の別端末更新',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'今日は残量確認済み'})).toBeDisabled();
 });
+
+
+test('家事の取り消し失敗後も操作位置と記録を保持する',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/tests/chore-save-error-fixture.html?failUndo=1');
+ await page.getByLabel('表示する家事').selectOption('due');
+ const action=page.getByRole('button',{name:'今日の残量確認を記録',exact:true});
+ await action.press('Enter');await expect(page.getByRole('alert')).toBeVisible();
+ await action.press('Enter');await expect(action).toHaveCount(0);
+ const result=page.getByRole('region',{name:'家事の保存結果'});
+ await result.getByRole('button',{name:'元に戻す',exact:true}).press('Enter');
+ await expect(result).toContainText('取り消せませんでした');
+ await expect(result).toBeFocused({timeout:1300});
+ await expect(action).toHaveCount(0);
+ await page.keyboard.press('Tab');
+ await expect(result.getByRole('button',{name:'対象の家事を確認'})).toBeFocused();
+});

@@ -77,9 +77,11 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
   try{
    if(await save({...undoCurrent,data:before.data},undoCurrent.revision)){
     setCompletionReceipt(null);setActionError(null);setNotice('「'+before.data.title+'」の'+action+'を取り消しました。次回予定：'+before.data.nextDue+'。');setNoticeId(before.data.id);
-    if(document.activeElement===document.body||document.activeElement===trigger)resultNotice.current?.focus({preventScroll:true});
    }else{setCompletionReceipt(null);setNotice('取り消せませんでした。最新の家事と履歴を確認してください。');}
   }catch{setCompletionReceipt(null);setNotice('取り消せませんでした。最新の家事と履歴を確認してください。');}
+  finally{
+   if(document.activeElement===document.body||document.activeElement===trigger)resultNotice.current?.focus({preventScroll:true});
+  }
  }
  const needed=new Set(restockNeededRows(rows).map(row=>row.key));
  const soon=new Set(choreOverview(rows,today).due.map(row=>row.key));
