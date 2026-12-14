@@ -251,3 +251,12 @@ body:has(.daily-home-review) .header{padding-inline:max(8px,env(safe-area-inset-
 .daily-home-review .daily-rail-line h2{font-size:.9rem;line-height:1.3}
 .daily-home-review .daily-rail-line p{margin:0;font-size:.85rem;line-height:1.3}
 .daily-home-review .daily-rail-line small{color:var(--daily-muted);font-size:.75rem}
+
+/* Keep the four counts horizontal; show an urgency cue only if overdue exists. */
+:root .daily-home-review .daily-task-counts button.daily-overdue-count {
+ background:#F5E7D2;color:#774016;border-radius:5px;
+}
+:root[data-review-theme="dark"] .daily-home-review .daily-task-counts button.daily-overdue-count {
+ background:#493724;color:#FFE2AD;
+}
+.daily-overdue-symbol {font-size:.9em;line-height:1;}
