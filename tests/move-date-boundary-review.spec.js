@@ -122,6 +122,14 @@ test('同名の未完了ToDoは確認してから追加し、キャンセルし�
  await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live&empty=1');await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();
  const form=page.getByRole('form',{name:'ToDoの直接追加'}),input=form.getByLabel('やることを入力'),add=form.getByRole('button',{name:'追加',exact:true}),name='架空の重複確認';
  await input.fill(name);await add.click();await expect(page.getByRole('button',{name:name+'を完了',exact:true})).toHaveCount(1);
- await input.fill(name);page.once('dialog',async dialog=>{expect(dialog.message()).toContain('同じ名前の未完了');await dialog.dismiss()});await add.click();await expect(input).toHaveValue(name);await expect(page.getByRole('button',{name:name+'を完了',exact:true})).toHaveCount(1);
- page.once('dialog',dialog=>dialog.accept());await add.click();await expect(page.getByRole('button',{name:name+'を完了',exact:true})).toHaveCount(2);await expect(input).toHaveValue('');
+ await input.fill(name);await add.click();const warning=page.getByRole('dialog',{name:'同じ名前の項目を確認'});await expect(warning).toContainText('同じ名前の未完了項目');await expect(warning).toContainText('期限なし・未確定');await warning.getByRole('button',{name:'入力を続ける'}).click();await expect(input).toHaveValue(name);await expect(page.getByRole('button',{name:name+'を完了',exact:true})).toHaveCount(1);
+ await add.click();await warning.getByRole('button',{name:'それでも追加'}).click();await expect(page.getByRole('button',{name:name+'を完了',exact:true})).toHaveCount(2);await expect(input).toHaveValue('');
+});
+
+
+test('採寸や確認事項や家事も、ToDo一覧の同名項目として種類と期限を確認できる',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live');await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();const form=page.getByRole('form',{name:'ToDoの直接追加'}),input=form.getByLabel('やることを入力');
+ for(const kind of ['採寸','確認事項','家事']){
+  const line=page.locator('.concept-line').filter({has:page.locator('small').filter({hasText:new RegExp('^'+kind+' ／')})}).first();await expect(line).toBeVisible();const name=await line.locator('span').first().evaluate(node=>[...node.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.textContent).join('').trim());expect(name).not.toBe('');await input.fill(name);await form.getByRole('button',{name:'追加',exact:true}).click();const warning=page.getByRole('dialog',{name:'同じ名前の項目を確認'});await expect(warning).toContainText(name);await expect(warning).toContainText(kind+' ／');await expect(warning.getByRole('button',{name:'入力を続ける'})).toBeFocused();await page.keyboard.press('Escape');await expect(warning).toHaveCount(0);await expect(input).toHaveValue(name);
+ }
 });
