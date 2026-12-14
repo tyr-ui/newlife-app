@@ -159,15 +159,25 @@ export function ConceptActions({landing=0,consumeLanding,live=false,cards=new UR
 }
 const searchKinds=['items','tasks','chores','delivery','measurements','questions','network','guides','contacts'];
 export function ConceptDirectory({focusHeading=false,splitHome=false,live=false,liveUid=null,reviewDemo=false,rows,meta,stage,query,setQuery,open,disabled,add}){
- const directoryHeading=useRef(null),memoJump=useRef(null),contactJump=useRef(null);
+ const directoryHeading=useRef(null),memoJump=useRef(null),contactJump=useRef(null),directoryRoot=useRef(null);
  useLayoutEffect(()=>{if(splitHome&&focusHeading)directoryHeading.current?.focus({preventScroll:true})},[splitHome,focusHeading]);
- const jumpTo=ref=>{ref.current?.focus({preventScroll:true});ref.current?.scrollIntoView({block:'start'})};
+ const jumpTo=ref=>{
+  const target=ref.current,root=directoryRoot.current,scroller=document.scrollingElement;
+  if(!target||!root||!scroller)return;
+  // A short section at the end of the directory cannot reach the viewport top
+  // without enough trailing space. Add only the missing amount on explicit jumps.
+  const margin=parseFloat(getComputedStyle(target).scrollMarginTop)||0;
+  const destination=window.scrollY+target.getBoundingClientRect().top-margin;
+  const missing=Math.ceil(destination-(scroller.scrollHeight-scroller.clientHeight));
+  if(missing>0)root.style.paddingBottom=(parseFloat(getComputedStyle(root).paddingBottom)||0)+missing+2+'px';
+  target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'instant'});
+ };
  const memoRows=live?rows.filter(r=>r.kind==='guides'&&listMatchesStatus('guides',r.data,'guide-memo')):[];
  const terms=searchTerms(normalizeSearch(query)),records=rows.filter(r=>searchKinds.includes(r.kind)&&!(r.kind==='questions'&&r.data.to===feedbackMarker)),results=terms.length?records.filter(r=>matcher(r.data,categoryNameForList(r.kind,meta)(r.data),terms)):[];
  const count=(kind,filter='')=>records.filter(r=>r.kind===kind&&listMatchesStatus(kind,r.data,filter)).length;
  const go=row=>row.kind==='chores'?open('chores',undefined,'all'):open(row.kind,row,row.kind==='guides'&&listMatchesStatus('guides',row.data,'guide-cost')?'guide-cost':'');
  const link=(kind,label,filter='')=><button className="concept-line" onClick={()=>open(kind,undefined,filter)}><span>{label}</span><strong>{count(kind,filter)}件 ›</strong></button>;
- return <div className="concept-home"><h2 ref={directoryHeading} tabIndex={splitHome?-1:undefined}>{live&&!splitHome?'メモ':'暮らし'}</h2>{splitHome&&<div className="concept-chips" role="group" aria-label="暮らしのショートカット"><button type="button" onClick={()=>jumpTo(memoJump)}>メモ一覧</button><button type="button" onClick={()=>jumpTo(contactJump)}>連絡先一覧</button></div>}{!live&&<p className="concept-muted">購入品・契約・設備・住まいの記録</p>}
+ return <div className="concept-home" ref={directoryRoot}><h2 ref={directoryHeading} tabIndex={splitHome?-1:undefined}>{live&&!splitHome?'メモ':'暮らし'}</h2>{splitHome&&<div className="concept-chips" role="group" aria-label="暮らしのショートカット"><button type="button" onClick={()=>jumpTo(memoJump)}>メモ一覧</button><button type="button" onClick={()=>jumpTo(contactJump)}>連絡先一覧</button></div>}{!live&&<p className="concept-muted">購入品・契約・設備・住まいの記録</p>}
  <input aria-label={live?'保存済みの記録を検索':'暮らしの項目を検索'} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="品目・契約・手続き・家事など"/>
  {!live&&<p className="concept-muted">保存済みの品目・手続き・家事・配送・採寸・確認・契約・連絡先を検索。間取り画像・改善要望は対象外。</p>}
  {terms.length>0&&<section className="concept-card" aria-label="横断検索結果"><h3>検索結果 {results.length}件</h3>{results.slice(0,20).map(row=><button className="concept-line" key={row.key} onClick={()=>go(row)}><span><small>{type(row)}{row.kind==='chores'?'（家事一覧を開く）':'（確認・編集）'}</small>{title(row)}</span>›</button>)}{results.length>20&&<p>先頭20件。検索語を追加してください。</p>}{!results.length&&<><p>見つかりませんでした。</p><AddRecords add={add} disabled={disabled} kinds={live?recordKinds.filter(([k])=>k!=='delivery'):recordKinds} query={query} label="登録先を選んで追加"/><button className="button secondary" onClick={()=>setQuery('')}>検索を解除・登録先を選ぶ</button></>}</section>}

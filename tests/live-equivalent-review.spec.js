@@ -305,3 +305,18 @@ test('暮らしの通常タブ切替では見出しへ強制移動せず、保�
  await home.click();await living.click();await expect(heading).not.toBeFocused();await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(previous);
  await home.click();await page.getByRole('button',{name:/暮らしを開く/}).click();await expect(heading).toBeFocused();await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);
 });
+
+
+test('暮らしのメモ・連絡先ショートカットは短い末尾セクションも上部に揃える',async({page})=>{
+ for(const width of [320,390])for(const height of [568,844]){
+  await page.setViewportSize({width,height});await page.goto('/?demo=1&ui=live&home-layout=split');
+  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true}).click();
+  const memo=page.getByRole('heading',{name:'メモ・リンク',exact:true}),contacts=page.getByRole('heading',{name:'連絡先',exact:true});
+  for(const [name,heading] of [['メモ一覧',memo],['連絡先一覧',contacts],['メモ一覧',memo]]){
+   await page.getByRole('button',{name,exact:true}).click();
+   await expect.poll(async()=>{const r=await heading.boundingBox();return !!r&&r.y>=0&&r.y<=64}).toBe(true);
+   await expect(heading).toBeInViewport({ratio:1});
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  }
+ }
+});
