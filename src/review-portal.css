@@ -187,3 +187,6 @@
 /* Keep the secondary record labels visible, including inherited compact styles. */
 .quick-record-icons .quick-record-label{display:block;font-size:.86rem;line-height:1.4;font-weight:700;color:inherit;}
 .living-jump-target{scroll-margin-top:16px;}
+
+/* Information-first daily home prototype (demo only). */
+.daily-home-review{gap:10px}.daily-home-review .daily-weather-main{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px}.daily-home-review .daily-weather-main strong{font-size:1.6rem;font-variant-numeric:tabular-nums}.daily-home-review .daily-weather p,.daily-home-review .daily-rail p,.daily-home-review .daily-todos p{margin:4px 0}.daily-home-review .daily-week{display:grid;gap:4px;padding:6px 0}.daily-home-review .daily-week>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;gap:4px;align-items:center}.daily-home-review details summary,.daily-home-review .concept-heading button{min-height:44px;align-content:center}.daily-home-review .daily-todos .concept-line{min-height:44px}.daily-home-review .daily-weather .concept-muted{display:block;margin-top:4px}
