@@ -60,12 +60,11 @@ test('通常新版相当の空データでは要対応0件をコンパクト表�
  for(const label of ['期限超過','今日','近日'])await expect(page.getByRole('region',{name:'要対応の内訳'}).getByRole('button',{name:new RegExp('^'+label+' 0\\s*件(?: 明日〜7日以内)?$')})).toBeDisabled();await expect(page.getByLabel('最優先の予定')).toHaveCount(0);
 });
 
-test('新版の記録は画像と購入品を先出しし、他の登録も選択できる',async({page})=>{
+test('新版の記録は画像・購入品・ToDo・メモを先出しし、他の登録も選択できる',async({page})=>{
  await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live');
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'記録',exact:true}).click();
  const dialog=page.getByRole('dialog');
- for(const label of ['画像からまとめて登録','購入品を登録'])await expect(dialog.getByRole('button',{name:label,exact:true})).toBeVisible();
- await expect(dialog.getByRole('button',{name:'ToDoを登録',exact:true})).toHaveCount(0);
+ for(const label of ['画像からまとめて登録','購入品を登録','ToDoを登録','契約・設備メモを登録'])await expect(dialog.getByRole('button',{name:label,exact:true})).toBeVisible();
  await expect(dialog.getByRole('button',{name:'採寸を登録',exact:true})).not.toBeVisible();
  await dialog.getByText('その他の記録',{exact:true}).click();
  await expect(dialog.getByRole('button',{name:'採寸を登録',exact:true})).toBeVisible();
