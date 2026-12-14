@@ -8,3 +8,6 @@
 .living-layout-demo .portal-setting button { min-width:44px; min-height:44px; background:var(--paper); color:var(--green); border-color:var(--border); }
 .living-layout-demo .portal-setting input { flex:none; }
 .living-layout-demo .portal-grid { gap:6px; }
+
+.living-layout-demo [role='status'] { margin:0; overflow-wrap:anywhere; }
+.living-layout-demo .portal-settings [aria-label='初期表示の確認'] { border:1px solid var(--border); padding:8px; border-radius:8px; }
