@@ -1,0 +1,20 @@
+import {test,expect} from '@playwright/test';
+test('目的別ToDo比較は家事を分離し分類変更とホーム件数を保つ',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&todo-purpose=compare');
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ await expect(page.getByRole('region',{name:'未完了のToDo'}).getByRole('button',{name:'未完了 5件',exact:true})).toBeVisible();
+ await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+ const group=page.getByRole('group',{name:'目的別の絞り込み'});
+ await expect(group.getByRole('button',{name:'引っ越し 5件',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:/架空の定期掃除/})).toHaveCount(0);
+ await group.getByRole('button',{name:'引っ越し 5件',exact:true}).click();
+ await page.getByLabel('架空の洗濯機置場の大分類').selectOption('daily');
+ await expect(group.getByRole('button',{name:'引っ越し 4件',exact:true})).toBeVisible();
+ await group.getByRole('button',{name:'日常生活 1件',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'ToDoリスト 1件'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'架空の洗濯機置場を完了',exact:true})).toBeVisible();
+ await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+ await expect(page.getByRole('region',{name:'未完了のToDo'}).getByRole('button',{name:'未完了 5件',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});

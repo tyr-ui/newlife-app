@@ -61,3 +61,5 @@
 /* The history button has a visible action label, unlike the square completion control. */
 .todo-state-row:has(>.todo-toggle-done){grid-template-columns:max-content minmax(0,1fr)}
 .todo-state-row>.todo-toggle-done{min-width:44px;padding-inline:6px;white-space:nowrap}
+
+.todo-purpose-select{grid-column:1/-1;display:flex;gap:6px;align-items:center;font-size:.82rem}.todo-purpose-select select{flex:1;min-width:0;min-height:44px}
