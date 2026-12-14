@@ -372,7 +372,7 @@ test('日付と天気を同じ領域にまとめ、未完了と期限なし件�
 
 
 test('分離ホームの下部タブ初期順と期限未定のみの未完了導線を維持する',async({page})=>{
- await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&empty=1');const nav=page.getByRole('navigation',{name:'主な画面'});await expect(nav.getByRole('button')).toHaveCount(4);for(const [i,name] of ['ホーム','暮らし','ToDo','記録'].entries())await expect(nav.getByRole('button').nth(i)).toHaveAccessibleName(name);await nav.getByRole('button',{name:'ToDo',exact:true}).click();const form=page.getByRole('form',{name:'ToDoの直接追加'});await form.getByLabel('やることを入力').fill('架空の期限未定ToDo');await form.getByRole('button',{name:'追加',exact:true}).click();await expect(page.getByRole('button',{name:'架空の期限未定ToDoを完了',exact:true})).toBeVisible();await nav.getByRole('button',{name:'ホーム',exact:true}).click();const attention=page.getByRole('region',{name:'未完了のToDo'});await expect(attention.getByRole('button',{name:'未完了 1件'})).toBeVisible();await expect(attention).not.toContainText('今日・期限超過');await attention.getByRole('button',{name:'うち期限なし・未確定 1件 ›'}).click();await expect(page.getByRole('heading',{name:'ToDoリスト 1件'})).toBeVisible();await page.getByRole('button',{name:'架空の期限未定ToDoを完了',exact:true}).click();await nav.getByRole('button',{name:'ホーム',exact:true}).click();await expect(attention).toHaveCount(0);
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&empty=1');const nav=page.getByRole('navigation',{name:'主な画面'});await expect(nav.getByRole('button')).toHaveCount(4);for(const [i,name] of ['ホーム','暮らし','ToDo','記録'].entries())await expect(nav.getByRole('button').nth(i)).toHaveAccessibleName(name);await nav.getByRole('button',{name:'ToDo',exact:true}).click();const form=page.getByRole('form',{name:'ToDoの直接追加'});await form.getByLabel('やることを入力').fill('架空の期限未定ToDo');await form.getByRole('button',{name:'追加',exact:true}).click();await expect(page.getByRole('button',{name:'架空の期限未定ToDoを完了',exact:true})).toBeVisible();await nav.getByRole('button',{name:'ホーム',exact:true}).click();const attention=page.getByRole('region',{name:'未完了のToDo'});await expect(attention.getByRole('button',{name:'未完了 1件'})).toBeVisible();await expect(attention.getByRole('button',{name:'うち今日・期限超過 0件 ›'})).toBeVisible();await expect(attention.getByRole('button',{name:'うち今後の期限付き 0件 ›'})).toBeVisible();await attention.getByRole('button',{name:'うち期限なし・未確定 1件 ›'}).click();await expect(page.getByRole('heading',{name:'ToDoリスト 1件'})).toBeVisible();await page.getByRole('button',{name:'架空の期限未定ToDoを完了',exact:true}).click();await nav.getByRole('button',{name:'ホーム',exact:true}).click();await expect(attention).toHaveCount(0);
 });
 
 
@@ -412,11 +412,12 @@ test('日常ホームの件数内訳は合計と一致し、今後の期限付�
  await page.setViewportSize({width:320,height:568});
  await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily');
  const attention=page.getByRole('region',{name:'未完了のToDo'});
- const names=await attention.getByRole('button').evaluateAll(nodes=>nodes.map(n=>Number(n.getAttribute('aria-label').match(/(\\d+)件/)[1])));
+ const names=await attention.getByRole('button').evaluateAll(nodes=>nodes.map(n=>Number(n.getAttribute('aria-label').match(/(\d+)件/)[1])));
  expect(names).toHaveLength(4);expect(names[0]).toBe(names.slice(1).reduce((a,b)=>a+b,0));
  await attention.getByRole('button',{name:/^うち今後の期限付き/}).click();
  await expect(page.getByRole('heading',{name:'ToDoリスト '+names[2]+'件'})).toBeVisible();
- await expect(page.getByRole('button',{name:'今後の期限付き',exact:true})).toBeAttached();
+ await page.getByText('詳細フィルター（指定中）',{exact:true}).click();
+ await expect(page.getByRole('button',{name:'今後の期限付き',exact:true})).toHaveAttribute('aria-pressed','true');
 });
 test('旧portal比較もホームから設定を開くと元の画面とフォーカスに戻る',async({page})=>{
  await page.setViewportSize({width:320,height:568});
