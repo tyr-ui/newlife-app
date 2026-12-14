@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
 import {linkedFixedCostId} from './list-organize.js';
-import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget, isWishlistItem, taskProgressPatch } from './model.js';
+import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget, isWishlistItem, taskProgressPatch, shiftCalendarDay } from './model.js';
 import { ItemThumbnail } from './item-thumbnail.jsx';
 import { OfferEditor } from './offers.jsx';
 import { DimensionCheck } from './dimensions.jsx';
@@ -9,6 +9,7 @@ import { PurchaseHandoff } from './purchase-handoff.jsx';
 import { ScreenshotIntake } from './screenshot-intake.jsx';
 import { intakePatch } from './screenshot-intake.js';
 import { feedbackMarker, validateOffers } from './offers.js';
+import {canClassifyTodo,todoClassification,todoClassifications,classifyTodo} from './todo-classification.js';
 
 // Only warn while an unsaved draft exists; do not persist private input.
 export function useUnsavedClose(dirty, close) {
@@ -93,10 +94,20 @@ const purchaseGroups = [
   { key: 'delivery', label: '購入時期・配送・担当', keys: ['phase','delivery','buyer','owner','check'] },
 ];
 
-export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, remove }) {
+export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, live=false, remove, noteSettings={}, relativeDeadlineCount=0 }) {
   const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (['items','tasks','measurements','guides'].includes(kind)?draft:undefined) ?? {};
+  const classifiable=live&&!feedback&&canClassifyTodo({kind,data:initial});
+  const initialClass=classifiable?todoClassification({kind,data:initial}):'';
+  const [classification,setClassification]=useState(initialClass);
+  const classificationHelpId=useId();
+  const originalClass=classifiable?todoClassification({kind,data:{...initial,todoClassification:undefined}}):'';
+  const selectedClassLabel=todoClassifications.find(([key])=>key===classification)?.[1];
+  const originalClassLabel=todoClassifications.find(([key])=>key===originalClass)?.[1];
+  const classificationChanged=classification!==initialClass;
+  const retainsOriginalFields=classification!==originalClass;
+  const showClassificationHelp=classifiable&&(classificationChanged||retainsOriginalFields);
   const linkedGuide=kind==='guides'&&Boolean(linkedFixedCostId(initial));
   const lockedGuideField=key=>linkedGuide&&['title','amount','costBasis'].includes(key);
   const plainCandidates = (Array.isArray(initial.candidates) ? initial.candidates : []).every((candidate) => typeof candidate === 'string' && !candidate.includes('\n'));
@@ -113,6 +124,11 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     if (type === 'json') return [key, plainCandidates ? (Array.isArray(value) ? value : []).join('\n') : JSON.stringify(value ?? [], null, 2)];
     return [key, value ?? (!row ? fallback[key] : '') ?? ''];
   })));
+  const offsetValue=values.dueOffsetDays;
+  const relativeOffset=offsetValue===''||offsetValue==null?null:Number(offsetValue);
+  const relativeDate=Number.isInteger(relativeOffset)&&Math.abs(relativeOffset)<=36500?shiftCalendarDay(noteSettings.moveInDate,relativeOffset):'';
+  const fixedDate=kind==='delivery'?values.date:values.due;
+  const relativeHelp=validDay(fixedDate)?'固定の期限 '+fixedDate.replaceAll('-','/')+' を優先します。':relativeOffset===null?'相対日数を入力すると入居日から期限を計算します。':!Number.isInteger(relativeOffset)||Math.abs(relativeOffset)>36500?'相対日数は範囲内の整数で入力してください。':relativeDate?(noteSettings.moveInConfirmed?'計算した期限：':'予定：')+relativeDate.replaceAll('-','/')+(noteSettings.moveInConfirmed?'':'（入居日未確定）'):'入居日が未設定、または計算できない日付です。';
   const [id] = useState(() => row?.data.id ?? (kind === 'meta' ? null : crypto.randomUUID()));
   const [changed, setChanged] = useState({});
   const [validation, setValidation] = useState('');
@@ -134,7 +150,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     target.scrollIntoView({block:'center'});
   };
   const jumpToOffers = () => focusOffers(offerHeading.current);
-  const dirty = JSON.stringify(values) !== initialSignature || ocrPending || thumbnailPending;
+  const dirty = JSON.stringify(values) !== initialSignature || classification!==initialClass || ocrPending || thumbnailPending;
   const requestClose = useUnsavedClose(dirty||handoffPending, close);
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
@@ -168,7 +184,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     // Viewing an existing item should not make another member's draft stale.
     if(row&&!dirty){requestClose();return;}
     if(handoffPending&&!window.confirm('家計簿連携用の未コピー入力があります。品目を保存して連携用の入力を破棄しますか？'))return;
-    const next = { ...initial, ...(feedback ? {to:feedbackMarker} : {}) };
+    const next = { ...(classifiable?classifyTodo({kind,data:initial},classification):initial), ...(feedback ? {to:feedbackMarker} : {}) };
     try {
       for (const [key, field] of Object.entries(fields)) {
         if (lockedGuideField(key)||row && !Object.hasOwn(changed, key)) continue;
@@ -238,6 +254,12 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {linkedGuide&&<p className="muted">家計簿で管理中の固定費です。名称・金額・支払周期は共用固定費画面で変更してください。元の記録は対応付け解除のため保持しています。</p>}
         {kind==='tasks'&&Boolean(values.completed)!==(values.status==='完了')&&<p className="notice">以前の状況と完了記録が一致していません。状況または完了チェックを選び直すと、両方を揃えて保存できます。ほかの項目だけ編集する場合は既存の完了記録を変更しません。</p>}
         <fieldset className="editor-fields" disabled={busy}>
+          {classifiable&&<label>ToDoの種類<select aria-label="ToDoの種類" aria-describedby={showClassificationHelp?classificationHelpId:undefined} value={classification} onChange={event=>setClassification(event.target.value)}>{todoClassifications.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
+          {showClassificationHelp&&<p className="muted" id={classificationHelpId}>
+            {classificationChanged?'保存すると一覧では「'+selectedClassLabel+'」に表示されます。':'一覧では「'+selectedClassLabel+'」に表示しています。'}
+            {retainsOriginalFields?'この画面では元の'+originalClassLabel+'用の入力欄を引き続き使います。':''}
+            {classificationChanged?'入力済みの内容・期限・確認状態は変わりません。':''}
+          </p>}
           {kind==='items' ? purchaseGroups.map(group => group.key==='basic' ?
             <section className="purchase-edit-section" key={group.key} aria-label={group.label}>
               <h3>{group.label}</h3>
@@ -267,7 +289,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
               <summary>{group.label}{group.key==='product'&&values.offers.length>0&&`（候補${values.offers.length}件）`}</summary>
               <div className="editor-fields">{group.keys.filter(key=>!(initial.wishCandidate===true&&key==='url')).map(key=>renderField(key,fields[key]))}{group.key==='product'&&initial.wishCandidate!==true&&<ItemThumbnail value={values.thumbnail} onPending={setThumbnailPending} disabled={busy||!online} onChange={value=>{setValues(old=>({...old,thumbnail:value}));setChanged(old=>({...old,thumbnail:true}))}}/>}</div>
             </details>
-          ) : Object.entries(fields).filter(([key])=>!lockedGuideField(key)&&!(kind==='tasks'&&initial.dailyTask===true&&key==='dueOffsetDays')).map(([key,field])=>renderField(key,field))}
+          ) : Object.entries(fields).filter(([key])=>!lockedGuideField(key)&&!(kind==='tasks'&&initial.dailyTask===true&&key==='dueOffsetDays')).map(([key,field])=>key==='dueOffsetDays'?<div key={key}>{renderField(key,field)}<p className="muted" aria-live="polite">{relativeHelp}</p></div>:key==='moveInConfirmed'?<div key={key}>{renderField(key,field)}{relativeDeadlineCount>0&&<p className="muted" aria-live="polite">未完了の相対期限 {relativeDeadlineCount}件は、{!validDay(values.moveInDate)?'入居日を入力・確定して保存するまで要対応の期限集計に含まれません。':values.moveInConfirmed?'この設定を保存すると要対応の期限集計の対象になります。':'入居日を確定して保存するまで要対応の期限集計に含まれません。'}</p>}</div>:renderField(key,field))}
         </fieldset>
         {categories.length>0&&<datalist id="editor-category-options">{categories.map(name=><option key={name} value={name}/>)}</datalist>}
         {kind==='guides'&&!linkedGuide&&<p className="muted">生活費は契約額・実際の固定費、仮試算は見込みとして区分を選んでください。月額・年額を区別します。集計区分を指定しない旧データは自動集計しません。</p>}

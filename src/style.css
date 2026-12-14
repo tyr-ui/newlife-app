@@ -182,6 +182,7 @@ progress { width: 100%; height: .45rem; accent-color: #3a7151; }
 }
 .record-main, .record-actions { display: flex; justify-content: space-between; gap: .4rem; }
 .record-main > div { min-width: 0; }
+.record .saved-purchase-target:focus { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 3px; }
 .record-summary { font-size: .875rem; color: var(--muted); }
 .record-category { color: #365b47; font-size: .8125rem; font-weight: 700; }
 .record-amount { display: grid; align-content: start; text-align: end; flex: none; max-width: 45%; overflow-wrap: anywhere; }
@@ -371,24 +372,10 @@ h3 {font-weight:650;}
 .purchase-category-overview .category-link strong{min-width:0;}
 @media(max-width:340px){.purchase-category-overview{grid-template-columns:minmax(0,1fr);}}
 
-/* Registration checklist: compact while closed, missing items grouped on demand. */
+/* Purchase review disclosure: keep the shared details styling. */
 .essential-check>summary{display:flex;align-items:center;flex-wrap:wrap;gap:.2rem .6rem;padding:.4rem 0;font-weight:650;}
 .essential-check>summary::before{content:'▸';font-size:.85rem;}
 .essential-check[open]>summary::before{content:'▾';}
-.essential-counts{font-size:.8rem;font-weight:500;}
-.essential-group,.essential-registered{border-top:1px solid var(--border);}
-.essential-group>summary,.essential-registered>summary{display:flex;align-items:center;justify-content:space-between;gap:.4rem;font-size:.9rem;padding:.35rem 0;}
-.essential-group>summary::before,.essential-registered>summary::before{content:'▸';}
-.essential-group[open]>summary::before,.essential-registered[open]>summary::before{content:'▾';}
-.essential-row{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.35rem 0;}
-.essential-row .button{min-height:44px;}
-.essential-matched{display:block;}
-.essential-matched .button{margin:.2rem 0;width:100%;text-align:left;}
-
-.essential-row>strong{min-width:0;overflow-wrap:anywhere;}
-.essential-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.35rem;flex-shrink:0;max-width:60%;}
-.essential-actions .button{padding-inline:.6rem;}
-
 /* A compact return action remains reachable while reading a long shopping category. */
 .purchase-category-return {
   position: sticky; top: env(safe-area-inset-top, 0px); z-index: 1;
@@ -423,3 +410,34 @@ h3 {font-weight:650;}
 .live-custom-nav{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
 .live-custom-nav button{min-width:0;white-space:nowrap;padding-inline:.15rem}
 .live-nav-settings summary,.live-feature-directory summary{cursor:pointer}
+
+/* Everyday purchase view: keep the name, price and state visible; reveal optional fields on demand. */
+.purchase-compact-row{display:grid;gap:.25rem}
+.purchase-compact-top{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:.35rem}
+.purchase-compact-top h3{margin:0;min-width:0;overflow-wrap:anywhere}
+.purchase-compact-top .text-button{min-height:44px;text-align:left;overflow-wrap:anywhere;max-width:100%}
+.purchase-edit-icon{display:grid;place-items:center;width:44px;min-height:44px;padding:0}
+.purchase-compact-meta{display:flex;align-items:center;justify-content:space-between;gap:.4rem;flex-wrap:wrap}
+.purchase-compact-meta .record-amount{display:flex;align-items:baseline;gap:.35rem;max-width:100%;text-align:left}
+.purchase-compact-issues{font-size:.8rem;color:var(--muted);margin:0;overflow-wrap:anywhere}
+.purchase-compact-details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:.8rem}
+.purchase-compact-details summary::before{content:'▸';margin-right:.35rem}
+.purchase-compact-details[open] summary::before{content:'▾'}
+.purchase-compact-details .record-summary{display:block}
+.purchase-saved-row{border:2px solid var(--green)}
+.purchase-inline-receipt{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;justify-content:space-between;font-size:.8rem}
+.purchase-inline-receipt .button{min-height:44px}
+
+.purchase-group-chips{display:flex;gap:.35rem;overflow-x:auto;padding:.25rem 0}.purchase-group-chips .button{min-height:44px;flex:0 0 auto;white-space:nowrap}
+.purchase-group-chips .button[aria-pressed=true]{border:2px solid var(--green);font-weight:700}
+
+.purchase-category-chips{scrollbar-width:thin}.purchase-chip-count{font-size:.8em;font-variant-numeric:tabular-nums;opacity:.85}
+
+/* Show the everyday category/state chips first; keep the less frequent filters discoverable. */
+.purchase-search-filters{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem}
+.purchase-advanced-filters{min-width:0;border:1px solid var(--border);border-radius:8px;padding:0 .5rem}
+.purchase-advanced-filters summary{min-height:44px;padding:.45rem 0;cursor:pointer;overflow-wrap:anywhere;font-size:.85rem}
+.purchase-advanced-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:.4rem;padding:.35rem 0 .5rem}
+.purchase-advanced-controls select{width:100%;min-width:0;min-height:44px}
+
+.purchase-chip-help{margin:0;color:var(--muted);font-size:.75rem;line-height:1.3}

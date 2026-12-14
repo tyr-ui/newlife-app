@@ -1,4 +1,5 @@
 import './notebook-backup.test.js';
+import './todo-classification.test.js';
 import './cleanup-plan.test.js';
 import './quick-create-review.test.js';
 import './trash-retention.test.js';
@@ -14,7 +15,7 @@ import { test } from 'node:test';
 import { parseScreenshot,intakePatch,extractPriceHints } from '../src/screenshot-intake.js';
 import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
 import { checkScreenshotImage, ocrImageSize, screenshotImageType } from '../src/screenshot-ocr.js';
-import { taskProgressPatch, hasEstimate, missingEstimateCount, canAdoptOfferBudget, itemDisplayStatus, ownedWithPendingPurchase, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, sortByEffectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
+import { taskProgressPatch, hasEstimate, missingEstimateCount, canAdoptOfferBudget, purchaseDisplayGroup, itemDisplayStatus, ownedWithPendingPurchase, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, sortByEffectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
 import {normalizeLayout,moveItem,defaultTabs,homeSections} from '../src/layout-preferences.js';
 import { suggestedPurchaseCategory, formatPurchaseHandoff } from '../src/purchase-transfer.js';
@@ -173,13 +174,6 @@ test('購入漏れ確認は購入状況・対象・実額から判定し所有�
  const rows=[{kind:'items',data:{status:'注文済み'}},{kind:'items',deleted:true,data:{status:'検討中'}},{kind:'tasks',data:{}}];
  const overview=purchaseOverview(rows);
  assert.equal(overview.buy.length,0);assert.equal(overview.receive.length,1);assert.equal(overview.amount.length,1);
-});
-
-import {essentialSuggestions} from '../src/essentials.js';
-test('必需品の確認は登録済み名称の候補だけを照合しゴミ箱・他分類を除外',()=>{
- const rows=[{kind:'items',key:'a',data:{name:'小型 冷蔵庫',status:'見送り'}},{kind:'items',key:'b',deleted:true,data:{name:'洗濯機'}},{kind:'tasks',data:{name:'カーテン'}},{kind:'items',key:'c',data:{name:'ﾄｲﾚｯﾄﾍﾟｰﾊﾟｰ'}}];
- const s=essentialSuggestions(rows),get=name=>s.find(x=>x.name===name).matches.map(x=>x.key);
- assert.deepEqual(get('冷蔵庫'),['a']);assert.deepEqual(get('洗濯機'),[]);assert.deepEqual(get('カーテン'),[]);assert.deepEqual(get('トイレットペーパー'),['c']);assert.equal(rows.length,4);
 });
 
 test('消耗品の買い足しは明示状態のみ、残量確認完了と独立しバックアップで保持',()=>{
@@ -1006,27 +1000,6 @@ test('仮予算未入力と登録済み0円を区別し、購入対象外や実�
  assert.equal(missingEstimateCount(rows),2);
  assert.equal(budget(rows).pending,2000);
  assert.equal(budget(rows).actual,400);
-});
-
-test('調理用品は別品目として照合し、片方の登録で両方を登録済みにしない',()=>{
- const rows=[{kind:'items',data:{name:'包丁'}},{kind:'items',data:{name:'フライパン'}},{kind:'items',data:{name:'オーブンレンジ'}}];
- const s=essentialSuggestions(rows),has=name=>s.find(x=>x.name===name).matches.length>0;
- assert.equal(has('包丁'),true);assert.equal(has('まな板'),false);assert.equal(has('フライパン'),true);assert.equal(has('鍋'),false);assert.equal(has('電子レンジ'),true);
-});
-
-test('付属品だけの登録で本体や食器の未登録候補を隠さない',()=>{
- const names=['掛け布団カバー','マットレスカバー','枕カバー','冷蔵庫マット','洗濯機ラック','カーテンレール','テーブルクロス','鍋敷き','包丁スタンド','食器用洗剤','食器用スポンジ','箸置き','掃除機用フィルター','踏み台いす収納ケース'];
- const rows=names.map((name,i)=>({key:String(i),kind:'items',data:{name}}));
- const find=(result,name)=>result.find(x=>x.name===name).matches.map(r=>r.data.name);
- const before=essentialSuggestions(rows);
- for(const name of ['掛け布団','マットレス','枕','冷蔵庫','洗濯機','カーテン','テーブル','鍋','包丁','食器','箸','床掃除用品','椅子'])assert.deepEqual(find(before,name),[],name);
- assert.deepEqual(find(before,'掛け布団カバー'),['掛け布団カバー']);
- assert.deepEqual(find(before,'食器用洗剤'),['食器用洗剤']);
- assert.deepEqual(find(before,'食器用スポンジ'),['食器用スポンジ']);
- const main=['小型冷蔵庫','ドラム式洗濯機','ダイニングテーブル','片手鍋','食器セット','箸','いす','机'];
- const result=essentialSuggestions(rows.concat(main.map(name=>({kind:'items',data:{name}}))));
- for(const [name,expected] of [['冷蔵庫','小型冷蔵庫'],['洗濯機','ドラム式洗濯機'],['テーブル','ダイニングテーブル'],['鍋','片手鍋'],['食器','食器セット'],['箸','箸'],['椅子','いす']])assert.ok(find(result,name).includes(expected),name);
- assert.ok(find(result,'テーブル').includes('机'));
 });
 
 import {sharedFixedCostSnapshot,readSharedFixedCosts,compareSharedFixedCosts} from '../experiments/shared-fixed-cost-read.js';
@@ -1926,4 +1899,30 @@ test('重複判定は更新メタデータを無視し、写真・購入候補�
  assert.equal(duplicateReview([a,b]).groups[0].type,'exact');
  assert.equal(duplicateReview([a,{...b,data:{...b.data,thumbnail:'架空画像B'}}]).groups[0].type,'related');
  assert.equal(duplicateReview([a,{...b,data:{...b.data,offers:[{id:'offer',price:200}]}}]).groups[0].type,'related');
+});
+
+ test('購入状態の表示3区分は旧状態・実額・受取待ち・追加購入の集計を変えない',()=>{
+ const rows=[{status:'検討中',estimatedPrice:500},{status:'ordered',estimatedPrice:1000,actualPrice:0},{status:'受取済み',estimatedPrice:2000,actualPrice:0,actualPriceRecorded:true},{status:'所有',purchasePlanned:true,estimatedPrice:300},{status:'owned',estimatedPrice:400},{status:'skipped',purchasePlanned:true,estimatedPrice:900},{status:'検討中',purchasePlanned:false,wishCandidate:true,estimatedPrice:800}];
+ const original=structuredClone(rows),before=budget(rows),issues=rows.map(purchaseIssues);
+ assert.deepEqual(rows.map(purchaseDisplayGroup),['plan-buy','plan-arranged','plan-arranged','plan-buy','plan-arranged','plan-skipped','plan-buy']);
+ for(const item of rows)assert.equal(['plan-buy','plan-arranged','plan-skipped'].filter(status=>listMatchesStatus('items',item,status)).length,1);
+ assert.deepEqual(budget(rows),before);assert.deepEqual(rows.map(purchaseIssues),issues);assert.deepEqual(rows,original);
+ assert.deepEqual(issues[1],['receive','amount']);assert.deepEqual(issues[2],[]);assert.deepEqual(issues[3],['buy']);assert.equal(listMatchesStatus('items',rows[3],'plan-buy'),true);assert.equal(listMatchesStatus('items',rows[3],'plan-arranged'),false);assert.equal(purchaseDisplayGroup({...rows[3],purchasePlanned:false}),'plan-arranged');assert.equal(before.pending,1800);assert.equal(before.missingActual,1);
+ });
+
+
+test('explicit ISO dates in measurement and confirmation timing are fixed deadlines, not move-in offsets',()=>{
+ const rows=[{key:'m',kind:'measurements',data:{title:'架空の幅',when:'2028-02-29',checked:false}},{key:'q',kind:'questions',data:{title:'架空の設備',when:'2028-02-29',checked:false}},{key:'free',kind:'measurements',data:{title:'架空の確認',when:'購入前',checked:false}},{key:'invalid',kind:'measurements',data:{title:'架空の確認2',when:'2028-02-30',checked:false}}];
+ const before=JSON.stringify(rows),meta={moveInDate:'2028-03-10',moveInConfirmed:false};
+ const entries=preparationRows(rows,meta,true);
+ assert.equal(entries.find(e=>e.row.key==='m').day,'2028-02-29');
+ assert.equal(entries.find(e=>e.row.key==='q').day,'2028-02-29');
+ assert.equal(entries.find(e=>e.row.key==='free').day,'');
+ assert.equal(entries.find(e=>e.row.key==='free').stage,'purchase');
+ assert.equal(entries.find(e=>e.row.key==='invalid').day,'');
+ assert.deepEqual(filterPreparation(entries,{deadline:'soon',today:'2028-02-23'}).map(e=>e.row.key),['m','q']);
+ const confirmed=preparationRows(rows,{moveInDate:'2028-03-12',moveInConfirmed:true},true);
+ assert.equal(confirmed.find(e=>e.row.key==='m').day,'2028-02-29');
+ assert.equal(confirmed.find(e=>e.row.key==='m').stage,'before');
+ assert.equal(JSON.stringify(rows),before);
 });

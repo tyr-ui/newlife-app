@@ -46,18 +46,20 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
     // Reject unsupported files before asking to replace any pending input.
     try{checkScreenshotImage(file)}catch(error){setImageError(error.message);return}
     // The explicit retry may replace only the unedited result of that same image without a second prompt.
-    const unchangedRetry=file===retryImage&&retryRaw.current===raw;
+    const unchangedRetry=file===retryImage?.file&&retryRaw.current===raw;
     const confirmText=pendingText&&!unchangedRetry;
     if((confirmText||hasPriceSelection)&&!window.confirm(confirmText?'未反映の認識テキストを新しい画像の読み取り結果に置き換えますか？':'選んだ金額・反映先を取り消して、新しい画像を読み取りますか？'))return;
-    if(!confirmText&&!hasPriceSelection&&retryImage&&file!==retryImage&&!window.confirm('再試行待ちの画像を破棄して、新しい画像を読み取りますか？'))return;
+    if(!confirmText&&!hasPriceSelection&&retryImage&&file!==retryImage?.file&&!window.confirm('再試行待ちの画像を破棄して、新しい画像を読み取りますか？'))return;
     setImageError('');
     setRetryImage(null);
-    if(file!==retryImage)retryRaw.current=null;
+    if(file!==retryImage?.file)retryRaw.current=null;
     const controller=new AbortController();
     running.current=controller;
     setProgress('');setBusy(true);setMessage('');
     let session;
-    const justPrice=kind==='items'&&numberMode;
+    // This checkbox applies to newly picked files, not an image already in retry.
+    // Keep the selected engine adjustable for standard-mode retries.
+    const justPrice=file===retryImage?.file?retryImage.justPrice:kind==='items'&&numberMode;
     try{
       let alternate=[];
       const report=message=>{if(running.current===controller&&!controller.signal.aborted)setProgress(message)};
@@ -74,12 +76,12 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
         revealResults.current=true;setRaw(text);setNumericRecognition(justPrice);setRetryHints(alternate);setChosenPrice('');setPriceTarget('');setAppliedRaw('');
         const parsedText=parseScreenshot(kind,text);
         if(!parsedText.requiresBulk&&!countRecognized(text,justPrice)&&!alternate.length){
-          retryRaw.current=text;setRetryImage(file);setMessage(justPrice?'金額候補を特定できませんでした。同じ画像で再試行するか、認識テキストを修正してください。':'登録できる項目を特定できませんでした。同じ画像で再試行するか、認識テキストを修正してください。');
+          retryRaw.current=text;setRetryImage({file,justPrice});setMessage(justPrice?'金額候補を特定できませんでした。同じ画像で再試行するか、認識テキストを修正してください。':'登録できる項目を特定できませんでした。同じ画像で再試行するか、認識テキストを修正してください。');
         }else if(kind==='items'&&!justPrice&&!parsedText.requiresBulk&&parsedText.price==null&&!extractPriceHints(text).length&&!alternate.length){
-          retryRaw.current=text;setRetryImage(file);setMessage('商品情報は読み取れましたが、金額を特定できませんでした。同じ画像で再試行するか、金額を手入力してください。');
+          retryRaw.current=text;setRetryImage({file,justPrice});setMessage('商品情報は読み取れましたが、金額を特定できませんでした。同じ画像で再試行するか、金額を手入力してください。');
         }
       }
-    }catch(error){if(running.current===controller){setRetryImage(file);setImageError(error.message)}}
+    }catch(error){if(running.current===controller){setRetryImage({file,justPrice});setImageError(error.message)}}
     finally{session?.close();if(running.current===controller){running.current=null;setBusy(false)}}
   }
   useEffect(()=>{setChosenPrice('');setPriceTarget('')},[raw]);
@@ -104,11 +106,11 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
     <label>画像を選ぶ<input type="file" accept={screenshotImageAccept} aria-describedby={imageError?imageErrorId:undefined} disabled={disabled||busy} onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';void read(file)}}/></label>
     {imageError&&<><p id={imageErrorId} className="alert" role="alert">{imageError}</p><button type="button" className="button secondary" aria-controls={rawId} disabled={busy||disabled} onClick={focusText}>画像の代わりに文字を貼り付ける</button></>}
     {busy&&<><p role="status">{progress||'端末内で読み取り中…'}</p><button type="button" className="button secondary" onClick={()=>{running.current?.abort()}}>読み取りを中止</button></>}
-    {retryImage&&!busy&&(imageError||!raw.trim())&&<button type="button" className="button secondary" disabled={disabled} onClick={()=>void read(retryImage)}>同じ画像で再試行</button>}
+    {retryImage&&!busy&&(imageError||!raw.trim())&&<button type="button" className="button secondary" disabled={disabled} onClick={()=>void read(retryImage.file)}>同じ画像で再試行</button>}
     {numericRecognition&&raw.trim()&&<div className="row"><p className="muted">現在は、金額だけを確認するモードです。商品ページの文字を貼り付けたときは、通常の候補に切り替えられます。</p><button type="button" className="button secondary" disabled={busy||disabled} onClick={()=>{setNumericRecognition(false);setRetryHints([]);setChosenPrice('');setPriceTarget('');setMessage('認識テキストを通常の方法で解析しました。');}}>入力した文字から商品も読み取る</button></div>}
     {raw.trim()&&<div className="ocr-result-first"><h3 ref={resultHeading} className="ocr-result-heading" tabIndex={-1}>読み取り候補</h3>
       {kind==='items'&&!parsed.requiresBulk&&<p className="bulk-quick-price"><strong>{hints.length&&!chosenPrice?hints.map(h=>h.amount.toLocaleString('ja-JP')+'円').join(' ／ '):reviewed.price!=null?Number(reviewed.price).toLocaleString('ja-JP')+'円':'金額未確認'}</strong> <span className="muted">{hints.length&&!chosenPrice?'金額候補（要確認）':'候補価格'}</span></p>}
-      {retryImage&&!busy&&!imageError&&<button type="button" className="button secondary" disabled={disabled} onClick={()=>void read(retryImage)}>同じ画像で再試行</button>}
+      {retryImage&&!busy&&!imageError&&<button type="button" className="button secondary" disabled={disabled} onClick={()=>void read(retryImage.file)}>同じ画像で再試行</button>}
       {hints.length>0&&<label>商品に反映する価格（原本を確認）<select aria-label="商品に反映する価格（原本を確認）" value={chosenPrice} disabled={disabled||busy} onChange={e=>setChosenPrice(e.target.value)}><option value="">価格は未確認のまま</option>{hints.map(h=><option key={h.amount} value={h.amount}>{h.amount.toLocaleString('ja-JP')}円{h.uncertain?'（推定）':''}</option>)}</select></label>}
       {priceOnly&&hints.length>0&&<label>金額の反映先<select aria-label="金額の反映先" value={priceTarget} disabled={disabled||busy} onChange={e=>setPriceTarget(e.target.value)}><option value="">選択してください</option>{emptyOffers.map((o,i)=><option key={o.id} value={o.id}>{o.product||'購入候補'}{o.store?'（'+o.store+'）':''}・価格未入力 {i+1}</option>)}{canNew&&<option value="new">この品目の新しい購入候補</option>}</select></label>}
       {priceOnly&&hints.length>0&&!canNew&&!emptyOffers.length&&<p className="muted" role="status">{atOfferLimit?'購入候補が20件に達しています。新しい候補を追加するには、購入候補の一覧を整理してください。':'反映先がありません。下の基本情報で商品名を入力すると、新しい購入候補を選べます。'}</p>}

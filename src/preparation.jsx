@@ -1,6 +1,7 @@
 import {BulkTrashConfirm} from './bulk-trash-confirm.jsx';
 import {DuplicateReview} from './duplicate-review.jsx';
 import {useEffect,useMemo,useRef,useState} from 'react';
+import {todoClassificationLabel} from './todo-classification.js';
 import {preparationKinds,preparationStages,preparationAreas,preparationAssignees,preparationOverlapGroups,preparationSuggestions,preparationStage,preparationRows,filterPreparation,preparationPatch} from './preparation.js';
 import {tables} from './schema.js';
 import {todayIn,offsetLabel} from './model.js';
@@ -32,7 +33,7 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
     if(stage==='unknown')resultsSummary.current?.focus();
   },[stage]);
   const [addKind,setAddKind]=useState('tasks');
-  const entries=useMemo(()=>preparationRows(rows,meta),[rows,meta]);
+  const entries=useMemo(()=>preparationRows(rows,meta,false,live),[rows,meta,live]);
   const suggestions=useMemo(()=>preparationSuggestions(entries),[entries]);
   const [suggestionStage,setSuggestionStage]=useState('');
   const [hideRegistered,setHideRegistered]=useState(false);
@@ -45,9 +46,9 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
   const candidateEntries=useMemo(()=>{const keys=new Set(groups.flatMap(group=>group.items.map(entry=>entry.row.key)));return entries.filter(entry=>keys.has(entry.row.key))},[entries,groups]);
   const related=useMemo(()=>{const map=new Map();for(const group of groups)for(const entry of group.items){const key=entry.row.key,info=map.get(key)??{labels:new Set(),items:new Map()};info.labels.add(group.label);for(const other of group.items)if(other.row.key!==key)info.items.set(other.row.key,other);map.set(key,info)}return map},[groups]);
   const today=todayIn(meta.timezone);
-  const filtered=useMemo(()=>filterPreparation(duplicates?candidateEntries:entries,{kind,status,search,stage,area,assignee,deadline,today}),[entries,candidateEntries,duplicates,kind,status,search,stage,area,assignee,deadline,today]);
+  const filtered=useMemo(()=>filterPreparation(duplicates?candidateEntries:entries,{kind,status,search,stage,area,assignee,deadline,today,byClassification:live}),[entries,candidateEntries,duplicates,kind,status,search,stage,area,assignee,deadline,today,live]);
   const unknownCount=useMemo(()=>stage&&stage!=='unknown'&&!filtered.length
-    ?filterPreparation(duplicates?candidateEntries:entries,{kind,status,search,stage:'unknown',area,assignee,deadline,today}).length
+    ?filterPreparation(duplicates?candidateEntries:entries,{kind,status,search,stage:'unknown',area,assignee,deadline,today,byClassification:live}).length
     :0,[entries,candidateEntries,duplicates,kind,status,search,stage,area,assignee,deadline,today,filtered.length]);
   const remaining=entries.filter(e=>!e.done).length;
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
@@ -122,9 +123,9 @@ export function Preparation({rows,meta,view,patchView,open,add,edit,remove,chang
     {displayed.map(entry=>{
       const {row,done,day}=entry,{kind:k,data}=row,table=tables[k],name=data[table.title]||'無題';
       const context=entryContext(entry),deadlineLabel=entryDeadline(entry);
-      if(selecting)return <article className="record" key={row.key}><label className="check-field"><input type="checkbox" disabled={!enabled||busy} aria-label={name+'を選択'} checked={selected.some(s=>s.key===row.key)} onChange={e=>choose(row,e.target.checked)}/><strong>{name}</strong></label><p className="muted">{table.label} ／ {done?'完了・確認済み':'未完了・未確認'}{context?' ／ '+context:''}{deadlineLabel?' ／ '+deadlineLabel:''}</p></article>;
+      if(selecting)return <article className="record" key={row.key}><label className="check-field"><input type="checkbox" disabled={!enabled||busy} aria-label={name+'を選択'} checked={selected.some(s=>s.key===row.key)} onChange={e=>choose(row,e.target.checked)}/><strong>{name}</strong></label><p className="muted">{live?(todoClassificationLabel(row)??table.label):table.label} ／ {done?'完了・確認済み':'未完了・未確認'}{context?' ／ '+context:''}{deadlineLabel?' ／ '+deadlineLabel:''}</p></article>;
       return <article className="record" key={row.key}>
-        <p className="record-category">{table.label} ／ {preparationStages.find(([key])=>key===entry.stage)?.[1]}{deadlineLabel?' ／ '+deadlineLabel+(day&&!done&&day<today?'（期限超過）':''):''}</p>
+        <p className="record-category">{live?(todoClassificationLabel(row)??table.label):table.label} ／ {preparationStages.find(([key])=>key===entry.stage)?.[1]}{deadlineLabel?' ／ '+deadlineLabel+(day&&!done&&day<today?'（期限超過）':''):''}</p>
         <h3><button className="text-button" disabled={busy} onClick={()=>edit(row)}>{name}</button></h3>
         {context&&<p className="record-summary">{context}</p>}
         {related.has(row.key)&&<details className="record-more" open={duplicates?true:undefined}><summary>重複・関連候補 {related.get(row.key).items.size}件</summary><p className="muted">{[...related.get(row.key).labels].join(' ／ ')}。同じ項目とは限りません。</p><ul>{[...related.get(row.key).items.values()].map(other=><li key={other.row.key}><button type="button" className="text-button" disabled={busy} onClick={()=>edit(other.row)}>{tables[other.row.kind].label}：{other.row.data[tables[other.row.kind].title]||'無題'}</button> <small>{other.done?'確認・完了済み':'未確認・未完了'}</small>{(entryContext(other)||entryDeadline(other))&&<p className="muted">{[entryDeadline(other)?'期限 '+entryDeadline(other):'',entryContext(other)].filter(Boolean).join(' ／ ')}</p>}</li>)}</ul></details>}

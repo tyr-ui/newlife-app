@@ -13,7 +13,8 @@ import {Preparation} from './preparation.jsx';
 import {RetiredRecords,isRetiredKind} from './retired-records.jsx';
 import {PurchaseReview} from './purchase-review.jsx';
 import {BulkScreenshot} from './bulk-screenshot.jsx';
-import {todayIn,includesPurchase,wishlistDraft,taskProgressPatch} from './model.js';
+import {todayIn,includesPurchase,wishlistDraft,taskProgressPatch,purchaseDisplayGroup,purchaseGroupLabels,listMatchesStatus,listComplete,validDay} from './model.js';
+import {canClassifyTodo,todoClassification,todoClassificationLabel} from './todo-classification.js';
 import {categoryEntries,categoryKinds,categoryLayoutKey,categoryName} from './list-organize.js';
 import {defaultTabs,homeSections,readLayout,writeLayout,normalizeLayout,moveItem} from './layout-preferences.js';
 import {watchAppUpdates,appBuildLabel} from './app-update.js';
@@ -168,6 +169,12 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   });
   const [savedItem,setSavedItem]=useState(null);
   const [editorNotice,setEditorNotice]=useState('');
+  const [purchaseReceipt,setPurchaseReceipt]=useState(null);
+  const purchaseReceiptRef=useRef(null);
+  useLayoutEffect(()=>{
+    if(!purchaseReceipt?.focus||!purchaseReceiptRef.current)return;
+    if(document.activeElement===document.body||document.activeElement===purchaseReceipt.trigger){purchaseReceiptRef.current.focus({preventScroll:true});purchaseReceiptRef.current.scrollIntoView({block:'nearest'});}
+  },[purchaseReceipt]);
   const [busy, setBusy] = useState(false);
   const writing=useRef(false);
   useEffect(()=>{
@@ -224,7 +231,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     if(next==='notebook'&&!notebookStore)return false;
     const target=next==='other'?'menu':next;
     if(target!==screen&&!canLeaveLedger())return false;
-    setError('');setBulkNotice('');setBulkSavedItems([]);setSavedItem(null);setEditorNotice('');
+    setError('');setBulkNotice('');setBulkSavedItems([]);setSavedItem(null);setEditorNotice('');setPurchaseReceipt(null);
     // An explicit home shortcut must show its promised set, not a hidden old search.
     if(next==='preparation'&&['all-open','due-soon','due-overdue'].includes(filter))patchList('preparation',{kind:'',status:'open',search:'',stage:'',area:'',assignee:'',deadline:filter==='due-overdue'?'overdue':filter==='due-soon'?'soon':'',duplicates:false,page:0});
     if(concept&&next==='actions'&&['all','overdue','today','upcoming','soon','unset','completed'].includes(filter))patchList('actions',{period:filter,kind:'',category:''});
@@ -263,6 +270,19 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     }
   }
 
+  // Preserve the prior record only for the most recent successful explicit status change.
+  async function savePurchaseChange(before,record,revision){
+    const track=livePortal&&kind==='items'&&before?.kind==='items'&&record.kind==='items'&&(before.data.status!==record.data.status||purchaseDisplayGroup(before.data)!==purchaseDisplayGroup(record.data));
+    const trigger=document.activeElement;
+    const ok=await save(record,revision);
+    if(ok&&track){
+      const group=purchaseDisplayGroup(record.data);
+      const filter=listViews.items?.status??'';
+      const moved=Boolean(filter&&!listMatchesStatus('items',record.data,filter));
+      setPurchaseReceipt({before,name:record.data.name,group,moved,trigger,focus:moved});
+    }
+    return ok;
+  }
   async function saveBatch(changes) {
     if(!canWrite||busy||writing.current)throw Error('同期完了後にもう一度操作してください。');
     writing.current=true;setBusy(true);setError('');
@@ -285,6 +305,16 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     </div>
   </main>;
 
+  const purchaseCurrent=purchaseReceipt?visible.find(row=>row.key===purchaseReceipt.before.key&&row.kind==='items'):null;
+  const purchaseUndoReady=Boolean(purchaseCurrent&&purchaseCurrent.revision===purchaseReceipt.before.revision+1);
+  const purchaseUndoStale=Boolean(purchaseReceipt&&(!purchaseCurrent||purchaseCurrent.revision>purchaseReceipt.before.revision+1));
+  async function undoPurchaseChange(){
+    if(!purchaseUndoReady||busy||!purchaseCurrent)return;
+    if(await save({...purchaseCurrent,data:purchaseReceipt.before.data},purchaseCurrent.revision)){
+      setPurchaseReceipt(null);
+      setEditorNotice('「'+purchaseReceipt.name+'」の変更を取り消しました。');
+    }
+  }
   const savedItemRow=savedItem?visible.find(row=>row.kind==='items'&&row.data.id===savedItem.id):null;
   const editorLatest=editor?.row?view.rows.find(row=>row.key===editor.row.key):null;
   const editorStale=Boolean(editor?.row&&!view.cached&&(!editorLatest||editorLatest.deleted||editorLatest.revision!==editor.row.revision));
@@ -304,6 +334,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
       {bulkNotice&&<p role="status">{bulkNotice}</p>}
       {editorNotice&&<p role="status">{editorNotice}</p>}
+      {kind==='items'&&purchaseReceipt&&<section ref={purchaseReceiptRef} tabIndex={-1} className="data-card" aria-label="購入状態の変更結果"><p role="status">「{purchaseReceipt.name}」を保存しました。{purchaseReceipt.moved?purchaseGroupLabels[purchaseReceipt.group]+'の一覧に移動しました。':'表示状態：'+purchaseGroupLabels[purchaseReceipt.group]+'。'}{purchaseUndoStale?'記録が更新されたため取り消せません。':''}</p><div className="row"><button type="button" className="button secondary" disabled={busy||!purchaseCurrent} onClick={()=>{patchList('items',{status:purchaseDisplayGroup(purchaseCurrent.data),search:purchaseCurrent.data.name,group:'',page:0,layout:'flat'});window.scrollTo(0,0)}}>変更した品目を見る</button><button type="button" className="button secondary" disabled={busy||!canWrite||!purchaseUndoReady} onClick={()=>void undoPurchaseChange()}>変更を取り消す</button><button type="button" className="button secondary" onClick={()=>setPurchaseReceipt(null)}>閉じる</button></div></section>}
       {!bulkOpen&&bulkSavedItems.length>0&&<section className="data-card" aria-label="画像・手入力の登録結果">
         <h2>登録した品目</h2>
         <p role="status">{bulkSavedItems.length}品目に反映しました。保存時点の分類・購入対象を表示しています。</p>
@@ -329,7 +360,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       {!(concept&&['home','menu'].includes(kind))&&['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>{setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}>画像からまとめて登録</button></div>}
       {tab === 'home' ? (concept?<ConceptHome liveUid={livePortal?uid:null} reviewDemo={demo} portal={portal} stage={conceptStage} setStage={setConceptStage} rows={visible} meta={settings} disabled={busy||!canWrite} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onImage={()=>{if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}} onManual={()=>{if(select('items'))edit('items')}} onDate={()=>edit('meta',meta)} add={addConcept}/>:<Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
         if(select(next,filter)&&row)edit(next,row);
-      }} />) : concept&&kind==='actions'?<ConceptActions live={livePortal} cards={cards} rows={visible} meta={settings} view={listViews.actions??{}} patch={patch=>patchList('actions',patch)} add={addConcept} quickTask={title=>save({kind:'tasks',data:{id:crypto.randomUUID(),title,dailyTask:true,status:'未着手',completed:false}},0)} toggleTask={(row,value)=>save({...row,data:{...row.data,...taskProgressPatch(row.data,'completed',value)}},row.revision)} restoreTask={(current,before)=>current.key===before.key&&current.kind==='tasks'&&current.revision===before.revision+1&&current.data.completed===true?save({...current,data:before.data},current.revision):false} disabled={busy||!canWrite} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}}/> : concept&&kind==='money'?<ConceptMoney live={livePortal} rows={visible} meta={settings} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}}/> : kind === 'menu' ? null : kind==='notebook'&&notebookStore?<SharedNotebook store={notebookStore} uid="review-self" trial leaveGuard={ledgerLeaveGuard} disabled={busy} onToDo={draft=>edit('tasks',undefined,false,{...draft,dailyTask:true})}/> : kind === 'settings'
+      }} />) : concept&&kind==='actions'?<ConceptActions live={livePortal} cards={cards} rows={visible} meta={settings} view={listViews.actions??{}} patch={patch=>patchList('actions',patch)} add={addConcept} quickTask={title=>save({kind:'tasks',data:{id:crypto.randomUUID(),title,dailyTask:true,status:'未着手',completed:false}},0)} toggleTask={(row,value)=>['tasks','measurements','questions'].includes(row.kind)&&!(row.kind==='questions'&&row.data.to===feedbackMarker)?save({...row,data:{...row.data,...(row.kind==='tasks'?taskProgressPatch(row.data,'completed',value):{checked:value})}},row.revision):false} restoreTask={(current,before)=>current.key===before.key&&current.kind===before.kind&&['tasks','measurements','questions'].includes(current.kind)&&!current.deleted&&current.revision===before.revision+1&&(current.kind==='tasks'?current.data.completed===true:current.data.checked===true)?save({...current,data:before.data},current.revision):false} disabled={busy||!canWrite} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}}/> : concept&&kind==='money'?<ConceptMoney live={livePortal} rows={visible} meta={settings} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}}/> : kind === 'menu' ? null : kind==='notebook'&&notebookStore?<SharedNotebook store={notebookStore} uid="review-self" trial leaveGuard={ledgerLeaveGuard} disabled={busy} onToDo={draft=>edit('tasks',undefined,false,{...draft,dailyTask:true})}/> : kind === 'settings'
         ? <><p className="muted">表示中のアプリ：{appBuildLabel(document.querySelector('script[type="module"][src]')?.getAttribute('src'))}</p>{livePortal&&<section className="section" aria-label="画面の表示設定"><h2>画面の表示設定</h2><button type="button" className="button secondary" disabled={busy} onClick={changeTheme}>{darkTheme?'ライトモードにする':'ダークモードにする'}</button>{themeNotice&&<p role="status">{themeNotice}</p>}<div className={'concept-portal portal-neutral'}><PortalLayoutSettings liveUid={uid}/></div></section>}{concept?<>{livePortal?<LiveNavSettings value={liveNav} apply={applyLiveNav} notice={liveNavNotice} disabled={busy}/>:<p className="muted">比較試作ではナビゲーションを固定しています。</p>}<button className="button secondary" onClick={()=>select('feedback')}>アプリ改善要望</button></>:<LayoutSettings layout={layout} apply={applyLayout} notice={layoutNotice}/>}{(livePortal||!demo)&&<RetiredRecords rows={view.rows} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} demo={demo}/>}{demo?<section className="section"><h2>レビュー用デモ</h2><p>本番には接続していません。バックアップの入出力・家計簿連携は利用できません。</p>{parityDemo&&<button className="button secondary" onClick={()=>edit('meta',meta)}>入居日を設定・編集</button>}<button type="button" className="button secondary" onClick={()=>location.reload()}>架空データを初期状態に戻す</button><button type="button" className="button secondary" onClick={()=>{if(canLeaveLedger())logout()}}>デモを終了</button></section>:<Settings homeMode={homeMode} homeModeNotice={homeModeNotice} switchHomeMode={switchHomeMode} homeModeBlocked={Boolean(editor||deleteRow||bulkOpen||quickAdd)} online={canWrite && !busy} busy={busy} saveBatch={saveBatch} store={store} rows={view.rows} editMeta={() => edit('meta', meta)} actor={uid} logout={logout}
           restore={(row) => saveBatch([{record:{...row,deleted:false},revision:row.revision}])} />}</>
         : kind === 'preparation' ? <Preparation saveBatch={saveBatch} demo={demo} live={livePortal} rows={visible} meta={settings} view={listViews.preparation} patchView={patch=>patchList('preparation',patch)} open={select} add={(kind,draft)=>edit(kind,undefined,false,draft)} edit={row=>edit(row.kind,row)} remove={row=>{setError('');setDeleteRow(row)}} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)} enabled={canWrite&&!busy} busy={busy}/>
@@ -337,10 +368,10 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
           : kind === 'chores' ? <Chores demo={demo} saveBatch={saveBatch} filter={listViews.chores?.filter??'all'} setFilter={filter=>patchList('chores',{filter})} rows={visible.filter(row=>row.kind==='chores')} today={todayIn(settings.timezone)} actor={uid} enabled={canWrite&&!busy} busy={busy} save={save} remove={row=>{setError('');setDeleteRow(row)}}/>
           : kind === 'feedback' ? <Feedback rows={visible.filter(row=>row.kind==='questions' && row.data.to===feedbackMarker)} enabled={canWrite && !busy} actor={uid}
             edit={row=>edit('questions',row,true)} add={()=>edit('questions',undefined,true)} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)}/>
-          : <List key={kind} demo={demo} live={livePortal} sharedCosts={!demo&&sharedCostsEnabled&&kind==='guides'?<SharedFixedCosts leaveGuard={ledgerLeaveGuard} connect={options=>connectSharedFixedCosts({...options,idToken:firebase.takeLedgerCredential(uid)})} beginRedirect={()=>firebase.beginLedgerRedirect(uid)} resumeRedirect={ledgerResume} onResume={onLedgerResume} email={user.email} rows={listRows} enabled={canWrite&&!busy} readOnly={sharedCostsReadOnly} saveLinks={sharedCostsReadOnly?undefined:saveBatch}/>:null} saveBatch={saveBatch} saveCategoryLayout={next=>save({kind:'meta',data:{settings:{...meta?.data.settings,[categoryLayoutKey]:next[categoryLayoutKey]},extras:meta?.data.extras??{}}},meta?.revision??0)} purchaseReview={!demo&&kind==='items'&&listViews.items?.status!=='wishlist'?<PurchaseReview rows={view.rows} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch}/>:null} view={listViews[kind]??{}} patchView={patch=>patchList(kind,patch)} kind={kind} rows={listRows} meta={settings} enabled={canWrite && !busy}
+          : <List key={kind} dismissReceipt={()=>setSavedItem(null)} landedItem={savedItem?.landed&&kind==='items'?savedItem:null} demo={demo} live={livePortal} sharedCosts={!demo&&sharedCostsEnabled&&kind==='guides'?<SharedFixedCosts leaveGuard={ledgerLeaveGuard} connect={options=>connectSharedFixedCosts({...options,idToken:firebase.takeLedgerCredential(uid)})} beginRedirect={()=>firebase.beginLedgerRedirect(uid)} resumeRedirect={ledgerResume} onResume={onLedgerResume} email={user.email} rows={listRows} enabled={canWrite&&!busy} readOnly={sharedCostsReadOnly} saveLinks={sharedCostsReadOnly?undefined:saveBatch}/>:null} saveBatch={saveBatch} saveCategoryLayout={next=>save({kind:'meta',data:{settings:{...meta?.data.settings,[categoryLayoutKey]:next[categoryLayoutKey]},extras:meta?.data.extras??{}}},meta?.revision??0)} purchaseReview={!demo&&kind==='items'&&listViews.items?.status!=='wishlist'?<PurchaseReview rows={view.rows} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch}/>:null} view={listViews[kind]??{}} patchView={patch=>patchList(kind,patch)} kind={kind} rows={listRows} meta={settings} enabled={canWrite && !busy}
             edit={(row) => edit(kind, row)} add={(draft) => edit(kind, undefined, false,livePortal&&kind==='items'&&listViews.items?.status==='wishlist'?wishlistDraft(draft):draft)}
             onDelete={(row) => { setError(''); setDeleteRow(row); }}
-            change={(row, patch) => save({ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
+            change={(row, patch) => savePurchaseChange(row,{ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
     </main>
     <nav ref={navRef} className={'bottom-nav'+(compactCards&&(livePortal||new URLSearchParams(location.search).get('palette')==='neutral')?' portal-neutral-nav':'')+(livePortal&&liveTabs.length>4?' live-custom-nav':'')} aria-label="主な画面"><div style={concept?{gridTemplateColumns:'repeat('+navTabs.length+', minmax('+(livePortal&&liveTabs.length>4?'88px':'0')+', 1fr))',...(livePortal&&liveTabs.length>4?{minWidth:navTabs.length*88+'px'}:{})}:undefined}>
       {(navTabs??layout.tabs.map(id=>tabs.find(([key])=>key===id))).map(([key, icon, label]) => <button key={key} className={livePortal&&key==='quick-add'?'live-quick-add':undefined} aria-current={(concept?(livePortal?currentNav:cards&&conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status)==='money'?'other':conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status))===key:tab===key) ? 'page' : undefined} disabled={busy} onClick={() => {
@@ -367,8 +398,8 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       </div>
     </Modal>}
     {bulkOpen&&<BulkScreenshot hideRetired={livePortal} initialMode={bulkOriginMode??(kind==='items'?'items':'auto')} rows={view.rows} itemCategories={categoryEntries('items',visible,settings).map(e=>e.name)} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} onSavedItems={rememberBulkItems} close={message=>{setBulkOpen(false);setBulkOriginMode(null);if(message)setBulkNotice(message);if(!bulkOriginMode||message)window.scrollTo(0,0)}}/>}
-    {editor && <Editor {...editor} reviewDemo={demo} stale={editorStale} categories={categoryKinds.includes(editor.kind)?categoryEntries(editor.kind,visible,settings).map(e=>e.name).filter(n=>n!=='未分類'):[]} measurements={visible.filter(row=>row.kind==='measurements')} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor} remove={async row=>{if(await save({...row,deleted:true},row.revision))closeEditor()}}
-      save={async (record, revision) => { if (await save(record, revision)) {closeEditor();if(record.kind==='tasks')setEditorNotice('「'+record.data.title+'」を保存しました。'+(record.data.completed?'完了済み':'未完了')+'です。');if(record.kind==='items'&&!editor.row&&(kind==='items'||compactCards)){const landed=livePortal&&kind==='home'&&select('items');if(landed){patchList('items',{search:record.data.name,group:'',status:'',page:0,layout:'flat'});pendingScroll.current=0;}setSavedItem({id:record.data.id,name:record.data.name,category:categoryName('items',record.data,settings),planned:includesPurchase(record.data),landed});window.scrollTo(0,0)}} }} />}
+    {editor && <Editor {...editor} noteSettings={settings} relativeDeadlineCount={editor.kind==='meta'?visible.filter(r=>['tasks','delivery'].includes(r.kind)&&!listComplete(r.kind,r.data)&&!validDay(r.kind==='delivery'?r.data.date:r.data.due)&&Number.isInteger(r.data.dueOffsetDays)).length:0} live={livePortal} reviewDemo={demo} stale={editorStale} categories={categoryKinds.includes(editor.kind)?categoryEntries(editor.kind,visible,settings).map(e=>e.name).filter(n=>n!=='未分類'):[]} measurements={visible.filter(row=>row.kind==='measurements')} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor} remove={async row=>{if(await save({...row,deleted:true},row.revision))closeEditor()}}
+      save={async (record, revision) => { if (await savePurchaseChange(editor.row,record, revision)) {closeEditor();if(livePortal&&editor.row&&canClassifyTodo(record)&&todoClassification(editor.row)!==todoClassification(record)){const target=todoClassification(record);if(kind==='actions')patchList('actions',{period:(record.kind==='tasks'?record.data.completed:record.data.checked)?'completed':'all',kind:target,category:''});if(kind==='preparation')patchList('preparation',{kind:'',page:0});setEditorNotice('「'+record.data.title+'」の分類を「'+todoClassificationLabel(record)+'」に変更しました。')}else if(record.kind==='tasks')setEditorNotice('「'+record.data.title+'」を保存しました。'+(record.data.completed?'完了済み':'未完了')+'です。');if(record.kind==='items'&&!editor.row&&(kind==='items'||compactCards)){const landed=livePortal&&kind==='home'&&select('items');if(landed){patchList('items',{search:record.data.name,group:'',status:'',page:0,layout:'flat'});pendingScroll.current=0;}setSavedItem({id:record.data.id,name:record.data.name,category:categoryName('items',record.data,settings),planned:includesPurchase(record.data),landed});window.scrollTo(0,0)}} }} />}
     {deleteRow && <Modal title="項目をゴミ箱へ移動" close={closeDelete} busy={busy}>
       <p>「{deleteRow.data[tables[deleteRow.kind].title]||'無題'}」（{tables[deleteRow.kind].label}）をゴミ箱へ移動します。</p>
       <p>{demo?'デモでは個別に復元できません。再読み込みで架空データ全体が初期状態に戻ります。':'設定画面のゴミ箱から復元できます。'}</p>
