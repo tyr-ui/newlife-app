@@ -183,3 +183,7 @@
 .portal-quick-add section.quick-record-icons:first-of-type .portal-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
 .quick-record-icons .portal-quick-grid button{min-height:64px;justify-items:center;align-content:center;text-align:center;gap:4px;padding:8px;}
 .quick-record-manage{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;}
+
+/* Keep the secondary record labels visible, including inherited compact styles. */
+.quick-record-icons .quick-record-label{display:block;font-size:.86rem;line-height:1.4;font-weight:700;color:inherit;}
+.living-jump-target{scroll-margin-top:16px;}

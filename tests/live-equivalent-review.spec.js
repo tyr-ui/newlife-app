@@ -278,10 +278,30 @@ test('明示的な比較デモだけホームと暮らしを分離し、既存�
  for(const width of [320,390]){
   await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live&home-layout=split');
   const nav=page.getByRole('navigation',{name:'主な画面'}),home=page.getByRole('region',{name:'生活カテゴリ'});
-  await expect(nav.getByRole('button',{name:'暮らし',exact:true})).toBeVisible();await expect(home.getByRole('heading',{name:'ショートカット'})).toBeVisible();await expect(home.locator('.portal-tile')).toHaveCount(4);
-  await home.getByRole('button',{name:/暮らしを開く/}).click();const directory=page.getByRole('region',{name:'すべての機能'});await expect(directory).toBeVisible();await expect(directory.getByRole('button',{name:/ほしい物/})).toBeVisible();await expect(page.getByRole('region',{name:'メモ・リンク'})).toBeVisible();await expect(page.getByRole('searchbox',{name:'保存済みの記録を検索'})).toBeVisible();
+  await expect(nav.getByRole('button',{name:'暮らし',exact:true})).toBeVisible();await expect(home.getByRole('heading',{name:'ショートカット'})).toBeVisible();await expect(home.locator('.portal-tile')).toHaveCount(5);await expect(home.getByRole('button',{name:/家事/})).toBeVisible();
+  await home.getByRole('button',{name:/暮らしを開く/}).click();await expect(page.getByRole('heading',{name:'暮らし',exact:true})).toBeFocused();const directory=page.getByRole('region',{name:'すべての機能'});await expect(directory).toBeVisible();await expect(directory.getByRole('button',{name:/ほしい物/})).toBeVisible();await expect(page.getByRole('region',{name:'メモ・リンク'})).toBeVisible();await expect(page.getByRole('searchbox',{name:'保存済みの記録を検索'})).toBeVisible();await page.getByRole('button',{name:'メモ一覧',exact:true}).click();await expect(page.locator('.living-jump-target').first()).toBeFocused();await page.getByRole('button',{name:'連絡先一覧',exact:true}).click();await expect(page.getByRole('heading',{name:'連絡先',exact:true})).toBeFocused();
   await page.evaluate(()=>document.documentElement.style.fontSize='125%');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await page.evaluate(()=>document.documentElement.style.fontSize='');
   await directory.getByRole('button',{name:/ほしい物/}).click();await expect(page.getByRole('heading',{name:'ほしい物',exact:true})).toBeVisible();await nav.getByRole('button',{name:'暮らし',exact:true}).click();await expect(directory).toBeVisible();
   await page.goto('/?demo=1&ui=live');await expect(nav.getByRole('button',{name:'メモ',exact:true})).toBeVisible();await expect(home.getByRole('button',{name:'すべての機能',exact:true})).toBeVisible();
  }
+});
+
+
+test('記録のその他の項目は短い文字を表示し、閉じると起点に戻る',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live&home-layout=split');
+  const start=page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'記録',exact:true});await start.click();const dialog=page.getByRole('dialog',{name:'何を記録しますか？'});await dialog.getByText('その他の記録',{exact:true}).click();
+  for(const [name,label] of [['採寸を登録','採寸'],['確認事項を登録','確認事項'],['連絡先を登録','連絡先']]){const button=dialog.getByRole('button',{name,exact:true});await expect(button.getByText(label,{exact:true})).toBeVisible();await expect(button.locator('svg')).toBeVisible();}
+  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(start).toBeFocused();await start.click();await dialog.getByRole('button',{name:'閉じる',exact:true}).click();await expect(start).toBeFocused();
+ }
+});
+
+
+test('暮らしの通常タブ切替では見出しへ強制移動せず、保存したスクロール位置を維持する',async({page})=>{
+ await page.setViewportSize({width:320,height:568});await page.goto('/?demo=1&ui=live&home-layout=split');
+ const nav=page.getByRole('navigation',{name:'主な画面'}),living=nav.getByRole('button',{name:'暮らし',exact:true}),home=nav.getByRole('button',{name:'ホーム',exact:true}),heading=page.getByRole('heading',{name:'暮らし',exact:true});
+ await living.click();await expect(heading).not.toBeFocused();
+ await page.evaluate(()=>window.scrollTo(0,450));await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(300);const previous=await page.evaluate(()=>window.scrollY);
+ await home.click();await living.click();await expect(heading).not.toBeFocused();await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(previous);
+ await home.click();await page.getByRole('button',{name:/暮らしを開く/}).click();await expect(heading).toBeFocused();await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);
 });

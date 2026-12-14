@@ -124,6 +124,9 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const cards=livePortal||portal&&new URLSearchParams(location.search).get('home')==='cards';
   const compactCards=livePortal||cards&&new URLSearchParams(location.search).get('density')==='compact';
   const [quickAdd,setQuickAdd]=useState(false);
+  const quickAddTrigger=useRef(null);
+  const openQuickAdd=()=>{quickAddTrigger.current=document.activeElement;setQuickAdd(true)};
+  const dismissQuickAdd=()=>{const trigger=quickAddTrigger.current;quickAddTrigger.current=null;setQuickAdd(false);requestAnimationFrame(()=>{if(trigger?.isConnected&&(document.activeElement===document.body||document.activeElement===trigger))trigger.focus({preventScroll:true})})};
   const uid = demo ? parityDemo?'review-live-ui':'review-demo' : user.uid;
   const [liveNav,setLiveNav]=useState(()=>demo?normalizeLiveNav(null):readLiveNav(uid));
   const [liveNavNotice,setLiveNavNotice]=useState('');
@@ -150,6 +153,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const [other, setOther] = useState('menu');
   const scrollPositions=useRef({});
   const pendingScroll=useRef(null);
+  const [directoryFocus,setDirectoryFocus]=useState(false);
   const [actionLanding,setActionLanding]=useState(0);
   const consumeActionLanding=()=>setActionLanding(0);
   const screen=tab==='other'?other:tab;
@@ -244,13 +248,15 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     if(next==='chores'&&['due','soon','restock','all'].includes(filter))patchList('chores',{filter});
     if(target===screen){if(filter)window.scrollTo(0,0);return true;}
     scrollPositions.current[screen]=window.scrollY;
+    const focusDirectory=splitHomeReview&&screen==='home'&&target==='menu'&&filter==='directory-focus';
+    setDirectoryFocus(focusDirectory);
     pendingScroll.current=filter?0:(scrollPositions.current[target]??0);
     if (next==='other') {setTab('other');setOther('menu');}
     else if (tabs.some(([key]) => key === next)) setTab(next);
     else {setTab('other');setOther(next);}
     return true;
   };
-  const openLiveFeature=key=>{if(key==='quick-add'){if(!busy&&!writing.current&&canWrite&&canLeaveLedger())setQuickAdd(true);return;}select(key,key==='guides'?'guide-cost':'');};
+  const openLiveFeature=key=>{if(key==='quick-add'){if(!busy&&!writing.current&&canWrite&&canLeaveLedger())openQuickAdd();return;}select(key,key==='guides'?'guide-cost':'');};
   const edit = (kind, row, feedback = false, draft) => { setError(''); setSavedItem(null); setEditorNotice(''); setEditor({ kind, row, feedback, draft }); };
   const addConcept = kind => {if(busy||!canWrite||livePortal&&isRetiredKind(kind))return;if(kind==='free-task'){edit('tasks',undefined,false,{dailyTask:true,status:'未着手',completed:false});return;}if(kind==='chores'){select('chores','all');return;}if(kind==='items'){if(compactCards)edit('items');else if(select('items'))edit('items');return;}edit(kind,undefined,false,kind==='guides'?{costBasis:'集計対象外'}:undefined);};
   const editMoveDate = event => {if(busy||!canWrite)return;const trigger=event?.currentTarget??document.activeElement;setError('');setSavedItem(null);setEditorNotice('');setEditor({kind:'meta',row:meta,focusMoveDate:true,returnFocus:trigger});};
@@ -357,7 +363,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       {cards&&!livePortal&&kind==='menu'&&<div className="concept-home concept-portal portal-dashboard"><PortalCategories liveUid={livePortal?uid:null} rows={visible} meta={settings} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onDate={editMoveDate} disabled={busy||!canWrite} dashboard showAll/><button className="concept-line" onClick={()=>select('money')}>購入予算・生活固定費を見る ›</button></div>}
       
       {livePortal&&kind==='menu'&&!splitHomeReview&&<LiveFeatureDirectory value={liveNav} open={openLiveFeature} disabled={busy} canWrite={canWrite}/>}
-      {concept&&kind==='menu'&&<ConceptDirectory splitHome={splitHomeReview} live={livePortal} liveUid={livePortal?uid:null} reviewDemo={demo} rows={visible} meta={settings} stage={conceptStage} query={listViews.conceptDirectory?.query??''} setQuery={query=>patchList('conceptDirectory',{query})} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} disabled={busy||!canWrite} add={addConcept}/>}
+      {concept&&kind==='menu'&&<ConceptDirectory focusHeading={directoryFocus} splitHome={splitHomeReview} live={livePortal} liveUid={livePortal?uid:null} reviewDemo={demo} rows={visible} meta={settings} stage={conceptStage} query={listViews.conceptDirectory?.query??''} setQuery={query=>patchList('conceptDirectory',{query})} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} disabled={busy||!canWrite} add={addConcept}/>}
       {concept&&['items','guides','chores'].includes(tab)&&<button className="button secondary" onClick={()=>select(livePortal?(tab==='guides'&&listViews.guides?.status!=='guide-cost'?'other':'home'):tab==='chores'?'actions':tab==='guides'&&listViews.guides?.status==='guide-cost'?'money':'other')}>‹ {livePortal?(tab==='guides'&&listViews.guides?.status!=='guide-cost'?(splitHomeReview?'暮らし':'メモ'):'ホーム'):tab==='chores'?'やること':tab==='guides'&&listViews.guides?.status==='guide-cost'?'お金':'暮らし'}{livePortal&&tab==='items'?'へ':'に戻る'}</button>}
       {!(concept&&['home','menu'].includes(kind))&&['home','contacts','items','tasks','measurements','delivery','guides','menu'].includes(kind)&&<div className="bulk-entry"><button className="button secondary" disabled={!canWrite||busy} onClick={()=>{setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}>画像からまとめて登録</button></div>}
       {tab === 'home' ? (concept?<ConceptHome splitHome={splitHomeReview} liveUid={livePortal?uid:null} reviewDemo={demo} portal={portal} stage={conceptStage} setStage={setConceptStage} rows={visible} meta={settings} disabled={busy||!canWrite} open={(next,row,filter)=>{if(row)edit(next,row);else select(next,filter)}} onImage={()=>{if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}} onManual={()=>{if(select('items'))edit('items')}} onDate={editMoveDate} add={addConcept}/>:<Home order={layout.home} visible={visible} meta={settings} settings={() => edit('meta', meta)} open={(next, row, filter) => {
@@ -377,7 +383,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     </main>
     <nav ref={navRef} className={'bottom-nav'+(compactCards&&(livePortal||new URLSearchParams(location.search).get('palette')==='neutral')?' portal-neutral-nav':'')+(livePortal&&liveTabs.length>4?' live-custom-nav':'')} aria-label="主な画面"><div style={concept?{gridTemplateColumns:'repeat('+navTabs.length+', minmax('+(livePortal&&liveTabs.length>4?'88px':'0')+', 1fr))',...(livePortal&&liveTabs.length>4?{minWidth:navTabs.length*88+'px'}:{})}:undefined}>
       {(navTabs??layout.tabs.map(id=>tabs.find(([key])=>key===id))).map(([key, icon, label]) => <button key={key} className={livePortal&&key==='quick-add'?'live-quick-add':undefined} aria-current={(concept?(livePortal?currentNav:cards&&conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status)==='money'?'other':conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status))===key:tab===key) ? 'page' : undefined} disabled={busy} onClick={() => {
-        if(key==='quick-add'){if(!busy&&!writing.current&&canWrite&&canLeaveLedger())setQuickAdd(true);return;}
+        if(key==='quick-add'){if(!busy&&!writing.current&&canWrite&&canLeaveLedger())openQuickAdd();return;}
         // Re-selecting the current root tab is a scroll action, not a new list
         // selection. Keep filters, saved notices and unsaved in-screen state.
         if ((key==='other'?'menu':key)===screen&&!(livePortal&&key==='guides'&&listViews.guides?.status!=='guide-cost')) {
@@ -389,9 +395,9 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
         <span aria-hidden="true">{icon}</span>{label}
       </button>)}
     </div></nav>
-    {quickAdd&&demo&&parityDemo&&reviewParams.get("quick-create")==="1"?<QuickCreateReview disabled={busy||!canWrite} busy={busy} close={()=>setQuickAdd(false)} save={async record=>{if(await save(record,0)){setQuickAdd(false);setEditorNotice("「"+(record.data.title??record.data.name)+"」をデモに保存しました。");return true}return false}}/>:quickAdd&&<Modal title="何を記録しますか？" close={()=>setQuickAdd(false)} busy={busy}>
+    {quickAdd&&demo&&parityDemo&&reviewParams.get("quick-create")==="1"?<QuickCreateReview disabled={busy||!canWrite} busy={busy} close={()=>setQuickAdd(false)} save={async record=>{if(await save(record,0)){setQuickAdd(false);setEditorNotice("「"+(record.data.title??record.data.name)+"」をデモに保存しました。");return true}return false}}/>:quickAdd&&<Modal title="何を記録しますか？" close={dismissQuickAdd} busy={busy}>
       <div className="portal-quick-add">
-        {livePortal?<><section aria-label="主な記録" className="quick-record-icons"><div className="portal-quick-grid">{[["image","画像からまとめて登録","画像"],["items","購入品を登録","購入品"],["free-task","ToDoを登録","ToDo"],["guides","契約・設備メモを登録","メモ"]].map(([key,label,short])=><button key={key} type="button" aria-label={label} disabled={busy||!canWrite} onClick={()=>{setQuickAdd(false);if(key==='image'){if(compactCards){setBulkOriginMode(kind==='items'?'items':'auto');setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}else if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}else addConcept(key)}}><QuickRecordIcon kind={key}/><strong>{short}</strong></button>)}</div></section><details className="quick-add-more quick-record-icons"><summary>その他の記録</summary><div className="portal-quick-grid">{[["measurements","採寸を登録","採寸"],["questions","確認事項を登録","確認事項"],["contacts","連絡先を登録","連絡先"]].map(([key,label,short])=><button key={key} type="button" aria-label={label} disabled={busy||!canWrite} onClick={()=>{setQuickAdd(false);if(key==='image'){if(compactCards){setBulkOriginMode(kind==='items'?'items':'auto');setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}else if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}else addConcept(key)}}><QuickRecordIcon kind={key}/><strong>{short}</strong></button>)}</div></details><button type="button" className="button secondary quick-record-manage" disabled={busy||!canWrite} onClick={()=>{setQuickAdd(false);addConcept('chores')}}><QuickRecordIcon kind="chores"/>家事・消耗品の管理を開く</button></>:<>        <p className="muted">写真・買い物・手続き・暮らしの情報を記録できます。</p>
+        {livePortal?<><section aria-label="主な記録" className="quick-record-icons"><div className="portal-quick-grid">{[["image","画像からまとめて登録","画像"],["items","購入品を登録","購入品"],["free-task","ToDoを登録","ToDo"],["guides","契約・設備メモを登録","メモ"]].map(([key,label,short])=><button key={key} type="button" aria-label={label} disabled={busy||!canWrite} onClick={()=>{setQuickAdd(false);if(key==='image'){if(compactCards){setBulkOriginMode(kind==='items'?'items':'auto');setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}else if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}else addConcept(key)}}><QuickRecordIcon kind={key}/><strong>{short}</strong></button>)}</div></section><details className="quick-add-more quick-record-icons"><summary>その他の記録</summary><div className="portal-quick-grid">{[["measurements","採寸を登録","採寸"],["questions","確認事項を登録","確認事項"],["contacts","連絡先を登録","連絡先"]].map(([key,label,short])=><button key={key} type="button" aria-label={label} disabled={busy||!canWrite} onClick={()=>{setQuickAdd(false);if(key==='image'){if(compactCards){setBulkOriginMode(kind==='items'?'items':'auto');setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}else if(select('items')){setBulkNotice('');setBulkSavedItems([]);setBulkOpen(true)}}else addConcept(key)}}><QuickRecordIcon kind={key}/><span className="quick-record-label">{short}</span></button>)}</div></details><button type="button" className="button secondary quick-record-manage" disabled={busy||!canWrite} onClick={()=>{setQuickAdd(false);addConcept('chores')}}><QuickRecordIcon kind="chores"/>家事・消耗品の管理を開く</button></>:<>        <p className="muted">写真・買い物・手続き・暮らしの情報を記録できます。</p>
         {[
           ['画像から記録',[['image','画像からまとめて登録','スクショ・値札などから候補を抽出']]],
           ['買い物・準備',[['items','購入品を登録','商品・価格・購入候補'],['tasks','手続きを登録','手続き・期限'],...(livePortal?[['free-task','ToDoを登録','自由な分類・期限']]:[]),['delivery','配送予定を登録','受取日・配送品'],['measurements','採寸を登録','家具・家電の設置寸法']]],
