@@ -169,3 +169,33 @@ test('分類変更で最後の1件が外れても絞り込みと移動先が分�
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
 });
+
+test('文字拡大時もTabで大分類に進むと下部ナビに隠れず、見えていれば位置を保つ',async({page})=>{
+ for(const [width,height,theme] of [[390,844,'light'],[320,568,'dark']]){
+  await page.setViewportSize({width,height});
+  await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&todo-purpose=compare&screens-density=compact&theme='+theme);
+  await page.evaluate(()=>document.documentElement.style.fontSize='150%');
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+  const row=page.locator('.todo-state-row').nth(2);
+  const detail=row.locator('.concept-line'),select=row.getByRole('combobox');
+  await expect(select).toBeVisible();
+  const bar=(await nav.boundingBox()).y;
+  // Start with the detail visible just above the fixed nav, and the next field behind it.
+  await detail.focus();
+  await select.evaluate((el,y)=>window.scrollBy(0,el.getBoundingClientRect().top-y+4),bar);
+  expect((await select.boundingBox()).y+10).toBeGreaterThan(bar);
+  await page.keyboard.press('Tab');
+  await expect(select).toBeFocused();
+  const box=await select.boundingBox();
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y+box.height).toBeLessThanOrEqual(bar);
+  expect(await select.evaluate(el=>{const b=el.getBoundingClientRect();return el.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))})).toBe(true);
+  await page.keyboard.press('Shift+Tab');
+  await expect(detail).toBeFocused();
+  const before=await page.evaluate(()=>window.scrollY);
+  await page.keyboard.press('Tab');
+  await expect(select).toBeFocused();
+  expect(await page.evaluate(()=>window.scrollY)).toBe(before);
+ }
+});
