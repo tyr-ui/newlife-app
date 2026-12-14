@@ -1,3 +1,4 @@
+import {useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {initializeApp} from 'firebase/app';
 import {initializeFirestore,connectFirestoreEmulator,memoryLocalCache} from 'firebase/firestore';
@@ -17,5 +18,6 @@ if(!allowed||!['trial-a','trial-b','outsider'].includes(uid)){
  const db=initializeFirestore(app,{localCache:memoryLocalCache()});
  connectFirestoreEmulator(db,'127.0.0.1',8088,{mockUserToken:{sub:uid,user_id:uid,firebase:{sign_in_provider:'google.com'}}});
  const store=createTrialNotebook(db,uid);
- root.render(<><SharedNotebook store={store} uid={uid} trial/><NotebookBackupPanel store={store}/></>);
+ function Harness(){const [draft,setDraft]=useState(null);return <><SharedNotebook store={store} uid={uid} trial onToDo={setDraft}/>{draft&&<section aria-label="ToDo転記プレビュー"><p>{draft.title}</p><p>{draft.stage}</p><button type="button" onClick={()=>setDraft(null)}>転記プレビューを閉じる</button></section>}<NotebookBackupPanel store={store}/></>}
+ root.render(<Harness/>);
 }

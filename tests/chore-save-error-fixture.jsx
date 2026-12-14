@@ -8,7 +8,7 @@ const fixture={kind:'chores',key:'supply',revision:1,data:{id:'supply',title:'�
 
 function Fixture(){
  const [rows,setRows]=useState([fixture]),[attempts,setAttempts]=useState(0),[filter,setFilter]=useState('all');
- return <main className="content"><Chores rows={rows} today="2026-12-08" actor="fixture-user"
+ return <main className="content"><button type="button" onClick={()=>setRows(old=>old.map(row=>({...row,revision:row.revision+1,data:{...row.data,notes:'架空の別端末更新'}})))}>別端末の変更を再現</button><Chores rows={rows} today="2026-12-08" actor="fixture-user"
   enabled busy={false} filter={filter} setFilter={setFilter} remove={()=>{}} save={async record=>{
    setAttempts(attempts+1);
    if(!attempts)return false;

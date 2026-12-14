@@ -116,3 +116,21 @@ test('完了で消えた行から保存結果に移り、通知を閉じて絞�
  await expect(filter).toBeFocused();
  await expect(filter).toHaveValue('due');
 });
+
+
+test('直前の残量確認を元に戻すと予定日と履歴が復元される',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});await page.goto('/tests/chore-save-error-fixture.html');
+  await page.getByLabel('表示する家事').selectOption('due');
+  const action=page.getByRole('button',{name:'今日の残量確認を記録',exact:true});await action.click();await expect(page.getByRole('alert')).toBeVisible();await action.click();await expect(action).toHaveCount(0);
+  const result=page.getByRole('region',{name:'家事の保存結果'});await expect(result).toContainText('次回予定：2026-12-15');
+  await result.getByRole('button',{name:'元に戻す',exact:true}).click();await expect(result).toContainText('残量確認を取り消しました。次回予定：2026-12-08');await expect(action).toBeEnabled();
+  const row=page.getByRole('article').filter({has:page.getByRole('heading',{name:'架空の消耗品'})});await expect(row).toContainText('完了履歴（0件）');await expect(row).toContainText('最終実施：未実施');await expect(result.getByRole('button',{name:'元に戻す',exact:true})).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+});
+
+test('家事完了後に別端末の更新があれば元に戻さない',async({page})=>{
+ await page.goto('/tests/chore-save-error-fixture.html');const action=page.getByRole('button',{name:'今日の残量確認を記録',exact:true});await action.click();await expect(page.getByRole('alert')).toBeVisible();await action.click();
+ const result=page.getByRole('region',{name:'家事の保存結果'}),undo=result.getByRole('button',{name:'元に戻す',exact:true});await expect(undo).toBeEnabled();await page.getByRole('button',{name:'別端末の変更を再現'}).click();await expect(undo).toBeDisabled();await expect(result).toContainText('記録が変更されたため取り消せません');await expect(page.getByText('架空の別端末更新',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'今日は残量確認済み'})).toBeDisabled();
+});

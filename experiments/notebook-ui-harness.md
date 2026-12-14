@@ -68,3 +68,7 @@ NOTEBOOK_REVOCATION_EVIDENCE は legacyOutcome=returned-existing / freshOutcome=
 
 ## 試験接続・入力境界の強化
 試験アダプタ自体を demo-newlife-notebook-* の projectId に限定し、非試験プロジェクトへの参照構築前に拒否する。これはエミュレーター接続そのものの証明ではなく、既存harnessのDEV/localhost/接続先制限も維持する。隔離Rulesでは作成と変更の両方にECMAScript trim相当の空白のみ拒否を適用する。全角空白・改行・NBSP・BOM等を直接SDK試験で検証し、日本語・改行を含む正常投稿も確認する。Unicodeの長さ単位などの完全一致は別途検証。本番Rulesは変更しない。
+
+
+## ToDo転記の鮮度・編集競合試験
+2026-12-14: #472の家事取り消しを含む最新mainと非重複差分で統合。旧revision欠落を0に正規化し、投稿編集またはテーマ名称編集の最中は転記を無効化。隔離harnessに書込みを行わない転記プレビューを追加し、旧投稿の正常転記、削除・編集後の古い表示からの転記拒否、最新本文確認後の再転記を試験する。本番のToDo編集フォームへの接続試験とは区別する。CI未確認、本番変更なし。
