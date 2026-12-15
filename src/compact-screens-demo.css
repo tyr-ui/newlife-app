@@ -38,3 +38,12 @@
 /* Keep the success verb visible even for a 200-character ToDo. The full title remains in the DOM. */
 .compact-screens-demo .todo-add-success {margin:0;min-width:0;overflow-wrap:anywhere}
 .compact-screens-demo .todo-add-success .todo-compact-title { -webkit-line-clamp:1; }
+
+/* Opt-in density comparison: no full-width select on every row. */
+.compact-screens-demo .todo-purpose-inline-row {grid-template-columns:44px minmax(0,1fr) minmax(52px,3.9rem);gap:4px;align-items:stretch}
+.compact-screens-demo .todo-purpose-inline-row>.concept-line {padding:3px 5px;gap:3px;min-height:44px}
+.compact-screens-demo .todo-purpose-inline {display:grid;align-content:center;justify-items:center;min-height:44px;min-width:0;padding:2px;font-size:.72rem;line-height:1.2;overflow-wrap:anywhere;white-space:normal}
+.compact-screens-demo .todo-purpose-inline small {font-size:.66rem;text-decoration:underline;text-underline-offset:2px}
+@media(max-width:280px){.compact-screens-demo .todo-purpose-inline-row{grid-template-columns:44px minmax(0,1fr)}.compact-screens-demo .todo-purpose-inline{grid-column:2}}
+
+.compact-screens-demo .todo-add-success {display:grid;gap:2px}
