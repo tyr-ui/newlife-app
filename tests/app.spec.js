@@ -877,7 +877,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(daily).toBeVisible();
     await expect(daily).toHaveAttribute('data-daily-palette','sage');
     await expect(daily.locator('.daily-weather,.daily-rail')).toHaveCount(0);
-    await expect(daily.getByRole('button',{name:'AIに相談する',exact:true})).toBeVisible();
+    await expect(daily.getByRole('button',{name:'AIに相談する',exact:true})).toHaveCount(0);
     await expect(page.locator('.review-demo-banner')).toHaveCount(0);
     await page.evaluate(()=>history.replaceState(null,'',location.pathname));
     await expect(daily.getByText('（架空例）',{exact:true})).toHaveCount(0);
@@ -914,9 +914,10 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       await expect(page.getByRole('button',{name:/架空の定期家事/})).toHaveCount(0);
       await choose(page,'ホーム');
     }
-    await daily.getByRole('button',{name:'AIに相談する',exact:true}).click();
+    await choose(page,'暮らし');
     const dailyAi=page.getByRole('region',{name:'AIに相談する'});
-    await expect(dailyAi.locator('summary').first()).toBeFocused();
+    await expect(dailyAi).toBeVisible();
+    await dailyAi.locator('summary').first().click();
     await expect(dailyAi.getByLabel('相談目的')).toBeVisible();
     await choose(page,'ホーム');
     await daily.locator('.daily-chore-attention').click();
