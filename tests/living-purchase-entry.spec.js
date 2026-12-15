@@ -40,7 +40,7 @@ test('購入・備品の入口を統合しても既存一覧に1回で到達し�
   await page.getByRole('button',{name:'購入・所有品へ',exact:true}).click();
   await expect(page.getByLabel('状態',{exact:true})).toHaveValue('goods');
   await expect(overview).toBeVisible();
-  await overview.getByRole('button',{name:'分類別の内訳を見る ›'}).click();
+  await overview.getByRole('button',{name:'購入予算の内訳を見る ›'}).click();
   await expect(budget).toHaveText(oldBudget,{useInnerText:true});
   await expect(budget.getByText(/実額入力済み/)).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
