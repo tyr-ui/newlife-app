@@ -39,3 +39,38 @@ test('旧portalの設定中は下部ナビの画面を選択済みにしない',
  await page.getByRole('button',{name:'‹ ホームに戻る',exact:true}).click();
  await expect(settings).toBeFocused();
 });
+
+test('日常ホームは未完了0件も表示し、入居予定日の未確定を明示する',async({page})=>{
+ for(const [width,height,theme] of [[320,568,'dark'],[390,844,'light']]){
+  await page.setViewportSize({width,height});
+  await page.clock.setFixedTime(new Date('2026-12-15T03:00:00Z'));
+  await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&todo-purpose=compare&empty=1&theme='+theme);
+  const nav=page.getByRole('navigation',{name:'主な画面'}),home=page.locator('.daily-home-review');
+  const counts=home.getByRole('region',{name:'未完了のToDo'});
+  const buttons=counts.getByRole('button');
+  await expect(buttons).toHaveCount(4);
+  for(const button of await buttons.all())await expect(button).toContainText('0件');
+  await expect(home.locator('.daily-overdue-symbol')).toHaveCount(0);
+  await counts.getByRole('button',{name:'未完了 0件',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'ToDoリスト 0件'})).toBeVisible();
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+  // The existing date editor uses the same meta record as the old home.
+  const trigger=home.getByRole('button',{name:'入居日を設定・編集',exact:true});
+  await trigger.click();
+  const modal=page.getByRole('dialog',{name:'ノート設定'});
+  await modal.getByLabel('入居日',{exact:true}).fill('2027-01-16');
+  await modal.getByLabel('入居日が確定した',{exact:true}).uncheck();
+  await modal.getByRole('button',{name:'保存',exact:true}).click();
+  await expect(modal).toHaveCount(0);
+  const move=home.locator('.concept-move-date');
+  await expect(move).toContainText('2027/01/16（未確定）');
+  await expect(move).toContainText('あと32日');
+  await trigger.click();
+  await modal.getByLabel('入居日が確定した',{exact:true}).check();
+  await modal.getByRole('button',{name:'保存',exact:true}).click();
+  await expect(modal).toHaveCount(0);
+  await expect(move).not.toContainText('未確定');
+  await expect(move).toContainText('あと32日');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+});
