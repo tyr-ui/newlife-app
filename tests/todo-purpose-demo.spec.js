@@ -199,3 +199,32 @@ test('文字拡大時もTabで大分類に進むと下部ナビに隠れず、�
   expect(await page.evaluate(()=>window.scrollY)).toBe(before);
  }
 });
+
+test('ホームの定期家事はToDoに加算せず今日の家事へ遷移し、入口に戻る',async({page})=>{
+ const url='/?demo=1&ui=live&home-layout=split&home-variant=daily&living-layout=custom&living-directory=unified&screens-density=compact&todo-purpose=compare';
+ for(const [width,height,theme] of [[320,568,'dark'],[390,844,'light']]){
+  await page.setViewportSize({width,height});
+  await page.goto(url+'&theme='+theme);
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  const home=page.locator('.daily-home-review');
+  const chores=home.getByRole('button',{name:'家事 今日・期限超過 1件',exact:true});
+  await expect(home.getByRole('region',{name:'未完了のToDo'}).getByRole('button',{name:'未完了 5件',exact:true})).toBeVisible();
+  await expect(chores).toBeVisible();
+  expect((await home.boundingBox()).y+(await home.boundingBox()).height).toBeLessThanOrEqual((await nav.boundingBox()).y+1);
+  await chores.click();
+  await expect(page.getByRole('group',{name:'家事の簡単絞り込み'}).getByRole('button',{name:/今日・期限超過/})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByText('架空の定期掃除',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'‹ ホームに戻る',exact:true}).click();
+  await expect(chores).toBeVisible();
+  await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+  await page.getByRole('button',{name:'家事・履歴',exact:true}).click();
+  await page.getByRole('button',{name:'‹ ToDoに戻る',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'ToDoリスト 5件'})).toBeVisible();
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+  await page.getByRole('region',{name:'暮らしのメニュー'}).locator('.portal-tile').filter({hasText:'家事・消耗品'}).click();
+  await page.getByRole('button',{name:'‹ 暮らしに戻る',exact:true}).click();
+  await expect(page.getByRole('region',{name:'暮らしのメニュー'})).toBeVisible();
+ }
+ await page.goto(url+'&empty=1');
+ await expect(page.locator('.daily-chore-attention')).toHaveCount(0);
+});

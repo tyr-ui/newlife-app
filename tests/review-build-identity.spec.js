@@ -9,6 +9,8 @@ test('公開用ビルドのデモは実際のチェックアウトの短縮SHA�
  await page.goto('http://localhost:4174/?demo=1&concept=portal');
  await expect(page.locator('.review-demo-banner .review-build-id')).toHaveText('／ ビルド元：'+sha);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();
+ await expect(page.getByText('ビルド元：'+sha,{exact:true}).last()).toBeVisible();
  expect(remote).toEqual([]);
 });
 
