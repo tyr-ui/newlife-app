@@ -1,0 +1,20 @@
+    // Candidate only: injected into an isolated emulator project, never deployed.
+    match /newlifeGroups/shared/preferences/postMove {
+      function validPreference() {
+        let next = request.resource.data;
+        return next.keys().hasAll(['mode','switchedForDate','revision','updatedBy','updatedAt'])
+          && next.keys().hasOnly(['mode','switchedForDate','revision','updatedBy','updatedAt'])
+          && next.mode in ['preparing','daily']
+          && next.switchedForDate is string
+          && ((next.mode == 'preparing' && next.switchedForDate == '')
+            || (next.mode == 'daily' && next.switchedForDate.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')))
+          && next.revision is int && next.revision > 0 && next.revision <= 9007199254740991
+          && next.updatedBy == request.auth.uid && next.updatedAt == request.time;
+      }
+      allow get: if canAccessRecords();
+      allow create: if canAccessRecords() && validPreference() && request.resource.data.revision == 1;
+      allow update: if canAccessRecords() && validPreference()
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.mode != resource.data.mode;
+    }
+

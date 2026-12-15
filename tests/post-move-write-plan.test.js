@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {planPostMoveWrite,readPostMoveDefer,writePostMoveDefer,clearPostMoveDefer} from '../src/post-move-write-plan.js';
+const metaRow={revision:7,data:{settings:{moveInDate:'2028-02-29',moveInConfirmed:true,title:'架空ノート'}}};
+const base={metaRow,expectedRevision:0,expectedMetaRevision:7,target:'daily',today:'2028-03-01',actor:'A',confirmed:true};
+const switched={mode:'daily',switchedForDate:'2028-02-29',revision:1,updatedBy:'A',updatedAt:'架空サーバ時刻'};
+test('共用切替は明示確認と確定日翌日以降、専用revisionと本人を指定する',()=>{
+ assert.deepEqual(planPostMoveWrite(base),{mode:'daily',switchedForDate:'2028-02-29',revision:1,updatedBy:'A'});
+ assert.throws(()=>planPostMoveWrite({...base,confirmed:false}),/明示/);
+ assert.throws(()=>planPostMoveWrite({...base,today:'2028-02-29'}),/翌日/);
+ assert.throws(()=>planPostMoveWrite({...base,actor:''}),/明示/);
+ assert.equal(planPostMoveWrite({...base,target:'preparing'}),null);
+});
+test('別端末の切替・入居日設定の更新が先行した場合は保存しない',()=>{
+ assert.throws(()=>planPostMoveWrite({...base,current:switched}),/最新/);
+ assert.throws(()=>planPostMoveWrite({...base,metaRow:{...metaRow,revision:8}}),/最新/);
+ assert.throws(()=>planPostMoveWrite({...base,current:{...switched,revision:'1'},expectedRevision:1}),/最新/);
+ assert.equal(planPostMoveWrite({...base,current:switched,expectedRevision:1}),null);
+ assert.deepEqual(metaRow.data.settings,{moveInDate:'2028-02-29',moveInConfirmed:true,title:'架空ノート'});
+});
+test('不正モードは明示復旧のみ、戻す操作も新しいrevisionと更新者になる',()=>{
+ const current={...switched,mode:'unknown'};
+ assert.throws(()=>planPostMoveWrite({...base,current,expectedRevision:1,confirmed:false}),/明示/);
+ assert.deepEqual(planPostMoveWrite({...base,current,expectedRevision:1,target:'preparing',actor:'B'}),{mode:'preparing',switchedForDate:'',revision:2,updatedBy:'B'});
+});
+test('undoは自分の直前の切替に限定し相手の変更と設定更新を拒否する',()=>{
+ const undo={actor:'A',revision:1,metaRevision:7,beforeMode:'preparing'};
+ const next={...base,current:switched,expectedRevision:1,target:'preparing',undo};
+ assert.deepEqual(planPostMoveWrite(next),{mode:'preparing',switchedForDate:'',revision:2,updatedBy:'A'});
+ assert.throws(()=>planPostMoveWrite({...next,actor:'B'}),/最新/);
+ assert.throws(()=>planPostMoveWrite({...next,current:{...switched,revision:2,updatedBy:'B'},expectedRevision:2}),/最新/);
+ assert.throws(()=>planPostMoveWrite({...next,metaRow:{...metaRow,revision:8},expectedMetaRevision:8}),/最新/);
+});
+test('保留は本人端末のみに保存、別人・不正値・保存失敗・解除を区別',()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ assert.equal(writePostMoveDefer('A','2028-02-29',storage),true);
+ assert.equal(readPostMoveDefer('A',storage),'2028-02-29');
+ assert.equal(readPostMoveDefer('B',storage),'');
+ assert.equal(writePostMoveDefer('A','2027-02-29',storage),false);
+ assert.equal(readPostMoveDefer('A',storage),'2028-02-29');
+ assert.equal(writePostMoveDefer('A','2028-03-01',{...storage,setItem:()=>{throw Error('full')}}),false);
+ assert.equal(writePostMoveDefer('A','2028-03-01',{...storage,setItem:()=>{}}),false);
+ assert.equal(clearPostMoveDefer('A',storage),true);
+ assert.equal(readPostMoveDefer('A',storage),'');
+});
