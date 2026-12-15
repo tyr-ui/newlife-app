@@ -261,6 +261,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(living.locator('.portal-tile').first()).toContainText('家具・家電');
     await expect(living.getByRole('button',{name:/^連絡先/})).toHaveCount(0);
     const recordSearch=page.getByRole('searchbox',{name:'保存済みの記録を検索'});
+    await expect(recordSearch).toHaveAccessibleDescription(/検索対象は保存済みの記録です。機能名や間取り画像は対象外です。/);
+    await expect(page.getByText(/非表示の機能は暮らしの「すべての機能を見る」から開けます/)).toBeVisible();
     await recordSearch.fill('架空の連絡先');
     await expect(page.getByRole('region',{name:'横断検索結果'}).getByRole('button',{name:/架空の連絡先/}).first()).toBeVisible();
     await recordSearch.fill('');
