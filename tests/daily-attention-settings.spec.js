@@ -39,3 +39,37 @@ test('旧portalの設定中は下部ナビの画面を選択済みにしない',
  await page.getByRole('button',{name:'‹ ホームに戻る',exact:true}).click();
  await expect(settings).toBeFocused();
 });
+
+test('AI相談の暮らし入口のみ／ホームにも1行の比較で高さと直接移動を確認する',async({page})=>{
+ const url='/?demo=1&ui=live&home-layout=split&home-variant=daily&todo-purpose=compare';
+ for(const [width,height,theme] of [[320,568,'dark'],[390,844,'light']]){
+  await page.setViewportSize({width,height});
+  const sizes={};
+  for(const variant of ['directory','link']){
+   await page.goto(url+'&theme='+theme+'&daily-ai='+variant);
+   const home=page.locator('.daily-home-review');
+   const link=home.getByRole('button',{name:'AIに相談する',exact:true});
+   await expect(link).toHaveCount(variant==='link'?1:0);
+   sizes[variant]=await home.evaluate(el=>el.getBoundingClientRect().height);
+   const geometry=await home.evaluate(el=>({bottom:el.getBoundingClientRect().bottom,navTop:document.querySelector('nav[aria-label="主な画面"]').getBoundingClientRect().top,overflow:document.documentElement.scrollWidth>innerWidth+1}));
+   sizes[variant+'Geometry']=geometry;
+   expect(geometry.overflow).toBe(false);
+   await page.screenshot({path:'test-results/ui-review/portal-compact-ai-'+variant+'-'+width+'-'+theme+'.png',animations:'disabled'});
+   if(variant==='link'){
+    expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await link.click();
+    const ai=page.getByRole('region',{name:'AIに相談する'});
+    await expect(ai.locator('summary').first()).toBeFocused();
+    await expect(ai.getByLabel('相談目的')).toBeVisible();
+   }else{
+    await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true}).click();
+    const ai=page.getByRole('region',{name:'AIに相談する'});
+    await ai.locator('summary').first().click();
+    await expect(ai.getByLabel('相談目的')).toBeVisible();
+   }
+  }
+  console.log('DAILY_AI_COMPARISON '+JSON.stringify({width,height,theme,...sizes,delta:sizes.link-sizes.directory,taps:{directory:2,link:1}}));
+  expect(sizes.link-sizes.directory).toBeGreaterThanOrEqual(44);
+  expect(sizes.link-sizes.directory).toBeLessThanOrEqual(65);
+ }
+});

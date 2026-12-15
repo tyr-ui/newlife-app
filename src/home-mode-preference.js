@@ -30,3 +30,14 @@ export function writeLiveTheme(uid,theme,storage){
  if(!validUid(uid)||!['light','dark'].includes(theme))return false;
  try{const target=storage??globalThis.localStorage;target.setItem(themeKey(uid),theme);return target.getItem(themeKey(uid))===theme}catch{return false}
 }
+
+// Independent opt-in inside split mode; no URL or demo can set this.
+const dailyHomeKey=uid=>'newlife-daily-home-v1:'+uid;
+export function readDailyHome(uid,storage){
+ if(!validUid(uid))return false;
+ try{return (storage??globalThis.localStorage).getItem(dailyHomeKey(uid))==='daily'}catch{return false}
+}
+export function writeDailyHome(uid,enabled,storage){
+ if(!validUid(uid)||typeof enabled!=='boolean')return false;
+ try{const target=storage??globalThis.localStorage,value=enabled?'daily':'standard';target.setItem(dailyHomeKey(uid),value);return target.getItem(dailyHomeKey(uid))===value}catch{return false}
+}

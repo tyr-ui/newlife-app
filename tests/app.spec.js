@@ -846,6 +846,83 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await dialog.getByRole('button',{name:'保存',exact:true}).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByTestId('chore-action-notice')).toContainText('「架空の定期家事」を追加しました。次回予定：');
+    // Use the existing authenticated two-member fixture and actual stored chore.
+    await settings(page);
+    await page.getByRole('button',{name:'新しいホームを使う',exact:true}).click();
+    await page.getByRole('button',{name:'ホームと暮らしを分ける（試用）',exact:true}).click();
+    const dailySwitch=page.getByRole('button',{name:'コンパクトなホームを試す',exact:true});
+    await page.evaluate(uid=>{
+      const original=Storage.prototype.setItem;
+      window.restoreDailyStorage=()=>{Storage.prototype.setItem=original;delete window.restoreDailyStorage};
+      Storage.prototype.setItem=function(key,value){
+        if(key==='newlife-daily-home-v1:'+uid)throw new DOMException('full','QuotaExceededError');
+        return original.call(this,key,value);
+      };
+    },firstUid);
+    try{
+      await dailySwitch.click();
+      await expect(page.getByText('端末に保存できませんでした。画面は変更していません。',{exact:true})).toBeVisible();
+      await expect(dailySwitch).toBeVisible();
+    }finally{await page.evaluate(()=>window.restoreDailyStorage?.())}
+    await dailySwitch.click();
+    // Reload the explicitly chosen mode with comparison flags present but no demo=1.
+    await page.evaluate(query=>history.replaceState(null,'',location.pathname+query),comparisonQuery+'&daily-ai=directory&daily-palette=layered');
+    await page.reload();await synced(page,'compact-daily-home-reload');
+    await choose(page,'ホーム');
+    const daily=page.locator('.daily-home-live');
+    await expect(daily).toBeVisible();
+    await expect(daily).toHaveAttribute('data-daily-palette','sage');
+    await expect(daily.locator('.daily-weather,.daily-rail')).toHaveCount(0);
+    await expect(daily.getByRole('button',{name:'AIに相談する',exact:true})).toBeVisible();
+    await expect(page.locator('.review-demo-banner')).toHaveCount(0);
+    await page.evaluate(()=>history.replaceState(null,'',location.pathname));
+    await expect(daily.getByText('（架空例）',{exact:true})).toHaveCount(0);
+    await expect(daily.getByLabel('入居日',{exact:true})).not.toContainText('（未確定）');
+    await expect(daily.locator('.daily-chore-attention')).toContainText('家事・今日／超過 1件');
+    // All records in this test are generated fixtures in the local emulator.
+    const initialViewport=page.viewportSize(),initialDark=await page.locator('html').getAttribute('data-review-theme')==='dark';
+    const ensureDailyTheme=async(dark)=>{
+      if((await page.locator('html').getAttribute('data-review-theme')==='dark')===dark)return;
+      await settings(page);
+      await page.getByRole('button',{name:dark?'ダークモードにする':'ライトモードにする',exact:true}).click();
+      await choose(page,'ホーム');
+      await expect(daily).toBeVisible();
+    };
+    for(const dark of [false,true]){
+      await ensureDailyTheme(dark);
+      for(const [width,height] of [[320,568],[390,844]]){
+        await page.setViewportSize({width,height});
+        await page.evaluate(()=>window.scrollTo(0,0));
+        const layout=await daily.evaluate(el=>({bottom:el.getBoundingClientRect().bottom,navTop:document.querySelector('nav[aria-label="主な画面"]').getBoundingClientRect().top,overflow:document.documentElement.scrollWidth>innerWidth+1}));
+        expect(layout.overflow).toBe(false);
+        expect(layout.bottom).toBeLessThanOrEqual(layout.navTop+1);
+        await page.screenshot({path:'test-results/ui-review/portal-compact-live-daily-'+width+'-'+(dark?'dark':'light')+'.png',animations:'disabled'});
+      }
+    }
+    if(initialViewport)await page.setViewportSize(initialViewport);
+    await ensureDailyTheme(initialDark);
+    const dailyTotalBefore=await daily.getByRole('button',{name:/^未完了 [0-9]+件$/}).getAttribute('aria-label');
+    for(const prefix of ['未完了','うち今日・期限超過','うち今後の期限付き','うち期限なし・未確定']){
+      const button=daily.getByRole('button',{name:new RegExp('^'+prefix+' [0-9]+件')});
+      const count=Number((await button.getAttribute('aria-label')).match(/([0-9]+)件/)[1]);
+      await button.click();
+      await expect(page.getByRole('heading',{name:'ToDoリスト '+count+'件',exact:true})).toBeVisible();
+      await expect(page.getByRole('button',{name:/架空の定期家事/})).toHaveCount(0);
+      await choose(page,'ホーム');
+    }
+    await daily.getByRole('button',{name:'AIに相談する',exact:true}).click();
+    const dailyAi=page.getByRole('region',{name:'AIに相談する'});
+    await expect(dailyAi.locator('summary').first()).toBeFocused();
+    await expect(dailyAi.getByLabel('相談目的')).toBeVisible();
+    await choose(page,'ホーム');
+    await daily.locator('.daily-chore-attention').click();
+    await expect(page.getByLabel('表示する家事')).toHaveValue('due');
+    await expect(page.getByRole('heading',{name:'架空の定期家事',exact:true})).toBeVisible();
+    expect(await page.evaluate(uid=>localStorage.getItem('newlife-daily-home-v1:'+uid),firstUid)).toBe('daily');
+    expect(await partner.evaluate(uid=>localStorage.getItem('newlife-daily-home-v1:'+uid),secondUid)).toBeNull();
+    // Keep the daily mode active while the second member records completion.
+    // The first member's all-filter must not hide the newly completed chore.
+    await page.getByLabel('表示する家事').selectOption('all');
     await choose(partner,'ホーム');
     await expect(partner.getByText('期限超過 0 件 ／ 今日が期限 1 件',{exact:true})).toBeVisible();
     await expect(partner.getByRole('button',{name:/架空の定期家事/})).toBeVisible();
@@ -859,6 +936,16 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(partner.getByText('期限超過・今日に合う家事はありません（すべて1件）。',{exact:true})).toBeVisible();
     await expect(partner.getByRole('button',{name:'すべての家事を見る（1件）',exact:true})).toBeVisible();
     await expect(partner.getByLabel('表示する家事')).toHaveValue('due');
+    await choose(page,'ホーム');
+    await expect(daily.locator('.daily-chore-attention')).toHaveCount(0);
+    await expect(daily.getByRole('button',{name:/^未完了 [0-9]+件$/})).toHaveAttribute('aria-label',dailyTotalBefore);
+    await settings(page);
+    await page.getByRole('button',{name:'従来のホームに戻す',exact:true}).click();
+    await choose(page,'ホーム');
+    await expect(page.locator('.daily-home-live')).toHaveCount(0);
+    expect(await page.evaluate(uid=>localStorage.getItem('newlife-daily-home-v1:'+uid),firstUid)).toBe('standard');
+    await settings(page);
+    await page.getByRole('button',{name:'従来の画面に戻す',exact:true}).click();
     await choose(page,'ホーム');
     await expect(page.getByText('期限超過 0 件 ／ 今日が期限 0 件',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'定期家事を開く'}).click();
