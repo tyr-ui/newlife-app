@@ -920,6 +920,18 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(groupedSwitch).toBeVisible();
     await groupedSwitch.click();
     const grouped=page.getByRole('region',{name:'暮らしのメニュー'});
+    // Earlier in this test the user explicitly hid every legacy tile, then
+    // disabled customization. The grouped opt-in must preserve that choice.
+    expect(JSON.parse(oldLiving).visible).toEqual([]);
+    await expect(grouped.locator('.portal-tile')).toHaveCount(0);
+    await grouped.getByRole('button',{name:/すべての機能を見る/}).click();
+    await expect(grouped.getByRole('button',{name:/^ライフイベント/})).toBeVisible();
+    await expect(grouped.getByRole('button',{name:/^健康/})).toBeVisible();
+    await expect(grouped.getByRole('link',{name:/^献立/})).toHaveCount(0);
+    await grouped.getByRole('button',{name:'表示・並び順を編集',exact:true}).click();
+    await grouped.getByRole('button',{name:'暮らしの初期表示に戻す',exact:true}).click();
+    await grouped.getByRole('button',{name:'初期化する',exact:true}).click();
+    await grouped.getByRole('button',{name:'編集を閉じる',exact:true}).click();
     await expect(grouped.getByRole('button',{name:/^ライフイベント/})).toBeVisible();
     await expect(grouped.getByRole('button',{name:/^子育て/})).toHaveCount(0);
     await expect(grouped.getByRole('link',{name:/^献立/})).toHaveCount(0);
