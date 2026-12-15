@@ -98,7 +98,7 @@ const purchaseGroups = [
   { key: 'delivery', label: '購入時期・配送・担当', keys: ['phase','delivery','buyer','owner','check'] },
 ];
 
-export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, live=false, remove, noteSettings={}, relativeDeadlineCount=0, focusMoveDate=false }) {
+export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, live=false, remove, noteSettings={}, relativeDeadlineCount=0, focusMoveDate=false, purposeEnabled=false }) {
   const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (['items','tasks','measurements','guides'].includes(kind)?draft:undefined) ?? {};
@@ -108,7 +108,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   // Read-only until a valid shared catalog is supplied. No inferred assignments.
   let purposeCatalog=[];
   try{purposeCatalog=validatePurposeCatalog(noteSettings.purposeCatalog??[])}catch{}
-  const purposeEditable=live&&!feedback&&supportsPurpose({kind,data:initial})&&purposeCatalog.length>0;
+  const purposeEditable=purposeEnabled&&live&&!feedback&&supportsPurpose({kind,data:initial})&&purposeCatalog.length>0;
   const initialPurpose=typeof initial.purposeId==='string'?initial.purposeId:'';
   const [purpose,setPurpose]=useState(initialPurpose);
   const purposeChanged=purposeEditable&&purpose!==initialPurpose;

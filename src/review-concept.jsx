@@ -1,3 +1,4 @@
+import {sharedPurposeActions,explicitPurposeAssignments} from './shared-purpose-catalog.js';
 import {purchasePurposeTotals} from './purchase-purpose-totals.js';
 import {Modal} from './editor.jsx';
 import {ReviewCommunication} from './review-communication.jsx';
@@ -125,7 +126,7 @@ export function ConceptHome({normalDailyHome=false,purposeDemo=false,purposeAssi
  <section className="concept-card"><button className="concept-line" onClick={()=>open('money')}><span>予算・固定費<small>{rows.some(r=>r.kind==='items')?'残りの仮予算 '+yen(sums.pending):'購入品未登録'}</small></span><strong>›</strong></button><AppLinks/><p className="concept-muted">他アプリの情報は未取得。リンクのみです。</p></section></>}
  </div>;
 }
-export function ConceptActions({separateChores=false,compact=false,purposeDemo=false,purposeAssignments,setPurpose,landing=0,consumeLanding,live=false,cards=new URLSearchParams(location.search).get('home')==='cards',rows,meta,view,patch,open,add,quickTask,toggleTask,restoreTask,disabled}){
+export function ConceptActions({sharedCatalog=null,purposeControls=null,separateChores=false,compact=false,purposeDemo=false,purposeAssignments,setPurpose,landing=0,consumeLanding,live=false,cards=new URLSearchParams(location.search).get('home')==='cards',rows,meta,view,patch,open,add,quickTask,toggleTask,restoreTask,disabled}){
  const [draft,setDraft]=useState('');
  const [duplicateName,setDuplicateName]=useState(null);
  const duplicateTrigger=useRef(null),duplicateCancel=useRef(null),draftInput=useRef(null);
@@ -151,8 +152,9 @@ export function ConceptActions({separateChores=false,compact=false,purposeDemo=f
   else{setRecent(null);setUndoMessage('取り消せませんでした。最新の状態を確認してください。');}
  }
  const undoNotice=live&&<>{undoMessage&&<p role="status">{undoMessage}</p>}{recent&&<section className="todo-undo-toast" aria-label="直前の完了操作" tabIndex={-1} ref={undoToastRef}><p role="status">{title(recent.before)} を完了しました。{undoStale?'記録が変更されたため直前の操作は取り消せません。':''}</p>{undoRow&&!undoRow.deleted&&todoCheckable(undoRow)&&missingTodoAnswer(undoRow)&&<div className="todo-missing-answer"><p>{missingTodoAnswer(undoRow)}です。必要に応じて内容を入力してください。</p><button type="button" className="button secondary" disabled={disabled} onClick={()=>open(undoRow.kind,undoRow)}>{undoRow.kind==='measurements'?'採寸結果を入力':'回答を入力'}</button></div>}<div><button type="button" className="button secondary" disabled={disabled||!undoReady||!restoreTask} onClick={()=>void undoRecent()}>元に戻す</button><button type="button" className="button secondary" onClick={()=>setRecent(null)}>閉じる</button></div></section>}</>;
- const allEntries=conceptActions(rows,meta,todayIn(meta.timezone)),entries=purposeDemo?todoPurposeView(allEntries,demoPurposes,purposeAssignments).entries:actionEntries(allEntries,separateChores),period=view.period??(live?'all':'soon'),kind=live&&['delivery','network',...(separateChores?['chores']:[])].includes(view.kind)?'':view.kind??'';
- const purpose=purposeDemo?(view.purpose??''):'';
+ const sharedPurpose=Array.isArray(sharedCatalog)&&sharedCatalog.length>0;
+ const allEntries=conceptActions(rows,meta,todayIn(meta.timezone)),entries=purposeDemo?todoPurposeView(allEntries,demoPurposes,purposeAssignments).entries:sharedPurpose?sharedPurposeActions(allEntries,sharedCatalog,{separateChores}).entries:actionEntries(allEntries,separateChores),period=view.period??(live?'all':'soon'),kind=live&&['delivery','network',...(separateChores?['chores']:[])].includes(view.kind)?'':view.kind??'';
+ const purpose=purposeDemo?(view.purpose??''):sharedPurpose&&(view.purpose==='unclassified'||sharedCatalog.some(p=>p.id===view.purpose))?view.purpose:'';
  const compactPurpose=Boolean(compact&&purposeDemo&&new URLSearchParams(location.search).get('todo-purpose-edit')==='compact');
  const [purposeEditor,setPurposeEditor]=useState(null);
  const purposeTrigger=useRef(null),purposeSelected=useRef(null);
@@ -180,7 +182,7 @@ export function ConceptActions({separateChores=false,compact=false,purposeDemo=f
   target.focus({preventScroll:true});
   target.scrollIntoView({block:'center'});
  },[moved,view]);
- const purposeMatches=e=>!purposeDemo||!purpose||(purpose==='unclassified'?e.purposeId===null:e.purposeId===purpose);
+ const purposeMatches=e=>!(purposeDemo||sharedPurpose)||!purpose||(purpose==='unclassified'?e.purposeId===null:e.purposeId===purpose);
  const completed=live?completedToDos(rows):[];
  const sameName=name=>entries.filter(({row})=>normalizeSearch(title(row))===normalizeSearch(name));
  const duplicateEntries=duplicateName?sameName(duplicateName):[];
@@ -198,7 +200,7 @@ export function ConceptActions({separateChores=false,compact=false,purposeDemo=f
  const periodLabel={'due-now':'今日・期限超過',future:'今後の期限付き',upcoming:'近日（明日〜7日以内）',soon:'今日・7日以内'};
  const purposeOptions=purposeDemo&&<section className="concept-card" aria-label="ToDoの大分類"><p className="concept-muted">架空比較：目的別の表示。家事は別管理。分類変更はこの画面を開いている間だけ保持します。</p><div className="concept-chips" role="group" aria-label="目的別の絞り込み">{[['','全件'],...demoPurposes.map(p=>[p.id,p.name]),['unclassified','未分類']].map(([id,label])=><button type="button" key={id} aria-pressed={purpose===id} onClick={()=>patch({purpose:id,kind:'',category:'',period:'all'})}>{label} {entries.filter(e=>!id||(id==='unclassified'?e.purposeId===null:e.purposeId===id)).length}件</button>)}</div></section>;
  const activeFilters=[
-  purpose&&(purpose==='unclassified'?'未分類':demoPurposes.find(p=>p.id===purpose)?.name),
+  purpose&&(purpose==='unclassified'?'未分類':(purposeDemo?demoPurposes:sharedCatalog??[]).find(p=>p.id===purpose)?.name),
   period==='all'||period==='soon'&&!kind&&!category&&!purpose?'':periodLabel[period]??groups[period],
   kind&&kindOptions.find(([key])=>key===kind)?.[1],category
  ].filter(Boolean).join(' ／ ');
@@ -208,6 +210,7 @@ export function ConceptActions({separateChores=false,compact=false,purposeDemo=f
  return <div className="concept-home">{undoNotice}<h2 ref={landingHeading} tabIndex={-1}>{live?'ToDoリスト':'やること'}{live?` ${entries.filter(matches).length}件`:null}</h2>{live?(compact?null:howTo):<p className="concept-muted">期限の昇順、未確定は予定日の早い順、未設定は後ろ。同日は種類・項目名順（時刻は未管理）。完了・受取・家事の実施は既存画面で記録します。</p>}
  {live&&added&&<section className={"concept-card"+(compact?" todo-add-receipt":"")} aria-label="ToDoの追加結果" tabIndex={-1} ref={addedNoticeRef}>{compact?<p role="status" className="todo-add-success"><span>ToDoを追加しました。</span>{added.cleared&&<span>絞り込みを解除して全件を表示中</span>}<span className="todo-compact-title">「{added.name}」</span></p>:<p role="status">「{added.name}」を追加しました。</p>}<button type="button" className="button secondary" disabled={disabled||!rows.some(r=>r.kind==='tasks'&&r.data.id===added.id&&!r.deleted&&!todoCompleted(r))} onClick={()=>{patch({period:'all',kind:'',category:'',purpose:''});requestAnimationFrame(()=>{const target=addedRowRef.current;if(target){if(compact)setAdded(null);requestAnimationFrame(()=>{target.focus({preventScroll:true});target.scrollIntoView({block:'center'})})}})}}>追加したToDoを見る</button><button type="button" className="button secondary" onClick={()=>{setAdded(null);if(compact)requestAnimationFrame(()=>draftInput.current?.focus({preventScroll:true}))}}>閉じる</button></section>}
  {!compact&&purposeOptions}
+ {purposeControls&&<section className="concept-card" aria-label="共有の目的分類">{sharedPurpose&&<label>大分類で絞り込む<select aria-label="大分類で絞り込む" value={purpose} onChange={event=>patch({purpose:event.target.value,kind:'',category:'',period:'all'})}><option value="">すべての目的（{entries.length}件）</option>{sharedCatalog.map(p=><option key={p.id} value={p.id}>{p.name}（{entries.filter(e=>e.purposeId===p.id).length}件）</option>)}<option value="unclassified">未分類（{entries.filter(e=>e.purposeId===null).length}件）</option></select></label>}{purposeControls}</section>}
  {live&&<form className="concept-card" aria-label="ToDoの直接追加" onSubmit={submitTask}><label>{compact&&purposeDemo?null:'やることを入力'}<input aria-label={compact&&purposeDemo?'やることを入力':undefined} ref={draftInput} value={draft} onChange={e=>setDraft(e.target.value)} maxLength={200} disabled={disabled||submitting} placeholder={compact&&purposeDemo?'やることを入力':'例：病院を予約する'}/></label><button className="button primary" type="submit" disabled={disabled||submitting||!draft.trim()}>追加</button></form>}
  {live&&duplicateName&&<Modal title="同じ名前の項目を確認" close={cancelDuplicate} busy={submitting} initialFocusRef={duplicateCancel}><p>同じ名前の未完了項目が{duplicateEntries.length}件あります。種類・期限を確認し、別の予定なら追加できます。</p><ul className="duplicate-task-list">{duplicateEntries.map(entry=><li key={entry.row.key}><strong>{title(entry.row)}</strong><br/>{type(entry.row)} ／ {entry.day||entry.relative||"期限なし・未確定"}</li>)}</ul><div className="record-actions"><button ref={duplicateCancel} type="button" className="button secondary" onClick={cancelDuplicate}>入力を続ける</button><button type="button" className="button primary" disabled={disabled||submitting} onClick={()=>void acceptDuplicate()}>それでも追加</button></div></Modal>}
  {!compact&&addOptions}
@@ -288,10 +291,15 @@ function ReviewPurchasePurpose({rows}){
  const assign=(key,id)=>setPrimary(previous=>{const next=new Map(previous);if(id)next.set(key,id);else next.delete(key);return next});
  return <section className="concept-card" aria-label="目的別の購入予算"><h3>目的別予算（架空比較）</h3><p className="concept-muted">購入品の主計上先を1つだけ選びます。実データには接続せず、画面を離れると分類変更は失われます。</p><p>全目的の支出見込み <strong>{yen(totals.total.actual+totals.total.pending)}</strong></p>{totals.groups.map(g=><div key={g.id??'unclassified'} className="concept-line" role="group" aria-label={g.name+'の購入予算'}><span>{g.name}<small>{g.count}件 ／ 金額未入力 {g.missingEstimate}件</small><small>実額 {yen(g.actual)} ／ 仮予算 {yen(g.pending)}</small></span><strong>{yen(g.actual+g.pending)}</strong></div>)}<details><summary>購入品の目的を変更</summary>{items.map(r=><label className="todo-purpose-select" key={r.key}>{r.data.name}<select aria-label={r.data.name+'の購入目的'} value={primary.get(r.key)??''} onChange={e=>assign(r.key,e.target.value)}><option value="">未分類</option>{demoPurposes.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select></label>)}</details><p className="concept-muted">購入予算の内訳です。家計簿の実支出や給付金とは合算しません。</p></section>;
 }
-export function ConceptMoney({live=false,purposeBudgetDemo=false,rows,meta,open}){
+function SharedPurchasePurpose({rows,catalog,open}){
+ const totals=purchasePurposeTotals(rows,catalog,explicitPurposeAssignments(rows));
+ return <><p>全目的の支出見込み <strong>{yen(totals.total.actual+totals.total.pending)}</strong></p>{totals.groups.map(g=><div className="concept-line" key={g.id??'unclassified'} role="group" aria-label={g.name+'の購入予算'}><span>{g.name}<small>{g.count}件 ／ 金額未入力 {g.missingEstimate}件</small><small>実額 {yen(g.actual)} ／ 仮予算 {yen(g.pending)}</small></span><strong>{yen(g.actual+g.pending)}</strong></div>)}{totals.unknownAssignments.length>0&&<p role="status">以前の分類を確認してください（{totals.unknownAssignments.length}件）。未分類に含めています。</p>}<details><summary>購入品の大分類を確認・編集</summary>{rows.filter(r=>r.kind==='items'&&!r.deleted&&includesPurchase(r.data)).map(r=><button key={r.key} type="button" className="concept-line" onClick={()=>open('items',r)}><span>{r.data.name}<small>{catalog.find(p=>p.id===r.data.purposeId)?.name??'未分類'}</small></span><span>編集 ›</span></button>)}</details></>;
+}
+export function ConceptMoney({live=false,purposeBudgetDemo=false,sharedCatalog=null,purposeControls=null,rows,meta,open}){
  const items=rows.filter(r=>r.kind==='items').map(r=>r.data),sums=budget(items),targets=items.filter(includesPurchase),missing=missingEstimateCount(items);
  return <div className="concept-home"><h2>{live?'購入予算':'お金'}</h2>
  <section className="concept-card" aria-label="買い物予算"><h3>家具・家電などの購入予算</h3><p>支出見込み</p><strong className="concept-total">{yen(sums.actual+sums.pending)}</strong>{missing>0&&<p className="concept-muted">金額未入力の購入対象 {missing}件を除く</p>}<div className="concept-split"><div>実額<strong>{yen(sums.actual)}</strong></div><div>残りの仮予算<strong>{yen(sums.pending)}</strong></div></div><p>実額入力済み {targets.filter(hasActual).length}/{targets.length}件（購入対象）{missing?' ／ 金額未入力 '+missing+'件を除く':''}</p><details><summary>分類別の内訳</summary>{budgetBreakdown(rows,meta).map(g=><p key={g.category}>{g.category}：{yen(g.sums.actual+g.sums.pending)}</p>)}</details><button className="button secondary" onClick={()=>open('items')}>購入管理を開く</button></section>
  {purposeBudgetDemo&&<ReviewPurchasePurpose rows={rows}/>}
+ {purposeControls&&<section className="concept-card" aria-label="共有の目的別購入予算"><h3>目的別の購入予算</h3>{Array.isArray(sharedCatalog)&&sharedCatalog.length>0&&<SharedPurchasePurpose rows={rows} catalog={sharedCatalog} open={open}/>}<p className="concept-muted">購入品を編集して大分類を選択します。家計簿の支出は合算しません。</p>{purposeControls}</section>}
  {!live&&<><LivingCostSummary rows={rows} open={open} edit={row=>open('guides',row,'guide-cost')}/><section className="concept-card"><h3>献立・家計簿</h3><AppLinks live={live}/><p className="concept-muted">家計簿の支出・固定費の最新値はここでは取得しません。購入予算と固定費は合算しません。</p></section></>}</div>;
 }
