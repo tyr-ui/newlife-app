@@ -31,6 +31,8 @@ test('明示した購入とToDoの分類は同じIDで保存・バックアッ�
  assert.equal(stored(planPurposeAssignment(a,null,catalog)).data.purposeId,undefined);
  assert.throws(()=>planPurposeAssignment(a,'missing',catalog));
  assert.throws(()=>planPurposeAssignment({...a,deleted:true},'move',catalog));
+ assert.throws(()=>planPurposeAssignment({...a,key:'items~other'},'move',catalog));
+ assert.throws(()=>planPurposeCatalog(m,[...catalog,{id:'reserved',name:'未分類'}]));
  assert.throws(()=>planPurposeAssignment(row('guides','memo',{title:'架空メモ'}),'move',catalog));
 });
 test('通常ToDoは旧種別を失わず、期限別件数・全件・未分類が従来表示と一致する',()=>{

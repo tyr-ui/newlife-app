@@ -1,3 +1,4 @@
+import {recordKey} from './model.js';
 import {canClassifyTodo,todoClassification} from './todo-classification.js';
 import {actionPeriodMatches,actionEntries,dailyActionCounts} from './todo-period.js';
 
@@ -5,7 +6,7 @@ import {actionPeriodMatches,actionEntries,dailyActionCounts} from './todo-period
 // revision on save; neither reading nor projecting writes or infers anything.
 // All records passed here belong to the existing authorized shared notebook.
 const validId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,64}$/.test(id)&&id!=='unclassified';
-const validName=name=>typeof name==='string'&&name===name.trim()&&name.length>0&&name.length<=40;
+const validName=name=>typeof name==='string'&&name===name.trim()&&name.length>0&&name.length<=40&&name!=='未分類';
 const invalid=()=>Error('目的の分類・参照先を確認してください。');
 export function validatePurposeCatalog(catalog){
  if(!Array.isArray(catalog)||catalog.length>30)throw invalid();
@@ -30,7 +31,7 @@ export function planPurposeCatalog(meta,catalog){
 export const supportsPurpose=row=>Boolean(row&&(row.kind==='items'||canClassifyTodo(row)));
 export function planPurposeAssignment(row,purposeId,catalog){
  const ids=new Set(validatePurposeCatalog(catalog).map(p=>p.id));
- if(!supportsPurpose(row)||row.deleted||typeof row.key!=='string'||!row.key||!Number.isSafeInteger(row.revision)||row.revision<0||typeof row.data?.id!=='string'||!row.data.id||(purposeId!==null&&!ids.has(purposeId)))throw invalid();
+ if(!supportsPurpose(row)||row.deleted||typeof row.key!=='string'||!row.key||!Number.isSafeInteger(row.revision)||row.revision<0||typeof row.data?.id!=='string'||!row.data.id||row.key!==recordKey(row.kind,row.data.id)||(purposeId!==null&&!ids.has(purposeId)))throw invalid();
  const data={...row.data};if(purposeId===null)delete data.purposeId;else data.purposeId=purposeId;
  return {record:{kind:row.kind,data},revision:row.revision};
 }
