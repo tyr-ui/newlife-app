@@ -922,6 +922,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     const grouped=page.getByRole('region',{name:'暮らしのメニュー'});
     await expect(grouped.getByRole('button',{name:/^ライフイベント/})).toBeVisible();
     await expect(grouped.getByRole('button',{name:/^子育て/})).toHaveCount(0);
+    await expect(grouped.getByRole('link',{name:/^献立/})).toHaveCount(0);
+    await expect(grouped.getByRole('button',{name:/^健康/})).toHaveCount(0);
+    await expect(grouped.getByRole('button',{name:/^旅行/})).toHaveCount(0);
+    await expect(grouped.getByRole('button',{name:/^学習/})).toHaveCount(0);
+    await expect(grouped.getByRole('button',{name:/^保険・契約/})).toContainText('契約・設備メモ');
     const housing=grouped.getByRole('button',{name:/^住まい/});
     await housing.click();
     await page.getByRole('dialog',{name:'住まい',exact:true}).getByRole('button',{name:/引っ越し準備の完了項目を見る/}).click();

@@ -70,3 +70,13 @@ test('破損・保存拒否・書込無効では新しい構成を暗黙に選�
  assert.equal(write('',state,grouped,local),false);
  assert.equal(write('one',{active:true},grouped,local),false);
 });
+
+test('未設定の初回だけ試用の既定表示を使い、旧設定の明示非表示を上書きしない',()=>{
+ const local=device(),defaultVisible=['housing','goods'];
+ assert.deepEqual(read('one',old,grouped,local,defaultVisible).preference.visible,defaultVisible);
+ assert.equal(local.writes(),0);
+ local.setItem('newlife-living-layout-v1:one',JSON.stringify({enabled:false,order:['family'],visible:[]}));
+ assert.deepEqual(read('one',old,grouped,local,defaultVisible).preference.visible,[]);
+ local.setItem('newlife-living-layout-v1:one',JSON.stringify({enabled:true,order:['family'],visible:['family']}));
+ assert.deepEqual(read('one',old,grouped,local,defaultVisible).preference.visible,['life-events']);
+});

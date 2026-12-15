@@ -21,8 +21,8 @@ const validPreference=value=>typeof value?.enabled==='boolean'&&Array.isArray(va
 const validState=value=>typeof value?.active==='boolean'&&validPreference(value.preference);
 
 // Turning off the trial does not discard either layout.
-export function readGroupedLivingState(uid,previousEntries,groupedEntries,storage){
- const fallback=legacy=>({active:false,preference:projectGroupedLivingPreference(legacy,previousEntries,groupedEntries)});
+export function readGroupedLivingState(uid,previousEntries,groupedEntries,storage,defaultVisible){
+ const fallback=legacy=>({active:false,preference:validPreference(legacy)||!Array.isArray(defaultVisible)?projectGroupedLivingPreference(legacy,previousEntries,groupedEntries):normalizeLivingPreference({enabled:false,order:groupedEntries.map(c=>c.id),visible:defaultVisible},groupedEntries)});
  if(!validUid(uid))return fallback(null);
  try{
   const target=storage??globalThis.localStorage;
