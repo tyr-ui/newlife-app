@@ -15,8 +15,9 @@ test('暮らしの短名・ライフイベント統合・住まいの参照導�
   await expect(menu.locator('.portal-tile')).toHaveCount(before-2);
   await expect(menu.getByRole('button',{name:/結婚準備/})).toHaveCount(0);
   await expect(menu.getByRole('button',{name:/子育て・習い事/})).toHaveCount(0);
-  const entry=menu.getByRole('button',{name:/^ライフ/});
+  const entry=menu.getByRole('button',{name:/^ライフイベント/});
   await expect(entry).toBeVisible();
+  await expect(entry.locator('strong')).toHaveText('ライフイベント');
   await expect(menu.getByRole('button',{name:/^イベント/})).toHaveCount(0);
   await entry.click();
   const dialog=page.getByRole('dialog',{name:'ライフイベント（構成比較）'});
@@ -52,6 +53,6 @@ test('暮らしの短名・ライフイベント統合・住まいの参照導�
   await page.goto(base+'&theme='+theme);
   await nav.getByRole('button',{name:'暮らし',exact:true}).click();
   await expect(menu.locator('.portal-tile')).toHaveCount(before);
-  await expect(menu.getByRole('button',{name:/^ライフ/})).toHaveCount(0);
+  await expect(menu.getByRole('button',{name:/^ライフイベント/})).toHaveCount(0);
  }
 });
