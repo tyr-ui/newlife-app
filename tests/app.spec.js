@@ -915,6 +915,18 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       await choose(page,'ホーム');
     }
     await choose(page,'暮らし');
+    const dailyLiving=page.getByRole('region',{name:'暮らしのメニュー'});
+    await expect(dailyLiving).toBeVisible();
+    await expect(dailyLiving.locator('.portal-tile')).toHaveCount(12);
+    await expect(dailyLiving.getByRole('button',{name:/結婚準備/})).toHaveCount(0);
+    await expect(dailyLiving.getByRole('button',{name:/すべての機能を見る（非表示5件）/})).toBeVisible();
+    expect(await page.evaluate(uid=>localStorage.getItem('newlife-living-layout-v1:'+uid),firstUid)).toBeNull();
+    await dailyLiving.getByRole('button',{name:/すべての機能を見る（非表示5件）/}).click();
+    await expect(dailyLiving.locator('.portal-tile')).toHaveCount(17);
+    await expect(dailyLiving.getByRole('button',{name:/結婚準備/})).toBeVisible();
+    await dailyLiving.getByRole('button',{name:'選択した機能に戻す',exact:true}).click();
+    await expect(dailyLiving.locator('.portal-tile')).toHaveCount(12);
+    expect(await page.evaluate(uid=>localStorage.getItem('newlife-living-layout-v1:'+uid),firstUid)).toBeNull();
     const dailyAi=page.getByRole('region',{name:'AIに相談する'});
     await expect(dailyAi).toBeVisible();
     await dailyAi.locator('summary').first().click();

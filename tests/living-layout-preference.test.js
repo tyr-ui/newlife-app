@@ -27,3 +27,20 @@ test('未登録の項目・重複・破損・保存失敗では架空表示や�
  assert.equal(writeLivingPreference('one',{...defaults,enabled:true},entries,blocked),false);
  assert.equal(writeLivingPreference('one',{...defaults,enabled:true},entries,{getItem:()=>null,setItem:()=>{}}),false);
 });
+
+test('コンパクトホームの未保存設定だけ準備中を初期非表示にし、明示設定と従来表示を保護する',()=>{
+ const device=storage(),categories=[...entries,{id:'future',name:'準備中',planned:'試作'}],options={activeDefaults:true};
+ const defaults={enabled:true,order:['a','b','c','future'],visible:['a','b','c']};
+ assert.deepEqual(readLivingPreference('one',categories,device,options),defaults);
+ assert.equal(device.getItem('newlife-living-layout-v1:one'),null);
+ assert.equal(readLivingPreference('one',categories,device).enabled,false);
+ const explicit={enabled:true,order:['future','a','b','c'],visible:['future','a']};
+ assert.equal(writeLivingPreference('one',explicit,categories,device),true);
+ assert.deepEqual(readLivingPreference('one',categories,device,options),explicit);
+ assert.equal(writeLivingPreference('one',{...explicit,enabled:false},categories,device),true);
+ assert.deepEqual(readLivingPreference('one',categories,device,options),{...explicit,enabled:false});
+ assert.deepEqual(readLivingPreference('two',categories,device,options),defaults);
+ device.setItem('newlife-living-layout-v1:two','broken');
+ assert.equal(readLivingPreference('two',categories,device,options).enabled,false);
+ assert.equal(readLivingPreference('two',categories,{getItem(){throw Error('blocked')}},options).enabled,false);
+});
