@@ -260,3 +260,6 @@ body:has(.daily-home-review) .header{padding-inline:max(8px,env(safe-area-inset-
 /* Separate periodic chores from one-time ToDo counts without hiding today's work. */
 .daily-home-review .daily-chore-attention {display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:44px;min-width:0;width:100%;padding:4px 8px;border:1px solid var(--portal-border);border-radius:7px;background:transparent;color:inherit;font-size:.875rem;text-align:left;overflow-wrap:anywhere}
 .daily-home-review .daily-chore-attention span {min-width:0}
+
+:root .daily-home-review .daily-chore-overdue {background:#F5E7D2;color:#774016}
+:root[data-review-theme="dark"] .daily-home-review .daily-chore-overdue {background:#493724;color:#FFE2AD}

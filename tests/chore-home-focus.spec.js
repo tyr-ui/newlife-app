@@ -1,0 +1,44 @@
+import {test,expect} from '@playwright/test';
+const url='/?demo=1&ui=live&home-layout=split&home-variant=daily&living-layout=custom&living-directory=unified&screens-density=compact&todo-purpose=compare';
+test('家事の入口と戻りのフォーカスを保持し、完了で入口が消えたらホームタブへ戻す',async({page})=>{
+ for(const [width,height,theme] of [[320,568,'dark'],[390,844,'light']]){
+  await page.setViewportSize({width,height});
+  await page.goto(url+'&theme='+theme);
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  const entry=page.locator('.daily-chore-attention');
+  const heading=page.getByRole('heading',{name:'定期家事・メンテナンス',exact:true});
+  await entry.click();await expect(heading).toBeFocused();
+  await page.getByRole('button',{name:'‹ ホームに戻る',exact:true}).click();await expect(entry).toBeFocused();
+  await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+  const todo=page.getByRole('button',{name:'家事・履歴',exact:true});
+  await todo.click();await expect(heading).toBeFocused();
+  await page.getByRole('button',{name:'‹ ToDoに戻る',exact:true}).click();await expect(todo).toBeFocused();
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+  const tile=page.getByRole('region',{name:'暮らしのメニュー'}).locator('[data-chores-entry]');
+  await tile.click();await expect(heading).toBeFocused();
+  await page.getByRole('button',{name:'‹ 暮らしに戻る',exact:true}).click();await expect(tile).toBeFocused();
+  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+  await entry.click();
+  await page.getByRole('button',{name:'今日の完了を記録',exact:true}).click();
+  await expect(page.getByTestId('chore-action-notice')).toContainText('完了を記録しました');
+  await page.getByRole('button',{name:'‹ ホームに戻る',exact:true}).click();
+  await expect(entry).toHaveCount(0);await expect(nav.getByRole('button',{name:'ホーム',exact:true})).toBeFocused();
+ }
+});
+test('架空の翌日に家事が超過すると今日0・超過1を区別し色と記号を表示する',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.clock.setFixedTime(new Date('2026-12-15T12:00:00+09:00'));
+ await page.goto(url+'&theme=dark');
+ await expect(page.locator('.daily-chore-attention')).toHaveAccessibleName(/今日1件、超過0件/);
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+ await page.clock.setFixedTime(new Date('2026-12-16T12:00:00+09:00'));
+ await nav.getByRole('button',{name:'ホーム',exact:true}).click();
+ const entry=page.locator('.daily-chore-attention');
+ await expect(entry).toHaveAccessibleName(/今日0件、超過1件/);
+ await expect(entry).toHaveClass(/daily-chore-overdue/);
+ await expect(entry).toContainText('⚠');
+ await entry.click();
+ await expect(page.getByRole('group',{name:'家事の簡単絞り込み'}).getByRole('button',{name:/今日・期限超過/})).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByText('架空の定期掃除',{exact:true})).toBeVisible();
+});
