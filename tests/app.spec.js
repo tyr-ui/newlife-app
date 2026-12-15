@@ -925,7 +925,10 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     const housing=grouped.getByRole('button',{name:/^住まい/});
     await housing.click();
     await page.getByRole('dialog',{name:'住まい',exact:true}).getByRole('button',{name:/引っ越し準備の完了項目を見る/}).click();
-    await expect(page.getByLabel('状態',{exact:true})).toHaveValue('done');
+    const completedPreparation=page.getByRole('region',{name:'引っ越し準備チェックリスト'});
+    await expect(completedPreparation).toBeVisible();
+    await expect(completedPreparation.getByRole('button',{name:'完了・確認済み',exact:true})).toHaveAttribute('aria-pressed','true');
+    await expect(completedPreparation.getByRole('button',{name:'残りの準備',exact:true})).toHaveAttribute('aria-pressed','false');
     await choose(page,'暮らし');
     await grouped.getByRole('button',{name:/^ライフイベント/}).click();
     const life=page.getByRole('dialog',{name:'ライフイベント（準備中）'});
