@@ -16,16 +16,27 @@ test('大分類の横並び比較は行を圧縮し、詳細と分類変更を�
   expect(now).toBeLessThan(old);
   expect(now).toBeLessThanOrEqual(64);
   expect((await first.locator('.todo-purpose-inline').boundingBox()).height).toBeGreaterThanOrEqual(44);
-  const change=page.getByRole('button',{name:/^架空の住所変更の大分類を変更/});
+  const row=page.locator('.todo-state-row').filter({has:page.getByRole('button',{name:/^架空の住所変更の大分類を変更/})});
+  const change=row.getByRole('button',{name:/^架空の住所変更の大分類を変更/});
   await change.click();
   const dialog=page.getByRole('dialog',{name:'大分類を変更'});
   await expect(dialog.getByRole('button',{name:'キャンセル'})).toBeFocused();
   await dialog.getByRole('button',{name:'日常生活',exact:true}).click();
   await expect(change).toHaveAccessibleName(/現在：日常生活/);
   await expect(change).toBeFocused();
-  await first.locator('.concept-line').click();
+  await row.locator('.concept-line').click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('dialog',{name:'大分類を変更'})).toHaveCount(0);
+  await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
+  await page.getByText('絞り込み',{exact:true}).click();
+  await page.getByRole('group',{name:'目的別の絞り込み'}).getByRole('button',{name:'日常生活 1件',exact:true}).click();
+  await change.click();
+  await dialog.getByRole('button',{name:'旅行',exact:true}).click();
+  const jump=page.getByRole('button',{name:'旅行で見る',exact:true});
+  await expect(jump).toBeFocused();
+  await jump.click();
+  await expect(change).toBeFocused();
+  await expect(change).toHaveAccessibleName(/現在：旅行/);
  }
 });
 test('準備中を初期非表示にする比較でも全入口と既存選択を保持する',async({page})=>{

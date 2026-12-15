@@ -147,7 +147,7 @@ export function ConceptActions({compact=false,purposeDemo=false,purposeAssignmen
  const compactPurpose=Boolean(compact&&purposeDemo&&new URLSearchParams(location.search).get('todo-purpose-edit')==='compact');
  const [purposeEditor,setPurposeEditor]=useState(null);
  const purposeTrigger=useRef(null),purposeCancel=useRef(null);
- const closePurpose=()=>{setPurposeEditor(null);requestAnimationFrame(()=>{const button=purposeTrigger.current;if(button?.isConnected&&document.activeElement===document.body)button.focus({preventScroll:true})})};
+ const closePurpose=()=>{setPurposeEditor(null);requestAnimationFrame(()=>{const button=purposeTrigger.current;if(button?.isConnected){if(document.activeElement===document.body)button.focus({preventScroll:true})}else{moveTarget.current?.focus({preventScroll:true});moveTarget.current?.scrollIntoView({block:'nearest'})}})};
  const [moved,setMoved]=useState(null);
  const moveTarget=useRef(null),focusMove=useRef(false);
  const showMove=purposeDemo&&moved?.view===view;
