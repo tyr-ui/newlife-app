@@ -43,13 +43,30 @@ export function clearPostMoveDefer(uid,storage){
 
 // This classifier consumes a verified server observation only. It does not
 // authorize another write or establish causality for a matching observation.
-export function reconcilePostMoveObservation({current,metaRevision,expectedRevision,expectedMetaRevision,planned}={}){
+export function reconcilePostMoveObservation({current,metaRevision,expectedRevision,expectedMetaRevision,planned,before}={}){
  if(current===undefined||!revision(metaRevision)||!revision(expectedRevision)||!revision(expectedMetaRevision)||
   !planned||!modes.includes(planned.mode)||!validUid(planned.updatedBy)||planned.revision!==expectedRevision+1||
   (current!==null&&(!revision(current.revision)||current.revision===0)))return {state:'unavailable'};
  const observedRevision=current===null?0:current.revision;
  if(metaRevision!==expectedMetaRevision)return {state:'changed',value:current};
- if(observedRevision===expectedRevision)return {state:'unchanged-observed',value:current};
+ if(observedRevision===expectedRevision){
+  if(before===undefined)return {state:'unavailable'};
+  const same=current===null?before===null:before!==null&&before.revision===current.revision&&before.mode===current.mode&&before.switchedForDate===current.switchedForDate&&before.updatedBy===current.updatedBy;
+  return {state:same?'unchanged-observed':'changed',value:current};
+ }
  if(current&&observedRevision===planned.revision&&current.mode===planned.mode&&current.switchedForDate===planned.switchedForDate&&current.updatedBy===planned.updatedBy)return {state:'matching-observed',value:current};
  return {state:'changed',value:current};
+}
+
+// Validate data before presenting it. A malformed mode is recoverable only
+// when the independent revision, actor, date field and server timestamp are sound.
+export function postMovePresentation(value){
+ if(value===null)return {state:'ready',mode:'preparing',revision:0,switchedForDate:''};
+ if(!value||!revision(value.revision)||value.revision===0||!validUid(value.updatedBy)||typeof value.switchedForDate!=='string')return {state:'invalid'};
+ let time;
+ try{time=value.updatedAt?.toMillis()}catch{return {state:'invalid'}}
+ if(!Number.isFinite(time)||time<=0)return {state:'invalid'};
+ if(!modes.includes(value.mode))return {state:'recoverable',revision:value.revision};
+ if(value.mode==='daily'?!validDay(value.switchedForDate):value.switchedForDate!=='')return {state:'invalid'};
+ return {state:'ready',mode:value.mode,revision:value.revision,switchedForDate:value.switchedForDate,updatedBy:value.updatedBy,updatedAtMillis:time};
 }
