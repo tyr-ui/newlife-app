@@ -19,9 +19,18 @@ test('コンパクト表示では初期画面に先頭の用事を出し、長�
   const form=page.getByRole('form',{name:'ToDoの直接追加'});
   await form.getByLabel('やることを入力').fill(title);
   await form.getByRole('button',{name:'追加',exact:true}).click();
+  const receipt=page.getByRole('region',{name:'ToDoの追加結果'});
+  await expect(receipt.getByRole('status')).toContainText('ToDoを追加しました。');
+  await expect(receipt.getByRole('status')).toContainText(title);
+  const summary=receipt.locator('.todo-compact-title');
+  const summaryLines=await summary.evaluate(el=>el.clientHeight/parseFloat(getComputedStyle(el).lineHeight));
+  expect(summaryLines).toBeGreaterThan(0);
+  expect(summaryLines).toBeLessThanOrEqual(1.1);
+  await receipt.getByRole('button',{name:'追加したToDoを見る',exact:true}).click();
   const item=page.locator('.todo-state-row .concept-line').filter({hasText:title});
   await expect(item).toBeVisible();
   await expect(item).toHaveAccessibleName(new RegExp(title));
+  await expect(item).toBeFocused();
   const lines=await item.locator('.todo-compact-title').evaluate(el=>el.clientHeight/parseFloat(getComputedStyle(el).lineHeight));
   expect(lines).toBeGreaterThan(0);
   expect(lines).toBeLessThanOrEqual(2.1);
@@ -49,4 +58,11 @@ test('ホームからの絞り込み条件を折りたたみ中も表示し全�
  await expect(page.getByRole('button',{name:'自由なToDo（詳細入力）を追加'})).toBeVisible();
  await page.evaluate(()=>document.documentElement.style.fontSize='125%');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
+test('日常ホームの入居日は架空例と明記して実際の入居予定日と区別する',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto(compact+'&theme=dark');
+ await expect(page.locator('.concept-move-date')).toContainText('入居日：（架空例）');
+ await expect(page.locator('.daily-home-review').getByRole('button',{name:'入居日を設定・編集'})).toBeVisible();
 });

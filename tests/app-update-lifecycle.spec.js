@@ -45,6 +45,14 @@ test('生成済みSW：待機版があっても再読み込みだけでは更新
   await expect(b.getByLabel('架空の未保存入力')).toHaveValue('別画面の架空の入力');
   expect(await b.evaluate(()=>window.shellVersion)).toBe(1);
   expect(await a.evaluate(async()=>Boolean((await navigator.serviceWorker.getRegistration()).waiting))).toBe(true);
+  // The installed pair must still work offline while an update waits on another tab.
+  await context.setOffline(true);
+  await a.reload();await controlled(a);
+  await expect(a.locator('#version')).toHaveText('版 1');
+  expect(await a.evaluate(()=>window.shellVersion)).toBe(1);
+  await a.close();
+  await expect(b.getByLabel('架空の未保存入力')).toHaveValue('別画面の架空の入力');
+  expect(await b.evaluate(async()=>(await navigator.serviceWorker.ready).waiting?.state)).toBe('installed');
  }finally{await context.close();await f.close()}
 });
 
