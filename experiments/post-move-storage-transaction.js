@@ -46,14 +46,14 @@ export function subscribeTrialPostMove(db,{isCurrent,onState}){
 }
 // Re-read only, never retry a write. Match is an observation, not proof that
 // the original request committed (another device of the same actor may match).
-export async function reconcileTrialPostMove(db,{isCurrent,expectedRevision,expectedMetaRevision,planned}){
+export async function reconcileTrialPostMove(db,{isCurrent,expectedRevision,expectedMetaRevision,planned,before}){
  requireCurrent(isCurrent);
  try{
   const [current,settings]=await Promise.all([readTrialPostMove(db,isCurrent),getDocFromServer(meta(db))]);
   requireCurrent(isCurrent);
   if(settings.metadata.fromCache||settings.metadata.hasPendingWrites)return {state:'unavailable'};
   const metaRevision=settings.exists()?unpack('meta',settings.data()).revision:0;
-  return reconcilePostMoveObservation({current,metaRevision,expectedRevision,expectedMetaRevision,planned});
+  return reconcilePostMoveObservation({current,metaRevision,expectedRevision,expectedMetaRevision,planned,before});
  }catch{
   return isCurrent()?{state:'unavailable'}:{state:'context-changed'};
  }

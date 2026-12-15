@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {planPostMoveWrite,readPostMoveDefer,writePostMoveDefer,clearPostMoveDefer,reconcilePostMoveObservation} from '../src/post-move-write-plan.js';
+import {planPostMoveWrite,readPostMoveDefer,writePostMoveDefer,clearPostMoveDefer,reconcilePostMoveObservation,postMovePresentation} from '../src/post-move-write-plan.js';
 const metaRow={revision:7,data:{settings:{moveInDate:'2028-02-29',moveInConfirmed:true,title:'架空ノート'}}};
 const base={metaRow,expectedRevision:0,expectedMetaRevision:7,target:'daily',today:'2028-03-01',actor:'A',confirmed:true};
 const switched={mode:'daily',switchedForDate:'2028-02-29',revision:1,updatedBy:'A',updatedAt:'架空サーバ時刻'};
@@ -45,7 +45,7 @@ test('保留は本人端末のみに保存、別人・不正値・保存失敗�
 });
 
 test('保存結果不明の再照合は一致観測・未変化観測・別変更・取得不能を区別し自動再試行しない',()=>{
- const planned=planPostMoveWrite(base),input={planned,expectedRevision:0,expectedMetaRevision:7,metaRevision:7};
+ const planned=planPostMoveWrite(base),input={planned,expectedRevision:0,expectedMetaRevision:7,metaRevision:7,before:null};
  assert.deepEqual(reconcilePostMoveObservation({...input,current:switched}),{state:'matching-observed',value:switched});
  assert.deepEqual(reconcilePostMoveObservation({...input,current:null}),{state:'unchanged-observed',value:null});
  assert.equal(reconcilePostMoveObservation({...input,current:{...switched,updatedBy:'B'}}).state,'changed');
@@ -53,4 +53,21 @@ test('保存結果不明の再照合は一致観測・未変化観測・別変�
  assert.equal(reconcilePostMoveObservation({...input,current:switched,metaRevision:8}).state,'changed');
  assert.equal(reconcilePostMoveObservation({...input,current:undefined}).state,'unavailable');
  assert.equal(reconcilePostMoveObservation({...input,current:{...switched,revision:'1'}}).state,'unavailable');
+});
+
+test('再照合の未変化は直前の状態まで一致したときだけ表示する',()=>{
+ const before={...switched},planned={mode:'preparing',switchedForDate:'',revision:2,updatedBy:'A'};
+ const input={planned,expectedRevision:1,expectedMetaRevision:7,metaRevision:7,before};
+ assert.equal(reconcilePostMoveObservation({...input,current:before}).state,'unchanged-observed');
+ assert.equal(reconcilePostMoveObservation({...input,current:{...before,mode:'preparing',switchedForDate:''}}).state,'changed');
+ assert.equal(reconcilePostMoveObservation({...input,current:{...before,updatedBy:'B'}}).state,'changed');
+ assert.equal(reconcilePostMoveObservation({...input,current:before,before:undefined}).state,'unavailable');
+});
+test('表示用の専用設定は確定不在と不正データを区別する',()=>{
+ const valid={...switched,updatedAt:{toMillis:()=>123456}};
+ assert.deepEqual(postMovePresentation(null),{state:'ready',mode:'preparing',revision:0,switchedForDate:''});
+ assert.equal(postMovePresentation(undefined).state,'invalid');
+ assert.equal(postMovePresentation(valid).state,'ready');
+ assert.deepEqual(postMovePresentation({...valid,mode:'unknown'}),{state:'recoverable',revision:1});
+ for(const value of [{...valid,revision:'1'},{...valid,updatedBy:''},{...valid,updatedAt:null},{...valid,updatedAt:{toMillis:()=>NaN}},{...valid,mode:'daily',switchedForDate:'2028-02-31'},{...valid,mode:'preparing'}])assert.equal(postMovePresentation(value).state,'invalid');
 });

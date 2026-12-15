@@ -318,7 +318,7 @@ test('入居後モード専用保存の2人競合・メタ変更・undo・権限
   }finally{listening=false;stop();clearTimeout(timer)}
   assert.equal((await read(b)).revision,3);
   const planned={mode:'daily',switchedForDate:'2028-02-29',revision:3,updatedBy:uidA};
-  const check={isCurrent,expectedRevision:2,expectedMetaRevision:2,planned};
+  const check={isCurrent,expectedRevision:2,expectedMetaRevision:2,planned,before:reverted};
   assert.equal((await reconcileTrialPostMove(b,check)).state,'matching-observed');
   assert.equal((await reconcileTrialPostMove(b,{...check,planned:{...planned,updatedBy:uidB}})).state,'changed');
   assert.equal((await reconcileTrialPostMove(out,check)).state,'unavailable');
