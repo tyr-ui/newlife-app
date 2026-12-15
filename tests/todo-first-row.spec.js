@@ -28,6 +28,12 @@ test('コンパクト表示では初期画面に先頭の用事を出し、長�
   const summaryLines=await summary.evaluate(el=>el.clientHeight/parseFloat(getComputedStyle(el).lineHeight));
   expect(summaryLines).toBeGreaterThan(0);
   expect(summaryLines).toBeLessThanOrEqual(1.1);
+  const receiptRect=await receipt.boundingBox();
+  console.log('TODO_RECEIPT_HEIGHT',{width,theme,height:receiptRect.height});
+  expect(receiptRect.height).toBeLessThanOrEqual(128);
+  expect(receiptRect.y).toBeGreaterThanOrEqual(0);
+  expect(receiptRect.y+receiptRect.height).toBeLessThanOrEqual((await nav.boundingBox()).y);
+  for(const control of await receipt.getByRole('button').all())expect((await control.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await receipt.getByRole('button',{name:'追加したToDoを見る',exact:true}).click();
   const item=page.locator('.todo-state-row .concept-line').filter({hasText:title});
   await expect(item).toBeVisible();

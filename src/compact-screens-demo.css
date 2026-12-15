@@ -47,3 +47,11 @@
 @media(max-width:280px){.compact-screens-demo .todo-purpose-inline-row{grid-template-columns:44px minmax(0,1fr)}.compact-screens-demo .todo-purpose-inline{grid-column:2}}
 
 .compact-screens-demo .todo-add-success {display:grid;gap:2px}
+
+/* The receipt stays compact without truncating the success message or removing title text from the DOM. */
+.compact-screens-demo .concept-card.todo-add-receipt {grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:4px}
+.compact-screens-demo .todo-add-receipt .todo-add-success {grid-column:1/-1;min-width:0}
+.compact-screens-demo .todo-add-receipt .todo-add-success .todo-compact-title {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-height:1.35;max-block-size:1.35em;overflow:hidden;min-width:0}
+.compact-screens-demo .todo-add-receipt>button {min-height:44px;min-width:0;padding:4px;font-size:.82rem;overflow-wrap:anywhere}
+:root .todo-purpose-options button[aria-pressed="true"] {background:#E1ECE9;color:#395E58;border-color:#395E58;box-shadow:inset 0 0 0 1px currentColor;font-weight:700}
+:root[data-review-theme="dark"] .todo-purpose-options button[aria-pressed="true"] {background:#283A36;color:#B6D9D0;border-color:#B6D9D0;box-shadow:inset 0 0 0 1px currentColor;font-weight:700}
