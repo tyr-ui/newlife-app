@@ -14,6 +14,7 @@ test('家事の共有保存が失敗したら開いた編集画面に案内を�
  await save.click();
  await expect(modal).toHaveCount(0);
  await expect(page.getByTestId('chore-action-notice')).toContainText('「架空の家事」を追加しました');
+ await expect(page.getByRole('region',{name:'家事の保存結果'})).toBeFocused();
  await expect(page.getByRole('heading',{name:'架空の家事'})).toBeVisible();
 });
 
