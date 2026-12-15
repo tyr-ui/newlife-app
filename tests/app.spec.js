@@ -846,6 +846,10 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await dialog.getByRole('button',{name:'保存',exact:true}).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByTestId('chore-action-notice')).toContainText('「架空の定期家事」を追加しました。次回予定：');
+    // Verify the legacy completion shortcut still retains its filter on ordinary
+    // navigation, before the new daily-mode test deliberately reloads the app.
+    await choose(page,'手続き');
+    await expect(page.getByLabel('状態',{exact:true})).toHaveValue('done');
     // Use the existing authenticated two-member fixture and actual stored chore.
     await settings(page);
     await page.getByRole('button',{name:'新しいホームを使う',exact:true}).click();
@@ -948,6 +952,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button',{name:'従来の画面に戻す',exact:true}).click();
     await choose(page,'ホーム');
     await expect(page.getByText('期限超過 0 件 ／ 今日が期限 0 件',{exact:true})).toBeVisible();
+    // Reload resets in-memory listViews by design. Reapply the same real home
+    // shortcut, not a storage injection, before the existing long navigation regression.
+    await page.locator('.progress-card').filter({hasText:'手続き完了'}).click();
+    await expect(page.getByLabel('状態',{exact:true})).toHaveValue('done');
+    await choose(page,'ホーム');
     await page.getByRole('button',{name:'定期家事を開く'}).click();
     await page.getByText('消耗品の残量確認を追加',{exact:true}).click();
     await page.getByRole('button',{name:'自由に消耗品を追加'}).click();
