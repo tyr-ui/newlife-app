@@ -263,3 +263,6 @@ body:has(.daily-home-review) .header{padding-inline:max(8px,env(safe-area-inset-
 
 :root .daily-home-review .daily-chore-overdue {background:#F5E7D2;color:#774016}
 :root[data-review-theme="dark"] .daily-home-review .daily-chore-overdue {background:#493724;color:#FFE2AD}
+
+.daily-home-review .daily-ai-link{min-height:44px;padding:6px 10px;box-sizing:border-box}
+.living-ai-entry summary{min-height:44px;scroll-margin-top:72px}

@@ -57,3 +57,27 @@ test('分離モードの明示選択と復元は他端末・本人以外・既�
 
 
 test('分離モードの初期タブ順はホーム・暮らし・ToDo・記録、明示保存した並びを優先する',()=>{const storage=memoryStorage();assert.deepEqual(visibleLiveNav(defaultLiveNav(true)).map(x=>x[0]),['home','other','actions','quick-add']);assert.deepEqual(readLiveNav('a',storage,true),defaultLiveNav(true));assert.deepEqual(readLiveNav('a',storage,false),defaultLiveNav(false));const custom=normalizeLiveNav({order:['home','quick-add','actions','other'],visible:['home','other','quick-add','actions']});assert.equal(writeLiveNav('a',custom,storage),true);assert.deepEqual(readLiveNav('a',storage,true),custom);assert.deepEqual(readLiveNav('b',storage,true),defaultLiveNav(true));});
+
+import {readDailyHome,writeDailyHome} from '../src/home-mode-preference.js';
+test('通常の日常ホームは独立した明示選択で、他UID・別端末・既存画面設定に影響しない',()=>{
+ const device=memoryStorage(),other=memoryStorage();
+ assert.equal(readDailyHome('a',device),false);
+ assert.equal(writeHomeMode('a','split',device),true);
+ assert.equal(writeLiveTheme('a','dark',device),true);
+ assert.equal(writeDailyHome('a',true,device),true);
+ assert.equal(readDailyHome('a',device),true);
+ assert.equal(readDailyHome('b',device),false);
+ assert.equal(readDailyHome('a',other),false);
+ assert.equal(readHomeMode('a',device),'split');
+ assert.equal(readLiveTheme('a',device),'dark');
+ assert.equal(writeDailyHome('a',false,device),true);
+ assert.equal(readDailyHome('a',device),false);
+ device.setItem('newlife-daily-home-v1:a','unknown');
+ assert.equal(readDailyHome('a',device),false);
+ assert.equal(writeDailyHome('',true,device),false);
+ assert.equal(writeDailyHome('a','true',device),false);
+ const blocked={getItem(){throw Error('blocked')},setItem(){throw Error('blocked')}};
+ assert.equal(readDailyHome('a',blocked),false);
+ assert.equal(writeDailyHome('a',true,blocked),false);
+ assert.equal(writeDailyHome('a',true,{getItem:()=>null,setItem:()=>{}}),false);
+});
