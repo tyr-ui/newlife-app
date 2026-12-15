@@ -1,0 +1,5 @@
+.post-move-review label{display:grid;gap:4px;margin:4px 0;min-width:0}
+.post-move-review select,.post-move-review button{min-height:44px;max-width:100%;box-sizing:border-box}
+.post-move-review button{margin:4px 0;white-space:normal;overflow-wrap:anywhere}
+.post-move-review [role="group"]{border:1px solid var(--portal-border);padding:8px;border-radius:6px;min-width:0}
+.post-move-review p{overflow-wrap:anywhere}
