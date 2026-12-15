@@ -157,6 +157,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const scrollPositions=useRef({});
   const pendingScroll=useRef(null),contactHeading=useRef(null),pendingContactFocus=useRef(false);
   const settingsTrigger=useRef(null),pendingSettingsFocus=useRef(false),settingsOrigin=useRef('home'),choresOrigin=useRef('home');
+  const choresHeading=useRef(null),pendingChoresFocus=useRef(null);
   const [directoryFocus,setDirectoryFocus]=useState(false);
   const [actionLanding,setActionLanding]=useState(0);
   const consumeActionLanding=()=>setActionLanding(0);
@@ -166,6 +167,12 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const currentNav=screen==='settings'?'settings':liveTabs.some(([id])=>id===liveRoot)?liveRoot:liveTabs.some(([id])=>id===fallbackNav)?fallbackNav:'other';
   useLayoutEffect(()=>{if(!livePortal||liveTabs.length<=4)return;const nav=navRef.current,active=nav?.querySelector('[aria-current="page"]');if(!active)return;const n=nav.getBoundingClientRect(),a=active.getBoundingClientRect();if(a.left<n.left)nav.scrollLeft-=n.left-a.left;else if(a.right>n.right)nav.scrollLeft+=a.right-n.right;},[livePortal,liveTabs,currentNav]);
   useLayoutEffect(()=>{if(pendingScroll.current!==null){window.scrollTo(0,pendingScroll.current);pendingScroll.current=null}if(screen==='contacts'&&pendingContactFocus.current){pendingContactFocus.current=false;const heading=contactHeading.current;if(heading){heading.focus({preventScroll:true});heading.scrollIntoView({block:'nearest'})}}if(screen!=='settings'&&pendingSettingsFocus.current){pendingSettingsFocus.current=false;settingsTrigger.current?.focus({preventScroll:true})}},[screen]);
+  useLayoutEffect(()=>{
+    if(!pendingChoresFocus.current)return;
+    const phase=pendingChoresFocus.current;pendingChoresFocus.current=null;
+    const target=phase==='entry'&&screen==='chores'?choresHeading.current:phase==='return'&&screen!=='chores'?document.querySelector('[data-chores-entry]')??navRef.current?.querySelector('[aria-current="page"]'):null;
+    if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'})}
+  },[screen]);
   const [editor, setEditor] = useState(null);
   const [deleteRow, setDeleteRow] = useState(null);
   const [bulkOpen,setBulkOpen]=useState(false);
@@ -260,7 +267,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     if(next==='chores'&&['due','soon','restock','all'].includes(filter))patchList('chores',{filter});
     if(target===screen){if(filter)window.scrollTo(0,0);return true;}
     scrollPositions.current[screen]=window.scrollY;
-    if(livePortal&&target==='chores')choresOrigin.current=['home','menu','actions'].includes(screen)?screen:'home';
+    if(livePortal&&target==='chores'){choresOrigin.current=['home','menu','actions'].includes(screen)?screen:'home';pendingChoresFocus.current='entry';}
     if((livePortal||demo&&portal)&&target==='settings'&&screen!=='feedback')settingsOrigin.current=screen;
     pendingContactFocus.current=concept&&target==='contacts'&&fromContent;
     const focusDirectory=splitHomeReview&&screen==='home'&&target==='menu'&&filter==='directory-focus';
@@ -271,7 +278,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     else {setTab('other');setOther(next);}
     return true;
   };
-  const returnChores=()=>select(choresOrigin.current==='menu'?'other':choresOrigin.current);
+  const returnChores=()=>{if(select(choresOrigin.current==='menu'?'other':choresOrigin.current))pendingChoresFocus.current='return'};
   const choresReturnLabel=choresOrigin.current==='menu'?(splitHomeReview?'暮らし':'メモ'):choresOrigin.current==='actions'?'ToDo':'ホーム';
   const returnSettings=()=>{const origin=settingsOrigin.current;if(select(origin==='menu'?'other':origin)){pendingSettingsFocus.current=true;}};
   const settingsReturnLabel=settingsOrigin.current==='home'?'ホーム':settingsOrigin.current==='menu'?(splitHomeReview?'暮らし':'メモ'):settingsOrigin.current==='actions'?(livePortal?'ToDo':'やること'):'前の画面';
@@ -394,7 +401,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
           restore={(row) => saveBatch([{record:{...row,deleted:false},revision:row.revision}])} />}</>
         : kind === 'preparation' ? <Preparation saveBatch={saveBatch} demo={demo} live={livePortal} rows={visible} meta={settings} view={listViews.preparation} patchView={patch=>patchList('preparation',patch)} open={select} add={(kind,draft)=>edit(kind,undefined,false,draft)} edit={row=>edit(row.kind,row)} remove={row=>{setError('');setDeleteRow(row)}} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)} enabled={canWrite&&!busy} busy={busy}/>
         : kind === 'floorplan' ? <Floorplan store={store} canWrite={canWrite && !busy} save={save} />
-          : kind === 'chores' ? <Chores demo={demo} saveBatch={saveBatch} filter={listViews.chores?.filter??'all'} setFilter={filter=>patchList('chores',{filter})} rows={visible.filter(row=>row.kind==='chores')} today={todayIn(settings.timezone)} actor={uid} enabled={canWrite&&!busy} busy={busy} save={save} remove={row=>{setError('');setDeleteRow(row)}}/>
+          : kind === 'chores' ? <Chores headingRef={choresHeading} demo={demo} saveBatch={saveBatch} filter={listViews.chores?.filter??'all'} setFilter={filter=>patchList('chores',{filter})} rows={visible.filter(row=>row.kind==='chores')} today={todayIn(settings.timezone)} actor={uid} enabled={canWrite&&!busy} busy={busy} save={save} remove={row=>{setError('');setDeleteRow(row)}}/>
           : kind === 'feedback' ? <Feedback rows={visible.filter(row=>row.kind==='questions' && row.data.to===feedbackMarker)} enabled={canWrite && !busy} actor={uid}
             edit={row=>edit('questions',row,true)} add={()=>edit('questions',undefined,true)} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)}/>
           : <List key={kind} headingRef={kind==='contacts'?contactHeading:undefined} dismissReceipt={()=>setSavedItem(null)} landedItem={savedItem?.landed&&kind==='items'?savedItem:null} demo={demo} live={livePortal} sharedCosts={!demo&&sharedCostsEnabled&&kind==='guides'?<SharedFixedCosts leaveGuard={ledgerLeaveGuard} connect={options=>connectSharedFixedCosts({...options,idToken:firebase.takeLedgerCredential(uid)})} beginRedirect={()=>firebase.beginLedgerRedirect(uid)} resumeRedirect={ledgerResume} onResume={onLedgerResume} email={user.email} rows={listRows} enabled={canWrite&&!busy} readOnly={sharedCostsReadOnly} saveLinks={sharedCostsReadOnly?undefined:saveBatch}/>:null} saveBatch={saveBatch} saveCategoryLayout={next=>save({kind:'meta',data:{settings:{...meta?.data.settings,[categoryLayoutKey]:next[categoryLayoutKey]},extras:meta?.data.extras??{}}},meta?.revision??0)} purchaseReview={!demo&&kind==='items'&&listViews.items?.status!=='wishlist'?<PurchaseReview rows={view.rows} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch}/>:null} view={listViews[kind]??{}} patchView={patch=>patchList(kind,patch)} kind={kind} rows={listRows} meta={settings} enabled={canWrite && !busy}
