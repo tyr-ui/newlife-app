@@ -755,7 +755,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await partner.getByRole('button',{name:'今日の完了を記録'}).click();
     await expect(page.getByText('完了履歴（1件）',{exact:true})).toBeVisible();
     await expect(page.getByRole('button',{name:'今日は完了済み'})).toBeDisabled();
-    await expect(partner.getByText('表示条件に合う家事がありません。')).toBeVisible();
+    await expect(partner.getByText('期限超過・今日に合う家事はありません（すべて1件）。',{exact:true})).toBeVisible();
+    await expect(partner.getByRole('button',{name:'すべての家事を見る（1件）',exact:true})).toBeVisible();
+    await expect(partner.getByLabel('表示する家事')).toHaveValue('due');
     await choose(page,'ホーム');
     await expect(page.getByText('期限超過 0 件 ／ 今日が期限 0 件',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'定期家事を開く'}).click();
@@ -780,7 +782,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(partner.getByLabel('表示する家事')).toHaveValue('restock');
     await expect(partner.getByRole('group',{name:'家事の簡単絞り込み'}).getByRole('button',{name:/買い足し/})).toHaveAttribute('aria-pressed','true');
     await partner.getByRole('button',{name:'買い足しの印を解除',exact:true}).click();
-    await expect(partner.getByText('表示条件に合う家事がありません。')).toBeVisible();
+    await expect(partner.getByText('買い足しが必要に合う家事はありません（すべて3件）。',{exact:true})).toBeVisible();
+    await expect(partner.getByRole('button',{name:'すべての家事を見る（3件）',exact:true})).toBeVisible();
+    await expect(partner.getByLabel('表示する家事')).toHaveValue('restock');
     await choose(page,'買い物');
     await page.getByRole('searchbox').fill('追加');
     await choose(partner,'買い物');
