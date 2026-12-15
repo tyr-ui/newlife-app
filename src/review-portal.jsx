@@ -47,6 +47,7 @@ const iconPaths={
 export function PortalIcon({id}){return <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={iconPaths[id]}/></svg>}
 export function PortalCategories({unifiedLivingDemo=false,communicationDemo=false,openCommunication,openRecord,openMemo,splitHome=false,liveUid=null,reviewDemo=false,rows,meta,open,onDate,disabled,dashboard=false,showAll=false,compact=false,directory=false,deadlineSummary=null}){
  const groupedLifeDemo=Boolean(reviewDemo&&unifiedLivingDemo&&directory&&liveUid&&new URLSearchParams(location.search).get('home-variant')==='daily'&&new URLSearchParams(location.search).get('living-taxonomy')==='compare');
+ const groupedPurchaseDemo=Boolean(groupedLifeDemo&&new URLSearchParams(location.search).get('living-purchase')==='grouped');
  const baseEntries=unifiedLivingDemo&&directory&&liveUid?[
  ...liveCategories.map(c=>c.id==='goods'?{...c,name:'購入・備品',subtitle:'検討・注文・所有'}:c.id==='contracts'?{...c,name:'保険・契約・保証',planned:'期限・更新・保証管理は準備中。既存の契約・設備メモは「メモ・リンク」から確認できます。'}:c),
  {id:'record',name:'記録',icon:'＋',color:'mint',target:'quick-add',subtitle:'画像・購入品・ToDoの追加'},
@@ -55,7 +56,7 @@ export function PortalCategories({unifiedLivingDemo=false,communicationDemo=fals
  ]:liveUid?liveCategories:categories;
  // Comparison only. Preserve all current data and old entry IDs in normal UI.
  const groupedNames={housing:'住まい',goods:'購入・備品',finance:'家計簿',food:'献立',chores:'家事',contracts:'保険・契約',wishlist:'ほしい物',budget:'予算','fixed-cost':'固定費',memo:'メモ・リンク',health:'健康',learning:'学習',travel:'旅行'};
- const entries=groupedLifeDemo?baseEntries.filter(c=>!['family','floorplan'].includes(c.id)).map(c=>c.id==='wedding'?{id:'life-events',name:'ライフイベント',icon:'♡',color:'pink',subtitle:'結婚・出産・子育て・助成'}:{...c,name:groupedNames[c.id]??c.name,...(c.id==='housing'?{subtitle:'間取り・採寸・準備'}:c.id==='goods'?{subtitle:'購入・検討・所有'}:c.id==='memo'?{subtitle:'資料・リンク'}:c.id==='chores'?{subtitle:'家事・消耗品'}:c.id==='finance'?{subtitle:'家計・資産'}:c.id==='food'?{subtitle:'献立・食材'}:{})}):baseEntries;
+ const entries=groupedLifeDemo?baseEntries.filter(c=>!['family','floorplan',...(groupedPurchaseDemo?['wishlist','budget']:[])].includes(c.id)).map(c=>c.id==='wedding'?{id:'life-events',name:'ライフイベント',icon:'♡',color:'pink',subtitle:'結婚・出産・子育て・助成'}:{...c,name:groupedNames[c.id]??c.name,...(c.id==='housing'?{subtitle:'間取り・採寸・準備'}:c.id==='goods'?{subtitle:groupedPurchaseDemo?'所有・ほしい物・予算':'購入・検討・所有'}:c.id==='memo'?{subtitle:'資料・リンク'}:c.id==='chores'?{subtitle:'家事・消耗品'}:c.id==='finance'?{subtitle:'家計・資産'}:c.id==='food'?{subtitle:'献立・食材'}:{})}):baseEntries;
  const [housingOpen,setHousingOpen]=useState(false),housingTrigger=useRef(null),housingHeading=useRef(null);
  const closeHousing=()=>{setHousingOpen(false);requestAnimationFrame(()=>{const trigger=housingTrigger.current;if(trigger?.isConnected){trigger.focus({preventScroll:true});trigger.scrollIntoView({block:'nearest'})}})};
  const openHousing=(next,filter)=>{setHousingOpen(false);open(next,undefined,filter)};
@@ -65,7 +66,7 @@ export function PortalCategories({unifiedLivingDemo=false,communicationDemo=fals
  const [livingPreference,setLivingPreference]=useState(()=>normalDirectory?readLivingPreference(liveUid,entries):null);
  const demoCustomDirectory=Boolean(directory&&liveUid&&reviewDemo&&new URLSearchParams(location.search).get('living-layout')==='custom');
  const customDirectory=demoCustomDirectory||Boolean(normalDirectory&&livingPreference?.enabled);
- const key=demoCustomDirectory?(groupedLifeDemo?(communicationDemo?'newlife-review-taxonomy-communication-v1':'newlife-review-taxonomy-v1'):unifiedLivingDemo?(communicationDemo?'newlife-review-communication-layout-v1':'newlife-review-unified-living-layout-v1'):'newlife-review-living-layout-v1'):liveUid?'newlife-portal-layout-v1:'+liveUid:storageKey;
+ const key=demoCustomDirectory?(groupedPurchaseDemo?(communicationDemo?'newlife-review-purchase-communication-v1':'newlife-review-purchase-v1'):groupedLifeDemo?(communicationDemo?'newlife-review-taxonomy-communication-v1':'newlife-review-taxonomy-v1'):unifiedLivingDemo?(communicationDemo?'newlife-review-communication-layout-v1':'newlife-review-unified-living-layout-v1'):'newlife-review-living-layout-v1'):liveUid?'newlife-portal-layout-v1:'+liveUid:storageKey;
  const eventPreview=!liveUid&&new URLSearchParams(location.search).get('events')==='1';
  const activeDefaults=Boolean(unifiedLivingDemo&&customDirectory&&new URLSearchParams(location.search).get('living-default')==='active');
  const [savedLayout,setLayout]=useState(()=>demoCustomDirectory?readLivingLayout(key,entries,activeDefaults):read(key,entries)),[all,setAll]=useState(showAll),[editingLayout,setEditingLayout]=useState(false),[notice,setNotice]=useState(''),[planned,setPlanned]=useState(null);
