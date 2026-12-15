@@ -262,7 +262,7 @@ test('整理計画の確認後に他端末が編集すると追加・修正・�
 
 
 test('入居後モード専用保存の2人競合・メタ変更・undo・権限（試験用Rulesのみ）',async()=>{
- const {readTrialPostMove,saveTrialPostMove}=await import('../experiments/post-move-storage-transaction.js');
+ const {readTrialPostMove,saveTrialPostMove,subscribeTrialPostMove,reconcileTrialPostMove,trialPostMoveSnapshot}=await import('../experiments/post-move-storage-transaction.js');
  const fragment=await readFile('experiments/post-move-storage.rules.fragment','utf8'),marker='    match /newlifeGroups/shared {';
  assert.equal(rules.split(marker).length,2);
  const trial=await initializeTestEnvironment({projectId:'demo-newlife-post-move',firestore:{rules:rules.replace(marker,()=>fragment+marker)}});
@@ -276,6 +276,10 @@ test('入居後モード専用保存の2人競合・メタ変更・undo・権限
   const isCurrent=()=>true,read=db=>readTrialPostMove(db,isCurrent);
   const save=(db,uid,options={})=>saveTrialPostMove(db,{uid,isCurrent,target:'daily',confirmed:true,expectedRevision:0,expectedMetaRevision:1,todayForTimezone:()=> '2028-03-01',...options});
   assert.equal(await read(a),null);
+  const cachedMissing={metadata:{fromCache:true,hasPendingWrites:false},exists:()=>false};
+  assert.deepEqual(trialPostMoveSnapshot(cachedMissing),{state:'unverified'});
+  assert.deepEqual(trialPostMoveSnapshot({...cachedMissing,metadata:{fromCache:false,hasPendingWrites:true}}),{state:'unverified'});
+  assert.deepEqual(trialPostMoveSnapshot({...cachedMissing,metadata:{fromCache:false,hasPendingWrites:false}}),{state:'verified',value:null});
   await assertFails(read(out));
   await assertFails(read(trial.unauthenticatedContext().firestore()));
   await alice.save([{record:meta,revision:0}]);
@@ -302,7 +306,22 @@ test('入居後モード専用保存の2人競合・メタ変更・undo・権限
   await bob.save([{record:{...meta,data:{...meta.data,settings:{...meta.data.settings,title:'架空の追記'}}},revision:1}]);
   assert.deepEqual(await read(a),reverted);
   await assert.rejects(save(a,uidA,{expectedRevision:2}),/最新/);
-  await assertSucceeds(save(a,uidA,{expectedRevision:2,expectedMetaRevision:2}));
+  // Observe the other member's server-confirmed change via a real listener.
+  let listening=true,stop=()=>{},timer;
+  const received=new Promise((resolve,reject)=>{
+   timer=setTimeout(()=>reject(Error('共有購読の確認がタイムアウトしました。')),10000);
+   stop=subscribeTrialPostMove(b,{isCurrent:()=>listening,onState:state=>{if(state.state==='verified'&&state.value?.revision===3)resolve(state.value);if(state.state==='unavailable')reject(Error('購読失敗'))}});
+  });
+  try{
+   await assertSucceeds(save(a,uidA,{expectedRevision:2,expectedMetaRevision:2}));
+   const observed=await received;assert.equal(observed.mode,'daily');assert.equal(observed.updatedBy,uidA);
+  }finally{listening=false;stop();clearTimeout(timer)}
+  assert.equal((await read(b)).revision,3);
+  const planned={mode:'daily',switchedForDate:'2028-02-29',revision:3,updatedBy:uidA};
+  const check={isCurrent,expectedRevision:2,expectedMetaRevision:2,planned};
+  assert.equal((await reconcileTrialPostMove(b,check)).state,'matching-observed');
+  assert.equal((await reconcileTrialPostMove(b,{...check,planned:{...planned,updatedBy:uidB}})).state,'changed');
+  assert.equal((await reconcileTrialPostMove(out,check)).state,'unavailable');
   assert.equal((await read(b)).revision,3);
   assert.equal((await alice.readAll()).length,1);
   assert.equal((await alice.readAll())[0].data.settings.title,'架空の追記');

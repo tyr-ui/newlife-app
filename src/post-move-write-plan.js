@@ -40,3 +40,16 @@ export function clearPostMoveDefer(uid,storage){
  if(!validUid(uid))return false;
  try{const target=storage??globalThis.localStorage;target.removeItem(deferKey(uid));return target.getItem(deferKey(uid))===null}catch{return false}
 }
+
+// This classifier consumes a verified server observation only. It does not
+// authorize another write or establish causality for a matching observation.
+export function reconcilePostMoveObservation({current,metaRevision,expectedRevision,expectedMetaRevision,planned}={}){
+ if(current===undefined||!revision(metaRevision)||!revision(expectedRevision)||!revision(expectedMetaRevision)||
+  !planned||!modes.includes(planned.mode)||!validUid(planned.updatedBy)||planned.revision!==expectedRevision+1||
+  (current!==null&&(!revision(current.revision)||current.revision===0)))return {state:'unavailable'};
+ const observedRevision=current===null?0:current.revision;
+ if(metaRevision!==expectedMetaRevision)return {state:'changed',value:current};
+ if(observedRevision===expectedRevision)return {state:'unchanged-observed',value:current};
+ if(current&&observedRevision===planned.revision&&current.mode===planned.mode&&current.switchedForDate===planned.switchedForDate&&current.updatedBy===planned.updatedBy)return {state:'matching-observed',value:current};
+ return {state:'changed',value:current};
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {planPostMoveWrite,readPostMoveDefer,writePostMoveDefer,clearPostMoveDefer} from '../src/post-move-write-plan.js';
+import {planPostMoveWrite,readPostMoveDefer,writePostMoveDefer,clearPostMoveDefer,reconcilePostMoveObservation} from '../src/post-move-write-plan.js';
 const metaRow={revision:7,data:{settings:{moveInDate:'2028-02-29',moveInConfirmed:true,title:'架空ノート'}}};
 const base={metaRow,expectedRevision:0,expectedMetaRevision:7,target:'daily',today:'2028-03-01',actor:'A',confirmed:true};
 const switched={mode:'daily',switchedForDate:'2028-02-29',revision:1,updatedBy:'A',updatedAt:'架空サーバ時刻'};
@@ -42,4 +42,15 @@ test('保留は本人端末のみに保存、別人・不正値・保存失敗�
  assert.equal(writePostMoveDefer('A','2028-03-01',{...storage,setItem:()=>{}}),false);
  assert.equal(clearPostMoveDefer('A',storage),true);
  assert.equal(readPostMoveDefer('A',storage),'');
+});
+
+test('保存結果不明の再照合は一致観測・未変化観測・別変更・取得不能を区別し自動再試行しない',()=>{
+ const planned=planPostMoveWrite(base),input={planned,expectedRevision:0,expectedMetaRevision:7,metaRevision:7};
+ assert.deepEqual(reconcilePostMoveObservation({...input,current:switched}),{state:'matching-observed',value:switched});
+ assert.deepEqual(reconcilePostMoveObservation({...input,current:null}),{state:'unchanged-observed',value:null});
+ assert.equal(reconcilePostMoveObservation({...input,current:{...switched,updatedBy:'B'}}).state,'changed');
+ assert.equal(reconcilePostMoveObservation({...input,current:{...switched,revision:2}}).state,'changed');
+ assert.equal(reconcilePostMoveObservation({...input,current:switched,metaRevision:8}).state,'changed');
+ assert.equal(reconcilePostMoveObservation({...input,current:undefined}).state,'unavailable');
+ assert.equal(reconcilePostMoveObservation({...input,current:{...switched,revision:'1'}}).state,'unavailable');
 });
