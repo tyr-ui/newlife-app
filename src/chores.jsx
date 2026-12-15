@@ -22,7 +22,7 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  const [editing,setEditing]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [actionError,setActionError]=useState(null),[completionReceipt,setCompletionReceipt]=useState(null);
  const [noticeId,setNoticeId]=useState(null),[revealId,setRevealId]=useState(null);
- const revealedHeading=useRef(null),resultNotice=useRef(null),filterSelect=useRef(null),resultFocus=useRef(null),editorResultFocus=useRef(false);
+ const revealedHeading=useRef(null),resultNotice=useRef(null),filterSelect=useRef(null),resultFocus=useRef(null),editorResultFocus=useRef(false),choreTitle=useRef(null);
  const [highlightId,setHighlightId]=useState(null),[returnFilter,setReturnFilter]=useState(null);
  const filterNames={due:'期限超過・今日',soon:'期限超過・7日先まで',stopped:'停止中',consumables:'消耗品の残量確認',restock:'買い足しが必要'};
  function changeFilter(next){resultFocus.current=null;setReturnFilter(null);setHighlightId(null);setFilter(next)}
@@ -131,10 +131,10 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  <details className="data-card"><summary>消耗品の残量確認を追加</summary><p className="muted">残量を確認する周期の目安です。必要なものだけ追加し、買い足しの必要性は本人が判断します。購入や家計簿への支出は自動登録しません。</p><button className="button primary" disabled={!enabled} onClick={()=>open(null,{category:consumableCategory,interval:7})}>＋ 自由に消耗品を追加</button>{rows.filter(r=>r.data.category===consumableCategory&&!consumableTemplates.some(t=>templateMatches([r],t).length)).map(r=><div className="row" key={r.key}><span>{r.data.title}</span><button type="button" className="button secondary" disabled={!enabled} onClick={()=>open(r)}>{r.data.active?'登録済みを確認':'停止中の項目を確認'}</button></div>)}<ChoreTemplateRows templates={consumableTemplates} rows={rows} enabled={enabled} open={open}/></details>
  <details className="data-card"><summary>家事テンプレートから追加</summary><p className="muted">目安の周期です。説明書や使用状況に応じて変更してください。</p><ChoreTemplateRows templates={choreTemplates} rows={rows} enabled={enabled} open={open}/></details>
  </section>
- {v&&<Modal title={editing.row?'家事を編集':'家事を追加'} busy={busy} close={requestClose}><form onSubmit={submit}>
+ {v&&<Modal title={editing.row?'家事を編集':'家事を追加'} busy={busy} close={requestClose} initialFocusRef={editing.row?undefined:choreTitle}><form onSubmit={submit}>
  {stale&&<p className="alert" role="alert">別の編集が先に保存されました。入力内容は保持しています。必要な内容を控え、閉じて最新の家事を開き直してください。</p>}
  <fieldset className="editor-fields" disabled={busy}>
- <label>家事名<input required maxLength={120} value={v.title} onChange={e=>set('title',e.target.value)}/></label>
+ <label>家事名<input ref={choreTitle} required maxLength={120} value={v.title} onChange={e=>set('title',e.target.value)}/></label>
  <label>分類<input maxLength={80} value={v.category} onChange={e=>set('category',e.target.value)}/></label>
  <label>周期（日）<input type="number" min={1} max={3650} step={1} required value={v.interval} onChange={e=>set('interval',e.currentTarget.value)}/></label>
  <label>周期の基準<select value={v.mode} onChange={e=>set('mode',e.target.value)}>{Object.entries(choreModes).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></label>

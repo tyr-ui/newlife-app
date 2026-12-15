@@ -40,8 +40,14 @@ test('連絡帳比較は架空のカテゴリ・連絡・返信だけを操作�
   await expect(dialog.getByLabel('本文')).toBeVisible();
   await expect(dialog.getByRole('button',{name:'架空の連絡を追加'})).toBeDisabled();
   await dialog.getByLabel('本文').fill('未送信の架空入力');
+  await dialog.getByRole('button',{name:'‹ 架空の引っ越しの連絡一覧',exact:true}).click();
+  await expect(dialog.getByRole('alert')).toBeFocused();
+  await expect(dialog.getByLabel('本文')).toHaveValue('未送信の架空入力');
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
   await expect(dialog.getByRole('alert')).toContainText('入力中');
+  await expect(dialog.getByRole('alert')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog.getByRole('alert')).toBeFocused();
   await expect(dialog.getByLabel('本文')).toHaveValue('未送信の架空入力');
   await withinDialog(dialog.getByRole('button',{name:'架空の連絡を追加'}));
   await dialog.getByRole('button',{name:'本文の入力を消す'}).click();
