@@ -1,0 +1,10 @@
+.review-communication,.review-communication form,.communication-list,.communication-messages{display:grid;gap:8px;min-width:0}
+.review-communication form label{display:grid;gap:4px;min-width:0}
+.review-communication input,.review-communication textarea{width:100%;min-width:0;box-sizing:border-box}
+.review-communication button{min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.communication-list button{text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.communication-message{border:1px solid var(--border);border-radius:9px;padding:8px;overflow-wrap:anywhere}
+.communication-message p{margin:0;white-space:pre-wrap}
+.communication-message p+p{margin-top:5px}
+.communication-message small{font-size:.75rem}
+.review-communication h3,.review-communication h4{margin:0;overflow-wrap:anywhere}
