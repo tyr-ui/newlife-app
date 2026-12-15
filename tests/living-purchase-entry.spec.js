@@ -1,0 +1,44 @@
+import {test,expect} from '@playwright/test';
+const base='/?demo=1&ui=live&home-layout=split&home-variant=daily&living-layout=custom&living-directory=unified&living-taxonomy=compare';
+test('購入・備品の入口に既存の購入・所有品、ほしい物、予算を集約し、旧比較を保つ',async({page})=>{
+ for(const [width,height,theme] of [[320,568,'dark'],[390,844,'light']]){
+  await page.setViewportSize({width,height});
+  await page.goto(base+'&theme='+theme);
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+  const menu=page.getByRole('region',{name:'暮らしのメニュー'});
+  const before=await menu.locator('.portal-tile').count();
+  await expect(menu.getByRole('button',{name:/^ほしい物/})).toBeVisible();
+  await expect(menu.getByRole('button',{name:/^予算/})).toBeVisible();
+  await page.goto(base+'&living-purchase=grouped&theme='+theme);
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+  await expect(menu.locator('.portal-tile')).toHaveCount(before-2);
+  await expect(menu.getByRole('button',{name:/^ほしい物/})).toHaveCount(0);
+  await expect(menu.getByRole('button',{name:/^予算/})).toHaveCount(0);
+  const entry=menu.getByRole('button',{name:/^購入・備品/});
+  const modal=page.getByRole('dialog',{name:'購入・備品',exact:true});
+  await entry.click();
+  await expect(modal).toBeVisible();
+  await expect(modal.getByRole('button',{name:/^購入・所有品（\d+件）/})).toBeVisible();
+  await expect(modal.getByRole('button',{name:/^ほしい物（\d+件）/})).toBeVisible();
+  await modal.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(entry).toBeFocused();
+  await entry.click();
+  await modal.getByRole('button',{name:/^購入・所有品/}).click();
+  await expect(modal).toHaveCount(0);
+  await expect(page.getByLabel('状態',{exact:true})).toHaveValue('goods');
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+  await entry.click();
+  await modal.getByRole('button',{name:/^ほしい物/}).click();
+  await expect(page.getByRole('region',{name:'ほしい物リスト'})).toBeVisible();
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+  await entry.click();
+  await modal.getByRole('button',{name:'購入予算を見る ›',exact:true}).click();
+  await expect(page.getByRole('region',{name:'買い物予算'})).toBeVisible();
+  await expect(page.getByRole('region',{name:'買い物予算'}).getByText(/実額入力済み/)).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.goto(base+'&theme='+theme);
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+  await expect(menu.locator('.portal-tile')).toHaveCount(before);
+ }
+});
