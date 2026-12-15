@@ -45,7 +45,7 @@ const iconPaths={
  housing:'M3 10l9-7 9 7v10H4V10m5 10v-7h6v7',goods:'M4 4h16v16H4z M4 10h16 M10 4v6 M14 14h3',finance:'M4 6h16v12H4z M8 12h8 M12 9v6',food:'M4 3v7c0 3 5 3 5 0V3 M6.5 3v18 M15 3v11h5 M20 3v18',chores:'M8 13l3 3 6-7 M4 5h16v15H4z',actions:'M8 5h12 M8 12h12 M8 19h12 M4 5h.1 M4 12h.1 M4 19h.1',contracts:'M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h7',wedding:'M12 20 4 12C-1 6 7 1 12 7c5-6 13-1 8 5z',health:'M12 3v18 M3 12h18',learning:'M3 5l9 2 9-2v14l-9 2-9-2z M12 7v14',travel:'M5 8h14v12H5z M9 8V4h6v4 M9 12v4 M15 12v4',family:'M12 3l2.7 5.5 6.3.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.4l6.3-.9z'
 };
 export function PortalIcon({id}){return <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={iconPaths[id]}/></svg>}
-export function PortalCategories({unifiedLivingDemo=false,communicationDemo=false,openCommunication,openRecord,openMemo,splitHome=false,liveUid=null,reviewDemo=false,rows,meta,open,onDate,disabled,dashboard=false,showAll=false,compact=false,directory=false,deadlineSummary=null}){
+export function PortalCategories({preferActiveDefaults=false,unifiedLivingDemo=false,communicationDemo=false,openCommunication,openRecord,openMemo,splitHome=false,liveUid=null,reviewDemo=false,rows,meta,open,onDate,disabled,dashboard=false,showAll=false,compact=false,directory=false,deadlineSummary=null}){
  const entries=unifiedLivingDemo&&directory&&liveUid?[
  ...liveCategories.map(c=>c.id==='goods'?{...c,name:'購入・備品',subtitle:'検討・注文・所有'}:c.id==='contracts'?{...c,name:'保険・契約・保証',planned:'期限・更新・保証管理は準備中。既存の契約・設備メモは「メモ・リンク」から確認できます。'}:c),
  {id:'record',name:'記録',icon:'＋',color:'mint',target:'quick-add',subtitle:'画像・購入品・ToDoの追加'},
@@ -53,12 +53,12 @@ export function PortalCategories({unifiedLivingDemo=false,communicationDemo=fals
  ...(communicationDemo?[{id:'communication',name:'連絡帳',icon:'▤',color:'mint',subtitle:'カテゴリ別の事務連絡（架空）'}]:[])
  ]:liveUid?liveCategories:categories;
  const normalDirectory=Boolean(directory&&liveUid&&!reviewDemo);
- const [livingPreference,setLivingPreference]=useState(()=>normalDirectory?readLivingPreference(liveUid,entries):null);
+ const [livingPreference,setLivingPreference]=useState(()=>normalDirectory?readLivingPreference(liveUid,entries,undefined,{activeDefaults:preferActiveDefaults}):null);
  const demoCustomDirectory=Boolean(directory&&liveUid&&reviewDemo&&new URLSearchParams(location.search).get('living-layout')==='custom');
  const customDirectory=demoCustomDirectory||Boolean(normalDirectory&&livingPreference?.enabled);
  const key=demoCustomDirectory?(unifiedLivingDemo?(communicationDemo?'newlife-review-communication-layout-v1':'newlife-review-unified-living-layout-v1'):'newlife-review-living-layout-v1'):liveUid?'newlife-portal-layout-v1:'+liveUid:storageKey;
  const eventPreview=!liveUid&&new URLSearchParams(location.search).get('events')==='1';
- const activeDefaults=Boolean(unifiedLivingDemo&&customDirectory&&new URLSearchParams(location.search).get('living-default')==='active');
+ const activeDefaults=Boolean(normalDirectory&&preferActiveDefaults||unifiedLivingDemo&&customDirectory&&new URLSearchParams(location.search).get('living-default')==='active');
  const [savedLayout,setLayout]=useState(()=>demoCustomDirectory?readLivingLayout(key,entries,activeDefaults):read(key,entries)),[all,setAll]=useState(showAll),[editingLayout,setEditingLayout]=useState(false),[notice,setNotice]=useState(''),[planned,setPlanned]=useState(null);
  const layout=normalDirectory&&customDirectory?livingPreference:savedLayout;
  const persistLiving=(value,message)=>{

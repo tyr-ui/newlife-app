@@ -8,10 +8,15 @@ export function normalizeLivingPreference(value,entries){
  if(!valid)return {enabled:false,order:keys,visible:keys};
  return {enabled:value.enabled,order:normalizeOrder(value.order,entries.map(c=>[c.id,c.name])),visible:[...new Set(value.visible.filter(k=>keys.includes(k)))]};
 }
-export function readLivingPreference(uid,entries,storage){
+export function readLivingPreference(uid,entries,storage,{activeDefaults=false}={}){
  if(!validUid(uid))return normalizeLivingPreference(null,entries);
- try{return normalizeLivingPreference(JSON.parse((storage??globalThis.localStorage).getItem(key(uid))),entries)}
- catch{return normalizeLivingPreference(null,entries)}
+ try{
+  const raw=(storage??globalThis.localStorage).getItem(key(uid));
+  // Only an absent key is a new setting. Saved values (including explicit
+  // legacy display), malformed storage and storage failures are not migrated.
+  if(raw===null&&activeDefaults)return {enabled:true,order:entries.map(c=>c.id),visible:entries.filter(c=>!c.planned).map(c=>c.id)};
+  return normalizeLivingPreference(JSON.parse(raw),entries);
+ }catch{return normalizeLivingPreference(null,entries)}
 }
 export function writeLivingPreference(uid,value,entries,storage){
  if(!validUid(uid)||typeof value?.enabled!=='boolean'||!Array.isArray(value.order)||!Array.isArray(value.visible))return false;
