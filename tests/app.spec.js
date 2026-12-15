@@ -205,8 +205,28 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button',{name:/暮らしを開く/}).click();await expect(page.getByRole('heading',{name:'暮らし',exact:true})).toBeFocused();
     await expect(page.getByRole('region',{name:'すべての機能'})).toBeVisible();
     await expect(partner.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true})).toBeVisible();
+    // A signed-in user's split preference is not permission to enable fictional comparison features.
+    // Reuse the existing reload, without adding a second auth or snapshot cycle.
+    const comparisonQuery='?ui=live&home-layout=split&home-variant=daily&living-layout=custom&living-directory=unified&screens-density=compact&todo-purpose=compare&todo-purpose-edit=compact&living-default=active&communication=compare&theme=light';
+    await page.evaluate(query=>history.replaceState(null,'',location.pathname+query),comparisonQuery);
     await page.reload();await synced(page,'split-home-reload');
     await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true})).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
+    await expect(page.locator('.daily-home-review')).toHaveCount(0);
+    await choose(page,'ホーム');
+    await expect(page.getByRole('region',{name:'生活カテゴリ'}).getByRole('heading',{name:'ショートカット'})).toBeVisible();
+    await expect(page.getByRole('region',{name:'生活カテゴリ'}).locator('.portal-tile')).toHaveCount(5);
+    await expect(page.getByRole('link',{name:/家計・資産/}).first()).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/');
+    await choose(page,'暮らし');
+    await expect(page.getByRole('region',{name:'すべての機能'})).toBeVisible();
+    await expect(page.getByRole('button',{name:/連絡帳/})).toHaveCount(0);
+    await expect(page.getByRole('group',{name:'暮らしの表示操作'})).toHaveCount(0);
+    await choose(page,'ToDo');
+    await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();
+    await expect(page.locator('.compact-screens-demo')).toHaveCount(0);
+    await expect(page.getByRole('button',{name:/大分類を変更/})).toHaveCount(0);
+    await page.evaluate(()=>history.replaceState(null,'',location.pathname));
+
     await settings(page);await page.getByRole('button',{name:'ホームに機能一覧を表示する',exact:true}).click();await choose(page,'ホーム');await expect(page.getByRole('region',{name:'生活カテゴリ'}).locator('.portal-tile')).toHaveCount(9);
     await settings(page);await page.getByRole('button',{name:'従来の画面に戻す',exact:true}).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-review-theme','dark');
