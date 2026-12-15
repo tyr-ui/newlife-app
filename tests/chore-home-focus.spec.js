@@ -42,3 +42,24 @@ test('架空の翌日に家事が超過すると今日0・超過1を区別し色
  await expect(page.getByRole('group',{name:'家事の簡単絞り込み'}).getByRole('button',{name:/今日・期限超過/})).toHaveAttribute('aria-pressed','true');
  await expect(page.getByText('架空の定期掃除',{exact:true})).toBeVisible();
 });
+
+test('家事の追加保存後は結果へフォーカスし、空の絞り込みから全件へ戻れる',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto(url+'&theme=dark');
+ await page.locator('.daily-chore-attention').click();
+ await page.getByRole('button',{name:'＋ 家事を追加',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'家事を追加'});
+ await dialog.getByLabel('家事名').fill('架空の翌月点検');
+ await dialog.getByLabel('次回予定日').fill('2099-01-01');
+ await dialog.getByRole('button',{name:'保存',exact:true}).click();
+ const receipt=page.getByRole('region',{name:'家事の保存結果'});
+ await expect(receipt).toBeFocused();
+ await expect(receipt).toBeInViewport();
+ await expect(receipt).toContainText('架空の翌月点検」を追加しました');
+ await page.getByRole('button',{name:'今日の完了を記録',exact:true}).click();
+ await expect(page.getByText('期限超過・今日に合う家事はありません（すべて2件）。',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'すべての家事を見る（2件）',exact:true}).click();
+ await expect(page.getByLabel('表示する家事')).toBeFocused();
+ await expect(page.getByLabel('表示する家事')).toHaveValue('all');
+ await expect(page.getByRole('heading',{name:'架空の翌月点検',exact:true})).toBeVisible();
+});

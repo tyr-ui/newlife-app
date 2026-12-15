@@ -120,8 +120,10 @@ export function ScreenshotIntake({kind,apply,disabled,onPending,itemValues}){
     </div>}
     {pendingChoice&&<button type="button" className="button secondary" disabled={busy||disabled} onClick={()=>{setChosenPrice('');setPriceTarget('');setMessage('金額・反映先の選択を取り消しました。取り込み済みの編集内容は保持しています。')}}>選んだ金額・反映先を取り消す</button>}
     {pendingText&&<button type="button" className="button secondary" disabled={busy||disabled} onClick={()=>{
-      if(!window.confirm('未反映の認識テキストを破棄しますか？ 編集欄の入力済み情報は残ります。'))return;
-      setRaw('');setAppliedRaw('');setRetryImage(null);setImageError('');setRetryHints([]);setNumericRecognition(false);setChosenPrice('');setPriceTarget('');setMessage('認識テキストを破棄しました。編集欄の内容は保持しています。');
+      const keepImage=retryImage?' 再試行待ちの画像は残しています。':'';
+      if(!window.confirm('未反映の認識テキストを破棄しますか？ 編集欄の入力済み情報は残ります。'+(retryImage?' 再試行待ちの画像も残ります。':'')))return;
+      retryRaw.current=null;
+      setRaw('');setAppliedRaw('');setRetryHints([]);setNumericRecognition(false);setChosenPrice('');setPriceTarget('');setMessage('認識テキストを破棄しました。編集欄の内容は保持しています。'+keepImage);
     }}>未反映の認識テキストを破棄</button>}
     {retryImage&&!busy&&<button type="button" className="button secondary" disabled={disabled} onClick={()=>{setRetryImage(null);setImageError('');setMessage('再試行待ちの画像を破棄しました。認識テキスト・編集欄の内容は保持しています。')}}>再試行待ちの画像を破棄</button>}
     {message&&<p role="status">{message}</p>}
