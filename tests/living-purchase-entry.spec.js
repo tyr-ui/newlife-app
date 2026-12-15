@@ -34,7 +34,7 @@ test('購入・備品の入口を統合しても既存一覧に1回で到達し�
   await expect(page.getByLabel('状態',{exact:true})).toHaveValue('goods');
   await expect(page.locator('.list-title .muted')).toHaveText(oldCount,{useInnerText:true});
   await expect(wish).toHaveText(oldWish,{useInnerText:true});
-  await expect(overview).toHaveText(oldOverview,{useInnerText:true});
+  await expect(overview).toHaveText(oldOverview.replace('分類別の内訳を見る ›','購入予算の内訳を見る ›'),{useInnerText:true});
   await wish.click();
   await expect(page.getByRole('region',{name:'ほしい物リスト'})).toBeVisible();
   await page.getByRole('button',{name:'購入・所有品へ',exact:true}).click();
