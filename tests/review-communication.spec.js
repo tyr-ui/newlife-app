@@ -1,0 +1,45 @@
+import {test,expect} from '@playwright/test';
+const base='/?demo=1&ui=live&home-layout=split&home-variant=daily&living-layout=custom&living-directory=unified&living-default=active';
+test('連絡帳比較は架空のカテゴリ・連絡・返信だけを操作し通常比較を変更しない',async({page})=>{
+ for(const [width,height,theme] of [[320,568,'dark'],[390,844,'light']]){
+  await page.setViewportSize({width,height});
+  await page.goto(base+'&theme='+theme);
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+  const menu=page.getByRole('region',{name:'暮らしのメニュー'});
+  await expect(menu.locator('.portal-tile')).toHaveCount(13);
+  await page.goto(base+'&communication=compare&theme='+theme);
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+  await expect(menu.locator('.portal-tile')).toHaveCount(14);
+  await menu.locator('.portal-tile').filter({hasText:'連絡帳'}).click();
+  const dialog=page.getByRole('dialog',{name:'連絡帳（架空比較）'});
+  await expect(dialog).toContainText('相手への送信、実データ保存、通知、既読、同期は行いません');
+  await dialog.getByRole('button',{name:/^旅行 /}).click();
+  await expect(dialog.getByRole('heading',{name:'旅行',exact:true})).toBeFocused();
+  await dialog.getByRole('button',{name:/^宿泊先の確認 /}).click();
+  await expect(dialog.getByRole('heading',{name:'宿泊先の確認',exact:true})).toBeFocused();
+  await dialog.getByRole('button',{name:'架空の人B',exact:true}).click();
+  await dialog.getByLabel('返信').fill('架空の予約条件を確認しました');
+  await dialog.getByRole('button',{name:'架空の返信を追加'}).click();
+  await expect(dialog.getByRole('log')).toContainText('架空の予約条件を確認しました');
+  await expect(dialog.getByRole('log').locator('article').last()).toContainText('架空の人B');
+  await dialog.getByRole('button',{name:'‹ カテゴリ一覧',exact:true}).click();
+  await dialog.getByLabel('新しいカテゴリ').fill('架空の引っ越し');
+  await dialog.getByRole('button',{name:'カテゴリを追加'}).click();
+  await dialog.getByLabel('件名').fill('鍵の受取');
+  await dialog.getByRole('button',{name:'連絡を作成'}).click();
+  await dialog.getByLabel('返信').fill('未送信の架空入力');
+  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(dialog.getByRole('alert')).toContainText('入力中');
+  await expect(dialog.getByLabel('返信')).toHaveValue('未送信の架空入力');
+  await dialog.getByRole('button',{name:'入力を取り消す'}).click();
+  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await menu.locator('.portal-tile').filter({hasText:'連絡帳'}).click();
+  await expect(dialog.getByRole('button',{name:/^架空の引っ越し/})).toHaveCount(0);
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await page.goto(base+'&theme='+theme);
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+  await expect(menu.locator('.portal-tile')).toHaveCount(13);
+ }
+});
