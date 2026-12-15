@@ -256,3 +256,7 @@ body:has(.daily-home-review) .header{padding-inline:max(8px,env(safe-area-inset-
 :root .daily-home-review .daily-task-counts button.daily-overdue-count {background:#F5E7D2;color:#774016;border-radius:5px}
 :root[data-review-theme="dark"] .daily-home-review .daily-task-counts button.daily-overdue-count {background:#493724;color:#FFE2AD}
 .daily-overdue-symbol {font-size:.9em;line-height:1}
+
+/* Separate periodic chores from one-time ToDo counts without hiding today's work. */
+.daily-home-review .daily-chore-attention {display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:44px;min-width:0;width:100%;padding:4px 8px;border:1px solid var(--portal-border);border-radius:7px;background:transparent;color:inherit;font-size:.875rem;text-align:left;overflow-wrap:anywhere}
+.daily-home-review .daily-chore-attention span {min-width:0}
