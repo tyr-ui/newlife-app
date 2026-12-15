@@ -922,6 +922,17 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     const grouped=page.getByRole('region',{name:'暮らしのメニュー'});
     await expect(grouped.getByRole('button',{name:/^ライフイベント/})).toBeVisible();
     await expect(grouped.getByRole('button',{name:/^子育て/})).toHaveCount(0);
+    const housing=grouped.getByRole('button',{name:/^住まい/});
+    await housing.click();
+    await page.getByRole('dialog',{name:'住まい',exact:true}).getByRole('button',{name:/引っ越し準備の完了項目を見る/}).click();
+    await expect(page.getByLabel('状態',{exact:true})).toHaveValue('done');
+    await choose(page,'暮らし');
+    await grouped.getByRole('button',{name:/^ライフイベント/}).click();
+    const life=page.getByRole('dialog',{name:'ライフイベント（準備中）'});
+    await expect(life.getByText(/専用分類は未接続/)).toBeVisible();
+    await life.getByRole('button',{name:'ToDoを開く ›',exact:true}).click();
+    await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();
+    await choose(page,'暮らし');
     await expect(grouped.getByRole('button',{name:/^ほしい物/})).toHaveCount(0);
     await grouped.getByRole('button',{name:'表示・並び順を編集',exact:true}).click();
     await grouped.getByRole('checkbox',{name:'ライフイベント',exact:true}).uncheck();
