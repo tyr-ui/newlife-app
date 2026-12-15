@@ -1,0 +1,28 @@
+import {useState} from 'react';
+import {contractKinds,contractDeadlineRows,emptyContract} from './contract-deadlines.js';
+
+export function ContractFields({value,set,invalid,items=[]}){
+ if(invalid)return <p role="status" className="muted">以前の契約分類を読み取れません。元の情報は変更しません。</p>;
+ const selected=items.find(r=>r.data.id===value.itemId);
+ return <details className="data-card" open={Boolean(value.kind)||undefined}><summary>保険・契約・保証の設定</summary>
+ <label>契約の種類<select aria-label="契約の種類" value={value.kind} onChange={event=>{const kind=event.target.value;set(kind?{...value,kind,cancelBy:kind==='warranty'?'':value.cancelBy,itemId:kind==='warranty'?value.itemId:''}:emptyContract())}}><option value="">指定しない（通常のメモ）</option>{contractKinds.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+ {value.kind&&<><label>{value.kind==='insurance'?'保険満了日':value.kind==='warranty'?'保証終了日':'契約満了日'}<input type="date" value={value.endDate} onChange={event=>set({...value,endDate:event.target.value})}/></label>
+ {value.kind!=='warranty'&&<label>解約申出期限<input type="date" value={value.cancelBy} onChange={event=>set({...value,cancelBy:event.target.value})}/></label>}
+ {value.kind==='warranty'&&<label>対象の備品<select aria-label="対象の備品" value={value.itemId} onChange={event=>set({...value,itemId:event.target.value})}><option value="">指定しない</option>{value.itemId&&!selected&&<option value={value.itemId}>以前の備品（見つかりません）</option>}{items.map(r=><option key={r.key} value={r.data.id}>{r.data.name}</option>)}</select></label>}
+ <p className="muted">期限は明示入力した日付のみ。通知や家計簿の支出登録は行いません。</p></>}
+ </details>;
+}
+
+export function ContractDeadlineList({rows,today,open,add,disabled}){
+ const [filter,setFilter]=useState('');
+ const {entries,invalidRows}=contractDeadlineRows(rows);
+ const shown=entries.filter(e=>!filter||filter===e.kind);
+ return <div className="contract-review"><p className="muted">登録した契約情報の期限を確認できます。金額・固定費は別管理です。</p>
+ <div className="concept-chips" role="group" aria-label="期限の種類">{[['','すべて'],...contractKinds].map(([id,name])=><button type="button" key={id} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{name}</button>)}</div>
+ <p role="status">期限 {shown.length}件（近い順）</p>
+ {shown.map(e=><article className="data-card" key={e.key}><h3>{e.label} <wbr/>{e.day?<time dateTime={e.day}>{e.day<today?'期限超過 ':e.day===today?'今日 ':''}{e.day.replaceAll('-','/')}</time>:'期限未定'}</h3><p>{e.row.data.title}</p>{e.item&&<p>対象：{e.item.data.name}</p>}{e.itemMissing&&<p className="muted">対象の備品が見つかりません。</p>}<button type="button" className="button secondary" onClick={()=>open(e.row)}>契約情報を開く ›</button></article>)}
+ {!shown.length&&<p>該当する期限はありません。</p>}
+ {invalidRows.length>0&&<p role="status">読み取れない契約分類 {invalidRows.length}件。元のメモを保持しています。</p>}
+ <button type="button" className="button secondary" disabled={disabled} onClick={add}>保険・契約・保証を追加 ›</button>
+ </div>;
+}

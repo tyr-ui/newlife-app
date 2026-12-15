@@ -1,0 +1,29 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {contractDeadlineRows,applyContractInfo,readContractInfo,emptyContract} from '../src/contract-deadlines.js';
+import {pack,unpack,createBackup,parseImport,recordKey} from '../src/model.js';
+const row=(kind,id,data={},deleted=false)=>({kind,key:recordKey(kind,id),data:{id,...data},deleted,revision:1});
+const info=(kind,endDate='',cancelBy='',itemId='')=>({kind,endDate,cancelBy,itemId});
+test('明示した契約だけを期限順に表示し、満了と解約申出を分離する',()=>{
+ const rows=[row('guides','legacy',{title:'保険メモ',topic:'保険',amount:5000}),row('guides','a',{title:'架空の契約',contractInfo:info('contract','2027-01-01','2026-12-20')}),row('guides','b',{title:'架空の保証',contractInfo:info('warranty','','','washer')}),row('items','washer',{name:'架空の洗濯機'}),row('guides','trash',{contractInfo:info('insurance','2026-12-01')},true)];
+ const before=structuredClone(rows),r=contractDeadlineRows(rows);
+ assert.deepEqual(r.entries.map(e=>[e.row.data.id,e.label,e.day]),[['a','解約申出期限','2026-12-20'],['a','契約満了日','2027-01-01'],['b','保証終了日','']]);
+ assert.equal(r.entries[2].item.data.name,'架空の洗濯機');assert.deepEqual(rows,before);
+ assert.equal(contractDeadlineRows(rows.filter(r=>r.kind!=='items')).entries[2].itemMissing,true);
+});
+test('期限・種類の不正値を拒否し既存の費用・メモ・IDは変更しない',()=>{
+ const source={id:'a',title:'架空',costBasis:'集計対象外',amount:9000,detail:'保持'};
+ const stored=applyContractInfo(source,info('insurance','2028-02-29','2028-01-31'));
+ assert.deepEqual(applyContractInfo(stored,emptyContract()),source);
+ assert.equal(source.contractInfo,undefined);
+ for(const v of [info('insurance','2027-02-29'),info('warranty','','2027-01-01'),info('contract','','','item'),info('unknown')])assert.throws(()=>applyContractInfo(source,v));
+ const corrupt={...source,contractInfo:{kind:'unknown'}};
+ assert.equal(readContractInfo(corrupt).invalid,true);
+ assert.equal(contractDeadlineRows([row('guides','a',corrupt)]).invalidRows.length,1);
+});
+test('既存の保存とJSONバックアップ往復で明示した期限を保持する',()=>{
+ const data=applyContractInfo({id:'a',title:'架空',detail:'保持',amount:1000},info('warranty','2027-02-28','','item'));
+ const packed=pack({kind:'guides',data}),r=unpack(packed.key,{...packed,revision:1});
+ const restored=parseImport(JSON.stringify(createBackup([r])));
+ assert.deepEqual(restored[0].data,data);
+});

@@ -1,0 +1,41 @@
+import {validDay,recordKey} from './model.js';
+
+export const contractKinds=[['insurance','保険'],['contract','契約'],['warranty','保証']];
+export const emptyContract=()=>({kind:'',endDate:'',cancelBy:'',itemId:''});
+const supported=new Set(contractKinds.map(([id])=>id));
+const invalid=()=>Error('保険・契約・保証の分類と期限を確認してください。');
+const date=value=>typeof value==='string'&&(value===''||validDay(value));
+export function validateContractInfo(value){
+ if(!value||Array.isArray(value)||Object.keys(value).length!==4||!supported.has(value.kind)||!date(value.endDate)||!date(value.cancelBy)||typeof value.itemId!=='string'||value.itemId.length>400||value.itemId!==value.itemId.trim()||value.kind==='warranty'&&value.cancelBy||value.kind!=='warranty'&&value.itemId)throw invalid();
+ return {kind:value.kind,endDate:value.endDate,cancelBy:value.cancelBy,itemId:value.itemId};
+}
+export function readContractInfo(data){
+ if(!Object.hasOwn(data??{},'contractInfo'))return {value:emptyContract(),invalid:false};
+ try{return {value:validateContractInfo(data.contractInfo),invalid:false}}catch{return {value:emptyContract(),invalid:true}}
+}
+export function applyContractInfo(data,value){
+ const next={...data};
+ if(value.kind===''){
+  if(value.endDate||value.cancelBy||value.itemId)throw invalid();
+  delete next.contractInfo;
+ }else next.contractInfo=validateContractInfo(value);
+ return next;
+}
+export function contractDeadlineRows(rows){
+ const items=new Map(rows.filter(r=>r.kind==='items'&&!r.deleted).map(r=>[r.data.id,r]));
+ const entries=[],invalidRows=[];
+ for(const row of rows){
+  if(row.kind!=='guides'||row.deleted)continue;
+  const {value,invalid}=readContractInfo(row.data);
+  if(invalid){invalidRows.push(row);continue}
+  if(!value.kind)continue;
+  if(row.key!==recordKey('guides',row.data.id))throw Error('契約の参照先を確認してください。');
+  const item=value.itemId?items.get(value.itemId):undefined;
+  const endLabel=value.kind==='insurance'?'保険満了日':value.kind==='warranty'?'保証終了日':'契約満了日';
+  const base={row,kind:value.kind,item,itemMissing:Boolean(value.itemId&&!item)};
+  entries.push({...base,key:row.key+':end',label:endLabel,day:value.endDate});
+  if(value.cancelBy)entries.push({...base,key:row.key+':cancel',label:'解約申出期限',day:value.cancelBy});
+ }
+ entries.sort((a,b)=>Number(!a.day)-Number(!b.day)||a.day.localeCompare(b.day)||a.key.localeCompare(b.key));
+ return {entries,invalidRows};
+}
