@@ -40,18 +40,16 @@ test('旧portalの設定中は下部ナビの画面を選択済みにしない',
  await expect(settings).toBeFocused();
 });
 
-test('日常ホームは未完了0件も表示し、入居予定日の未確定を明示する',async({page})=>{
+test('日常ホームは要対応0件の集計欄を省き、入居予定日の未確定を明示する',async({page})=>{
  for(const [width,height,theme] of [[320,568,'dark'],[390,844,'light']]){
   await page.setViewportSize({width,height});
   await page.clock.setFixedTime(new Date('2026-12-15T03:00:00Z'));
   await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily&todo-purpose=compare&empty=1&theme='+theme);
   const nav=page.getByRole('navigation',{name:'主な画面'}),home=page.locator('.daily-home-review');
   const counts=home.getByRole('region',{name:'未完了のToDo'});
-  const buttons=counts.getByRole('button');
-  await expect(buttons).toHaveCount(4);
-  for(const button of await buttons.all())await expect(button).toContainText('0件');
+  await expect(counts).toHaveCount(0);
   await expect(home.locator('.daily-overdue-symbol')).toHaveCount(0);
-  await counts.getByRole('button',{name:'未完了 0件',exact:true}).click();
+  await nav.getByRole('button',{name:'ToDo',exact:true}).click();
   await expect(page.getByRole('heading',{name:'ToDoリスト 0件'})).toBeVisible();
   await nav.getByRole('button',{name:'ホーム',exact:true}).click();
   // The existing date editor uses the same meta record as the old home.
