@@ -54,7 +54,7 @@ export function PortalCategories({unifiedLivingDemo=false,communicationDemo=fals
  ...(communicationDemo?[{id:'communication',name:'連絡帳',icon:'▤',color:'mint',subtitle:'カテゴリ別の事務連絡（架空）'}]:[])
  ]:liveUid?liveCategories:categories;
  // Comparison only. Preserve all current data and old entry IDs in normal UI.
- const groupedNames={housing:'住まい',goods:'購入・備品',finance:'家計簿',food:'献立',chores:'家事',contracts:'契約',wishlist:'ほしい物',budget:'予算','fixed-cost':'固定費',memo:'メモ・リンク',health:'健康',learning:'学習',travel:'旅行'};
+ const groupedNames={housing:'住まい',goods:'購入・備品',finance:'家計簿',food:'献立',chores:'家事',contracts:'保険・契約',wishlist:'ほしい物',budget:'予算','fixed-cost':'固定費',memo:'メモ・リンク',health:'健康',learning:'学習',travel:'旅行'};
  const entries=groupedLifeDemo?baseEntries.filter(c=>!['family','floorplan'].includes(c.id)).map(c=>c.id==='wedding'?{id:'life-events',name:'ライフ',icon:'♡',color:'pink',subtitle:'結婚・出産・子育て・助成'}:{...c,name:groupedNames[c.id]??c.name,...(c.id==='housing'?{subtitle:'間取り・採寸・準備'}:c.id==='goods'?{subtitle:'購入・検討・所有'}:c.id==='memo'?{subtitle:'資料・リンク'}:c.id==='chores'?{subtitle:'家事・消耗品'}:c.id==='finance'?{subtitle:'家計・資産'}:c.id==='food'?{subtitle:'献立・食材'}:{})}):baseEntries;
  const [housingOpen,setHousingOpen]=useState(false),housingTrigger=useRef(null),housingHeading=useRef(null);
  const closeHousing=()=>{setHousingOpen(false);requestAnimationFrame(()=>{const trigger=housingTrigger.current;if(trigger?.isConnected){trigger.focus({preventScroll:true});trigger.scrollIntoView({block:'nearest'})}})};
@@ -94,7 +94,7 @@ export function PortalCategories({unifiedLivingDemo=false,communicationDemo=fals
  const shortNames={housing:'住まい',finance:'家計',food:'献立',chores:'家事',contracts:'契約',wedding:'結婚',health:'健康',learning:'学習',travel:'旅行',family:'子育て',delivery:'配送'};
  const shortSubtitles={housing:'引っ越し・採寸',goods:'購入・比較',finance:'別アプリ',food:'別アプリ',chores:'掃除・消耗品',actions:'期限・手続き',contracts:'保険・設備',wishlist:'候補・比較',budget:'実額・仮予算','fixed-cost':'月額・年額',contacts:'電話・窓口',floorplan:'間取り図',delivery:'受取予定'};
  const displayName=c=>shortHome?(shortNames[c.id]??c.name):c.name;
- const subtitle=c=>c.id==='wedding'&&eventPreview?'イベント管理試作':c.planned?(groupedLifeDemo&&c.id==='contracts'?'保険・保証（準備中）':'準備中'):shortHome?(shortSubtitles[c.id]??c.subtitle??dashboardStatuses[c.id]):c.subtitle??(dashboard?dashboardStatuses[c.id]:statuses[c.id]);
+ const subtitle=c=>c.id==='wedding'&&eventPreview?'イベント管理試作':c.planned?(groupedLifeDemo&&c.id==='contracts'?'保証・更新（準備中）':'準備中'):shortHome?(shortSubtitles[c.id]??c.subtitle??dashboardStatuses[c.id]):c.subtitle??(dashboard?dashboardStatuses[c.id]:statuses[c.id]);
  const tileLabel=c=>shortHome?c.name+' '+subtitle(c):undefined;
  const tones={'life-events':'life',goods:'purchase',wishlist:'purchase',chores:'chores',food:'chores',finance:'finance',budget:'finance','fixed-cost':'finance',contracts:'contracts',contacts:'memo',memo:'memo',communication:'memo',record:'memo',wedding:'life',family:'life',learning:'life',travel:'life',health:'life',housing:'memo',floorplan:'memo',actions:'memo'};
  // Keep semantic chunks intact on narrow live tiles; legacy comparison text stays unchanged.
