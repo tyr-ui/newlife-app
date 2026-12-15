@@ -8,7 +8,7 @@ export function projectGroupedLivingPreference(value,previousEntries,groupedEntr
  if(!valid)return defaults;
  const previous=normalizeLivingPreference(value,previousEntries);
  const keys=new Set(groupedEntries.map(c=>c.id));
- const map=id=>Object.hasOwn(aliases,id)&&keys.has(aliases[id])?aliases[id]:id;
+ const map=id=>!keys.has(id)&&Object.hasOwn(aliases,id)&&keys.has(aliases[id])?aliases[id]:id;
  // Earliest constituent determines position; any visible constituent keeps its merged entry reachable.
  const order=[...new Set(previous.order.map(map).filter(id=>keys.has(id)))];
  const visible=[...new Set(previous.visible.map(map).filter(id=>keys.has(id)))];

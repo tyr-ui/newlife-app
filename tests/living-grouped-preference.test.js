@@ -22,9 +22,9 @@ test('未設定・破損は既定の従来表示とし未知IDを混入させな
  for(const input of [null,{}, {enabled:true,order:[]}])assert.deepEqual(project(input,old,grouped),defaults);
  assert.deepEqual(project({enabled:true,order:['unknown','budget','budget'],visible:['unknown','wedding','family','budget']},old,grouped).visible,['life-events','goods']);
 });
-test('統合対象が存在しない構成で元IDを破棄しない',()=>{
+test('独立入口が残る構成では元IDを維持する',()=>{
  const partial=entries(['housing','goods','finance','wedding','family','floorplan','wishlist','budget','contracts']);
- // For this helper, only call with the agreed grouped registry; absent destination preserves source IDs.
- const result=project({enabled:true,order:['family','wedding'],visible:['family','wedding']},old,partial);
- assert.deepEqual(result.visible,['family','wedding']);
+ // A shortcut may remain independently selectable until its retirement conditions are met.
+ const result=project({enabled:true,order:['family','wedding','budget','floorplan'],visible:['family','wedding','budget','floorplan']},old,partial);
+ assert.deepEqual(result.visible,['family','wedding','budget','floorplan']);
 });
