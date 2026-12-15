@@ -64,3 +64,31 @@ test('家事の追加保存後は結果へフォーカスし、空の絞り込�
  await expect(page.getByLabel('表示する家事')).toHaveValue('all');
  await expect(page.getByRole('heading',{name:'架空の翌月点検',exact:true})).toBeVisible();
 });
+
+test('家事の追加・編集を閉じると起動元へ復帰し、未保存取消と保存結果を維持する',async({page})=>{
+ for(const [width,height,theme] of [[320,568,'dark'],[390,844,'light']]){
+  await page.setViewportSize({width,height});
+  await page.goto(url+'&theme='+theme);
+  await page.locator('.daily-chore-attention').click();
+  const add=page.getByRole('button',{name:'＋ 家事を追加',exact:true});
+  await add.click();
+  const dialog=page.getByRole('dialog',{name:'家事を追加'});
+  const name=dialog.getByLabel('家事名');
+  await expect(name).toBeFocused();
+  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(dialog).toHaveCount(0);await expect(add).toBeFocused();await expect(add).toBeInViewport();
+  await add.click();await name.fill('架空の未保存家事');
+  page.once('dialog',d=>d.dismiss());await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(dialog).toBeVisible();await expect(name).toHaveValue('架空の未保存家事');
+  page.once('dialog',d=>d.accept());await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);await expect(add).toBeFocused();await expect(add).toBeInViewport();
+  const edit=page.getByRole('button',{name:'編集',exact:true}).first();
+  await edit.click();
+  const editing=page.getByRole('dialog',{name:'家事を編集'});
+  await editing.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(editing).toHaveCount(0);await expect(edit).toBeFocused();
+  await add.click();await name.fill('架空の保存後家事');
+  await dialog.getByRole('button',{name:'保存',exact:true}).click();
+  await expect(page.getByRole('region',{name:'家事の保存結果'})).toBeFocused();
+ }
+});
