@@ -420,6 +420,9 @@ const hintLabelWords=['セット価格','販売価格','税込価格','商品価
 const spacedHintLabels=new RegExp(hintLabelWords.sort((a,b)=>b.length-a.length).map(word=>Array.from(word).join('[ \\t]*')).join('|'),'gi');
 // Money hints deliberately do not depend on successful product classification.
 // They are never a product price until explicitly chosen by the user.
+// Basket totals are not a product price, even with a neighboring price caption.
+export const orderTotalHeading=line=>/^お?支払(?:い)?(?:総額|合計)(?:\(税込\))?:?$/.test(compactPayment(line));
+
 export function extractPriceHints(raw,{priceOnly=false}={}){
  if(typeof raw!=='string'||raw.length>20000)return [];
  // Tesseract sometimes inserts spaces between Japanese characters.
@@ -431,6 +434,7 @@ export function extractPriceHints(raw,{priceOnly=false}={}){
  const found=new Map();
  for(let i=0;i<lines.length;i++){
   const line=lines[i],prev=lines[i-1]??'';
+  if(orderTotalHeading(prev)||(standalonePriceHeading.test(prev)||feeTaxHeading.test(compactPayment(prev)))&&orderTotalHeading(lines[i-2]??''))continue;
   if(recurringPaymentContext(lines,i)||feeAmountContext(lines,i)||adjustmentAmountContext(lines,i)||referencePriceContext(lines,i)||nonExactPriceContext(line,prev)||excluded.test(line)||netPriceLabel.test(prev)&&!grossPriceLine.test(line)||excluded.test(prev)&&/^[^\d:：]+[:：]?\s*$/.test(prev)&&!label.test(line)&&!grossPriceLine.test(line))continue;
   // In digits-only mode, a trailing period after a complete grouped price
   // may be a misread currency glyph. Never infer it in general product text.
