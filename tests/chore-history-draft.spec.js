@@ -51,11 +51,13 @@ test('家事履歴は開いたときだけ20件ずつ表示し、編集破棄の
  await card.getByRole('button',{name:'編集',exact:true}).click();
  const dialog=page.getByRole('dialog'),title=dialog.getByLabel('家事名');
  await title.fill('架空の未保存変更');
- page.once('dialog',async prompt=>{expect(prompt.message()).toContain('未保存の入力');await prompt.dismiss()});
  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
- await expect(title).toHaveValue('架空の未保存変更');
- page.once('dialog',prompt=>prompt.accept());
+ const discard=dialog.getByRole('region',{name:'家事の未保存入力の確認'});
+ await expect(discard.getByRole('alert')).toContainText('未保存の入力');
+ await discard.getByRole('button',{name:'入力を続ける'}).click();
+ await expect(title).toHaveValue('架空の未保存変更');await expect(title).toBeFocused();
  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+ await discard.getByRole('button',{name:'入力を破棄して閉じる'}).click();
  await expect(dialog).toHaveCount(0);
  await expect(card.getByRole('heading',{name:'架空の履歴確認家事'})).toBeVisible();
  await card.getByRole('button',{name:'編集',exact:true}).click();
@@ -70,8 +72,8 @@ test('家事履歴は開いたときだけ20件ずつ表示し、編集破棄の
  await expect(dialog.getByRole('alert')).toContainText('入力内容は保持しています');
  await expect(dialog.getByRole('button',{name:'保存',exact:true})).toBeDisabled();
  await expect(title).toHaveValue('架空の同期中の下書き');
- page.once('dialog',prompt=>prompt.accept());
  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+ await discard.getByRole('button',{name:'入力を破棄して閉じる'}).click();
  const latestCard=page.locator('article').filter({has:page.getByRole('heading',{name:'架空の別端末の変更'})});
  await latestCard.getByRole('button',{name:'編集',exact:true}).click();
  await expect(title).toHaveValue('架空の別端末の変更');

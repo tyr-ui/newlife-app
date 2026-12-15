@@ -29,23 +29,33 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  useLayoutEffect(()=>{if(!revealId||!revealedHeading.current)return;resultFocus.current=null;setHighlightId(revealId);setRevealId(null);setNotice('');setNoticeId(null);setCompletionReceipt(null)},[revealId,filter,rows]);
  // Scroll after removing the old result notice, and keep the return control beside the target.
  useLayoutEffect(()=>{if(!highlightId||!revealedHeading.current)return;const heading=revealedHeading.current;heading.focus({preventScroll:true});(heading.parentElement??heading).scrollIntoView({block:'center'})},[highlightId]);
- const [editTrash,setEditTrash]=useState(false);
+ const [editTrash,setEditTrash]=useState(false),[discard,setDiscard]=useState(false);
+ const discardWarning=useRef(null),lastEditorField=useRef(null);
+ useLayoutEffect(()=>{if(discard){discardWarning.current?.focus({preventScroll:true});discardWarning.current?.scrollIntoView({block:'nearest'})}},[discard]);
  const edited=editing?.row,latest=edited?rows.find(row=>row.key===edited.key):null;
  const stale=!!edited&&(!latest||latest.revision!==edited.revision);
- function open(row,template,trigger){editorTrigger.current=trigger;setCompletionReceipt(null);setEditTrash(false);setError('');setNotice('');setNoticeId(null);setActionError(null);const values=row?{...row.data}:{...blank(today),...template,id:crypto.randomUUID()};values.interval=String(values.interval);setEditing({row,values,original:JSON.stringify(values)})}
+ function open(row,template,trigger){editorTrigger.current=trigger;lastEditorField.current=null;setDiscard(false);setCompletionReceipt(null);setEditTrash(false);setError('');setNotice('');setNoticeId(null);setActionError(null);const values=row?{...row.data}:{...blank(today),...template,id:crypto.randomUUID()};values.interval=String(values.interval);setEditing({row,values,original:JSON.stringify(values)})}
  function closeEditing(){
   const trigger=editorTrigger.current;editorTrigger.current=null;
-  setEditing(null);setError('');
+  setDiscard(false);setEditing(null);setError('');
   requestAnimationFrame(()=>{
    if(!trigger?.isConnected||trigger.disabled||!trigger.getClientRects().length)return;
    if(document.activeElement!==document.body&&document.activeElement!==trigger)return;
    trigger.focus({preventScroll:true});trigger.scrollIntoView({block:'nearest'});
   });
  }
- const requestClose=useUnsavedClose(Boolean(editing&&JSON.stringify(editing.values)!==editing.original),closeEditing);
+ const cancelDiscard=()=>{
+  const field=lastEditorField.current??choreTitle.current;
+  setDiscard(false);
+  requestAnimationFrame(()=>{if(field?.isConnected&&!field.disabled){field.focus({preventScroll:true});field.scrollIntoView({block:'nearest'})}});
+ };
+ const requestClose=useUnsavedClose(Boolean(editing&&JSON.stringify(editing.values)!==editing.original),closeEditing,()=>{
+  if(discard){discardWarning.current?.focus({preventScroll:true});discardWarning.current?.scrollIntoView({block:'nearest'})}
+  else setDiscard(true);
+ });
  const set=(k,v)=>setEditing(e=>({...e,values:{...e.values,[k]:v}}));
  async function submit(e){
-  e.preventDefault();if(!enabled||busy||!editing||stale||editTrash)return;
+  e.preventDefault();if(!enabled||busy||!editing||stale||editTrash||discard)return;
   if(editing.row&&JSON.stringify(editing.values)===editing.original){closeEditing();return}
   setError('');
   try{
@@ -140,9 +150,10 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  <details className="data-card"><summary>消耗品の残量確認を追加</summary><p className="muted">残量を確認する周期の目安です。必要なものだけ追加し、買い足しの必要性は本人が判断します。購入や家計簿への支出は自動登録しません。</p><button className="button primary" disabled={!enabled} onClick={event=>open(null,{category:consumableCategory,interval:7},event.currentTarget)}>＋ 自由に消耗品を追加</button>{rows.filter(r=>r.data.category===consumableCategory&&!consumableTemplates.some(t=>templateMatches([r],t).length)).map(r=><div className="row" key={r.key}><span>{r.data.title}</span><button type="button" className="button secondary" disabled={!enabled} onClick={event=>open(r,undefined,event.currentTarget)}>{r.data.active?'登録済みを確認':'停止中の項目を確認'}</button></div>)}<ChoreTemplateRows templates={consumableTemplates} rows={rows} enabled={enabled} open={open}/></details>
  <details className="data-card"><summary>家事テンプレートから追加</summary><p className="muted">目安の周期です。説明書や使用状況に応じて変更してください。</p><ChoreTemplateRows templates={choreTemplates} rows={rows} enabled={enabled} open={open}/></details>
  </section>
- {v&&<Modal title={editing.row?'家事を編集':'家事を追加'} busy={busy} close={requestClose} initialFocusRef={editing.row?undefined:choreTitle}><form onSubmit={submit}>
+ {v&&<Modal title={editing.row?'家事を編集':'家事を追加'} busy={busy} close={requestClose} initialFocusRef={editing.row?undefined:choreTitle}><form onSubmit={submit} onFocusCapture={event=>{if(event.target.matches("input,select,textarea"))lastEditorField.current=event.target}}>
+ {discard&&<section className="data-card" aria-label="家事の未保存入力の確認"><p className="alert" role="alert" tabIndex={-1} ref={discardWarning}>未保存の入力があります。破棄して閉じると今回の変更は保存されません。</p><div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={cancelDiscard}>入力を続ける</button><button type="button" className="button text-danger" disabled={busy} onClick={closeEditing}>入力を破棄して閉じる</button></div></section>}
  {stale&&<p className="alert" role="alert">別の編集が先に保存されました。入力内容は保持しています。必要な内容を控え、閉じて最新の家事を開き直してください。</p>}
- <fieldset className="editor-fields" disabled={busy}>
+ <fieldset className="editor-fields" disabled={busy||discard}>
  <label>家事名<input ref={choreTitle} required maxLength={120} value={v.title} onChange={e=>set('title',e.target.value)}/></label>
  <label>分類<input maxLength={80} value={v.category} onChange={e=>set('category',e.target.value)}/></label>
  <label>周期（日）<input type="number" min={1} max={3650} step={1} required value={v.interval} onChange={e=>set('interval',e.currentTarget.value)}/></label>
@@ -152,6 +163,6 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  <label>メモ・型番・消耗品<textarea maxLength={2000} value={v.notes} onChange={e=>set('notes',e.target.value)}/></label>
  <label>説明書URL<input maxLength={2000} value={v.url} onChange={e=>set('url',e.target.value)}/></label>
  <label className="check-field"><input type="checkbox" checked={v.active} onChange={e=>set('active',e.target.checked)}/> 有効</label>
- </fieldset>{error&&<p className="alert" role="alert">{error}</p>}{edited&&editTrash&&<section className="data-card" aria-label="家事のゴミ箱移動確認"><p>「{edited.data.title}」を履歴ごとゴミ箱へ移動します。{demo?'デモは再読み込みで初期化されます。':'設定のゴミ箱から復元できます。'}</p>{JSON.stringify(editing.values)!==editing.original&&<p className="alert">未保存の入力は反映されません。</p>}<div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>setEditTrash(false)}>キャンセル</button><button type="button" className="button text-danger" disabled={!enabled||busy||stale} onClick={()=>void trashEdited()}>ゴミ箱へ移動する</button></div></section>}<div className="dialog-foot">{edited&&!editTrash&&<button type="button" className="button text-danger" disabled={!enabled||busy||stale} onClick={()=>setEditTrash(true)}>ゴミ箱へ移動</button>}<button className="button primary" disabled={!enabled||busy||stale||editTrash}>保存</button></div></form></Modal>}
+ </fieldset>{error&&<p className="alert" role="alert">{error}</p>}{edited&&editTrash&&!discard&&<section className="data-card" aria-label="家事のゴミ箱移動確認"><p>「{edited.data.title}」を履歴ごとゴミ箱へ移動します。{demo?'デモは再読み込みで初期化されます。':'設定のゴミ箱から復元できます。'}</p>{JSON.stringify(editing.values)!==editing.original&&<p className="alert">未保存の入力は反映されません。</p>}<div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>setEditTrash(false)}>キャンセル</button><button type="button" className="button text-danger" disabled={!enabled||busy||stale} onClick={()=>void trashEdited()}>ゴミ箱へ移動する</button></div></section>}<div className="dialog-foot">{edited&&!editTrash&&!discard&&<button type="button" className="button text-danger" disabled={!enabled||busy||stale} onClick={()=>setEditTrash(true)}>ゴミ箱へ移動</button>}<button className="button primary" disabled={!enabled||busy||stale||editTrash||discard}>保存</button></div></form></Modal>}
  </section>
 }

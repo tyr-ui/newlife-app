@@ -12,7 +12,7 @@ import { feedbackMarker, validateOffers } from './offers.js';
 import {canClassifyTodo,todoClassification,todoClassifications,classifyTodo} from './todo-classification.js';
 
 // Only warn while an unsaved draft exists; do not persist private input.
-export function useUnsavedClose(dirty, close) {
+export function useUnsavedClose(dirty, close, onDirty) {
   useEffect(() => {
     if (!dirty) return;
     const warn = event => { event.preventDefault(); event.returnValue = ''; };
@@ -20,7 +20,9 @@ export function useUnsavedClose(dirty, close) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
   return () => {
-    if (!dirty || window.confirm('未保存の入力があります。破棄して閉じますか？')) close();
+    if (!dirty) close();
+    else if (onDirty) onDirty();
+    else if (window.confirm('未保存の入力があります。破棄して閉じますか？')) close();
   };
 }
 
