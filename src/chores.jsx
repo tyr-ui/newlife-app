@@ -16,13 +16,13 @@ function ChoreHistory({history,actor}){
  </details>;
 }
 function ChoreTemplateRows({templates,rows,enabled,open}){
- return templates.map(t=>{const matches=templateMatches(rows,t);return <div className="row" key={t.title}><span>{t.title}（{t.interval}日）</span>{matches.length?matches.map(r=><button key={r.key} type="button" className="button secondary" disabled={!enabled} onClick={()=>open(r)}>{r.data.active?'登録済みを確認':'停止中の項目を確認'}</button>):<button type="button" className="button secondary" disabled={!enabled} onClick={()=>open(null,t)}>{t.title}を追加</button>}</div>})
+ return templates.map(t=>{const matches=templateMatches(rows,t);return <div className="row" key={t.title}><span>{t.title}（{t.interval}日）</span>{matches.length?matches.map(r=><button key={r.key} type="button" className="button secondary" disabled={!enabled} onClick={event=>open(r,undefined,event.currentTarget)}>{r.data.active?'登録済みを確認':'停止中の項目を確認'}</button>):<button type="button" className="button secondary" disabled={!enabled} onClick={event=>open(null,t,event.currentTarget)}>{t.title}を追加</button>}</div>})
 }
 export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilter,saveBatch,demo=false,headingRef}){
  const [editing,setEditing]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [actionError,setActionError]=useState(null),[completionReceipt,setCompletionReceipt]=useState(null);
  const [noticeId,setNoticeId]=useState(null),[revealId,setRevealId]=useState(null);
- const revealedHeading=useRef(null),resultNotice=useRef(null),filterSelect=useRef(null),resultFocus=useRef(null),editorResultFocus=useRef(false),choreTitle=useRef(null);
+ const revealedHeading=useRef(null),resultNotice=useRef(null),filterSelect=useRef(null),resultFocus=useRef(null),editorResultFocus=useRef(false),choreTitle=useRef(null),editorTrigger=useRef(null);
  const [highlightId,setHighlightId]=useState(null),[returnFilter,setReturnFilter]=useState(null);
  const filterNames={due:'期限超過・今日',soon:'期限超過・7日先まで',stopped:'停止中',consumables:'消耗品の残量確認',restock:'買い足しが必要'};
  function changeFilter(next){resultFocus.current=null;setReturnFilter(null);setHighlightId(null);setFilter(next)}
@@ -32,19 +32,28 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  const [editTrash,setEditTrash]=useState(false);
  const edited=editing?.row,latest=edited?rows.find(row=>row.key===edited.key):null;
  const stale=!!edited&&(!latest||latest.revision!==edited.revision);
- function open(row,template){setCompletionReceipt(null);setEditTrash(false);setError('');setNotice('');setNoticeId(null);setActionError(null);const values=row?{...row.data}:{...blank(today),...template,id:crypto.randomUUID()};values.interval=String(values.interval);setEditing({row,values,original:JSON.stringify(values)})}
- const requestClose=useUnsavedClose(Boolean(editing&&JSON.stringify(editing.values)!==editing.original),()=>{setEditing(null);setError('')});
+ function open(row,template,trigger){editorTrigger.current=trigger;setCompletionReceipt(null);setEditTrash(false);setError('');setNotice('');setNoticeId(null);setActionError(null);const values=row?{...row.data}:{...blank(today),...template,id:crypto.randomUUID()};values.interval=String(values.interval);setEditing({row,values,original:JSON.stringify(values)})}
+ function closeEditing(){
+  const trigger=editorTrigger.current;editorTrigger.current=null;
+  setEditing(null);setError('');
+  requestAnimationFrame(()=>{
+   if(!trigger?.isConnected||trigger.disabled||!trigger.getClientRects().length)return;
+   if(document.activeElement!==document.body&&document.activeElement!==trigger)return;
+   trigger.focus({preventScroll:true});trigger.scrollIntoView({block:'nearest'});
+  });
+ }
+ const requestClose=useUnsavedClose(Boolean(editing&&JSON.stringify(editing.values)!==editing.original),closeEditing);
  const set=(k,v)=>setEditing(e=>({...e,values:{...e.values,[k]:v}}));
  async function submit(e){
   e.preventDefault();if(!enabled||busy||!editing||stale||editTrash)return;
-  if(editing.row&&JSON.stringify(editing.values)===editing.original){setEditing(null);setError('');return}
+  if(editing.row&&JSON.stringify(editing.values)===editing.original){closeEditing();return}
   setError('');
   try{
    const data={...editing.values,title:editing.values.title.trim(),interval:Number(editing.values.interval)};
    if(data.category!==consumableCategory)delete data.restockNeeded;
    validateChore(data);
    if(await save({kind:'chores',data},editing.row?.revision??0)){
-    editorResultFocus.current=true;
+    editorTrigger.current=null;editorResultFocus.current=true;
     setNotice('「'+data.title+'」を'+(editing.row?'更新':'追加')+'しました。次回予定：'+data.nextDue+'。');setNoticeId(data.id);
     setEditing(null);
    }else setError('家事を保存できませんでした。入力は保持しています。同期状態を確認して、もう一度お試しください。');
@@ -116,19 +125,19 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  async function trashEdited(){if(!edited||!enabled||busy||stale||!editTrash)return;setError('');try{if(await save({...edited,deleted:true},edited.revision)){setEditing(null);setEditTrash(false);setNoticeId(null);setNotice('「'+edited.data.title+'」をゴミ箱へ移動しました。')}else setError('ゴミ箱へ移動できませんでした。')}catch(e){setError(e.message)}}
  return <section className="section">
  <h2 ref={headingRef} tabIndex={-1}>定期家事・メンテナンス</h2><p className="muted">2人で期限と履歴を共有。担当は任意。追加したテンプレートだけ有効です。周期は日数で設定します。通知はまだありません。</p>
- <button className="button primary" disabled={!enabled} onClick={()=>open(null)}>＋ 家事を追加</button>
+ <button className="button primary" disabled={!enabled} onClick={event=>open(null,undefined,event.currentTarget)}>＋ 家事を追加</button>
  <div className="chore-shortcuts" role="group" aria-label="家事の簡単絞り込み">{[['due','今日・期限超過',dueCount],['restock','買い足し',needed.size],['all','すべて',rows.length]].map(([key,label,count])=><button type="button" key={key} className="button secondary" aria-pressed={filter===key} onClick={()=>changeFilter(key)}><span>{label}</span><strong>{count}件</strong></button>)}</div>
  <label>表示する家事<select ref={filterSelect} value={filter} onChange={e=>changeFilter(e.target.value)}><option value="all">すべて</option><option value="due">期限超過・今日</option><option value="soon">期限超過・7日先まで</option><option value="stopped">停止中</option><option value="consumables">消耗品の残量確認</option><option value="restock">買い足しが必要</option></select></label>
  {returnControl&&(trash.selecting||!ordered.some(row=>row.data.id===returnFilter.id))&&returnControl}
  {!editing&&actionError&&!ordered.some(row=>row.key===actionError.key)&&<p role="alert" className="alert">{actionError.text}</p>}{!editing&&notice&&<section className="notice chore-result" aria-label="家事の保存結果" tabIndex={-1} ref={resultNotice}><p role="status" data-testid="chore-action-notice">{notice}{undoStale?" 記録が変更されたため取り消せません。":""}</p><div className="record-actions">{completionReceipt&&!trash.selecting&&<button type="button" className="button secondary" disabled={!enabled||busy||!undoReady} onClick={()=>void undoCompletion()}>元に戻す</button>}{noticeId&&rows.some(row=>row.data.id===noticeId)&&!trash.selecting&&<button type="button" className="button secondary" disabled={busy} onClick={()=>{setRevealId(noticeId);if(!ordered.some(row=>row.data.id===noticeId)){setReturnFilter({key:filter,id:noticeId});setFilter('all')}}}>対象の家事を確認</button>}<button type="button" className="button secondary" onClick={dismissNotice}>通知を閉じる</button></div></section>}{!ordered.length&&<div className="empty"><p>{rows.length?(filterNames[filter]??'表示条件')+'に合う家事はありません（すべて'+rows.length+'件）。':'家事はまだ登録されていません。'}</p>{rows.length>0&&filter!=='all'&&<button type="button" className="button secondary" onClick={()=>{changeFilter('all');filterSelect.current?.focus({preventScroll:true});filterSelect.current?.scrollIntoView({block:'nearest'})}}>すべての家事を見る（{rows.length}件）</button>}</div>}
  <SpecialTrashControls state={trash} rows={ordered} saveBatch={saveBatch} enabled={enabled} busy={busy} demo={demo}/>
  {ordered.map(row=>{const d=row.data,last=d.history.at(-1);if(trash.selecting)return <article className="record" key={row.key}><SpecialTrashCheck row={row} state={trash} title={d.title} enabled={enabled} busy={busy}/><p className="muted">{d.category||'分類なし'} ／ 履歴 {d.history.length}件 ／ 次回 {d.nextDue}</p></article>;return <article className="record" key={row.key}><div><h3 className={highlightId===d.id?'chore-target-heading':undefined} tabIndex={-1} onBlur={()=>setHighlightId(id=>id===d.id?null:id)} ref={revealId===d.id||highlightId===d.id?revealedHeading:null}>{d.title}</h3>{returnFilter?.id===d.id&&returnControl}</div><p className="muted">{d.category||'分類なし'} ・ {choreStatus(d,today)} ・ {d.interval}日ごと（{choreModes[d.mode]}）</p><p>次回：<time dateTime={d.nextDue}>{d.nextDue}</time> ／ 最終実施：{last?.[0]??'未実施'}</p><p className="muted">担当：{d.assignee||'指定なし'}</p>{d.category===consumableCategory&&<p className="muted">買い足し：{d.restockNeeded?'必要（共有中）':'必要の印なし（残量未保証）'}</p>}{d.notes&&<p className="record-note">{d.notes}</p>}{safeUrl(d.url)&&<a className="button secondary" href={safeUrl(d.url)} target="_blank" rel="noopener noreferrer">説明書・参照先</a>}
- <div className="record-actions">{d.category===consumableCategory&&<button type="button" className="button secondary" disabled={!enabled||busy||!d.active} onClick={event=>restock(row,event.currentTarget)}>{d.restockNeeded?'買い足しの印を解除':'買い足しが必要'}</button>}<button type="button" className="button primary" disabled={!enabled||busy||!d.active||last?.[0]>=today||d.history.length>=365} onClick={event=>done(row,event.currentTarget)}>{d.history.length>=365?'履歴上限に到達':last?.[0]===today?(d.category===consumableCategory?'今日は残量確認済み':'今日は完了済み'):d.category===consumableCategory?'今日の残量確認を記録':'今日の完了を記録'}</button><button type="button" className="button secondary" disabled={!enabled} onClick={()=>open(row)}>編集</button><button className="button text-danger" disabled={!enabled} onClick={()=>remove(row)}>ゴミ箱へ移動</button></div>
+ <div className="record-actions">{d.category===consumableCategory&&<button type="button" className="button secondary" disabled={!enabled||busy||!d.active} onClick={event=>restock(row,event.currentTarget)}>{d.restockNeeded?'買い足しの印を解除':'買い足しが必要'}</button>}<button type="button" className="button primary" disabled={!enabled||busy||!d.active||last?.[0]>=today||d.history.length>=365} onClick={event=>done(row,event.currentTarget)}>{d.history.length>=365?'履歴上限に到達':last?.[0]===today?(d.category===consumableCategory?'今日は残量確認済み':'今日は完了済み'):d.category===consumableCategory?'今日の残量確認を記録':'今日の完了を記録'}</button><button type="button" className="button secondary" disabled={!enabled} onClick={event=>open(row,undefined,event.currentTarget)}>編集</button><button className="button text-danger" disabled={!enabled} onClick={()=>remove(row)}>ゴミ箱へ移動</button></div>
  {actionError?.key===row.key&&<p role="alert" className="alert">{actionError.text}</p>}
  {d.active&&d.history.length>=365&&<p className="notice">完了履歴が365件に達しました。履歴を残すため、この項目を停止し、新しい項目を追加してください。</p>}
  <ChoreHistory history={d.history} actor={actor}/></article>})}
  <section className="chore-management" aria-label="家事・消耗品の追加テンプレート"><h3>追加・設定</h3>
- <details className="data-card"><summary>消耗品の残量確認を追加</summary><p className="muted">残量を確認する周期の目安です。必要なものだけ追加し、買い足しの必要性は本人が判断します。購入や家計簿への支出は自動登録しません。</p><button className="button primary" disabled={!enabled} onClick={()=>open(null,{category:consumableCategory,interval:7})}>＋ 自由に消耗品を追加</button>{rows.filter(r=>r.data.category===consumableCategory&&!consumableTemplates.some(t=>templateMatches([r],t).length)).map(r=><div className="row" key={r.key}><span>{r.data.title}</span><button type="button" className="button secondary" disabled={!enabled} onClick={()=>open(r)}>{r.data.active?'登録済みを確認':'停止中の項目を確認'}</button></div>)}<ChoreTemplateRows templates={consumableTemplates} rows={rows} enabled={enabled} open={open}/></details>
+ <details className="data-card"><summary>消耗品の残量確認を追加</summary><p className="muted">残量を確認する周期の目安です。必要なものだけ追加し、買い足しの必要性は本人が判断します。購入や家計簿への支出は自動登録しません。</p><button className="button primary" disabled={!enabled} onClick={event=>open(null,{category:consumableCategory,interval:7},event.currentTarget)}>＋ 自由に消耗品を追加</button>{rows.filter(r=>r.data.category===consumableCategory&&!consumableTemplates.some(t=>templateMatches([r],t).length)).map(r=><div className="row" key={r.key}><span>{r.data.title}</span><button type="button" className="button secondary" disabled={!enabled} onClick={event=>open(r,undefined,event.currentTarget)}>{r.data.active?'登録済みを確認':'停止中の項目を確認'}</button></div>)}<ChoreTemplateRows templates={consumableTemplates} rows={rows} enabled={enabled} open={open}/></details>
  <details className="data-card"><summary>家事テンプレートから追加</summary><p className="muted">目安の周期です。説明書や使用状況に応じて変更してください。</p><ChoreTemplateRows templates={choreTemplates} rows={rows} enabled={enabled} open={open}/></details>
  </section>
  {v&&<Modal title={editing.row?'家事を編集':'家事を追加'} busy={busy} close={requestClose} initialFocusRef={editing.row?undefined:choreTitle}><form onSubmit={submit}>
