@@ -54,8 +54,8 @@ export function PortalCategories({unifiedLivingDemo=false,communicationDemo=fals
  ...(communicationDemo?[{id:'communication',name:'連絡帳',icon:'▤',color:'mint',subtitle:'カテゴリ別の事務連絡（架空）'}]:[])
  ]:liveUid?liveCategories:categories;
  // Comparison only. Preserve all current data and old entry IDs in normal UI.
- const groupedNames={housing:'住まい',goods:'備品',finance:'家計',food:'献立',chores:'家事',contracts:'契約',wishlist:'ほしい物',budget:'予算','fixed-cost':'固定費',memo:'メモ',health:'健康',learning:'学習',travel:'旅行'};
- const entries=groupedLifeDemo?baseEntries.filter(c=>!['family','floorplan'].includes(c.id)).map(c=>c.id==='wedding'?{id:'life-events',name:'イベント',icon:'♡',color:'pink',subtitle:'結婚・出産・子育て・支援'}:{...c,name:groupedNames[c.id]??c.name,...(c.id==='housing'?{subtitle:'間取り・採寸・準備'}:c.id==='goods'?{subtitle:'購入・検討・所有'}:c.id==='memo'?{subtitle:'資料・リンク'}:c.id==='chores'?{subtitle:'家事・消耗品'}:c.id==='finance'?{subtitle:'家計・資産'}:c.id==='food'?{subtitle:'献立・食材'}:{})}):baseEntries;
+ const groupedNames={housing:'住まい',goods:'購入・備品',finance:'家計簿',food:'献立',chores:'家事',contracts:'契約',wishlist:'ほしい物',budget:'予算','fixed-cost':'固定費',memo:'メモ・リンク',health:'健康',learning:'学習',travel:'旅行'};
+ const entries=groupedLifeDemo?baseEntries.filter(c=>!['family','floorplan'].includes(c.id)).map(c=>c.id==='wedding'?{id:'life-events',name:'ライフ',icon:'♡',color:'pink',subtitle:'結婚・出産・子育て・助成'}:{...c,name:groupedNames[c.id]??c.name,...(c.id==='housing'?{subtitle:'間取り・採寸・準備'}:c.id==='goods'?{subtitle:'購入・検討・所有'}:c.id==='memo'?{subtitle:'資料・リンク'}:c.id==='chores'?{subtitle:'家事・消耗品'}:c.id==='finance'?{subtitle:'家計・資産'}:c.id==='food'?{subtitle:'献立・食材'}:{})}):baseEntries;
  const [housingOpen,setHousingOpen]=useState(false),housingTrigger=useRef(null),housingHeading=useRef(null);
  const closeHousing=()=>{setHousingOpen(false);requestAnimationFrame(()=>{const trigger=housingTrigger.current;if(trigger?.isConnected){trigger.focus({preventScroll:true});trigger.scrollIntoView({block:'nearest'})}})};
  const openHousing=(next,filter)=>{setHousingOpen(false);open(next,undefined,filter)};
