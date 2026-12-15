@@ -970,6 +970,24 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await groupedSwitch.click();
     await expect(grouped.getByRole('button',{name:/^ライフイベント/})).toHaveCount(0);
     await page.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true}).click();
+    // The normal daily-home choice shares only spacing; the comparison flag remains isolated.
+    await expect(page.locator('main.compact-screens-live')).toBeVisible();
+    await expect(page.locator('main.compact-screens-demo')).toHaveCount(0);
+    await choose(page,'ToDo');
+    const quick=page.getByRole('form',{name:'ToDoの直接追加'});
+    await expect(quick).toBeVisible();
+    const beforeDensityViewport=page.viewportSize();
+    for(const [width,height] of [[320,568],[390,844]]){
+      await page.setViewportSize({width,height});
+      const sizes=await quick.evaluate(el=>({input:el.querySelector('input').getBoundingClientRect().height,button:el.querySelector('button').getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1}));
+      expect(sizes.input).toBeGreaterThanOrEqual(44);
+      expect(sizes.button).toBeGreaterThanOrEqual(44);
+      expect(sizes.overflow).toBe(false);
+    }
+    if(beforeDensityViewport)await page.setViewportSize(beforeDensityViewport);
+    await choose(page,'ホーム');
+    await expect(page.locator('main.compact-screens-live')).toHaveCount(0);
+    await choose(page,'暮らし');
     const dailyAi=page.getByRole('region',{name:'AIに相談する'});
     await expect(dailyAi).toBeVisible();
     await dailyAi.locator('summary').first().click();

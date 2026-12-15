@@ -1,57 +1,57 @@
-/* Explicit fictional demo only. Keep dialogs, navigation, and safe-area bottom padding intact. */
-.content.compact-screens-demo { padding-top:8px; padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right)); }
-.compact-screens-demo .concept-home { gap:6px; }
-.compact-screens-demo .concept-home .concept-card { padding:8px; gap:4px; border-radius:9px; }
-.compact-screens-demo .concept-chips { gap:4px; }
-.compact-screens-demo .concept-chips button { min-height:44px; padding-block:4px; }
-.compact-screens-demo .concept-home > details > summary,
-.compact-screens-demo .concept-card > summary { min-height:44px; padding-block:6px; align-content:center; }
-.compact-screens-demo .concept-home form[aria-label="ToDoの直接追加"] {
+/* Shared spacing for the explicit comparison and normal compact daily-home choice. Keep dialogs, navigation, and safe-area bottom padding intact. */
+.content:is(.compact-screens-demo,.compact-screens-live) { padding-top:8px; padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right)); }
+:is(.compact-screens-demo,.compact-screens-live) .concept-home { gap:6px; }
+:is(.compact-screens-demo,.compact-screens-live) .concept-home .concept-card { padding:8px; gap:4px; border-radius:9px; }
+:is(.compact-screens-demo,.compact-screens-live) .concept-chips { gap:4px; }
+:is(.compact-screens-demo,.compact-screens-live) .concept-chips button { min-height:44px; padding-block:4px; }
+:is(.compact-screens-demo,.compact-screens-live) .concept-home > details > summary,
+:is(.compact-screens-demo,.compact-screens-live) .concept-card > summary { min-height:44px; padding-block:6px; align-content:center; }
+:is(.compact-screens-demo,.compact-screens-live) .concept-home form[aria-label="ToDoの直接追加"] {
  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end;
 }
-.compact-screens-demo .concept-home form[aria-label="ToDoの直接追加"] label { min-width:0; }
-.compact-screens-demo .concept-home form[aria-label="ToDoの直接追加"] button { min-height:46px; }
-.compact-screens-demo .section { margin-top:12px; gap:6px; }
-.compact-screens-demo .list-controls { padding:8px; margin:6px 0; }
-.compact-screens-demo .filters { gap:4px; margin-bottom:6px; }
-.compact-screens-demo .record-list { gap:5px; }
-.compact-screens-demo .record-compact, .compact-screens-demo .data-card { padding:8px; }
-.compact-screens-demo .data-card { gap:6px; }
-.compact-screens-demo .record-compact .record-actions { gap:4px; }
-.compact-screens-demo .portal-grid { gap:6px; }
+:is(.compact-screens-demo,.compact-screens-live) .concept-home form[aria-label="ToDoの直接追加"] label { min-width:0; }
+:is(.compact-screens-demo,.compact-screens-live) .concept-home form[aria-label="ToDoの直接追加"] button { min-height:46px; }
+:is(.compact-screens-demo,.compact-screens-live) .section { margin-top:12px; gap:6px; }
+:is(.compact-screens-demo,.compact-screens-live) .list-controls { padding:8px; margin:6px 0; }
+:is(.compact-screens-demo,.compact-screens-live) .filters { gap:4px; margin-bottom:6px; }
+:is(.compact-screens-demo,.compact-screens-live) .record-list { gap:5px; }
+:is(.compact-screens-demo,.compact-screens-live) .record-compact, :is(.compact-screens-demo,.compact-screens-live) .data-card { padding:8px; }
+:is(.compact-screens-demo,.compact-screens-live) .data-card { gap:6px; }
+:is(.compact-screens-demo,.compact-screens-live) .record-compact .record-actions { gap:4px; }
+:is(.compact-screens-demo,.compact-screens-live) .portal-grid { gap:6px; }
 /* At narrow effective widths (including zoom), do not force form controls into one row. */
 @media(max-width:280px) {
- .compact-screens-demo .concept-home form[aria-label="ToDoの直接追加"] { grid-template-columns:minmax(0,1fr); }
+ :is(.compact-screens-demo,.compact-screens-live) .concept-home form[aria-label="ToDoの直接追加"] { grid-template-columns:minmax(0,1fr); }
 }
 
-.compact-screens-demo .todo-extra-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
-.compact-screens-demo .todo-extra-actions details { min-width:0; grid-column:auto; }
-.compact-screens-demo .todo-extra-actions details[open] { grid-column:1/-1; }
-.compact-screens-demo .todo-extra-actions summary { display:list-item; min-height:44px; align-content:center; cursor:pointer; }
-.compact-screens-demo .todo-active-filters { margin:0; font-size:.875rem; overflow-wrap:anywhere; }
-.compact-screens-demo .concept-line > span { min-width:0; }
-.compact-screens-demo .todo-compact-title {
+:is(.compact-screens-demo,.compact-screens-live) .todo-extra-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+:is(.compact-screens-demo,.compact-screens-live) .todo-extra-actions details { min-width:0; grid-column:auto; }
+:is(.compact-screens-demo,.compact-screens-live) .todo-extra-actions details[open] { grid-column:1/-1; }
+:is(.compact-screens-demo,.compact-screens-live) .todo-extra-actions summary { display:list-item; min-height:44px; align-content:center; cursor:pointer; }
+:is(.compact-screens-demo,.compact-screens-live) .todo-active-filters { margin:0; font-size:.875rem; overflow-wrap:anywhere; }
+:is(.compact-screens-demo,.compact-screens-live) .concept-line > span { min-width:0; }
+:is(.compact-screens-demo,.compact-screens-live) .todo-compact-title {
  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
  overflow:hidden; overflow-wrap:anywhere; line-height:1.35;
 }
 
 /* Keep the success verb visible even for a 200-character ToDo. The full title remains in the DOM. */
-.compact-screens-demo .todo-add-success {margin:0;min-width:0;overflow-wrap:anywhere}
-.compact-screens-demo .todo-add-success .todo-compact-title { -webkit-line-clamp:1; }
+:is(.compact-screens-demo,.compact-screens-live) .todo-add-success {margin:0;min-width:0;overflow-wrap:anywhere}
+:is(.compact-screens-demo,.compact-screens-live) .todo-add-success .todo-compact-title { -webkit-line-clamp:1; }
 
 /* Opt-in density comparison: no full-width select on every row. */
-.compact-screens-demo .todo-purpose-inline-row {grid-template-columns:44px minmax(0,1fr) minmax(52px,3.9rem);gap:4px;align-items:stretch}
-.compact-screens-demo .todo-purpose-inline-row>.concept-line {padding:3px 5px;gap:3px;min-height:44px}
-.compact-screens-demo .todo-purpose-inline {display:grid;align-content:center;justify-items:center;min-height:44px;min-width:0;padding:2px;font-size:.72rem;line-height:1.2;overflow-wrap:anywhere;white-space:normal}
-.compact-screens-demo .todo-purpose-inline small {font-size:.66rem;text-decoration:underline;text-underline-offset:2px}
-@media(max-width:280px){.compact-screens-demo .todo-purpose-inline-row{grid-template-columns:44px minmax(0,1fr)}.compact-screens-demo .todo-purpose-inline{grid-column:2}}
+:is(.compact-screens-demo,.compact-screens-live) .todo-purpose-inline-row {grid-template-columns:44px minmax(0,1fr) minmax(52px,3.9rem);gap:4px;align-items:stretch}
+:is(.compact-screens-demo,.compact-screens-live) .todo-purpose-inline-row>.concept-line {padding:3px 5px;gap:3px;min-height:44px}
+:is(.compact-screens-demo,.compact-screens-live) .todo-purpose-inline {display:grid;align-content:center;justify-items:center;min-height:44px;min-width:0;padding:2px;font-size:.72rem;line-height:1.2;overflow-wrap:anywhere;white-space:normal}
+:is(.compact-screens-demo,.compact-screens-live) .todo-purpose-inline small {font-size:.66rem;text-decoration:underline;text-underline-offset:2px}
+@media(max-width:280px){:is(.compact-screens-demo,.compact-screens-live) .todo-purpose-inline-row{grid-template-columns:44px minmax(0,1fr)}:is(.compact-screens-demo,.compact-screens-live) .todo-purpose-inline{grid-column:2}}
 
-.compact-screens-demo .todo-add-success {display:grid;gap:2px}
+:is(.compact-screens-demo,.compact-screens-live) .todo-add-success {display:grid;gap:2px}
 
 /* The receipt stays compact without truncating the success message or removing title text from the DOM. */
-.compact-screens-demo .concept-card.todo-add-receipt {grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:4px}
-.compact-screens-demo .todo-add-receipt .todo-add-success {grid-column:1/-1;min-width:0}
-.compact-screens-demo .todo-add-receipt .todo-add-success .todo-compact-title {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-height:1.35;max-block-size:1.35em;overflow:hidden;min-width:0}
-.compact-screens-demo .todo-add-receipt>button {min-height:44px;min-width:0;padding:4px;font-size:.82rem;overflow-wrap:anywhere}
+:is(.compact-screens-demo,.compact-screens-live) .concept-card.todo-add-receipt {grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:4px}
+:is(.compact-screens-demo,.compact-screens-live) .todo-add-receipt .todo-add-success {grid-column:1/-1;min-width:0}
+:is(.compact-screens-demo,.compact-screens-live) .todo-add-receipt .todo-add-success .todo-compact-title {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;line-height:1.35;max-block-size:1.35em;overflow:hidden;min-width:0}
+:is(.compact-screens-demo,.compact-screens-live) .todo-add-receipt>button {min-height:44px;min-width:0;padding:4px;font-size:.82rem;overflow-wrap:anywhere}
 :root .todo-purpose-options button[aria-pressed="true"] {background:#E1ECE9;color:#395E58;border-color:#395E58;box-shadow:inset 0 0 0 1px currentColor;font-weight:700}
 :root[data-review-theme="dark"] .todo-purpose-options button[aria-pressed="true"] {background:#283A36;color:#B6D9D0;border-color:#B6D9D0;box-shadow:inset 0 0 0 1px currentColor;font-weight:700}
