@@ -10,7 +10,7 @@ test('公開用ビルドのデモは実際のチェックアウトの短縮SHA�
  await expect(page.locator('.review-demo-banner .review-build-id')).toHaveText('／ ビルド元：'+sha);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();
- await expect(page.getByText('ビルド元：'+sha,{exact:true}).last()).toBeVisible();
+ await expect(page.locator('p.muted').filter({hasText:'ビルド元：'+sha}).filter({hasText:'アセット識別子：'})).toBeVisible();
  expect(remote).toEqual([]);
 });
 
