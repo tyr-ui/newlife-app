@@ -5,7 +5,7 @@ import { doc, setDoc } from 'firebase/firestore';
 import { groupPath } from './fixtures.js';
 import {syntheticJapanesePng} from './ocr-fixture.js';
 
-test('個別OCRで文字は読めても候補がない場合は別の配置を一度試す', async ({page})=>{
+test('個別OCRは配置再試行・候補反映・折りたたみ・編集終了・再読込の画像保持境界を守る', async ({page})=>{
   await page.route('**/ocr/tesseract.min.js',route=>route.fulfill({contentType:'application/javascript',body:'window.Tesseract={createWorker:async()=>({setParameters:async()=>{},recognize:async()=>{window.ocrReads++;return {data:{text:window.ocrResponses.shift()??""}}},terminate:async()=>{}})};'}));
   await page.goto('/');
   const opened=page.waitForEvent('popup');
@@ -109,4 +109,40 @@ test('個別OCRで文字は読めても候補がない場合は別の配置を�
   await expect(source).toHaveValue(/架空の確定棚 ZZZ-123/);
   await expect(retry).toHaveCount(0);
   expect(await page.evaluate(()=>window.ocrReads)).toBe(1);
+  // Applying a manually confirmed product-only result clears the retry image.
+  await setMock(['商品名: 架空の価格不明棚','商品名: 架空の価格不明棚']);
+  page.once('dialog',d=>d.accept());
+  await pick();
+  await expect(retry).toBeVisible();
+  await expect(source).toHaveValue('商品名: 架空の価格不明棚');
+  await dialog.getByRole('button',{name:'購入候補へ取り込む',exact:true}).click();
+  await expect(retry).toHaveCount(0);
+  await expect(dialog.getByText('編集欄に反映しました。内容を確認して保存してください。',{exact:true})).toBeVisible();
+  // Closing the OCR details retains the current retry state. Closing the editor discards it only after confirmation.
+  await setMock(['商品名: 架空の別の価格不明棚','商品名: 架空の別の価格不明棚']);
+  await pick();
+  await expect(retry).toBeVisible();
+  await dialog.getByText('スクリーンショットから読み取る',{exact:true}).click();
+  await expect(retry).toBeHidden();
+  await dialog.getByText('スクリーンショットから読み取る',{exact:true}).click();
+  await expect(retry).toBeVisible();
+  page.once('dialog',d=>d.accept());
+  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button',{name:/買い物に追加$/}).click();
+  await dialog.getByText('スクリーンショットから読み取る',{exact:true}).click();
+  await expect(retry).toHaveCount(0);
+  await expect(source).toHaveValue('');
+  await setMock(['商品名: 架空の再読込棚','商品名: 架空の再読込棚']);
+  await pick();
+  await expect(retry).toBeVisible();
+  // Browser reload is allowed explicitly. The new editor must not restore the file or raw text.
+  const acceptReload=d=>d.accept();page.on('dialog',acceptReload);
+  try{await page.reload()}finally{page.off('dialog',acceptReload)}
+  await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
+  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true}).click();
+  await page.getByRole('button',{name:/買い物に追加$/}).click();
+  await dialog.getByText('スクリーンショットから読み取る',{exact:true}).click();
+  await expect(retry).toHaveCount(0);
+  await expect(source).toHaveValue('');
 });

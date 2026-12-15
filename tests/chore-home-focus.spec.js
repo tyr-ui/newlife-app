@@ -49,6 +49,7 @@ test('家事の追加保存後は結果へフォーカスし、空の絞り込�
  await page.locator('.daily-chore-attention').click();
  await page.getByRole('button',{name:'＋ 家事を追加',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'家事を追加'});
+ await expect(dialog.getByLabel('家事名')).toBeFocused();
  await dialog.getByLabel('家事名').fill('架空の翌月点検');
  await dialog.getByLabel('次回予定日').fill('2099-01-01');
  await dialog.getByRole('button',{name:'保存',exact:true}).click();

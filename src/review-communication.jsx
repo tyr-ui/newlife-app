@@ -12,17 +12,18 @@ export function ReviewCommunication({close}){
  const [categories,setCategories]=useState(()=>structuredClone(initialCategories));
  const [categoryId,setCategoryId]=useState(null),[threadId,setThreadId]=useState(null);
  const [actor,setActor]=useState('A'),[body,setBody]=useState(''),[categoryName,setCategoryName]=useState(''),[threadName,setThreadName]=useState(''),[error,setError]=useState('');
- const sequence=useRef(0),busy=useRef(false),viewHeading=useRef(null),mounted=useRef(false),draftField=useRef(null),history=useRef(null);
+ const sequence=useRef(0),busy=useRef(false),viewHeading=useRef(null),mounted=useRef(false),draftField=useRef(null),history=useRef(null),warning=useRef(null);
  const focusDraft=()=>requestAnimationFrame(()=>{const field=draftField.current;if(field?.isConnected){field.focus({preventScroll:true});field.scrollIntoView({block:'nearest'})}});
  useLayoutEffect(()=>{if(mounted.current){viewHeading.current?.focus({preventScroll:true});viewHeading.current?.scrollIntoView({block:'nearest'})}else{mounted.current=true}},[categoryId,threadId]);
  const category=categories.find(c=>c.id===categoryId),thread=category?.threads.find(t=>t.id===threadId);
  const nextId=()=> 'demo-'+(++sequence.current);
- const changeView=(cid,tid=null)=>{if(body.trim()||categoryName.trim()||threadName.trim()){setError('入力中の内容を送信するか、明示的に取り消してください。');return}setError('');setCategoryId(cid);setThreadId(tid)};
+ const protectDraft=message=>{setError(message);requestAnimationFrame(()=>{const target=warning.current;if(target?.isConnected){target.focus({preventScroll:true});target.scrollIntoView({block:'nearest'})}})};
+ const changeView=(cid,tid=null)=>{if(body.trim()||categoryName.trim()||threadName.trim()){protectDraft('入力中の内容を送信するか、明示的に取り消してください。');return}setError('');setCategoryId(cid);setThreadId(tid)};
  const cancelDraft=()=>{setBody('');setCategoryName('');setThreadName('');setError('');focusDraft()};
  const createCategory=e=>{e.preventDefault();const name=normalize(categoryName);if(!name||name.length>40)return;if(categories.some(c=>normalize(c.name)===name)){setError('同じカテゴリ名があります。');return}if(categories.length>=30){setError('架空デモのカテゴリ上限は30件です。');return}const id=nextId();setCategories(old=>[...old,{id,name,threads:[]}]);setCategoryName('');setError('');setCategoryId(id)};
  const createThread=e=>{e.preventDefault();const name=normalize(threadName);if(!category||!name||name.length>80)return;if(category.threads.some(t=>normalize(t.title)===name)){setError('同じ件名のスレッドがあります。');return}if(category.threads.length>=30){setError('架空デモのスレッド上限は30件です。');return}const id=nextId();setCategories(old=>old.map(c=>c.id===categoryId?{...c,threads:[...c.threads,{id,title:name,messages:[]}]}:c));setThreadName('');setError('');setThreadId(id)};
  const post=e=>{e.preventDefault();const value=body.trim();if(!thread||!value||value.length>1000||busy.current)return;if(thread.messages.length>=100){setError('架空デモの投稿上限は100件です。');return}busy.current=true;const message={id:nextId(),author:actor,time:'架空・今回の投稿',body:value};setCategories(old=>old.map(c=>c.id===categoryId?{...c,threads:c.threads.map(t=>t.id===threadId?{...t,messages:[...t.messages,message]}:t)}:c));setBody('');setError('');queueMicrotask(()=>{busy.current=false});requestAnimationFrame(()=>{const log=history.current;if(log)log.scrollTop=log.scrollHeight});focusDraft()};
- const requestClose=()=>{if(body.trim()||categoryName.trim()||threadName.trim()){setError('入力中の内容があります。取り消してから閉じてください。');return}close()};
+ const requestClose=()=>{if(body.trim()||categoryName.trim()||threadName.trim()){protectDraft('入力中の内容があります。取り消してから閉じてください。');return}close()};
  const dirty=Boolean(body.trim()||categoryName.trim()||threadName.trim());
  const firstPost=Boolean(thread&&!thread.messages.length);
  const inputName=thread?(firstPost?'本文':'返信'):category?'件名':'新しいカテゴリ';
@@ -39,7 +40,7 @@ export function ReviewCommunication({close}){
  </>}</>}
  </div>
  <div className="communication-compose">
- {error&&<p role="alert">{error}</p>}
+ {error&&<p role="alert" ref={warning} tabIndex={-1}>{error}</p>}
  {thread&&actors}
  <form onSubmit={thread?post:category?createThread:createCategory}>
  <label>{inputName}{thread?<textarea ref={draftField} rows={2} value={body} maxLength={1000} onChange={e=>setBody(e.target.value)}/>:<input ref={draftField} value={category?threadName:categoryName} maxLength={category?80:40} onChange={e=>category?setThreadName(e.target.value):setCategoryName(e.target.value)}/>}</label>
