@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 const base='/?demo=1&ui=live&home-layout=split&home-variant=daily&living-layout=custom&living-directory=unified';
-test('ライフイベントの共通入口比較で結婚・子育ての重複をなくし従来デモを維持する',async({page})=>{
+test('暮らしの短名・ライフイベント統合・住まいの参照導線を比較し従来デモを維持する',async({page})=>{
  for(const [width,height,theme] of [[320,568,'dark'],[390,844,'light']]){
   await page.setViewportSize({width,height});
   await page.goto(base+'&theme='+theme);
@@ -28,14 +28,9 @@ test('ライフイベントの共通入口比較で結婚・子育ての重複�
   await expect(menu.locator('.portal-tile strong').filter({hasText:/^間取り$/})).toHaveCount(0);
   const housing=menu.getByRole('button',{name:/^住まい/});
   await expect(housing.locator('strong')).toHaveText('住まい');
-  for(const name of ['備品','家計','献立','家事','契約','メモ'])await expect(menu.locator('.portal-tile strong').filter({hasText:new RegExp('^'+name+'(?: ↗)?(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
-  await page.goto(base+'&theme='+theme);
-  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
-  await expect(menu.locator('.portal-tile')).toHaveCount(before);
-  await expect(menu.getByRole('button',{name:/^イベント/})).toHaveCount(0);
- }
-});
-)})).toBeVisible();
+  for(const name of ['備品','家計','献立','家事','契約','メモ']){
+   await expect(menu.locator('.portal-tile strong').filter({hasText:new RegExp('^'+name+'(?: ↗)?$')})).toBeVisible();
+  }
   await housing.click();
   const house=page.getByRole('dialog',{name:'住まい',exact:true});
   await expect(house.getByRole('button',{name:/間取りを見る/})).toBeVisible();
