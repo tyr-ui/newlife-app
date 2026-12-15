@@ -259,3 +259,54 @@ test('整理計画の確認後に他端末が編集すると追加・修正・�
  assert.equal(result.find(r=>r.data.id===unrelated.id).revision,1);
  await assert.rejects(createStore(user(uidOutsider),uidOutsider).readAll());
 });
+
+
+test('入居後モード専用保存の2人競合・メタ変更・undo・権限（試験用Rulesのみ）',async()=>{
+ const {readTrialPostMove,saveTrialPostMove}=await import('../experiments/post-move-storage-transaction.js');
+ const fragment=await readFile('experiments/post-move-storage.rules.fragment','utf8'),marker='    match /newlifeGroups/shared {';
+ assert.equal(rules.split(marker).length,2);
+ const trial=await initializeTestEnvironment({projectId:'demo-newlife-post-move',firestore:{rules:rules.replace(marker,()=>fragment+marker)}});
+ try{
+  await trial.clearFirestore();
+  await trial.withSecurityRulesDisabled(async c=>setDoc(doc(c.firestore(),groupPath),{memberUids:[uidA,uidB]}));
+  const db=uid=>trial.authenticatedContext(uid,google).firestore(),a=db(uidA),b=db(uidB),out=db(uidOutsider);
+  const alice=createStore(a,uidA),bob=createStore(b,uidB);
+  const meta={kind:'meta',data:{settings:{title:'架空ノート',moveInDate:'2028-02-29',moveInConfirmed:true,timezone:'Asia/Tokyo'},extras:{}}};
+  const pref=db=>doc(db,groupPath+'/preferences/postMove');
+  const isCurrent=()=>true,read=db=>readTrialPostMove(db,isCurrent);
+  const save=(db,uid,options={})=>saveTrialPostMove(db,{uid,isCurrent,target:'daily',confirmed:true,expectedRevision:0,expectedMetaRevision:1,todayForTimezone:()=> '2028-03-01',...options});
+  assert.equal(await read(a),null);
+  await assertFails(read(out));
+  await assertFails(read(trial.unauthenticatedContext().firestore()));
+  await alice.save([{record:meta,revision:0}]);
+  await assert.rejects(save(a,uidA,{confirmed:false}),/明示/);
+  await assert.rejects(save(a,uidA,{todayForTimezone:()=> '2028-02-29'}),/翌日/);
+  const results=await Promise.allSettled([save(a,uidA),save(b,uidB)]);
+  assert.equal(results.filter(x=>x.status==='fulfilled').length,1);
+  const first=await read(a);assert.equal(first.revision,1);assert.equal(first.mode,'daily');assert.equal(first.switchedForDate,'2028-02-29');
+  assert.ok(first.updatedAt?.toMillis()>0);
+  assert.deepEqual(await read(b),first);
+  const winner=first.updatedBy===uidA?a:b,loser=first.updatedBy===uidA?b:a,loserUid=first.updatedBy===uidA?uidB:uidA;
+  assert.ok([uidA,uidB].includes(first.updatedBy));
+  const undo={actor:first.updatedBy,revision:1,metaRevision:1,beforeMode:'preparing'};
+  await assert.rejects(save(loser,loserUid,{target:'preparing',expectedRevision:1,undo}),/最新/);
+  await assert.rejects(save(winner,first.updatedBy,{target:'preparing',expectedRevision:1,isCurrent:()=>false}),/画面/);
+  await assertFails(setDoc(pref(winner),{...first,mode:'preparing',switchedForDate:'',revision:2,updatedBy:loserUid,updatedAt:serverTimestamp()}));
+  await assertFails(setDoc(pref(winner),{...first,mode:'preparing',switchedForDate:'',revision:3,updatedAt:serverTimestamp()}));
+  await assertFails(setDoc(pref(winner),{...first,mode:'preparing',switchedForDate:'',revision:2,updatedAt:new Date(0)}));
+  await assertFails(setDoc(pref(winner),{...first,switchedForDate:'2028-03-01',revision:2,updatedAt:serverTimestamp()}));
+  await assertFails(deleteDoc(pref(winner)));
+  await assertSucceeds(save(winner,first.updatedBy,{target:'preparing',expectedRevision:1,undo}));
+  const reverted=await read(b);assert.equal(reverted.mode,'preparing');assert.equal(reverted.revision,2);assert.equal(reverted.updatedBy,first.updatedBy);
+  await assertFails(setDoc(pref(winner),{...reverted,mode:'daily',switchedForDate:'2028-13-01',revision:3,updatedAt:serverTimestamp()}));
+  await bob.save([{record:{...meta,data:{...meta.data,settings:{...meta.data.settings,title:'架空の追記'}}},revision:1}]);
+  assert.deepEqual(await read(a),reverted);
+  await assert.rejects(save(a,uidA,{expectedRevision:2}),/最新/);
+  await assertSucceeds(save(a,uidA,{expectedRevision:2,expectedMetaRevision:2}));
+  assert.equal((await read(b)).revision,3);
+  assert.equal((await alice.readAll()).length,1);
+  assert.equal((await alice.readAll())[0].data.settings.title,'架空の追記');
+  // Production Rules still deny the experimental path.
+  await assertFails(getDoc(doc(user(uidA),groupPath+'/preferences/postMove')));
+ }finally{await trial.cleanup()}
+});
