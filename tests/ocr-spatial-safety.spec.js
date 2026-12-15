@@ -1,4 +1,5 @@
 import {expect,test} from '@playwright/test';
+import {extractPriceHints} from '../src/screenshot-intake.js';
 import {hasParallelProductHeadings,spatialPriceHints} from '../src/ocr-spatial-price.js';
 
 const line=(text,x0,x1,y0,y1)=>({text,bbox:{x0,x1,y0,y1}});
@@ -34,4 +35,27 @@ test('横並びの明示商品見出しのみを検出し、縦並び・不明�
  expect(hasParallelProductHeadings(candidates,[side[0],line('別の案内',150,250,2,22)])).toBe(false);
  expect(hasParallelProductHeadings(candidates,[...side,side[0]])).toBe(false);
  expect(hasParallelProductHeadings([...candidates,{kind:'contacts',data:{name:'窓口'}}],side)).toBe(false);
+});
+
+test('座標補完でも支払総額を商品価格にせず、隣の正規価格を残す',()=>{
+ for(const labels of [
+  [line('支払総額',20,95,55,75)],
+  [line('支 払 総 額',20,95,35,51),line('価格',20,95,54,73)],
+ ]){
+  expect(spatialPriceHints(candidates,[...headings,...labels,priceA,priceB])).toEqual(both.slice(1));
+ }
+ expect(spatialPriceHints(candidates,[...headings,line('販売価格',20,95,55,75),priceA,priceB])).toEqual(both);
+});
+
+test('支払総額の直下の税込表示を価格にせず、次の商品と明示税込は残す',()=>{
+ for(const raw of [
+  '支払総額\n税込価格 12,000円',
+  '支 払 総 額\n税込価格\n12,000円',
+  'お支払い合計（税込）\n税込\n12,000円',
+ ]){
+  expect(extractPriceHints(raw)).toEqual([]);
+  expect(extractPriceHints(raw+'\n商品名：架空照明\n販売価格 6,990円').map(v=>v.amount)).toEqual([6990]);
+ }
+ expect(extractPriceHints('税抜価格\n税込価格 12,000円').map(v=>v.amount)).toEqual([12000]);
+ expect(spatialPriceHints(candidates,[...headings,line('お支払い合計（税込）',20,95,35,51),line('税込',20,95,54,73),priceA,priceB])).toEqual(both.slice(1));
 });
