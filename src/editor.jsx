@@ -1,3 +1,4 @@
+import {validatePurposeCatalog,supportsPurpose} from './shared-purpose-catalog.js';
 import { useEffect, useId, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
 import {linkedFixedCostId} from './list-organize.js';
@@ -104,6 +105,13 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const classifiable=live&&!feedback&&canClassifyTodo({kind,data:initial});
   const initialClass=classifiable?todoClassification({kind,data:initial}):'';
   const [classification,setClassification]=useState(initialClass);
+  // Read-only until a valid shared catalog is supplied. No inferred assignments.
+  let purposeCatalog=[];
+  try{purposeCatalog=validatePurposeCatalog(noteSettings.purposeCatalog??[])}catch{}
+  const purposeEditable=live&&!feedback&&supportsPurpose({kind,data:initial})&&purposeCatalog.length>0;
+  const initialPurpose=typeof initial.purposeId==='string'?initial.purposeId:'';
+  const [purpose,setPurpose]=useState(initialPurpose);
+  const purposeChanged=purposeEditable&&purpose!==initialPurpose;
   const classificationHelpId=useId();
   const originalClass=classifiable?todoClassification({kind,data:{...initial,todoClassification:undefined}}):'';
   const selectedClassLabel=todoClassifications.find(([key])=>key===classification)?.[1];
@@ -156,7 +164,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     target.scrollIntoView({block:'center'});
   };
   const jumpToOffers = () => focusOffers(offerHeading.current);
-  const dirty = JSON.stringify(values) !== initialSignature || classification!==initialClass || ocrPending || thumbnailPending;
+  const dirty = JSON.stringify(values) !== initialSignature || classification!==initialClass || purposeChanged || ocrPending || thumbnailPending;
   const requestClose = useUnsavedClose(dirty||handoffPending, close);
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
@@ -215,6 +223,10 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
           next[key] = parsed;
         } else next[key] = value;
       }
+      if(purposeChanged){
+        if(purpose&&!purposeCatalog.some(p=>p.id===purpose))throw new Error('目的の分類を選び直してください。');
+        if(purpose)next.purposeId=purpose;else delete next.purposeId;
+      }
       if (kind === 'items' && (changed.actualPrice || !row)) next.actualPriceRecorded = next.actualPrice !== null;
       // Promotion is an explicit purchase/ownership/status change. Preserve the record ID and comparison data.
       if(kind==='items'&&next.wishCandidate===true){
@@ -266,6 +278,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {linkedGuide&&<p className="muted">家計簿で管理中の固定費です。名称・金額・支払周期は共用固定費画面で変更してください。元の記録は対応付け解除のため保持しています。</p>}
         {kind==='tasks'&&Boolean(values.completed)!==(values.status==='完了')&&<p className="notice">以前の状況と完了記録が一致していません。状況または完了チェックを選び直すと、両方を揃えて保存できます。ほかの項目だけ編集する場合は既存の完了記録を変更しません。</p>}
         <fieldset className="editor-fields" disabled={busy}>
+          {purposeEditable&&<label>大分類（目的）<select aria-label="大分類（目的）" value={purpose} onChange={event=>setPurpose(event.target.value)}><option value="">未分類</option>{purpose&&!purposeCatalog.some(p=>p.id===purpose)&&<option value={purpose}>以前の分類（要確認）</option>}{purposeCatalog.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
           {classifiable&&<label>ToDoの種類<select aria-label="ToDoの種類" aria-describedby={showClassificationHelp?classificationHelpId:undefined} value={classification} onChange={event=>setClassification(event.target.value)}>{todoClassifications.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
           {showClassificationHelp&&<p className="muted" id={classificationHelpId}>
             {classificationChanged?'保存すると一覧では「'+selectedClassLabel+'」に表示されます。':'一覧では「'+selectedClassLabel+'」に表示しています。'}
