@@ -18,7 +18,7 @@ function ChoreHistory({history,actor}){
 function ChoreTemplateRows({templates,rows,enabled,open}){
  return templates.map(t=>{const matches=templateMatches(rows,t);return <div className="row" key={t.title}><span>{t.title}（{t.interval}日）</span>{matches.length?matches.map(r=><button key={r.key} type="button" className="button secondary" disabled={!enabled} onClick={()=>open(r)}>{r.data.active?'登録済みを確認':'停止中の項目を確認'}</button>):<button type="button" className="button secondary" disabled={!enabled} onClick={()=>open(null,t)}>{t.title}を追加</button>}</div>})
 }
-export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilter,saveBatch,demo=false}){
+export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilter,saveBatch,demo=false,headingRef}){
  const [editing,setEditing]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [actionError,setActionError]=useState(null),[completionReceipt,setCompletionReceipt]=useState(null);
  const [noticeId,setNoticeId]=useState(null),[revealId,setRevealId]=useState(null);
@@ -112,7 +112,7 @@ export function Chores({rows,today,actor,enabled,busy,save,remove,filter,setFilt
  const v=editing?.values;
  async function trashEdited(){if(!edited||!enabled||busy||stale||!editTrash)return;setError('');try{if(await save({...edited,deleted:true},edited.revision)){setEditing(null);setEditTrash(false);setNoticeId(null);setNotice('「'+edited.data.title+'」をゴミ箱へ移動しました。')}else setError('ゴミ箱へ移動できませんでした。')}catch(e){setError(e.message)}}
  return <section className="section">
- <h2>定期家事・メンテナンス</h2><p className="muted">2人で期限と履歴を共有。担当は任意。追加したテンプレートだけ有効です。周期は日数で設定します。通知はまだありません。</p>
+ <h2 ref={headingRef} tabIndex={-1}>定期家事・メンテナンス</h2><p className="muted">2人で期限と履歴を共有。担当は任意。追加したテンプレートだけ有効です。周期は日数で設定します。通知はまだありません。</p>
  <button className="button primary" disabled={!enabled} onClick={()=>open(null)}>＋ 家事を追加</button>
  <div className="chore-shortcuts" role="group" aria-label="家事の簡単絞り込み">{[['due','今日・期限超過',dueCount],['restock','買い足し',needed.size],['all','すべて',rows.length]].map(([key,label,count])=><button type="button" key={key} className="button secondary" aria-pressed={filter===key} onClick={()=>changeFilter(key)}><span>{label}</span><strong>{count}件</strong></button>)}</div>
  <label>表示する家事<select ref={filterSelect} value={filter} onChange={e=>changeFilter(e.target.value)}><option value="all">すべて</option><option value="due">期限超過・今日</option><option value="soon">期限超過・7日先まで</option><option value="stopped">停止中</option><option value="consumables">消耗品の残量確認</option><option value="restock">買い足しが必要</option></select></label>
