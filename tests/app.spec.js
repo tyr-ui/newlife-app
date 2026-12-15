@@ -216,15 +216,17 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await choose(page,'ホーム');
     await expect(page.getByRole('region',{name:'生活カテゴリ'}).getByRole('heading',{name:'ショートカット'})).toBeVisible();
     await expect(page.getByRole('region',{name:'生活カテゴリ'}).locator('.portal-tile')).toHaveCount(5);
-    await expect(page.getByRole('link',{name:/家計・資産/}).first()).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/');
     await choose(page,'暮らし');
-    await expect(page.getByRole('region',{name:'すべての機能'})).toBeVisible();
+    const normalDirectory=page.getByRole('region',{name:'すべての機能'});
+    await expect(normalDirectory).toBeVisible();
+    await expect(normalDirectory.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/');
+    await expect(normalDirectory.getByRole('link',{name:/献立・食材/})).toHaveAttribute('href','https://meallife.web.app/');
     await expect(page.getByRole('button',{name:/連絡帳/})).toHaveCount(0);
     await expect(page.getByRole('group',{name:'暮らしの表示操作'})).toHaveCount(0);
     await choose(page,'ToDo');
     await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();
     await expect(page.locator('.compact-screens-demo')).toHaveCount(0);
-    await expect(page.getByRole('button',{name:/大分類を変更/})).toHaveCount(0);
+    await expect(page.locator('.todo-purpose-select,.todo-purpose-inline')).toHaveCount(0);
     await page.evaluate(()=>history.replaceState(null,'',location.pathname));
 
     await settings(page);await page.getByRole('button',{name:'ホームに機能一覧を表示する',exact:true}).click();await choose(page,'ホーム');await expect(page.getByRole('region',{name:'生活カテゴリ'}).locator('.portal-tile')).toHaveCount(9);
