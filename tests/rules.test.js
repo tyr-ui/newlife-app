@@ -329,3 +329,56 @@ test('入居後モード専用保存の2人競合・メタ変更・undo・権限
   await assertFails(getDoc(doc(user(uidA),groupPath+'/preferences/postMove')));
  }finally{await trial.cleanup()}
 });
+
+
+// Test the proposed purpose fields through the unchanged production Rules and
+// existing transaction store, rather than a separate experimental collection.
+test('共用目的分類は2人で共有・競合拒否・旧編集・予算とバックアップを維持する',async()=>{
+ const {planPurposeCatalog,planPurposeAssignment,readPurposeCatalog,explicitPurposeAssignments}=await import('../src/shared-purpose-catalog.js');
+ const {purchasePurposeTotals}=await import('../src/purchase-purpose-totals.js');
+ const {createBackup}=await import('../src/model.js');
+ const alice=createStore(user(uidA),uidA),bob=createStore(user(uidB),uidB);
+ const read=async(store,key)=>(await store.readAll()).find(r=>r.key===key);
+ const initial=await read(alice,'meta');
+ assert.ok(initial);
+ const existing=readPurposeCatalog(initial);
+ const first={id:'purpose-acceptance-move',name:'架空の新居準備テスト'};
+ const second={id:'purpose-acceptance-daily',name:'架空の日常生活テスト'};
+ const catalog=[...existing,first,second];
+ await alice.save([planPurposeCatalog(initial,catalog)]);
+ const shared=await read(bob,'meta');
+ assert.deepEqual(readPurposeCatalog(shared),catalog);
+ assert.deepEqual(shared.data.extras,initial.data.extras);
+ const {purposeCatalog,...remaining}=shared.data.settings;
+ const {purposeCatalog:oldCatalog,...originalSettings}=initial.data.settings;
+ assert.deepEqual(remaining,originalSettings);
+ const item={kind:'items',data:{id:'purpose-acceptance-item',name:'架空の家具',estimatedPrice:32000,purchasePlanned:true,notes:'既存メモ'}};
+ const task={kind:'tasks',data:{id:'purpose-acceptance-task',title:'架空の手続き',stage:'契約',completed:false}};
+ await alice.save([{record:item,revision:0},{record:task,revision:0}]);
+ const itemRow=await read(bob,'items~purpose-acceptance-item'),taskRow=await read(alice,'tasks~purpose-acceptance-task');
+ await Promise.all([alice.save([planPurposeAssignment(taskRow,first.id,catalog)]),bob.save([planPurposeAssignment(itemRow,first.id,catalog)])]);
+ const assignedItem=await read(alice,itemRow.key),assignedTask=await read(bob,taskRow.key);
+ assert.equal(assignedItem.data.purposeId,first.id);assert.equal(assignedTask.data.purposeId,first.id);
+ const renamedA=catalog.map(p=>p.id===first.id?{...p,name:'架空の新居準備A'}:p);
+ const renamedB=catalog.map(p=>p.id===first.id?{...p,name:'架空の新居準備B'}:p);
+ const race=await Promise.allSettled([alice.save([planPurposeCatalog(shared,renamedA)]),bob.save([planPurposeCatalog(shared,renamedB)])]);
+ assert.equal(race.filter(x=>x.status==='fulfilled').length,1);
+ assert.ok(race.find(x=>x.status==='rejected').reason instanceof EditConflict);
+ const latest=await read(alice,'meta'),current=readPurposeCatalog(latest);
+ assert.ok(['架空の新居準備A','架空の新居準備B'].includes(current.find(p=>p.id===first.id).name));
+ assert.equal((await read(bob,taskRow.key)).data.purposeId,first.id);
+ // Existing ordinary editor pattern: spread the original data, change only the old field.
+ await bob.save([{record:{kind:'items',data:{...assignedItem.data,notes:'旧画面から変更'}},revision:assignedItem.revision}]);
+ await assert.rejects(alice.save([planPurposeAssignment(assignedItem,second.id,current)]),EditConflict);
+ const afterItem=await read(alice,itemRow.key),afterTask=await read(alice,taskRow.key);
+ assert.equal(afterItem.data.purposeId,first.id);assert.equal(afterItem.data.notes,'旧画面から変更');
+ const totals=purchasePurposeTotals([afterItem,afterTask],current,explicitPurposeAssignments([afterItem,afterTask]));
+ assert.equal(totals.total.pending,32000);
+ assert.equal(totals.groups.find(p=>p.id===first.id).pending,32000);
+ assert.equal(totals.groups.reduce((sum,p)=>sum+p.pending,0),totals.total.pending);
+ const restored=parseImport(JSON.stringify(createBackup([latest,afterItem,afterTask])));
+ assert.deepEqual(restored.find(r=>r.kind==='meta').data.settings.purposeCatalog,current);
+ assert.equal(restored.find(r=>r.kind==='items').data.purposeId,first.id);
+ assert.equal(restored.find(r=>r.kind==='tasks').data.stage,'契約');
+ for(const key of ['meta',itemRow.key,taskRow.key])await assertFails(getDoc(doc(user(uidOutsider),rowPath(key))));
+});
