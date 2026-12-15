@@ -3,6 +3,7 @@ import {ReviewCommunication} from './review-communication.jsx';
 import {MemoBrowser} from './memo-browser.jsx';
 import {todoClassification,todoClassificationLabel,todoClassifications} from './todo-classification.js';
 import {todoPurposeView} from './todo-purpose.js';
+import {purchasePurposeTotals} from './purchase-purpose-totals.js';
 import {actionEntries,actionPeriodMatches,dailyActionCounts} from './todo-period.js';
 const demoPurposes=[{id:'move',name:'引っ越し'},{id:'daily',name:'日常生活'},{id:'marriage',name:'結婚'},{id:'travel',name:'旅行'}];
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
@@ -280,9 +281,17 @@ export function PurchaseBudgetOverview({rows}){
  const items=rows.filter(r=>r.kind==='items').map(r=>r.data),sums=budget(items),missing=missingEstimateCount(items);
  return <><p>支出見込み <strong>{yen(sums.actual+sums.pending)}</strong></p><div className="concept-split"><div>実額<strong>{yen(sums.actual)}</strong></div><div>残りの仮予算<strong>{yen(sums.pending)}</strong></div></div>{missing>0&&<p className="concept-muted">金額未入力の購入対象 {missing}件を除く</p>}</>;
 }
-export function ConceptMoney({live=false,rows,meta,open}){
+function ReviewPurchasePurpose({rows}){
+ const [primary,setPrimary]=useState(()=>new Map([['items~review-table','move'],['items~review-fridge','move'],['items~review-washer','move'],['items~review-bed','daily']]));
+ const totals=purchasePurposeTotals(rows,demoPurposes,primary);
+ const items=rows.filter(r=>r.kind==='items'&&!r.deleted&&includesPurchase(r.data));
+ const assign=(key,id)=>setPrimary(previous=>{const next=new Map(previous);if(id)next.set(key,id);else next.delete(key);return next});
+ return <section className="concept-card" aria-label="目的別の購入予算"><h3>目的別予算（架空比較）</h3><p className="concept-muted">購入品の主計上先を1つだけ選びます。実データには接続せず、画面を離れると分類変更は失われます。</p><p>全目的の支出見込み <strong>{yen(totals.total.actual+totals.total.pending)}</strong></p>{totals.groups.map(g=><div key={g.id??'unclassified'} className="concept-line" role="group" aria-label={g.name+'の購入予算'}><span>{g.name}<small>{g.count}件 ／ 金額未入力 {g.missingEstimate}件</small><small>実額 {yen(g.actual)} ／ 仮予算 {yen(g.pending)}</small></span><strong>{yen(g.actual+g.pending)}</strong></div>)}<details><summary>購入品の目的を変更</summary>{items.map(r=><label className="todo-purpose-select" key={r.key}>{r.data.name}<select aria-label={r.data.name+'の購入目的'} value={primary.get(r.key)??''} onChange={e=>assign(r.key,e.target.value)}><option value="">未分類</option>{demoPurposes.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select></label>)}</details><p className="concept-muted">購入予算の内訳です。家計簿の実支出や給付金とは合算しません。</p></section>;
+}
+export function ConceptMoney({live=false,purposeBudgetDemo=false,rows,meta,open}){
  const items=rows.filter(r=>r.kind==='items').map(r=>r.data),sums=budget(items),targets=items.filter(includesPurchase),missing=missingEstimateCount(items);
  return <div className="concept-home"><h2>{live?'購入予算':'お金'}</h2>
  <section className="concept-card" aria-label="買い物予算"><h3>家具・家電などの購入予算</h3><p>支出見込み</p><strong className="concept-total">{yen(sums.actual+sums.pending)}</strong>{missing>0&&<p className="concept-muted">金額未入力の購入対象 {missing}件を除く</p>}<div className="concept-split"><div>実額<strong>{yen(sums.actual)}</strong></div><div>残りの仮予算<strong>{yen(sums.pending)}</strong></div></div><p>実額入力済み {targets.filter(hasActual).length}/{targets.length}件（購入対象）{missing?' ／ 金額未入力 '+missing+'件を除く':''}</p><details><summary>分類別の内訳</summary>{budgetBreakdown(rows,meta).map(g=><p key={g.category}>{g.category}：{yen(g.sums.actual+g.sums.pending)}</p>)}</details><button className="button secondary" onClick={()=>open('items')}>購入管理を開く</button></section>
+ {purposeBudgetDemo&&<ReviewPurchasePurpose rows={rows}/>}
  {!live&&<><LivingCostSummary rows={rows} open={open} edit={row=>open('guides',row,'guide-cost')}/><section className="concept-card"><h3>献立・家計簿</h3><AppLinks live={live}/><p className="concept-muted">家計簿の支出・固定費の最新値はここでは取得しません。購入予算と固定費は合算しません。</p></section></>}</div>;
 }
