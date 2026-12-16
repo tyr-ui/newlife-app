@@ -40,3 +40,14 @@ test('不整合な契約・重複備品で他の期限表示を停止せず、�
  assert.equal(result.entries[1].itemMissing,true);
  assert.deepEqual(rows,before);
 });
+
+
+test('解約申出期限は満了日以前。同日・片方未定は許容し、不正データは保持する',()=>{
+ const source={id:'date-check',title:'架空契約',detail:'保持'};
+ const reversed=info('contract','2027-01-01','2027-02-01');
+ assert.throws(()=>applyContractInfo(source,reversed),/満了日以前/);
+ assert.deepEqual(source,{id:'date-check',title:'架空契約',detail:'保持'});
+ for(const value of [info('insurance','2027-01-01','2027-01-01'),info('contract','','2027-01-01'),info('contract','2027-01-01','')])assert.deepEqual(applyContractInfo(source,value).contractInfo,value);
+ const bad=row('guides','date-check',{...source,contractInfo:reversed});
+ const result=contractDeadlineRows([bad]);assert.equal(result.entries.length,0);assert.deepEqual(result.invalidRows,[bad]);
+});
