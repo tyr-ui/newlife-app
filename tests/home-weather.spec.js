@@ -1,4 +1,8 @@
 import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
+import {doc,setDoc} from 'firebase/firestore';
+import {groupPath} from './fixtures.js';
 import {parseWeather,cacheState,tokyoDay,WEATHER_TTL,WEATHER_URL,getWeather,readWeather} from '../src/home-weather.js';
 const now=Date.parse('2026-12-16T03:00:00Z'),days=Array.from({length:7},(_,i)=>'2026-12-'+(16+i));
 const fixture={current:{temperature_2m:12,weather_code:0,time:'2026-12-16T12:00'},daily:{time:days,weather_code:days.map(()=>0),temperature_2m_max:days.map(()=>14),temperature_2m_min:days.map(()=>5),precipitation_probability_max:days.map(()=>10)}};
@@ -40,4 +44,34 @@ test('本番Hostingの実設定は天気ホストだけを追加許可',async()=
  expect(deploy).toContain("'--config','firebase.production.example.json','--only','hosting:newlife'");
  const csp=config.hosting.headers.flatMap(h=>h.headers).find(h=>h.key==='Content-Security-Policy').value;
  expect(csp.match(/connect-src ([^;]+)/)[1].split(' ').sort()).toEqual(["'self'",'https://*.googleapis.com','https://api.open-meteo.com'].sort());
+});
+
+// Logged-in emulator only: route all weather requests to synthetic responses.
+// Keep other UI suites and all demos completely disconnected from the weather API.
+test('標準ホームの取得済み・古い・失敗と週間展開を320/390で検証',async({page})=>{
+ const today=tokyoDay(),stamp=Date.now(),dates=Array.from({length:7},(_,i)=>new Date(Date.parse(today+'T00:00:00Z')+i*86400000).toISOString().slice(0,10));
+ const data={...fixture,current:{...fixture.current,time:today+'T12:00'},daily:{...fixture.daily,time:dates,precipitation_probability_max:[null,10,20,30,40,50,60]}};
+ let fail=false,calls=0;
+ await page.route('https://api.open-meteo.com/**',async route=>{calls++;expect(route.request().url()).toBe(WEATHER_URL);if(fail)await route.fulfill({status:503,body:'unavailable'});else await route.fulfill({json:data})});
+ await page.goto('/?weather-fixture=1');
+ const opened=page.waitForEvent('popup');await page.getByRole('button',{name:'Googleでログイン'}).click();const popup=await opened;
+ await popup.waitForURL(/\\/emulator\\/auth\\/handler/);await popup.getByRole('button',{name:'Add new account'}).click();await popup.locator('#email-input').fill('demo-weather-ui@example.invalid');await popup.locator('#sign-in').click();
+ await expect(page.getByText('共有ノートにアクセスできません。',{exact:false})).toBeVisible();await page.getByText('管理者に伝える登録用UID').click();const uid=await page.locator('.uid').innerText();
+ const env=await initializeTestEnvironment({projectId:'demo-newlife',firestore:{rules:await readFile('firestore.rules','utf8')}});
+ try{await env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),groupPath),{memberUids:[uid,'demo-weather-partner']}))}finally{await env.cleanup()}
+ await page.getByRole('button',{name:'アクセスを再確認'}).click();await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
+ const weather=page.getByRole('region',{name:'天気・服装'});
+ await expect(weather.getByRole('status')).toContainText('取得済み');await expect(weather).toContainText('コート');await expect(weather).toContainText('不明');await expect(weather.getByRole('button',{name:'天気を更新'})).toBeDisabled();
+ for(const [width,height] of [[320,568],[390,844]]){
+  await page.setViewportSize({width,height});await expect(weather.locator('details')).not.toHaveAttribute('open','');
+  const sizes=await weather.evaluate(el=>({height:el.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,rail:document.querySelector('.daily-rail').getBoundingClientRect().height}));console.log('HOME_WEATHER_HEIGHT',width,sizes);expect(sizes.overflow).toBe(false);expect(sizes.height).toBeLessThan(175);
+  await weather.getByText('週間予報',{exact:true}).click();await expect(weather.getByRole('group',{name:'週間予報'}).locator(':scope > div')).toHaveCount(7);await expect(weather.getByRole('group',{name:/晴れ.*最大降水確率不明/})).toBeVisible();await weather.getByText('週間予報',{exact:true}).click();
+ }
+ // Seed an expired but same-day cache and an expired attempt. Reload with a failing response.
+ fail=true;await page.evaluate(({data,stamp})=>{localStorage.setItem('newlife-tokyo-weather-v1',JSON.stringify({fetchedAt:stamp-3600001,raw:data}));localStorage.removeItem('newlife-tokyo-weather-v1-attempt')},{data,stamp});
+ // On the first hour of a JST day an hour-old cache belongs to yesterday. Use a fixed same-day clock in that edge case.
+ if(tokyoDay(stamp-3600001)!==today){await page.clock.setFixedTime(new Date(stamp+3600001));await page.evaluate(({data,stamp})=>localStorage.setItem('newlife-tokyo-weather-v1',JSON.stringify({fetchedAt:stamp,raw:data})),{data,stamp})}
+ await page.reload();await expect(weather.getByRole('status')).toContainText('取得失敗・古い予報');
+ for(const [width,height] of [[320,568],[390,844]]){await page.setViewportSize({width,height});await expect(weather).toContainText('取得失敗・古い予報');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)}
+ expect(calls).toBe(2);
 });
