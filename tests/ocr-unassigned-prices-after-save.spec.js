@@ -1,3 +1,4 @@
+import {selectLegacyLayout} from './legacy-layout-fixture.js';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
@@ -24,6 +25,7 @@ test('最後の商品を登録した後も未分類の金額だけを提示す�
   } finally { await fixture.cleanup(); }
   await page.getByRole('button',{name:'アクセスを再確認'}).click();
   await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
+  await selectLegacyLayout(page);
   await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
   await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空OCR 取込済み照明\n型番: REV-177\n税込価格: 5000円');

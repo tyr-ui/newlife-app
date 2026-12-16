@@ -2175,6 +2175,19 @@ test('標準デモは新しい4ナビと統合暮らしを初期表示し、明�
   const nav=page.getByRole('navigation',{name:'主な画面'});await expect(nav.getByRole('button')).toHaveCount(4);
   for(const [index,label] of ['ホーム','暮らし','ToDo','記録'].entries())await expect(nav.getByRole('button').nth(index)).toHaveAccessibleName(label);
   await expect(page.locator('.daily-weather,.daily-rail')).toHaveCount(0);
+  const home=page.locator('.daily-home-live');
+  await expect(home.locator('.daily-chore-attention')).toBeVisible();
+  for(const prefix of ['未完了','うち今日・期限超過','うち今後の期限付き','うち期限なし・未確定']){
+    const button=home.getByRole('button',{name:new RegExp('^'+prefix+' [0-9]+件')});
+    const count=Number((await button.getAttribute('aria-label')).match(/([0-9]+)件/)[1]);
+    await button.click();
+    await expect(page.getByRole('heading',{name:'ToDoリスト '+count+'件',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:/架空の定期掃除/})).toHaveCount(0);
+    await choose(page,'ホーム');
+  }
+  await home.locator('.daily-chore-attention').click();
+  await expect(page.getByRole('heading',{name:'架空の定期掃除',exact:true})).toBeVisible();
+  await choose(page,'ホーム');
   await choose(page,'暮らし');const living=page.getByRole('region',{name:'暮らしのメニュー'});await expect(living).toBeVisible();
   await living.getByRole('button',{name:/^保険・契約・保証/}).click();await expect(page.getByRole('dialog',{name:'保険・契約・保証',exact:true})).toBeVisible();
   await page.getByRole('dialog',{name:'保険・契約・保証',exact:true}).getByRole('button',{name:'閉じる',exact:true}).click();

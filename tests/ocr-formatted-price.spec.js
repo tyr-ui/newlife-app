@@ -1,3 +1,4 @@
+import {selectLegacyLayout} from './legacy-layout-fixture.js';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
@@ -25,6 +26,7 @@ test('OCR候補の価格は円記号や桁区切りのある貼り付けでも�
   } finally { await fixture.cleanup(); }
   await page.getByRole('button',{name:'アクセスを再確認'}).click();
   await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
+  await selectLegacyLayout(page);
   await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
   await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空OCR 桁区切り用照明\n型番: YEN-481\n税込価格: 2660円');

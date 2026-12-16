@@ -1,3 +1,4 @@
+import {selectLegacyLayout} from './legacy-layout-fixture.js';
 import {readFile} from 'node:fs/promises';
 import {expect,test} from '@playwright/test';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
@@ -27,6 +28,7 @@ test('一括で処理できなかった画像の再読み取り金額を候補�
   } finally {await fixture.cleanup();}
   await page.getByRole('button',{name:'アクセスを再確認'}).click();
   await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
+  await selectLegacyLayout(page);
   await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
   await expect(dialog.getByLabel('読み取り対象')).toHaveValue('auto');
@@ -83,6 +85,7 @@ test('商品一括OCRで横並び商品の価格を別商品へ事前入力せ�
   } finally {await fixture.cleanup();}
   await page.getByRole('button',{name:'アクセスを再確認'}).click();
   await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
+  await selectLegacyLayout(page);
   await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
   await expect(dialog.getByLabel('読み取り対象')).toHaveValue('auto');

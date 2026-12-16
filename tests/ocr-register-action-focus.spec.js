@@ -1,3 +1,4 @@
+import {selectLegacyLayout} from './legacy-layout-fixture.js';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
@@ -24,6 +25,7 @@ test('一括OCRの選択後は登録ボタンへ移動でき、移動だけで�
   } finally { await fixture.cleanup(); }
   await page.getByRole('button',{name:'アクセスを再確認'}).click();
   await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
+  await selectLegacyLayout(page);
   await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
   await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空OCR 登録ショートカット用ライト\n型番: JUMP-294\n税込価格: 6210円');

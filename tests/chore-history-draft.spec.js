@@ -1,3 +1,4 @@
+import {selectLegacyLayout} from './legacy-layout-fixture.js';
 import {readFile} from 'node:fs/promises';
 import {expect,test} from '@playwright/test';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
@@ -31,6 +32,7 @@ test('家事履歴は開いたときだけ20件ずつ表示し、編集破棄の
  }finally{await fixture.cleanup()}
  await page.getByRole('button',{name:'アクセスを再確認'}).click();
  await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
+ await selectLegacyLayout(page);
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'家事',exact:true}).click();
  const fullCard=page.locator('article').filter({has:page.getByRole('heading',{name:'架空の履歴上限家事',exact:true})});
  await expect(fullCard.getByRole('button',{name:'履歴上限に到達',exact:true})).toBeDisabled();
