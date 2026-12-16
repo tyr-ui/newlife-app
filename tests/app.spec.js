@@ -2189,6 +2189,15 @@ test('標準デモは新しい4ナビと統合暮らしを初期表示し、明�
   await expect(page.getByRole('heading',{name:'架空の定期掃除',exact:true})).toBeVisible();
   await choose(page,'ホーム');
   await choose(page,'暮らし');const living=page.getByRole('region',{name:'暮らしのメニュー'});await expect(living).toBeVisible();
+  await expect(page.locator('.live-feature-directory,.living-jump-target')).toHaveCount(0);
+  await expect(page.getByRole('region',{name:'AIに相談する'})).toHaveCount(0);
+  const ai=living.getByRole('button',{name:'AIに相談',exact:true});await ai.click();
+  const aiDialog=page.getByRole('dialog',{name:'AIに相談',exact:true});await expect(aiDialog.getByLabel('相談目的')).toBeVisible();
+  await aiDialog.getByRole('button',{name:'閉じる',exact:true}).click();await expect(ai).toBeFocused();
+  const memo=living.getByRole('button',{name:'メモ・リンク',exact:true});await memo.click();
+  const memoDialog=page.getByRole('dialog',{name:'メモ・リンク',exact:true});await expect(memoDialog).toBeVisible();await memoDialog.getByRole('button',{name:'閉じる',exact:true}).click();await expect(memo).toBeFocused();
+  await expect(living.getByRole('button',{name:'連絡先',exact:true})).toBeVisible();
+  await expect(living.getByRole('button',{name:'保険・契約・保証',exact:true}).locator('small')).toHaveCount(0);
   await living.getByRole('button',{name:/^保険・契約・保証/}).click();await expect(page.getByRole('dialog',{name:'保険・契約・保証',exact:true})).toBeVisible();
   await page.getByRole('dialog',{name:'保険・契約・保証',exact:true}).getByRole('button',{name:'閉じる',exact:true}).click();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
