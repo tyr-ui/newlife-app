@@ -1,3 +1,4 @@
+import {selectLegacyLayout} from './legacy-layout-fixture.js';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
@@ -24,6 +25,7 @@ test('金額だけ拾えたときも、抽出と追記の結果を正しく伝�
   } finally { await fixture.cleanup(); }
   await page.getByRole('button',{name:'アクセスを再確認'}).click();
   await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
+  await selectLegacyLayout(page);
   await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
   const notice=dialog.getByText('金額候補があります。元の画像・ページと照合して、使う金額を選んでください。',{exact:true});

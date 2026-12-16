@@ -1,3 +1,4 @@
+import {selectLegacyLayout} from './legacy-layout-fixture.js';
 import {readFile} from 'node:fs/promises';
 import {expect,test} from '@playwright/test';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
@@ -20,6 +21,7 @@ test('まとめて登録では対応外画像で以前の再試行待ちと候�
  try{await fixture.withSecurityRulesDisabled(admin=>setDoc(doc(admin.firestore(),groupPath),{memberUids:[uid,'demo-unused-bulk-preflight']}));}finally{await fixture.cleanup();}
  await page.getByRole('button',{name:'アクセスを再確認'}).click();
  await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
+ await selectLegacyLayout(page);
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true}).click();
  await page.getByRole('button',{name:'画像からまとめて登録'}).click();
  const dialog=page.getByRole('dialog'),source=dialog.getByLabel('一括認識テキスト（貼り付け可）'),file=dialog.getByLabel('まとめて読み取る画像');

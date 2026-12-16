@@ -4,7 +4,7 @@ test('通常新版と同じUIを架空データで確認し本番に接続しな
  await page.route('**/*',route=>{if(new URL(route.request().url()).origin==='http://localhost:4173')return route.continue();remote.push(route.request().url());return route.abort()});
  for(const width of [320,390]){
   await page.setViewportSize({width,height:700});
-  await page.goto('/?demo=1');
+  await page.goto('/?demo=1&ui=live');
   const nav=page.getByRole('navigation',{name:'主な画面'});
   await expect(nav.getByRole('button',{name:'ToDo',exact:true})).toBeVisible();
   await expect(nav.getByRole('button',{name:'記録',exact:true})).toBeVisible();
@@ -176,12 +176,12 @@ test('AI相談は自由入力と選択記録を分離し、外部共有確認を
 });
 
 test('新版ホームの分類名を390pxで読みやすくし比較試作を明示する',async({page})=>{
- await page.setViewportSize({width:390,height:844});await page.goto('/?demo=1');
+ await page.setViewportSize({width:390,height:844});await page.goto('/?demo=1&ui=live');
  const grid=page.getByRole('region',{name:'生活カテゴリ'}).locator('.portal-grid');await expect(grid).toBeVisible();
  expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(3);
  for(const title of ['住まい','家計']){const name=grid.locator('.portal-tile strong').filter({hasText:title});expect(await name.evaluate(el=>el.getBoundingClientRect().height<=parseFloat(getComputedStyle(el).lineHeight)+2)).toBe(true)}
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(page.locator('.review-demo-banner')).not.toContainText('比較試作・既定デモとは別構成');
- await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1');
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live');
  await expect(page.getByRole('group',{name:'暮らしの進捗'}).getByRole('button',{name:/^要対応 /})).toBeInViewport();
  await expect(page.locator('.concept-intro h2')).toBeInViewport();
  for(const title of ['住まい','家具・家電','家計']){const name=grid.locator('.portal-tile strong').filter({hasText:title});const metric=await name.evaluate(el=>({height:el.getBoundingClientRect().height,line:parseFloat(getComputedStyle(el).lineHeight),width:el.clientWidth,scroll:el.scrollWidth}));console.log('NARROW_TILE '+JSON.stringify({title,...metric}));expect(metric.height).toBeLessThanOrEqual(metric.line*2+2);expect(metric.scroll).toBeLessThanOrEqual(metric.width+1)}
@@ -195,7 +195,7 @@ test('新版ホームの分類名を390pxで読みやすくし比較試作を明
 });
 
 test('新版の補足文は意味のまとまりを維持し非表示ラベルを操作ボタンに見せない',async({page})=>{
- await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1');await page.getByRole('button',{name:'すべての機能',exact:true}).click();
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live');await page.getByRole('button',{name:'すべての機能',exact:true}).click();
  const all=page.getByRole('region',{name:'すべての機能'}),tile=all.locator('.portal-tile').filter({hasText:'ほしい物'});
  await expect(tile.locator('.portal-word')).toHaveText(['購入候補・','比較・','リンク']);
  const labels=all.locator('.portal-hidden-label');expect(await labels.count()).toBeGreaterThan(0);expect(await labels.first().evaluate(el=>getComputedStyle(el).borderTopWidth)).toBe('0px');
@@ -204,7 +204,7 @@ test('新版の補足文は意味のまとまりを維持し非表示ラベル�
 
 test('新版ホーム最上部の3件数は遷移先と一致し、完了はToDo・手続きに限定する',async({page})=>{
  for(const width of [320,390]){
-  await page.setViewportSize({width,height:700});await page.goto('/?demo=1');
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live');
   const hero=page.locator('.live-home-hero'),counts=hero.getByRole('group',{name:'暮らしの進捗'}),nav=page.getByRole('navigation',{name:'主な画面'});
   await expect(hero.locator('time')).toHaveAttribute('datetime',/^\d{4}-\d{2}-\d{2}$/);await expect(hero.locator('time')).toHaveText(/（[日月火水木金土]）/);await expect(hero).toContainText(/おはようございます|こんにちは|こんばんは/);
   const cases=[['要対応','ToDoリスト'],['未完了','ToDoリスト'],['完了','完了済みのToDo・手続き']];
@@ -212,13 +212,13 @@ test('新版ホーム最上部の3件数は遷移先と一致し、完了はToDo
   await page.evaluate(()=>document.documentElement.style.fontSize='125%');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   const geometry=await counts.locator('button').evaluateAll(nodes=>nodes.map(n=>({width:n.clientWidth,scroll:n.scrollWidth,height:n.getBoundingClientRect().height})));for(const n of geometry){expect(n.scroll).toBeLessThanOrEqual(n.width+1);expect(n.height).toBeGreaterThanOrEqual(44)}
  }
- await page.goto('/?demo=1&empty=1');await expect(page.locator('.hero-conclusion')).toContainText('未完了の記録はありません');
+ await page.goto('/?demo=1&ui=live&empty=1');await expect(page.locator('.hero-conclusion')).toContainText('未完了の記録はありません');
 });
 
 test('ホームの挨拶は日本時間の朝・昼・夜で切り替わる',async({page})=>{
  for(const [hour,greeting] of [[0,'おはようございます'],[5,'こんにちは'],[11,'こんばんは']]){
   await page.clock.setFixedTime(new Date(Date.UTC(2026,11,12,hour,0)));
-  await page.goto('/?demo=1&empty=1');
+  await page.goto('/?demo=1&ui=live&empty=1');
   await expect(page.locator('.hero-date')).toContainText(greeting);
   await expect(page.locator('.hero-date time')).toHaveText('2026/12/12（土）');
  }
@@ -226,7 +226,7 @@ test('ホームの挨拶は日本時間の朝・昼・夜で切り替わる',asy
 
 test('新版ホームの要対応内訳は合計と一致し結論から優先一覧へ移動する',async({page})=>{
  for(const width of [320,390]){
-  await page.setViewportSize({width,height:700});await page.goto('/?demo=1');
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1&ui=live');
   const hero=page.locator('.live-home-hero'),counts=hero.getByRole('group',{name:'暮らしの進捗'}),chips=page.getByRole('region',{name:'要対応の内訳'}),nav=page.getByRole('navigation',{name:'主な画面'});
   const n=Number((await counts.getByRole('button',{name:/^要対応 /}).locator('strong').innerText()).replace('件',''));
   const dueButtons=chips.locator('.hero-due-chips button');await expect(dueButtons).toHaveCount(3);await expect(dueButtons.nth(2)).toContainText('明日〜7日以内');

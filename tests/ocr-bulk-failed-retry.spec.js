@@ -1,3 +1,4 @@
+import {selectLegacyLayout} from './legacy-layout-fixture.js';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
@@ -37,6 +38,7 @@ for(const scenario of ['failure','save-first','cancel'])test('未処理分だけ
   } finally { await fixture.cleanup(); }
   await page.getByRole('button',{name:'アクセスを再確認'}).click();
   await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
+  await selectLegacyLayout(page);
   await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
   const images=['first.png','second.png'].map(name=>({name,mimeType:'image/png',buffer:Buffer.from(syntheticJapanesePng,'base64')}));
