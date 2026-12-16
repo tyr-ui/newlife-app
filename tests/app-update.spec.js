@@ -1,5 +1,5 @@
 import {expect,test} from '@playwright/test';
-import {watchAppUpdates,appBuildLabel} from '../src/app-update.js';
+import {watchAppUpdates,appBuildLabel,activateAppUpdate} from '../src/app-update.js';
 
 function setup(controlled){
  const doc=new EventTarget();doc.visibilityState='visible';
@@ -64,4 +64,34 @@ test('休止中に待機版が届いたら復帰時に一度だけ案内し、15
  expect(app.notices()).toBe(1);
  expect(app.checks()).toBe(1);
  app.stop();
+});
+
+function activationFixture(){
+ const workers=new EventTarget(),old={},waiting={},reg={waiting};workers.controller=old;workers.getRegistration=async()=>reg;
+ const port1={close(){},onmessage:null},port2={close(){}};
+ let sent=0;waiting.postMessage=(data,ports)=>{expect(data.type).toBe('newlife-activate-update-v1');expect(ports).toEqual([port2]);sent++};
+ const activate=()=>activateAppUpdate(workers,{timeout:100,createChannel:()=>({port1,port2})});
+ const reply=type=>port1.onmessage({data:{type}});
+ const control=worker=>{workers.controller=worker;workers.dispatchEvent(new Event('controllerchange'))};
+ return {workers,waiting,old,reg,activate,reply,control,sent:()=>sent};
+}
+test('明示更新は承認応答と対象workerの制御移行の両方を待つ',async()=>{
+ const f=activationFixture();let done=false;const p=f.activate().then(()=>{done=true});await Promise.resolve();expect(f.sent()).toBe(1);
+ f.reply('newlife-update-accepted');await Promise.resolve();expect(done).toBe(false);
+ f.control({});await Promise.resolve();expect(done).toBe(false);
+ f.control(f.waiting);await p;expect(done).toBe(true);
+});
+test('複数画面・未待機・切替未確認では再読込の許可を返さない',async()=>{
+ const f=activationFixture(),blocked=f.activate();await Promise.resolve();f.reply('newlife-update-blocked');await expect(blocked).rejects.toThrow('別の新生活ノート');
+ const missing=activationFixture();missing.reg.waiting=null;await expect(missing.activate()).rejects.toThrow('待機中');
+ const timeout=activationFixture();const p=timeout.activate();await Promise.resolve();timeout.reply('newlife-update-accepted');await expect(p).rejects.toThrow('切替を確認できません');
+});
+
+// React hooks must stay in the unconditional portion of Notebook: it renders a
+// connection gate before receiving the first snapshot and after access revocation.
+test('更新用hooksは共有ノートの接続待ち分岐より前に置く',async()=>{
+ const {readFile}=await import('node:fs/promises');const main=await readFile('src/main.jsx','utf8');
+ const notebook=main.slice(main.indexOf('function Notebook('),main.indexOf('function App()'));
+ const gate=notebook.indexOf('if (!view.ready) return');expect(gate).toBeGreaterThan(0);
+ for(const hook of ['const [updating,setUpdating]','const updateLock=useRef(false)']){const pos=notebook.indexOf(hook);expect(pos).toBeGreaterThan(0);expect(pos).toBeLessThan(gate)}
 });

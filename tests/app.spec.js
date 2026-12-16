@@ -972,7 +972,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       await page.setViewportSize({width,height});await page.evaluate(()=>window.scrollTo(0,0));
       const measured=await grouped.evaluate(el=>{const tiles=[...el.querySelectorAll('.portal-tile')],rects=tiles.map(t=>t.getBoundingClientRect());return {tiles:tiles.length,columns:getComputedStyle(el.querySelector('.portal-grid')).gridTemplateColumns.split(' ').length,smallest:Math.min(...rects.map(r=>Math.min(r.width,r.height))),bottom:el.getBoundingClientRect().bottom,navTop:document.querySelector('nav[aria-label="主な画面"]').getBoundingClientRect().top,overflow:document.documentElement.scrollWidth>innerWidth+1}});
       console.log('LIVING_COMPACT_HEIGHT',width,measured);
-      expect(measured.columns).toBe(3);expect(measured.smallest).toBeGreaterThanOrEqual(44);expect(measured.overflow).toBe(false);
+      expect(measured.columns).toBe(3);await expect(page.getByText('記録のみ検索・非表示は全機能から',{exact:true})).toBeVisible();expect(measured.smallest).toBeGreaterThanOrEqual(44);expect(measured.overflow).toBe(false);
       if(width===390)expect(measured.bottom).toBeLessThanOrEqual(measured.navTop+1);
       await page.screenshot({path:'test-results/ui-review/living-compact-'+width+'.png',animations:'disabled'});
     }
@@ -1030,7 +1030,18 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(grouped.getByRole('button',{name:/^ライフイベント/})).toHaveCount(0);
     await grouped.getByRole('button',{name:/すべての機能を見る/}).click();
     await expect(grouped.getByRole('button',{name:/^ライフイベント/})).toBeVisible();
-    await settings(page);await livingMode.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true}).click();
+    await settings(page);
+    // Device-local display mode is usable even without Firestore write access.
+    await context.setOffline(true);
+    try{
+      await expect(page.getByText('オフライン',{exact:true})).toBeVisible();
+      const restore=livingMode.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true});
+      await expect(restore).toBeEnabled();await restore.click();
+      await expect(groupedSwitch).toBeEnabled();await choose(page,'暮らし');
+      await expect(page.getByRole('region',{name:'すべての機能',exact:true})).toBeVisible();
+      await expect(grouped).toHaveCount(0);
+    }finally{await context.setOffline(false)}
+    await synced(page,'living-mode-reconnect');await settings(page);
     await expect(groupedSwitch).toBeVisible();
     expect(await page.evaluate(uid=>localStorage.getItem('newlife-living-layout-v1:'+uid),firstUid)).toBe(oldLiving);
     expect(await partner.evaluate(uid=>localStorage.getItem('newlife-living-grouped-v1:'+uid),secondUid)).toBeNull();

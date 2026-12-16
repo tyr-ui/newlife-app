@@ -1,4 +1,4 @@
-// Notice only: never skipWaiting, reload, or discard an in-memory draft.
+// Detect updates without activating or reloading. Activation requires an explicit safe UI action.
 export function watchAppUpdates(serviceWorkers,onAvailable,documentRef=document){
  let stopped=false,registration,worker,notified=false,lastCheck=0;
  function detect(){
@@ -42,4 +42,24 @@ export function watchAppUpdates(serviceWorkers,onAvailable,documentRef=document)
 export function appBuildLabel(source){
  const match=typeof source==='string'?source.match(/^\/assets\/[^/]+-([A-Za-z0-9_-]{6,})\.js$/):null;
  return match?match[1]:'開発・識別子なし';
+}
+
+// Only the initiating document may reload, after the exact waiting worker controls it.
+export async function activateAppUpdate(serviceWorkers,{timeout=15000,createChannel=()=>new MessageChannel()}={}){
+ const registration=await serviceWorkers.getRegistration('/');
+ const waiting=registration?.waiting,previous=serviceWorkers.controller;
+ if(!waiting||!previous)throw Error('待機中の更新を確認できません。再度確認してください。');
+ return new Promise((resolve,reject)=>{
+  const channel=createChannel();let accepted=false,finished=false,timer;
+  const finish=error=>{if(finished)return;finished=true;clearTimeout(timer);serviceWorkers.removeEventListener('controllerchange',changed);channel.port1.close();if(error)reject(error);else resolve();};
+  const changed=()=>{if(accepted&&serviceWorkers.controller===waiting)finish();};
+  serviceWorkers.addEventListener('controllerchange',changed);
+  channel.port1.onmessage=event=>{
+   if(event.data?.type==='newlife-update-accepted'){accepted=true;changed();}
+   else if(event.data?.type==='newlife-update-blocked')finish(Error('別の新生活ノートの画面が開いています。その画面だけ閉じてから更新してください。'));
+   else if(event.data?.type==='newlife-update-failed')finish(Error('更新を開始できませんでした。再試行してください。'));
+  };
+  timer=setTimeout(()=>finish(Error('更新の切替を確認できませんでした。保存済みの状態で再試行してください。')),timeout);
+  try{if(registration.waiting!==waiting)throw Error('更新版が変わりました。再試行してください。');waiting.postMessage({type:'newlife-activate-update-v1'},[channel.port2]);}catch(error){channel.port2.close();finish(error);}
+ });
 }
