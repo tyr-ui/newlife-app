@@ -38,16 +38,16 @@ test('天気地域の切替で編集中の路線を失わず、保存後も両�
  await page.route('https://api.open-meteo.com/**',r=>r.fulfill({status:503,body:'unavailable'}));
  await page.setViewportSize({width:320,height:568});
  await page.goto('/tests/dot-weather-midnight.html?weather-fixture=1');
- const rail=page.getByRole('region',{name:'運行情報'}),picker=page.getByRole('combobox',{name:'天気の地域'});
+ const rail=page.getByRole('region',{name:'運行情報'}),picker=page.getByRole('button',{name:/^天気の地域：/});
  await rail.getByRole('button',{name:'路線設定'}).click();
  await rail.getByRole('combobox',{name:'追加する路線'}).selectOption('山手線');
  await rail.getByRole('button',{name:'追加',exact:true}).click();
- await picker.selectOption('yokohama');
+ await picker.click();await page.getByRole('button',{name:'横浜（神奈川県）'}).click();
  await expect(rail.getByRole('list',{name:'選択した路線'})).toContainText('山手線');
  await rail.getByRole('button',{name:'路線を保存'}).click();
  await expect(rail).toContainText('京王新線・山手線');
  await page.reload();
- await expect(picker).toHaveValue('yokohama');
+ await expect(picker).toHaveAttribute('data-selected-region','yokohama');
  await expect(rail).toContainText('京王新線・山手線');
  await expect(rail).toContainText('未取得・準備中');
  for(const width of [320,390]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)}
