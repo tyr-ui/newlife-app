@@ -4,7 +4,7 @@ const tokyoWeekday=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',weekda
 const railLines=['京王新線'];
 const rainLabel=value=>value===null?'不明':value+'%';
 function storage(){try{return localStorage}catch{return null}}
-export function HomeWeather({demo=false,enabled=true,today,weekday}){
+export function HomeWeather({demo=false,enabled=true,today,weekday,onClock}){
  const [entry,setEntry]=useState(()=>demo?null:readWeather(storage())),[status,setStatus]=useState('missing'),[now,setNow]=useState(Date.now),[loading,setLoading]=useState(false);
  const active=useRef(false),lock=useRef(false);
  async function refresh(force=false){
@@ -18,6 +18,8 @@ export function HomeWeather({demo=false,enabled=true,today,weekday}){
   if(!demo&&enabled){void refresh();const wake=()=>{if(document.visibilityState==='visible'){setNow(Date.now());void refresh()}};document.addEventListener('visibilitychange',wake);const timer=setInterval(wake,60000);return()=>{active.current=false;document.removeEventListener('visibilitychange',wake);clearInterval(timer)}}
   return()=>{active.current=false};
  },[demo,enabled]);
+ // Share the existing visible-page clock with the parent; no new timer or request.
+ useEffect(()=>{if(!demo&&enabled)onClock?.()},[now,demo,enabled,onClock]);
  const state=cacheState(entry,now),data=state==='missing'?null:entry,day=data?.days[0],sky=data?weatherSymbol(data.current.sky):null;
  // Use the same clock as the forecast, including when the parent stays mounted overnight.
  const date=demo||!enabled?today:tokyoDay(now),dayLabel=demo||!enabled?weekday:tokyoWeekday.format(now);
