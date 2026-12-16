@@ -314,19 +314,19 @@ test('共用固定費の年間合計は月払い12か月と有効な年払いの
  await panel.getByRole('button',{name:'家計簿に接続'}).click();
  await expect(value('月払い合計')).toHaveText('100,000円/月');
  await expect(value('年払い合計')).toHaveText('12,012円/年');
- await expect(value('年間合計（月払い＋年払い）')).toHaveText('1,212,012円/年');
+ await expect(value('年間合計（月払い×12＋年払い）')).toHaveText('1,212,012円/年');
  await expect(value('月平均')).toHaveText('101,001円/月');
  await expect(panel.getByText('年間合計は有効な固定費の予定額です。',{exact:false})).toBeVisible();
  await panel.getByRole('button',{name:/架空保険年払い.*編集/}).click();
  await panel.getByLabel('予定に含める').uncheck();
  page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'共用固定費を保存'}).click();
  await expect(value('年払い合計')).toHaveText('0円/年');
- await expect(value('年間合計（月払い＋年払い）')).toHaveText('1,200,000円/年');
+ await expect(value('年間合計（月払い×12＋年払い）')).toHaveText('1,200,000円/年');
  await expect(value('月平均')).toHaveText('100,000円/月');
  expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(1);
  for(const width of [320,390]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)}
  await page.evaluate(()=>window.fixedTest.failLoad());
  await panel.getByRole('button',{name:'最新の固定費を取得'}).click();
  await expect(panel.getByRole('alert')).toBeVisible();
- await expect(value('年間合計（月払い＋年払い）')).toHaveCount(0);
+ await expect(value('年間合計（月払い×12＋年払い）')).toHaveCount(0);
 });
