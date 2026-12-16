@@ -895,6 +895,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByText('ホームの表示・並び順を変更',{exact:true})).toHaveCount(0);
     await legacyHomeSettings.click();
     await expect(page.locator('.portal-settings')).toContainText('標準のコンパクトホームにはタイルを表示しません。');
+    await expect(page.locator('.portal-settings')).toContainText('並び順の先頭から最大5件表示');
+    await expect(page.locator('.portal-settings')).not.toContainText('上限はありません');
     expect(await page.evaluate(uid=>localStorage.getItem('newlife-portal-layout-v1:'+uid),firstUid)).toBe(legacyHomePrefs);
     // Simulate an older customized living device that has never chosen a grouped layout.
     await page.evaluate(uid=>localStorage.removeItem('newlife-living-grouped-v1:'+uid),firstUid);
@@ -1079,7 +1081,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     try{
       await expect(page.getByText('オフライン',{exact:true})).toBeVisible();
       const restore=livingMode.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true});
-      await expect(restore).toBeEnabled();await restore.click();
+      await expect(restore).toBeEnabled();
+      // Capture only the settings card in this synthetic emulator test (no account header or records).
+      await livingMode.screenshot({path:'test-results/ui-review/portal-compact-living-mode-offline-before.png',animations:'disabled'});
+      await restore.click();
+      await livingMode.screenshot({path:'test-results/ui-review/portal-compact-living-mode-offline-after.png',animations:'disabled'});
       await expect(groupedSwitch).toBeEnabled();await choose(page,'暮らし');
       await expect(page.getByRole('region',{name:'すべての機能',exact:true})).toBeVisible();
       await expect(grouped).toHaveCount(0);

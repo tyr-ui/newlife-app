@@ -158,10 +158,10 @@ function LivingLayoutControls({layout,entries,apply,activeDefaults=false,default
  };
  return <div ref={root} className="portal-settings" role="group" aria-label="暮らしの表示設定"><p>チェックで表示・非表示を切り替え、矢印で並べ替えます。{normalDirectory?'この端末の本人用表示設定だけに保存します。':'架空デモのこの端末だけに保存します。'}</p>{ordered.map((c,i)=><div className="portal-setting" key={c.id}><label><input type="checkbox" checked={layout.visible.includes(c.id)} onChange={e=>apply({...layout,visible:e.target.checked?[...layout.visible,c.id]:layout.visible.filter(k=>k!==c.id)},c.name+(e.target.checked?'を表示しました。':'を非表示にしました。')+'保存済み。')}/><span>{c.name}{!layout.visible.includes(c.id)&&<small aria-hidden="true" className="living-hidden-badge">非表示</small>}</span></label><button type="button" data-move-id={c.id} data-direction="-1" aria-label={c.name+'を上へ'} disabled={i===0} onClick={e=>move(e.currentTarget,c,i,-1)}>↑</button><button type="button" data-move-id={c.id} data-direction="1" aria-label={c.name+'を下へ'} disabled={i===ordered.length-1} onClick={e=>move(e.currentTarget,c,i,1)}>↓</button></div>)}<button ref={resetButton} type="button" className="button secondary" aria-expanded={confirmReset} onClick={()=>setConfirmReset(v=>!v)}>暮らしの初期表示に戻す</button>{confirmReset&&<div role="group" aria-label="初期表示の確認"><p>表示する機能と並び順を初期化します。記録は削除されません。</p><div className="concept-chips"><button type="button" onClick={()=>{if(apply(defaultVisible?{...initialLivingLayout(entries,activeDefaults),visible:defaultVisible}:initialLivingLayout(entries,activeDefaults),'暮らしの表示を初期化しました。保存済み。')){setConfirmReset(false);resetButton.current?.focus()}}}>初期化する</button><button ref={cancelReset} type="button" onClick={()=>{setConfirmReset(false);resetButton.current?.focus()}}>キャンセル</button></div></div>}</div>;
 }
-function PortalLayoutControls({layout,apply,notice,liveUid,initialOpen=false,legacyOnly=false}){
+function PortalLayoutControls({layout,apply,notice,liveUid,initialOpen=false,legacyOnly=false,splitHome=false}){
  const entries=liveUid?liveCategories:categories;
  const ordered=layout.order.map(k=>entries.find(c=>c.id===k));
- return <details className="portal-settings" open={initialOpen||undefined}><summary>{legacyOnly?'従来ホームの表示・並び順を変更':'ホームの表示・並び順を変更'}</summary><p>{legacyOnly?'この設定は従来ホームに適用されます。標準のコンパクトホームにはタイルを表示しません。':''}{liveUid?'ホームに表示する機能の数に上限はありません。ホームの「すべての機能」から非表示の機能も開けます。':''}ホームから隠してもデータは削除されません。個人・共用のアクセス権限とは別です。{liveUid?'この端末の本人用表示設定だけを保存します。':'デモの表示設定だけをこのブラウザに保存します。'}</p>
+ return <details className="portal-settings" open={initialOpen||undefined}><summary>{legacyOnly?'従来ホームの表示・並び順を変更':'ホームの表示・並び順を変更'}</summary><p>{legacyOnly?'この設定は従来ホームに適用されます。標準のコンパクトホームにはタイルを表示しません。':''}{liveUid?(splitHome?'従来の分割ホームには、選んだ機能を並び順の先頭から最大5件表示します。他の機能は暮らしから開けます。':'ホームに表示する機能の数に上限はありません。ホームの「すべての機能」から非表示の機能も開けます。'):''}ホームから隠してもデータは削除されません。個人・共用のアクセス権限とは別です。{liveUid?'この端末の本人用表示設定だけを保存します。':'デモの表示設定だけをこのブラウザに保存します。'}</p>
  {liveUid&&<div className="concept-chips" role="group" aria-label="ホームのタイル列数">{[2,3].map(columns=><button type="button" key={columns} aria-pressed={layout.columns===columns} onClick={()=>apply({...layout,columns})}>{columns}列</button>)}</div>}
  {ordered.map((c,i)=><div className="portal-setting" key={c.id}><label><input type="checkbox" checked={layout.visible.includes(c.id)} onChange={e=>apply({...layout,visible:e.target.checked?[...layout.visible,c.id]:layout.visible.filter(k=>k!==c.id)})}/>{c.name}</label><button type="button" aria-label={c.name+'を上へ'} disabled={i===0} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,-1)})}>↑</button><button type="button" aria-label={c.name+'を下へ'} disabled={i===ordered.length-1} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,1)})}>↓</button></div>)}
  <button type="button" className="button secondary" onClick={()=>apply({...normalizePortalLayout(null,entries),...(liveUid?{columns:layout.columns}:{})})}>初期表示に戻す</button>{liveUid&&<p className="muted">表示する機能と並び順を初期化します。列数は変わりません。</p>}{notice&&<p role="status">{notice}</p>}</details>;
@@ -194,9 +194,9 @@ export function LivingModeSettings({liveUid,allowGrouped,disabled=false}){
  </section>;
 }
 
-export function PortalLayoutSettings({liveUid,legacyOnly=false}){
+export function PortalLayoutSettings({liveUid,legacyOnly=false,splitHome=false}){
  const key='newlife-portal-layout-v1:'+liveUid;
  const [layout,setLayout]=useState(()=>read(key,liveCategories)),[notice,setNotice]=useState('');
  const apply=value=>{const next=normalizePortalLayout(value,liveCategories);try{localStorage.setItem(key,JSON.stringify(next));setLayout(next);setNotice('この端末の表示設定を保存しました。')}catch{setNotice('端末に保存できませんでした。変更していません。')}};
- return <PortalLayoutControls layout={layout} apply={apply} notice={notice} liveUid={liveUid} legacyOnly={legacyOnly}/>;
+ return <PortalLayoutControls layout={layout} apply={apply} notice={notice} liveUid={liveUid} legacyOnly={legacyOnly} splitHome={splitHome}/>;
 }
