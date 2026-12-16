@@ -58,7 +58,7 @@ export function PortalCategories({standardDemo=false,add,allowGrouped=false,unif
  ...(communicationDemo?[{id:'communication',name:'連絡帳',icon:'▤',color:'mint',subtitle:'カテゴリ別の事務連絡（架空）'}]:[])
  ]:liveUid?liveCategories:categories;
  // Comparison only. Preserve all current data and old entry IDs in normal UI.
- const groupedNames={housing:'住まい',goods:'購入・備品',finance:'家計簿',food:'献立',chores:'家事',contracts:'保険・契約',wishlist:'ほしい物',budget:'予算','fixed-cost':'固定費',memo:'メモ・リンク',health:'健康',learning:'学習',travel:'旅行'};
+ const groupedNames={housing:'住まい',goods:'購入・備品',finance:'家計簿',food:'献立',chores:'家事',contracts:'保険・契約・保証',wishlist:'ほしい物',budget:'予算','fixed-cost':'固定費',memo:'メモ・リンク',health:'健康',learning:'学習',travel:'旅行'};
  const groupedRegistry=(source,purchase)=>source.filter(c=>!['family','floorplan',...(purchase?['wishlist','budget']:[])].includes(c.id)).map(c=>c.id==='wedding'?{id:'life-events',name:'ライフイベント',icon:'♡',color:'pink',subtitle:'結婚・出産・子育て・助成'}:{...c,name:groupedNames[c.id]??c.name,...(c.id==='housing'?{subtitle:'間取り・採寸・準備'}:c.id==='goods'?{subtitle:purchase?'所有・ほしい物・予算':'購入・検討・所有'}:c.id==='memo'?{subtitle:'資料・リンク'}:c.id==='chores'?{subtitle:'家事・消耗品'}:c.id==='finance'?{subtitle:'別アプリ・家計簿'}:c.id==='food'?{subtitle:'献立・食材'}:{})});
  const trialEntries=groupedRegistry([...liveCategories.filter(c=>c.id!=='food'),{id:'memo',name:'メモ・リンク',icon:'▧',color:'mint',target:'guides',filter:'guide-memo',subtitle:'保存した資料・参照先'}],true).map(c=>c.id==='life-events'?{...c,subtitle:'結婚・出産・子育て（準備中）'}:c.id==='contracts'?{...c,name:'保険・契約・保証',subtitle:'保険・契約・保証の期限'}:c);
  const trialDefaultVisible=trialEntries.filter(c=>!c.planned).map(c=>c.id);

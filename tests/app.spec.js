@@ -883,6 +883,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       await expect(dailySwitch).toBeVisible();
     }finally{await page.evaluate(()=>window.restoreDailyStorage?.())}
     await dailySwitch.click();
+    // Simulate an older customized living device that has never chosen a grouped layout.
+    await page.evaluate(uid=>localStorage.removeItem('newlife-living-grouped-v1:'+uid),firstUid);
     // Reload the explicitly chosen mode with comparison flags present but no demo=1.
     await page.evaluate(query=>history.replaceState(null,'',location.pathname+query),comparisonQuery+'&daily-ai=directory&daily-palette=layered');
     await page.reload();await synced(page,'compact-daily-home-reload');
@@ -931,8 +933,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await choose(page,'暮らし');
     const oldLiving=await page.evaluate(uid=>localStorage.getItem('newlife-living-layout-v1:'+uid),firstUid);
     const groupedSwitch=page.getByRole('button',{name:'標準の暮らしの構成にする',exact:true});
-    await expect(groupedSwitch).toBeVisible();
-    await groupedSwitch.click();
+    await expect(page.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true})).toBeVisible();
     const grouped=page.getByRole('region',{name:'暮らしのメニュー'});
     // Earlier in this test the user explicitly hid every legacy tile, then
     // disabled customization. The grouped opt-in must preserve that choice.
@@ -2164,4 +2165,20 @@ test('実OCRの位置情報で商品名と価格の上下関係を取得でき�
  expect(result.price).toBeTruthy();
  expect(result.price.y0).toBeGreaterThan(result.product.y0);
  expect(result.invalid).toEqual([]);
+});
+
+
+test('標準デモは新しい4ナビと統合暮らしを初期表示し、明示比較URLは維持する',async({page})=>{
+ for(const [width,theme] of [[320,'dark'],[390,'light']]){
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1&theme='+theme);
+  await expect(page.locator('.daily-home-live')).toBeVisible();
+  const nav=page.getByRole('navigation',{name:'主な画面'});await expect(nav.getByRole('button')).toHaveCount(4);
+  for(const [index,label] of ['ホーム','暮らし','ToDo','記録'].entries())await expect(nav.getByRole('button').nth(index)).toHaveAccessibleName(label);
+  await expect(page.locator('.daily-weather,.daily-rail')).toHaveCount(0);
+  await choose(page,'暮らし');const living=page.getByRole('region',{name:'暮らしのメニュー'});await expect(living).toBeVisible();
+  await living.getByRole('button',{name:/^保険・契約・保証/}).click();await expect(page.getByRole('dialog',{name:'保険・契約・保証',exact:true})).toBeVisible();
+  await page.getByRole('dialog',{name:'保険・契約・保証',exact:true}).getByRole('button',{name:'閉じる',exact:true}).click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+ await page.goto('/?demo=1&ui=live');await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'メモ',exact:true})).toBeVisible();
 });
