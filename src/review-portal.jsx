@@ -47,6 +47,12 @@ const iconPaths={
  housing:'M3 10l9-7 9 7v10H4V10m5 10v-7h6v7',goods:'M4 4h16v16H4z M4 10h16 M10 4v6 M14 14h3',finance:'M4 6h16v12H4z M8 12h8 M12 9v6',food:'M4 3v7c0 3 5 3 5 0V3 M6.5 3v18 M15 3v11h5 M20 3v18',chores:'M8 13l3 3 6-7 M4 5h16v15H4z',actions:'M8 5h12 M8 12h12 M8 19h12 M4 5h.1 M4 12h.1 M4 19h.1',contracts:'M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h7',wedding:'M12 20 4 12C-1 6 7 1 12 7c5-6 13-1 8 5z',health:'M12 3v18 M3 12h18',learning:'M3 5l9 2 9-2v14l-9 2-9-2z M12 7v14',travel:'M5 8h14v12H5z M9 8V4h6v4 M9 12v4 M15 12v4',family:'M12 3l2.7 5.5 6.3.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.4l6.3-.9z'
 };
 export function PortalIcon({id}){return <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={iconPaths[id]}/></svg>}
+ // Comparison only. Preserve all current data and old entry IDs in normal UI.
+ const groupedNames={housing:'住まい',goods:'購入・備品',finance:'家計簿',food:'献立',chores:'家事',contracts:'保険・契約・保証',wishlist:'ほしい物',budget:'予算','fixed-cost':'固定費',memo:'メモ・リンク',health:'健康',learning:'学習',travel:'旅行'};
+ const groupedRegistry=(source,purchase)=>source.filter(c=>!['family','floorplan',...(purchase?['wishlist','budget']:[])].includes(c.id)).map(c=>c.id==='wedding'?{id:'life-events',name:'ライフイベント',icon:'♡',color:'pink',subtitle:'結婚・出産・子育て・助成'}:{...c,name:groupedNames[c.id]??c.name,...(c.id==='housing'?{subtitle:'間取り・採寸・準備'}:c.id==='goods'?{subtitle:purchase?'所有・ほしい物・予算':'購入・検討・所有'}:c.id==='memo'?{subtitle:'資料・リンク'}:c.id==='chores'?{subtitle:'家事・消耗品'}:c.id==='finance'?{subtitle:'別アプリ・家計簿'}:c.id==='food'?{subtitle:'献立・食材'}:{})});
+ const trialEntries=groupedRegistry([...liveCategories.filter(c=>c.id!=='food'),{id:'memo',name:'メモ・リンク',icon:'▧',color:'mint',target:'guides',filter:'guide-memo',subtitle:'保存した資料・参照先'},{id:'ai',name:'AIに相談',icon:'✦',color:'mint'}],true).map(c=>c.id==='life-events'?{...c,subtitle:'結婚・出産・子育て（準備中）'}:c.id==='contracts'?{...c,name:'保険・契約・保証',subtitle:'保険・契約・保証の期限'}:c);
+ const trialDefaultVisible=trialEntries.filter(c=>!c.planned).map(c=>c.id);
+
 export function PortalCategories({standardDemo=false,add,allowGrouped=false,onGroupedChange,openAi,unifiedLivingDemo=false,communicationDemo=false,openCommunication,openRecord,openMemo,splitHome=false,liveUid=null,reviewDemo=false,rows,meta,open,onDate,disabled,dashboard=false,showAll=false,compact=false,directory=false,deadlineSummary=null}){
  const normalDirectory=Boolean(directory&&liveUid&&!reviewDemo);
  const groupedLifeDemo=Boolean(reviewDemo&&unifiedLivingDemo&&directory&&liveUid&&new URLSearchParams(location.search).get('home-variant')==='daily'&&new URLSearchParams(location.search).get('living-taxonomy')==='compare');
@@ -57,11 +63,6 @@ export function PortalCategories({standardDemo=false,add,allowGrouped=false,onGr
  {id:'memo',name:'メモ・リンク',icon:'▧',color:'mint',subtitle:'保存した資料・参照先'},
  ...(communicationDemo?[{id:'communication',name:'連絡帳',icon:'▤',color:'mint',subtitle:'カテゴリ別の事務連絡（架空）'}]:[])
  ]:liveUid?liveCategories:categories;
- // Comparison only. Preserve all current data and old entry IDs in normal UI.
- const groupedNames={housing:'住まい',goods:'購入・備品',finance:'家計簿',food:'献立',chores:'家事',contracts:'保険・契約・保証',wishlist:'ほしい物',budget:'予算','fixed-cost':'固定費',memo:'メモ・リンク',health:'健康',learning:'学習',travel:'旅行'};
- const groupedRegistry=(source,purchase)=>source.filter(c=>!['family','floorplan',...(purchase?['wishlist','budget']:[])].includes(c.id)).map(c=>c.id==='wedding'?{id:'life-events',name:'ライフイベント',icon:'♡',color:'pink',subtitle:'結婚・出産・子育て・助成'}:{...c,name:groupedNames[c.id]??c.name,...(c.id==='housing'?{subtitle:'間取り・採寸・準備'}:c.id==='goods'?{subtitle:purchase?'所有・ほしい物・予算':'購入・検討・所有'}:c.id==='memo'?{subtitle:'資料・リンク'}:c.id==='chores'?{subtitle:'家事・消耗品'}:c.id==='finance'?{subtitle:'別アプリ・家計簿'}:c.id==='food'?{subtitle:'献立・食材'}:{})});
- const trialEntries=groupedRegistry([...liveCategories.filter(c=>c.id!=='food'),{id:'memo',name:'メモ・リンク',icon:'▧',color:'mint',target:'guides',filter:'guide-memo',subtitle:'保存した資料・参照先'},{id:'ai',name:'AIに相談',icon:'✦',color:'mint'}],true).map(c=>c.id==='life-events'?{...c,subtitle:'結婚・出産・子育て（準備中）'}:c.id==='contracts'?{...c,name:'保険・契約・保証',subtitle:'保険・契約・保証の期限'}:c);
- const trialDefaultVisible=trialEntries.filter(c=>!c.planned).map(c=>c.id);
  const [groupedState,setGroupedState]=useState(()=>normalDirectory&&allowGrouped?readGroupedLivingState(liveUid,liveCategories,trialEntries,undefined,trialDefaultVisible):null);
  const groupedLive=Boolean(normalDirectory&&allowGrouped&&groupedState?.active);
  const standardDirectory=Boolean(standardDemo&&directory&&reviewDemo);
@@ -85,15 +86,10 @@ export function PortalCategories({standardDemo=false,add,allowGrouped=false,onGr
  const [savedLayout,setLayout]=useState(()=>standardDirectory?readLivingLayout(key,entries,true):demoCustomDirectory?readLivingLayout(key,entries,activeDefaults):read(key,normalDirectory?baseEntries:entries)),[all,setAll]=useState(showAll),[editingLayout,setEditingLayout]=useState(false),[notice,setNotice]=useState(''),[planned,setPlanned]=useState(null);
  const layout=groupedLive?groupedState.preference:normalDirectory&&customDirectory?livingPreference:savedLayout;
  const persistGrouped=(value,message)=>{if(!writeGroupedLivingState(liveUid,value,trialEntries)){setNotice('端末に保存できませんでした。変更していません。');return false}setGroupedState(value);setNotice(message);return true};
- const switchGrouped=event=>{const current=readGroupedLivingState(liveUid,liveCategories,trialEntries,undefined,trialDefaultVisible);const active=!current.active;const preference=active?normalizeLivingPreference({...current.preference,enabled:true},trialEntries):current.preference;if(persistGrouped({active,preference},active?'標準の暮らしの構成に変更しました。':'従来の暮らしの構成に戻しました。')){setEditingLayout(false);setAll(false);setPlanned(null);event.currentTarget.focus({preventScroll:true})}};
  const persistLiving=(value,message)=>{
   if(groupedLive)return persistGrouped({...groupedState,preference:normalizeLivingPreference(value,trialEntries)},message);
   if(!writeLivingPreference(liveUid,value,entries)){setNotice('端末に保存できませんでした。変更していません。');return false}
   setLivingPreference(normalizeLivingPreference(value,entries));setNotice(message);return true;
- };
- const switchLiving=event=>{
-  const enabled=!livingPreference.enabled;
-  if(persistLiving({...livingPreference,enabled},enabled?'暮らしの表示をカスタマイズできます。':'従来の暮らし表示に戻しました。')){setEditingLayout(enabled);setAll(false);setPlanned(null);event.currentTarget.focus({preventScroll:true})}
  };
  const apply=(value,message)=>{const next=normalizePortalLayout(value,entries);if(normalDirectory&&customDirectory)return persistLiving({...next,enabled:true},message??'この端末の表示設定を保存しました。');try{localStorage.setItem(key,JSON.stringify(next));setLayout(next);setNotice(message??(liveUid?'この端末の表示設定を保存しました。':'このブラウザのデモ表示設定を保存しました。'));return true}catch{if(!liveUid)setLayout(next);setNotice(liveUid?'端末に保存できませんでした。変更していません。':'端末へ保存できないため、今回の表示だけ変更しました。');return false}};
  const today=todayIn(meta.timezone),prep=preparationRows(rows,meta).filter(e=>!e.done),purchase=purchaseOverview(rows),chores=choreOverview(rows,today),restock=restockNeededRows(rows);
@@ -119,9 +115,7 @@ export function PortalCategories({standardDemo=false,add,allowGrouped=false,onGr
  const tile=c=><><span className={'portal-symbol '+c.color} aria-hidden="true">{dashboard&&iconPaths[c.id]?<PortalIcon id={c.id}/>:c.icon}</span><strong>{!groupedLife&&!shortHome&&liveUid&&c.id==='housing'?<>住まい・<wbr/>引っ越し</>:displayName(c)}{compact&&c.href&&' ↗'}</strong>{groupedStandard?(c.planned?<small>準備中</small>:c.href?<small>別アプリ</small>:null):(!denseTiles||c.planned)&&<small>{subtitleText(subtitle(c))}</small>}{all&&(!directory||customDirectory)&&!layout.visible.includes(c.id)&&<small className="portal-hidden-label">{customDirectory?'暮らしに非表示':'ホームに非表示'}</small>}</>;
  return <section className={"concept-card portal-categories"+(liveUid?" portal-categories-live":"")+(customDirectory?(normalDirectory?" living-layout-live":" living-layout-demo"):"")+(unifiedLivingDemo?" living-unified-demo":"")+(groupedStandard?" living-unified-live":"")} aria-label={customDirectory?'暮らしのメニュー':directory||liveUid&&all?'すべての機能':'生活カテゴリ'}>
  <div className="concept-heading"><h2>{customDirectory?'暮らしのメニュー':directory?'すべての機能':splitHome?'ショートカット':dashboard?'暮らしのメニュー':'カテゴリから見る'}</h2>{!directory&&(splitHome?<button type="button" onClick={()=>open('other',undefined,'directory-focus')}>暮らしを開く ›</button>:<button type="button" onClick={()=>setAll(v=>!v)}>{all?'ホーム表示に戻す':liveUid?'すべての機能':'すべてのカテゴリ'}</button>)}</div>
- {normalDirectory&&allowGrouped&&<p className="concept-muted">現在：{groupedLive?'暮らしの統合構成（標準）':'従来の暮らしの構成'}</p>}{normalDirectory&&allowGrouped&&<button type="button" className="button secondary" onClick={switchGrouped}>{groupedLive?'従来の暮らしの構成に戻す':'標準の暮らしの構成にする'}</button>}
- {normalDirectory&&!groupedLive&&<><button type="button" className="button secondary" onClick={switchLiving}>{customDirectory?'従来の暮らし表示に戻す':'暮らしの表示をカスタマイズ'}</button><p className="concept-muted">表示設定はこの端末の本人用で、別端末には同期されません。非表示はタイルだけに適用され、保存した記録は検索・既存の入口から確認できます。</p>{!customDirectory&&notice&&<p role="status">{notice}</p>}</>}
- {customDirectory&&<><div className="concept-chips" role="group" aria-label="暮らしの表示操作"><button type="button" aria-expanded={editingLayout} onClick={event=>{setEditingLayout(v=>!v);setAll(false);setNotice('');if(normalDirectory)event.currentTarget.focus({preventScroll:true})}}>{editingLayout?'編集を閉じる':'表示・並び順を編集'}</button>{!editingLayout&&(hiddenCount>0||all)&&<button type="button" aria-pressed={all} onClick={event=>{setAll(v=>!v);setNotice('');if(normalDirectory)event.currentTarget.focus({preventScroll:true})}}>{all?'選択した機能に戻す':'すべての機能を見る（非表示'+hiddenCount+'件）'}</button>}</div><p className="concept-muted" aria-live="polite">{all?'全機能を一時表示中':'表示する機能 '+layout.visible.length+'件（非表示'+hiddenCount+'件）'}。非表示にしても記録は削除されません。</p>{notice&&<p role="status">{notice}</p>}{editingLayout&&<LivingLayoutControls layout={layout} entries={entries} apply={apply} activeDefaults={activeDefaults} defaultVisible={groupedStandard?trialDefaultVisible:undefined} normalDirectory={normalDirectory}/>}</>}
+ {customDirectory&&<><div className={"concept-chips"+(groupedStandard?" living-compact-controls":"")} role="group" aria-label="暮らしの表示操作"><button type="button" aria-expanded={editingLayout} onClick={event=>{setEditingLayout(v=>!v);setAll(false);setNotice('');if(normalDirectory)event.currentTarget.focus({preventScroll:true})}}>{editingLayout?'編集を閉じる':'表示・並び順を編集'}</button>{!editingLayout&&(hiddenCount>0||all)&&<button type="button" aria-pressed={all} onClick={event=>{setAll(v=>!v);setNotice('');if(normalDirectory)event.currentTarget.focus({preventScroll:true})}}>{all?'選択した機能に戻す':groupedStandard?'すべての機能を見る':'すべての機能を見る（非表示'+hiddenCount+'件）'}</button>}</div><p className="concept-muted" aria-live="polite">{all?'全機能を一時表示中':groupedStandard?'表示 '+layout.visible.length+'件 ／ 非表示 '+hiddenCount+'件':'表示する機能 '+layout.visible.length+'件（非表示'+hiddenCount+'件）'}{(!groupedStandard||editingLayout)&&'。非表示にしても記録は削除されません。'}</p>{notice&&<p role="status">{notice}</p>}{editingLayout&&<LivingLayoutControls layout={layout} entries={entries} apply={apply} activeDefaults={activeDefaults} defaultVisible={groupedStandard?trialDefaultVisible:undefined} normalDirectory={normalDirectory}/>}</>}
  {(!customDirectory&&(!compact||all||directory))&&<p className="concept-muted">{liveUid?'非表示の機能も表示。別アプリはリンクのみ。':(directory?'ホームの表示設定に関係なく開けます':all?'非表示のカテゴリも含めて表示中':'ホームに表示するカテゴリ '+layout.visible.length+'件')+'。他アプリのデータは取得していません。'}</p>}
  {compareTiles&&shortHome&&<div className="concept-chips" role="group" aria-label="架空デモのタイル列数"><button type="button" aria-pressed={!threeColumns} onClick={()=>setThreeColumns(false)}>2列</button><button type="button" aria-pressed={threeColumns} onClick={()=>setThreeColumns(true)}>3列</button></div>}
  {!(customDirectory&&editingLayout)&&<div className={"portal-grid"+(denseTiles?" portal-grid-three-demo":"")}>{shown.map(c=>c.href?<a className="portal-tile" data-tone={unifiedLivingDemo||groupedStandard?tones[c.id]:undefined} key={c.id} aria-label={tileLabel(c)} href={liveUid&&!reviewDemo?new URL(c.href).origin+'/':c.href} target="_blank" rel="noreferrer">{tile(c)}</a>:<button type="button" className="portal-tile" data-chores-entry={c.id==='chores'?'':undefined} data-tone={unifiedLivingDemo||groupedStandard?tones[c.id]:undefined} key={c.id} aria-label={tileLabel(c)} disabled={c.id==='record'&&disabled} onClick={event=>groupedStandard&&c.id==='contracts'?(contractTrigger.current=event.currentTarget,setContractsOpen(true)):groupedLife&&c.id==='housing'?(housingTrigger.current=event.currentTarget,setHousingOpen(true)):c.id==='life-events'?(lifeTrigger.current=event.currentTarget,setLifeOpen(true)):c.id==='record'?openRecord?.():c.id==='memo'&&(groupedStandard||unifiedLivingDemo)?openMemo?.(event.currentTarget):c.id==='ai'?openAi?.(event.currentTarget):c.id==='communication'?openCommunication?.(event.currentTarget):c.planned?setPlanned(c.id):open(c.target,undefined,c.filter)}>{tile(c)}</button>)}</div>}
@@ -164,17 +158,45 @@ function LivingLayoutControls({layout,entries,apply,activeDefaults=false,default
  };
  return <div ref={root} className="portal-settings" role="group" aria-label="暮らしの表示設定"><p>チェックで表示・非表示を切り替え、矢印で並べ替えます。{normalDirectory?'この端末の本人用表示設定だけに保存します。':'架空デモのこの端末だけに保存します。'}</p>{ordered.map((c,i)=><div className="portal-setting" key={c.id}><label><input type="checkbox" checked={layout.visible.includes(c.id)} onChange={e=>apply({...layout,visible:e.target.checked?[...layout.visible,c.id]:layout.visible.filter(k=>k!==c.id)},c.name+(e.target.checked?'を表示しました。':'を非表示にしました。')+'保存済み。')}/><span>{c.name}{!layout.visible.includes(c.id)&&<small aria-hidden="true" className="living-hidden-badge">非表示</small>}</span></label><button type="button" data-move-id={c.id} data-direction="-1" aria-label={c.name+'を上へ'} disabled={i===0} onClick={e=>move(e.currentTarget,c,i,-1)}>↑</button><button type="button" data-move-id={c.id} data-direction="1" aria-label={c.name+'を下へ'} disabled={i===ordered.length-1} onClick={e=>move(e.currentTarget,c,i,1)}>↓</button></div>)}<button ref={resetButton} type="button" className="button secondary" aria-expanded={confirmReset} onClick={()=>setConfirmReset(v=>!v)}>暮らしの初期表示に戻す</button>{confirmReset&&<div role="group" aria-label="初期表示の確認"><p>表示する機能と並び順を初期化します。記録は削除されません。</p><div className="concept-chips"><button type="button" onClick={()=>{if(apply(defaultVisible?{...initialLivingLayout(entries,activeDefaults),visible:defaultVisible}:initialLivingLayout(entries,activeDefaults),'暮らしの表示を初期化しました。保存済み。')){setConfirmReset(false);resetButton.current?.focus()}}}>初期化する</button><button ref={cancelReset} type="button" onClick={()=>{setConfirmReset(false);resetButton.current?.focus()}}>キャンセル</button></div></div>}</div>;
 }
-function PortalLayoutControls({layout,apply,notice,liveUid,initialOpen=false}){
+function PortalLayoutControls({layout,apply,notice,liveUid,initialOpen=false,legacyOnly=false,splitHome=false}){
  const entries=liveUid?liveCategories:categories;
  const ordered=layout.order.map(k=>entries.find(c=>c.id===k));
- return <details className="portal-settings" open={initialOpen||undefined}><summary>ホームの表示・並び順を変更</summary><p>{liveUid?'ホームに表示する機能の数に上限はありません。ホームの「すべての機能」から非表示の機能も開けます。':''}ホームから隠してもデータは削除されません。個人・共用のアクセス権限とは別です。{liveUid?'この端末の本人用表示設定だけを保存します。':'デモの表示設定だけをこのブラウザに保存します。'}</p>
+ return <details className="portal-settings" open={initialOpen||undefined}><summary>{legacyOnly?'従来ホームの表示・並び順を変更':'ホームの表示・並び順を変更'}</summary><p>{legacyOnly?'この設定は従来ホームに適用されます。標準のコンパクトホームにはタイルを表示しません。':''}{liveUid?(splitHome?'従来の分割ホームには、選んだ機能を並び順の先頭から最大5件表示します。他の機能は暮らしから開けます。':'ホームに表示する機能の数に上限はありません。ホームの「すべての機能」から非表示の機能も開けます。'):''}ホームから隠してもデータは削除されません。個人・共用のアクセス権限とは別です。{liveUid?'この端末の本人用表示設定だけを保存します。':'デモの表示設定だけをこのブラウザに保存します。'}</p>
  {liveUid&&<div className="concept-chips" role="group" aria-label="ホームのタイル列数">{[2,3].map(columns=><button type="button" key={columns} aria-pressed={layout.columns===columns} onClick={()=>apply({...layout,columns})}>{columns}列</button>)}</div>}
  {ordered.map((c,i)=><div className="portal-setting" key={c.id}><label><input type="checkbox" checked={layout.visible.includes(c.id)} onChange={e=>apply({...layout,visible:e.target.checked?[...layout.visible,c.id]:layout.visible.filter(k=>k!==c.id)})}/>{c.name}</label><button type="button" aria-label={c.name+'を上へ'} disabled={i===0} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,-1)})}>↑</button><button type="button" aria-label={c.name+'を下へ'} disabled={i===ordered.length-1} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,1)})}>↓</button></div>)}
  <button type="button" className="button secondary" onClick={()=>apply({...normalizePortalLayout(null,entries),...(liveUid?{columns:layout.columns}:{})})}>初期表示に戻す</button>{liveUid&&<p className="muted">表示する機能と並び順を初期化します。列数は変わりません。</p>}{notice&&<p role="status">{notice}</p>}</details>;
 }
-export function PortalLayoutSettings({liveUid}){
+// Layout mode is an infrequent device-local preference; keep daily tile editing in the directory.
+export function LivingModeSettings({liveUid,allowGrouped,disabled=false}){
+ const [grouped,setGrouped]=useState(()=>readGroupedLivingState(liveUid,liveCategories,trialEntries,undefined,trialDefaultVisible));
+ const [legacy,setLegacy]=useState(()=>readLivingPreference(liveUid,liveCategories));
+ const [notice,setNotice]=useState('');
+ const groupedActive=Boolean(allowGrouped&&grouped.active);
+ function switchGrouped(){
+  if(disabled||!allowGrouped)return;
+  const current=readGroupedLivingState(liveUid,liveCategories,trialEntries,undefined,trialDefaultVisible);
+  const active=!current.active;
+  const next={active,preference:active?normalizeLivingPreference({...current.preference,enabled:true},trialEntries):current.preference};
+  if(!writeGroupedLivingState(liveUid,next,trialEntries)){setNotice('端末に保存できませんでした。変更していません。');return}
+  setGrouped(next);setNotice(active?'標準の暮らしの構成に変更しました。':'従来の暮らしの構成に戻しました。');
+ }
+ function switchLegacy(){
+  if(disabled||groupedActive)return;
+  const current=readLivingPreference(liveUid,liveCategories),next={...current,enabled:!current.enabled};
+  if(!writeLivingPreference(liveUid,next,liveCategories)){setNotice('端末に保存できませんでした。変更していません。');return}
+  setLegacy(next);setNotice(next.enabled?'暮らしの表示をカスタマイズできます。':'従来の暮らし表示に戻しました。');
+ }
+ return <section className="data-card" aria-label="暮らしの表示"><h3>暮らしの表示</h3>
+  <p className="muted">現在：{groupedActive?'統合構成（標準）':legacy.enabled?'従来の構成・カスタマイズ':'従来の構成'}。表示設定はこの端末の本人用で、別端末には同期されません。記録は削除されません。</p>
+  {allowGrouped&&<button type="button" className="button secondary" disabled={disabled} onClick={switchGrouped}>{groupedActive?'従来の暮らしの構成に戻す':'標準の暮らしの構成にする'}</button>}
+  {!groupedActive&&<button type="button" className="button secondary" disabled={disabled} onClick={switchLegacy}>{legacy.enabled?'従来の暮らし表示に戻す':'暮らしの表示をカスタマイズ'}</button>}
+  {notice&&<p role="status">{notice}</p>}
+ </section>;
+}
+
+export function PortalLayoutSettings({liveUid,legacyOnly=false,splitHome=false}){
  const key='newlife-portal-layout-v1:'+liveUid;
  const [layout,setLayout]=useState(()=>read(key,liveCategories)),[notice,setNotice]=useState('');
  const apply=value=>{const next=normalizePortalLayout(value,liveCategories);try{localStorage.setItem(key,JSON.stringify(next));setLayout(next);setNotice('この端末の表示設定を保存しました。')}catch{setNotice('端末に保存できませんでした。変更していません。')}};
- return <PortalLayoutControls layout={layout} apply={apply} notice={notice} liveUid={liveUid}/>;
+ return <PortalLayoutControls layout={layout} apply={apply} notice={notice} liveUid={liveUid} legacyOnly={legacyOnly} splitHome={splitHome}/>;
 }

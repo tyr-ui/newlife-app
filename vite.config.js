@@ -39,6 +39,21 @@ const paths = new Set(shell);
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(shell)));
 });
+// Explicit request only. Do not activate while another window might contain a draft.
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'newlife-activate-update-v1' || !event.ports[0]) return;
+  const port = event.ports[0];
+  event.waitUntil((async () => {
+    try {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      if (windows.length !== 1 || windows[0].id !== event.source?.id) {
+        port.postMessage({ type: 'newlife-update-blocked' }); return;
+      }
+      port.postMessage({ type: 'newlife-update-accepted' });
+      await self.skipWaiting();
+    } catch { port.postMessage({ type: 'newlife-update-failed' }); }
+  })());
+});
 self.addEventListener('activate', (event) => {
   event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter(
     (key) => key.startsWith('newlife-shell-') && key !== cacheName,
