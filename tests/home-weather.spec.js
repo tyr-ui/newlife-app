@@ -30,6 +30,7 @@ test('標準デモの天気・運行は外部取得なし、320/390で表示',as
   await page.setViewportSize({width,height});await page.goto('/?demo=1&theme='+theme);
   const weather=page.getByRole('region',{name:'天気・服装'});await expect(weather).toContainText('未取得');await expect(weather).toContainText('デモ・取得なし');
   await expect(weather.getByRole('button',{name:'天気を更新'})).toHaveCount(0);
+  await expect(weather.getByRole('link',{name:'Open-Meteo'})).toHaveCount(0);
   await expect(page.getByRole('region',{name:'運行情報'})).toContainText('未取得・準備中');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
@@ -61,7 +62,7 @@ test('標準ホームの取得済み・古い・失敗と週間展開を320/390�
  try{await env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),groupPath),{memberUids:[uid,'demo-weather-partner']}))}finally{await env.cleanup()}
  await page.getByRole('button',{name:'アクセスを再確認'}).click();await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
  const weather=page.getByRole('region',{name:'天気・服装'});
- await expect(weather.getByRole('status')).toContainText('取得済み');await expect(weather).toContainText('コート');await expect(weather).toContainText('不明');await expect(weather.getByRole('button',{name:'天気を更新'})).toBeDisabled();
+ await expect(weather.getByRole('status')).toContainText('取得済み');await expect(weather.getByRole('link',{name:'Open-Meteo'})).toBeVisible();await expect(weather.getByRole('link',{name:'CC BY 4.0'})).toBeVisible();await expect(weather).toContainText('コート');await expect(weather).toContainText('不明');await expect(weather.getByRole('button',{name:'天気を更新'})).toBeDisabled();
  for(const [width,height] of [[320,568],[390,844]]){
   await page.setViewportSize({width,height});await expect(weather.locator('details')).not.toHaveAttribute('open','');
   const sizes=await weather.evaluate(el=>({height:el.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,rail:document.querySelector('.daily-rail').getBoundingClientRect().height}));console.log('HOME_WEATHER_HEIGHT',width,sizes);expect(sizes.overflow).toBe(false);expect(sizes.height).toBeLessThan(175);expect(sizes.height+sizes.rail).toBeLessThan(240);
@@ -73,5 +74,12 @@ test('標準ホームの取得済み・古い・失敗と週間展開を320/390�
  if(tokyoDay(stamp-3600001)!==today){await page.clock.setFixedTime(new Date(stamp+3600001));await page.evaluate(({data,stamp})=>localStorage.setItem('newlife-tokyo-weather-v1',JSON.stringify({fetchedAt:stamp,raw:data})),{data,stamp})}
  await page.reload();await expect(weather.getByRole('status')).toContainText('取得失敗・古い予報');
  for(const [width,height] of [[320,568],[390,844]]){await page.setViewportSize({width,height});await expect(weather).toContainText('取得失敗・古い予報');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)}
+ await expect(weather.getByRole('link',{name:'Open-Meteo'})).toBeVisible();
+ await expect(weather.getByRole('link',{name:'CC BY 4.0'})).toBeVisible();
  expect(calls).toBe(2);
+ await page.evaluate(()=>{localStorage.removeItem('newlife-tokyo-weather-v1');localStorage.removeItem('newlife-tokyo-weather-v1-attempt')});
+ await page.reload();await expect(weather.getByRole('status')).toContainText('取得失敗・未取得');
+ await expect(weather.getByRole('link',{name:'Open-Meteo'})).toHaveCount(0);
+ await expect(weather.getByRole('link',{name:'CC BY 4.0'})).toHaveCount(0);
+ expect(calls).toBe(3);
 });

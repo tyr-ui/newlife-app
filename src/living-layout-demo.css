@@ -64,3 +64,7 @@
 }
 
 .standard-living-directory .living-search-hint {margin:0;font-size:.75rem;line-height:1.2;}
+
+/* Keep both display actions in one row when space allows, wrapping at enlarged text. */
+.standard-living-directory .living-unified-live .living-compact-controls {display:flex;flex-direction:row;flex-wrap:wrap;gap:4px;align-items:stretch;}
+.standard-living-directory .living-unified-live .living-compact-controls button {flex:1 1 8rem;min-width:44px;min-height:44px;max-width:100%;width:auto;padding:5px 6px;white-space:normal;overflow-wrap:anywhere;font-size:max(13px,.83rem);line-height:1.25;}
