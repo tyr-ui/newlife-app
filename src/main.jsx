@@ -207,6 +207,8 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     if(document.activeElement===document.body||document.activeElement===purchaseReceipt.trigger){purchaseReceiptRef.current.focus({preventScroll:true});purchaseReceiptRef.current.scrollIntoView({block:'nearest'});}
   },[purchaseReceipt]);
   const [busy, setBusy] = useState(false);
+  const [updating,setUpdating]=useState(false),[updateError,setUpdateError]=useState('');
+  const updateLock=useRef(false);
   const writing=useRef(false);
   useEffect(()=>{
     if(!busy)return;
@@ -368,8 +370,6 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const savedItemRow=savedItem?visible.find(row=>row.kind==='items'&&row.data.id===savedItem.id):null;
   const editorLatest=editor?.row?view.rows.find(row=>row.key===editor.row.key):null;
   const editorStale=Boolean(editor?.row&&!view.cached&&(!editorLatest||editorLatest.deleted||editorLatest.revision!==editor.row.revision));
-  const [updating,setUpdating]=useState(false),[updateError,setUpdateError]=useState('');
-  const updateLock=useRef(false);
   const updateSafe=kind==='home'&&canWrite&&!busy&&!writing.current&&!editor&&!deleteRow&&!bulkOpen&&!quickAdd&&!ledgerResume&&!updating;
   async function updateNow(){
     if(!updateSafe||updateLock.current||!canLeaveLedger()||!window.confirm('保存済みの状態でアプリを更新しますか？'))return;

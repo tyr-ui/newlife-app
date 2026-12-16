@@ -86,3 +86,12 @@ test('複数画面・未待機・切替未確認では再読込の許可を返�
  const missing=activationFixture();missing.reg.waiting=null;await expect(missing.activate()).rejects.toThrow('待機中');
  const timeout=activationFixture();const p=timeout.activate();await Promise.resolve();timeout.reply('newlife-update-accepted');await expect(p).rejects.toThrow('切替を確認できません');
 });
+
+// React hooks must stay in the unconditional portion of Notebook: it renders a
+// connection gate before receiving the first snapshot and after access revocation.
+test('更新用hooksは共有ノートの接続待ち分岐より前に置く',async()=>{
+ const {readFile}=await import('node:fs/promises');const main=await readFile('src/main.jsx','utf8');
+ const notebook=main.slice(main.indexOf('function Notebook('),main.indexOf('function App()'));
+ const gate=notebook.indexOf('if (!view.ready) return');expect(gate).toBeGreaterThan(0);
+ for(const hook of ['const [updating,setUpdating]','const updateLock=useRef(false)']){const pos=notebook.indexOf(hook);expect(pos).toBeGreaterThan(0);expect(pos).toBeLessThan(gate)}
+});
