@@ -20,6 +20,6 @@ if(!allowed||!['trial-a','trial-b','outsider'].includes(uid)){
  const db=initializeFirestore(app,{localCache:memoryLocalCache()});
  connectFirestoreEmulator(db,'127.0.0.1',8088,{mockUserToken:{sub:uid,user_id:uid,firebase:{sign_in_provider:'google.com'}}});
  const store=createCandidateNotebook(db,uid);
- function Harness(){const [draft,setDraft]=useState(null);return <><SharedNotebook store={store} uid={uid} trial onToDo={setDraft}/>{draft&&<section aria-label="ToDo転記プレビュー"><p>{draft.title}</p><p>{draft.stage}</p><button type="button" onClick={()=>setDraft(null)}>転記プレビューを閉じる</button></section>}<NotebookBackupPanel store={store}/></>}
+ function Harness(){const [draft,setDraft]=useState(null);return <><SharedNotebook store={store} uid={uid} trial onToDo={setDraft}/>{draft&&<section aria-label="ToDo転記プレビュー"><p>{draft.title}</p><p>{draft.stage}</p><button type="button" onClick={()=>setDraft(null)}>転記プレビューを閉じる</button></section>}<NotebookBackupPanel store={store} source={{projectId,groupPath:'newlifeGroups/shared',namespace:'notebook'}}/></>}
  root.render(<Harness/>);
 }

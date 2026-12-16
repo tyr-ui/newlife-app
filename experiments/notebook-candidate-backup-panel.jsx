@@ -1,13 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
 import {LIMITS,validateNotebookBackup} from './notebook-candidate-backup.js';
 const COOLDOWN_MS=60_000;
-const cooldownKey='notebook-trial-backup-cooldown';
+const cooldownKey='notebook-candidate-backup-cooldown';
 function readDeadline(){try{const n=Number(sessionStorage.getItem(cooldownKey));return Number.isFinite(n)&&n>Date.now()?Math.min(n,Date.now()+COOLDOWN_MS):0}catch{return 0}}
 function saveDeadline(value){try{sessionStorage.setItem(cooldownKey,String(value))}catch{/* In-memory lock still works. */}}
-const source={projectId:'demo-newlife-notebook-ui',groupPath:'newlifeGroups/shared',namespace:'notebookTrial'};
+
 const filename=value=>'newlife-notebook-trial-'+value.exportedAt.replace(/[:.]/g,'-')+'.json';
 // Only imported by the isolated emulator harness. No automatic export, no uploads.
-export function NotebookBackupPanel({store}){
+export function NotebookBackupPanel({store,source}){
  const [confirmed,setConfirmed]=useState(false),[saveConfirmed,setSaveConfirmed]=useState(false),[busy,setBusy]=useState(false),[cooling,setCooling]=useState(()=>readDeadline()>Date.now()),[ready,setReady]=useState(null),[lastCount,setLastCount]=useState(null),[error,setError]=useState('');
  const access=useRef('pending'),[accessState,setAccessState]=useState('pending');
  const lock=useRef(false),deadline=useRef(readDeadline()),timer=useRef(null),mounted=useRef(false);

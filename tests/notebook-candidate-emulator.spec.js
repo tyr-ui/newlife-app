@@ -78,12 +78,13 @@ test('連絡帳: 独立した2画面がエミュレーターで投稿を相互�
   await expect(start).toBeDisabled();
   await panel.getByLabel('全件読み取りと保存内容を確認した').check();await start.click();
   const result=panel.getByRole('group',{name:'バックアップ取得結果'});await expect(result).toContainText('1テーマ・108投稿');
+  await expect(panel.getByRole('alert')).toHaveCount(0);
   await expect(start).toBeDisabled();await expect(panel.getByText(/60秒間は再取得/)).toBeVisible();
   const save=result.getByRole('button',{name:'JSONを保存',exact:true});await expect(save).toBeDisabled();
   await result.getByLabel('平文のファイルを端末に保存することを確認した').check();
   const [download]=await Promise.all([A.waitForEvent('download'),save.click()]);
   expect(download.suggestedFilename()).toMatch(/^newlife-notebook-trial-\d{4}-\d\d-\d\dT.*\.json$/);
-  const saved=JSON.parse(await readFile(await download.path(),'utf8'));expect(saved.version).toBe(2);expect(saved.topics).toEqual(JSON.parse(await notebook.exportBackup(2)).topics);
+  const saved=JSON.parse(await readFile(await download.path(),'utf8'));expect(saved.version).toBe(2);expect(saved.source).toEqual(backup.source);expect(saved.topics).toEqual(JSON.parse(await notebook.exportBackup(2)).topics);
   await expect(result).toHaveCount(0);await expect(start).toBeDisabled();
   await expect(panel.getByText(/前回取得：1テーマ・108投稿/)).toBeVisible();
   await A.reload();await expect(panel.getByText(/60秒間は再取得/)).toBeVisible();await expect(panel.getByLabel('全件読み取りと保存内容を確認した')).toBeDisabled();await expect(start).toBeDisabled();
