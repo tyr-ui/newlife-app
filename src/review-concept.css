@@ -73,7 +73,7 @@
 .todo-standard-entry>.button{flex:0 0 auto;min-height:44px;max-width:100%}
 .todo-standard-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-items:start}
 .todo-standard-tools>details{min-width:0;grid-column:auto}
-.todo-standard-tools summary{min-height:44px;overflow-wrap:anywhere}
+.todo-standard-tools summary{min-height:44px;overflow-wrap:anywhere;line-height:1.4;padding-block:.35em}
 @media(min-width:320px){
  .todo-standard-tools:not(:has(>details[open])){grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr))}
 }

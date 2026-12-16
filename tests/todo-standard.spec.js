@@ -30,6 +30,7 @@ test('標準ToDoの入力と補助操作を圧縮し、拡大文字と開閉に�
  const filters=tools.locator('.compact-filter-details');
  const first=page.locator('.todo-state-row .concept-line').first();
  await expect(input).toBeVisible();
+ await expect(detail.locator('summary')).toHaveText('詳細追加');
  await expect(submit).toBeDisabled();
  for(const [width,height] of [[320,568],[390,844]]){
   await page.setViewportSize({width,height});
