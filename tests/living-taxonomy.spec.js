@@ -30,7 +30,7 @@ test('暮らしの短名・ライフイベント統合・住まいの参照導�
   await expect(menu.locator('.portal-tile strong').filter({hasText:/^間取り$/})).toHaveCount(0);
   const housing=menu.getByRole('button',{name:/^住まい/});
   await expect(housing.locator('strong')).toHaveText('住まい');
-  for(const name of ['購入・備品','家計簿','献立','家事','保険・契約','メモ・リンク']){
+  for(const name of ['購入・備品','家計簿','献立','家事','保険・契約・保証','メモ・リンク']){
    await expect(menu.locator('.portal-tile strong').filter({hasText:new RegExp('^'+name+'(?: ↗)?$')})).toBeVisible();
   }
   await housing.click();

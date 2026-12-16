@@ -6,14 +6,14 @@ function memoryStorage(){
  const values=new Map();
  return {getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
 }
-test('新版は本人の端末で明示選択した場合だけ復元し旧版に戻せる',()=>{
+test('未設定は新標準で、本人の明示選択は復元し旧版に戻せる',()=>{
  const device=memoryStorage(),otherDevice=memoryStorage();
- assert.equal(readHomeMode('demo-a',device),'legacy');
+ assert.equal(readHomeMode('demo-a',device),'split');
  device.setItem('newlife-layout-v1:demo-a','existing-layout');
  assert.equal(writeHomeMode('demo-a','portal',device),true);
  assert.equal(readHomeMode('demo-a',device),'portal');
- assert.equal(readHomeMode('demo-b',device),'legacy');
- assert.equal(readHomeMode('demo-a',otherDevice),'legacy');
+ assert.equal(readHomeMode('demo-b',device),'split');
+ assert.equal(readHomeMode('demo-a',otherDevice),'split');
  assert.equal(writeHomeMode('demo-a','legacy',device),true);
  assert.equal(readHomeMode('demo-a',device),'legacy');
  assert.equal(device.getItem('newlife-layout-v1:demo-a'),'existing-layout');
@@ -52,22 +52,22 @@ test('新版下部タブは既定名称・必須入口・端末の本人単位�
 
 test('分離モードの明示選択と復元は他端末・本人以外・既存レイアウトに影響しない',()=>{
  const storage=memoryStorage(),other=memoryStorage();writeHomeMode('a','portal',storage);writeLiveTheme('a','dark',storage);const n=normalizeLiveNav({order:['other','home','actions','quick-add'],visible:['home','other']});writeLiveNav('a',n,storage);
- assert.equal(writeHomeMode('a','split',storage),true);assert.equal(readHomeMode('a',storage),'split');assert.equal(readHomeMode('b',storage),'legacy');assert.equal(readHomeMode('a',other),'legacy');assert.equal(readLiveTheme('a',storage),'dark');assert.deepEqual(readLiveNav('a',storage),n);assert.equal(writeHomeMode('a','portal',storage),true);assert.equal(readHomeMode('a',storage),'portal');assert.equal(writeHomeMode('a','legacy',storage),true);assert.equal(readHomeMode('a',storage),'legacy');
+ assert.equal(writeHomeMode('a','split',storage),true);assert.equal(readHomeMode('a',storage),'split');assert.equal(readHomeMode('b',storage),'split');assert.equal(readHomeMode('a',other),'split');assert.equal(readLiveTheme('a',storage),'dark');assert.deepEqual(readLiveNav('a',storage),n);assert.equal(writeHomeMode('a','portal',storage),true);assert.equal(readHomeMode('a',storage),'portal');assert.equal(writeHomeMode('a','legacy',storage),true);assert.equal(readHomeMode('a',storage),'legacy');
 });
 
 
 test('分離モードの初期タブ順はホーム・暮らし・ToDo・記録、明示保存した並びを優先する',()=>{const storage=memoryStorage();assert.deepEqual(visibleLiveNav(defaultLiveNav(true)).map(x=>x[0]),['home','other','actions','quick-add']);assert.deepEqual(readLiveNav('a',storage,true),defaultLiveNav(true));assert.deepEqual(readLiveNav('a',storage,false),defaultLiveNav(false));const custom=normalizeLiveNav({order:['home','quick-add','actions','other'],visible:['home','other','quick-add','actions']});assert.equal(writeLiveNav('a',custom,storage),true);assert.deepEqual(readLiveNav('a',storage,true),custom);assert.deepEqual(readLiveNav('b',storage,true),defaultLiveNav(true));});
 
 import {readDailyHome,writeDailyHome} from '../src/home-mode-preference.js';
-test('通常の日常ホームは独立した明示選択で、他UID・別端末・既存画面設定に影響しない',()=>{
+test('通常の日常ホームは未設定時に標準となり、他UID・別端末・既存画面設定に影響しない',()=>{
  const device=memoryStorage(),other=memoryStorage();
- assert.equal(readDailyHome('a',device),false);
+ assert.equal(readDailyHome('a',device),true);
  assert.equal(writeHomeMode('a','split',device),true);
  assert.equal(writeLiveTheme('a','dark',device),true);
  assert.equal(writeDailyHome('a',true,device),true);
  assert.equal(readDailyHome('a',device),true);
- assert.equal(readDailyHome('b',device),false);
- assert.equal(readDailyHome('a',other),false);
+ assert.equal(readDailyHome('b',device),true);
+ assert.equal(readDailyHome('a',other),true);
  assert.equal(readHomeMode('a',device),'split');
  assert.equal(readLiveTheme('a',device),'dark');
  assert.equal(writeDailyHome('a',false,device),true);
@@ -80,4 +80,14 @@ test('通常の日常ホームは独立した明示選択で、他UID・別端�
  assert.equal(readDailyHome('a',blocked),false);
  assert.equal(writeDailyHome('a',true,blocked),false);
  assert.equal(writeDailyHome('a',true,{getItem:()=>null,setItem:()=>{}}),false);
+});
+
+
+test('未設定の新既定は書き込まず、部分設定・空文字・不正値と明示旧値を区別する',()=>{
+ const d=memoryStorage();assert.equal(readHomeMode('a',d),'split');assert.equal(readDailyHome('a',d),true);
+ assert.equal(d.getItem('newlife-home-mode-v1:a'),null);assert.equal(d.getItem('newlife-daily-home-v1:a'),null);
+ writeHomeMode('a','legacy',d);assert.equal(readHomeMode('a',d),'legacy');assert.equal(readDailyHome('a',d),true);
+ writeDailyHome('a',false,d);assert.equal(readDailyHome('a',d),false);
+ writeHomeMode('a','split',d);assert.equal(readHomeMode('a',d),'split');assert.equal(readDailyHome('a',d),false);
+ for(const raw of ['', 'null','unknown']){d.setItem('newlife-home-mode-v1:a',raw);d.setItem('newlife-daily-home-v1:a',raw);assert.equal(readHomeMode('a',d),'legacy');assert.equal(readDailyHome('a',d),false)}
 });

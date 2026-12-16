@@ -30,12 +30,12 @@ test('独立入口が残る構成では元IDを維持する',()=>{
 });
 
 function device(){const data=new Map();let writes=0;return {getItem:k=>data.get(k)??null,setItem:(k,v)=>{writes++;data.set(k,v)},writes:()=>writes}}
-test('初回表示は旧設定を読み取るだけで新しい構成を有効にしない',()=>{
+test('初回表示は旧設定を投影して新標準にするが保存しない',()=>{
  const local=device(),key='newlife-living-layout-v1:one';
  const legacy=JSON.stringify({enabled:true,order:['family','wishlist'],visible:['family','wishlist']});
  local.setItem(key,legacy);
  const state=read('one',old,grouped,local);
- assert.equal(state.active,false);
+ assert.equal(state.active,true);
  assert.deepEqual(state.preference.visible,['life-events','goods']);
  assert.equal(local.writes(),1);
  assert.equal(local.getItem('newlife-living-grouped-v1:one'),null);
@@ -53,8 +53,8 @@ test('明示有効化・全非表示・従来表示への復帰・再開を別�
  assert.equal(write('one',{...read('one',old,grouped,local),active:true},grouped,local),true);
  assert.deepEqual(read('one',old,grouped,local),saved);
  assert.equal(local.getItem(legacyKey),legacy);
- assert.equal(read('two',old,grouped,local).active,false);
- assert.equal(read('one',old,grouped,device()).active,false);
+ assert.equal(read('two',old,grouped,local).active,true);
+ assert.equal(read('one',old,grouped,device()).active,true);
 });
 test('破損・保存拒否・書込無効では新しい構成を暗黙に選ばない',()=>{
  const local=device();
@@ -79,4 +79,11 @@ test('未設定の初回だけ試用の既定表示を使い、旧設定の明�
  assert.deepEqual(read('one',old,grouped,local,defaultVisible).preference.visible,[]);
  local.setItem('newlife-living-layout-v1:one',JSON.stringify({enabled:true,order:['family'],visible:['family']}));
  assert.deepEqual(read('one',old,grouped,local,defaultVisible).preference.visible,['life-events']);
+});
+
+
+test('欠落だけ新標準とし、明示オフ・空文字・壊れた設定を旧表示にする',()=>{
+ const d=device(),key='newlife-living-grouped-v1:one';assert.equal(read('one',old,grouped,d).active,true);assert.equal(d.writes(),0);
+ const preference={enabled:true,order:['finance'],visible:[]};assert.equal(write('one',{active:false,preference},grouped,d),true);assert.equal(read('one',old,grouped,d).active,false);assert.deepEqual(read('one',old,grouped,d).preference.visible,[]);
+ for(const raw of ['', 'null','{}','broken']){d.setItem(key,raw);assert.equal(read('one',old,grouped,d).active,false);assert.equal(d.getItem(key),raw)}
 });

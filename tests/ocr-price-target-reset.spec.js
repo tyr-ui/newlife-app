@@ -1,3 +1,4 @@
+import {selectLegacyLayout} from './legacy-layout-fixture.js';
 import {readFile} from 'node:fs/promises';
 import {expect,test} from '@playwright/test';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
@@ -27,6 +28,7 @@ test('金額だけのOCR候補で登録先を解除すると手入力へ安全�
   } finally {await fixture.cleanup();}
   await page.getByRole('button',{name:'アクセスを再確認'}).click();
   await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
+  await selectLegacyLayout(page);
   await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
   await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('18.490\n8,990円');
