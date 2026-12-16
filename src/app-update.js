@@ -56,7 +56,7 @@ export async function activateAppUpdate(serviceWorkers,{timeout=15000,createChan
   serviceWorkers.addEventListener('controllerchange',changed);
   channel.port1.onmessage=event=>{
    if(event.data?.type==='newlife-update-accepted'){accepted=true;changed();}
-   else if(event.data?.type==='newlife-update-blocked')finish(Error('別の新生活ノートの画面が開いています。その画面だけ閉じてから更新してください。'));
+   else if(event.data?.type==='newlife-update-blocked')finish(Error('別の新生活ノートの画面が開いています。Safariの同じアプリのタブや別の起動画面を確認し、編集中なら保存してから、今使っている画面以外を閉じて「更新を再試行」を押してください。'));
    else if(event.data?.type==='newlife-update-failed')finish(Error('更新を開始できませんでした。再試行してください。'));
   };
   timer=setTimeout(()=>finish(Error('更新の切替を確認できませんでした。保存済みの状態で再試行してください。')),timeout);
