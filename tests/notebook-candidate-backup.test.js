@@ -54,3 +54,23 @@ test('形式v2は名称変更・編集・論理削除の情報を保持し、旧
  assert.throws(()=>stageNotebookRestore(raw,raw,JSON.stringify(changed),source),/変化/);
  for(const mutate of [x=>delete x.topics[0].messages[0].deleted,x=>x.topics[0].messages[0].revision=0,x=>x.topics[0].messages[0].body='',x=>x.topics[0].nameUpdatedBy=null,x=>x.topics[0].messages[0].updatedAt=null,x=>x.topics[0].nameRevision=-1]){const bad=structuredClone(valid);mutate(bad);assert.throws(()=>validateNotebookBackup(JSON.stringify(bad),source))}
 });
+
+
+test('連絡帳の候補環境以外のバックアップは来歴を一致させても拒否する',()=>{
+ const valid=data([t('a',[m('a')])]);
+ for(const invalidSource of [
+  {...source,namespace:'notebookTrial'},
+  {...source,groupPath:'newlifeGroups/other'},
+  {...source,projectId:'shinseikatsu-a8922'},
+  {...source,projectId:'demo-newlife-notebook-ui'},
+ ]){
+  const raw=JSON.stringify({...valid,source:invalidSource});
+  assert.throws(()=>validateNotebookBackup(raw,invalidSource),/別のグループまたは試験環境/);
+  assert.throws(()=>planNotebookRestore(raw,raw,invalidSource),/別のグループまたは試験環境/);
+ }
+ const other={...source,projectId:'demo-newlife-notebook-candidate-other'};
+ const raw=JSON.stringify({...valid,source:other});
+ assert.throws(()=>validateNotebookBackup(raw,source),/別のグループまたは試験環境/);
+ assert.throws(()=>stageNotebookRestore(raw,JSON.stringify(valid),JSON.stringify(valid),source),/別のグループまたは試験環境/);
+ assert.deepEqual(validateNotebookBackup(JSON.stringify(valid),source),valid);
+});
