@@ -42,3 +42,23 @@
 :root :is(.living-unified-demo,.living-unified-live) .portal-tile[data-tone] .portal-symbol {background:transparent;color:var(--tile-accent)}
 :root :is(.living-unified-demo,.living-unified-live) .portal-tile:focus-visible {outline:2px solid #456950;outline-offset:2px}
 :root[data-review-theme="dark"] :is(.living-unified-demo,.living-unified-live) .portal-tile:focus-visible {outline-color:#A8C9AF}
+
+/* The everyday grouped directory is a launchpad, not a settings page.
+   Keep screen-reader search guidance and full tile labels; no fixed height or clipping. */
+.standard-living-directory .living-accessible-label {
+ position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
+.standard-living-directory input[type="search"] {min-height:44px;min-width:0;}
+.standard-living-directory .living-unified-live .portal-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+.standard-living-directory .living-unified-live .portal-tile {
+ display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+ min-height:64px;min-width:44px;padding:4px 3px;gap:2px;white-space:normal;
+}
+.standard-living-directory .living-unified-live .portal-tile strong {
+ font-size:max(13px,.83rem);line-height:1.25;word-break:normal;overflow-wrap:anywhere;max-width:100%;
+}
+.standard-living-directory .living-unified-live .portal-tile small {font-size:max(12px,.72rem);line-height:1.2;}
+.standard-living-directory .living-unified-live .portal-symbol {width:24px;height:24px;}
+@media(max-width:280px){
+ .standard-living-directory .living-unified-live .portal-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+}

@@ -966,6 +966,17 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(grouped.getByRole('button',{name:/^旅行/})).toHaveCount(0);
     await expect(grouped.getByRole('button',{name:/^学習/})).toHaveCount(0);
     await expect(grouped.getByRole('button',{name:/^保険・契約・保証/})).toContainText('保険・契約・保証');
+    // Default visible grouped tiles: measure actual space without hiding or clipping entries.
+    const groupedViewport=page.viewportSize();
+    for(const [width,height] of [[320,568],[390,844]]){
+      await page.setViewportSize({width,height});await page.evaluate(()=>window.scrollTo(0,0));
+      const measured=await grouped.evaluate(el=>{const tiles=[...el.querySelectorAll('.portal-tile')],rects=tiles.map(t=>t.getBoundingClientRect());return {tiles:tiles.length,columns:getComputedStyle(el.querySelector('.portal-grid')).gridTemplateColumns.split(' ').length,smallest:Math.min(...rects.map(r=>Math.min(r.width,r.height))),bottom:el.getBoundingClientRect().bottom,navTop:document.querySelector('nav[aria-label="主な画面"]').getBoundingClientRect().top,overflow:document.documentElement.scrollWidth>innerWidth+1}});
+      console.log('LIVING_COMPACT_HEIGHT',width,measured);
+      expect(measured.columns).toBe(3);expect(measured.smallest).toBeGreaterThanOrEqual(44);expect(measured.overflow).toBe(false);
+      if(width===390)expect(measured.bottom).toBeLessThanOrEqual(measured.navTop+1);
+      await page.screenshot({path:'test-results/ui-review/living-compact-'+width+'.png',animations:'disabled'});
+    }
+    if(groupedViewport)await page.setViewportSize(groupedViewport);
     // The normal trial opens explicit contract deadlines, not inferred memo prices.
     await grouped.getByRole('button',{name:/^保険・契約/}).click();
     const contracts=page.getByRole('dialog',{name:'保険・契約・保証',exact:true});
