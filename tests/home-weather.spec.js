@@ -100,7 +100,7 @@ test('週間予報の初期開閉・文字拡大と両配色の実測',async({pa
  await page.clock.setFixedTime(new Date(now));
  await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(baseURL).origin?r.continue():r.abort());
  await page.route('https://api.open-meteo.com/**',r=>r.fulfill({json:fixture}));
- await page.addInitScript(()=>{const p=new URLSearchParams(location.search);localStorage.removeItem('newlife-weather-week-open');if(p.get('large')==='1')document.documentElement.style.setProperty('font-size','24px','important');document.documentElement.dataset.reviewTheme=p.get('fixture-theme')||'light'});
+ await page.addInitScript(()=>localStorage.removeItem('newlife-weather-week-open'));
  for(const theme of ['light','dark'])for(const [width,height] of [[320,568],[390,844]])for(const large of [false,true]){
   await page.setViewportSize({width,height});
   await page.goto('/tests/dot-weather-midnight.html?weather-fixture=1&fixture-theme='+theme+'&large='+(large?'1':'0'));
