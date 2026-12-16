@@ -66,9 +66,32 @@ test('標準ToDoの入力と補助操作を圧縮し、拡大文字と開閉に�
  await expect(filters.getByRole('combobox',{name:'大分類で絞り込む'})).toBeVisible();
  expect(Math.abs((await filters.boundingBox()).width-(await tools.boundingBox()).width)).toBeLessThan(2);
  await filters.locator('summary').click();
- await page.setViewportSize({width:320,height:568});
- await page.evaluate(()=>{document.documentElement.style.fontSize='150%';document.documentElement.dataset.reviewTheme='dark'});
- await expect(input).toHaveValue('架空の入力');
- await expect(submit).toBeVisible();
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ // Intentional reading order: direct entry, period controls, optional tools, list.
+ const order=await page.evaluate(()=>{
+  const form=document.querySelector('.todo-standard-entry');
+  const period=form.parentElement.querySelector(':scope > .concept-chips');
+  const tools=document.querySelector('.todo-standard-tools');
+  const first=document.querySelector('.todo-state-row .concept-line');
+  return [form,period,tools,first].every(Boolean)&&[form,period,tools].every((el,i)=>Boolean(el.compareDocumentPosition([period,tools,first][i])&Node.DOCUMENT_POSITION_FOLLOWING));
+ });
+ expect(order).toBe(true);
+ for(const [width,height] of [[320,568],[390,844]]){
+  await page.setViewportSize({width,height});
+  for(const theme of ['light','dark']){
+   await page.evaluate(theme=>{document.documentElement.style.fontSize='150%';document.documentElement.dataset.reviewTheme=theme},theme);
+   await expect(input).toHaveValue('架空の入力');
+   await expect(submit).toBeVisible();
+   const [i,b,d,f,container]=await Promise.all([input.boundingBox(),submit.boundingBox(),detail.locator('summary').boundingBox(),filters.locator('summary').boundingBox(),form.boundingBox()]);
+   for(const rect of [i,b,d,f]){expect(rect.height).toBeGreaterThanOrEqual(44);expect(rect.x).toBeGreaterThanOrEqual(-1);expect(rect.x+rect.width).toBeLessThanOrEqual(width+1)}
+   // Either adjacent on one row, or the submit follows the input below it.
+   const adjacent=b.x>=i.x+i.width-1&&b.y<i.y+i.height&&i.y<b.y+b.height;
+   const stacked=b.y>=i.y+i.height-1;
+   expect(adjacent||stacked).toBe(true);
+   expect(b.x>=container.x-1&&b.x+b.width<=container.x+container.width+1&&b.y+b.height<=container.y+container.height+1).toBe(true);
+   expect(d.height).toBeLessThanOrEqual(96);
+   expect(f.height).toBeLessThanOrEqual(96);
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+   console.log('TODO_STANDARD_EXPANDED_DENSITY',{width,theme,input:i,submit:b,detailSummaryHeight:d.height,filterSummaryHeight:f.height,layout:adjacent?'adjacent':'stacked'});
+  }
+ }
 });
