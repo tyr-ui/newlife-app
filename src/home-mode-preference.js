@@ -1,5 +1,5 @@
-// Device-local opt-in for the signed-in notebook. Never modifies layout order,
-// shared records, or a demo's URL parameters. Unknown values fail closed to legacy.
+// Device-local preference for the signed-in notebook. Unset means the standard
+// split layout; explicit choices and unknown/blocked storage retain safe fallback.
 const key=uid=>'newlife-home-mode-v1:'+uid;
 const themeKey=uid=>'newlife-live-theme-v1:'+uid;
 const validUid=uid=>typeof uid==='string'&&uid.trim().length>0;
@@ -9,7 +9,7 @@ export function readHomeMode(uid,storage){
  if(!validUid(uid))return 'legacy';
  try{
   const mode=(storage??globalThis.localStorage).getItem(key(uid));
-  return validMode(mode)?mode:'legacy';
+  return mode===null?'split':validMode(mode)?mode:'legacy';
  }catch{return 'legacy'}
 }
 
@@ -31,11 +31,11 @@ export function writeLiveTheme(uid,theme,storage){
  try{const target=storage??globalThis.localStorage;target.setItem(themeKey(uid),theme);return target.getItem(themeKey(uid))===theme}catch{return false}
 }
 
-// Independent opt-in inside split mode; no URL or demo can set this.
+// Compact daily home is the default inside split mode; explicit standard remains valid.
 const dailyHomeKey=uid=>'newlife-daily-home-v1:'+uid;
 export function readDailyHome(uid,storage){
  if(!validUid(uid))return false;
- try{return (storage??globalThis.localStorage).getItem(dailyHomeKey(uid))==='daily'}catch{return false}
+ try{const value=(storage??globalThis.localStorage).getItem(dailyHomeKey(uid));return value===null||value==='daily'}catch{return false}
 }
 export function writeDailyHome(uid,enabled,storage){
  if(!validUid(uid)||typeof enabled!=='boolean')return false;

@@ -73,6 +73,26 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       await member.getByRole('button', { name: 'アクセスを再確認' }).click();
       await synced(member,member===page?'initial-first-member':'initial-second-member');
     }
+    // Fresh signed-in devices use the final default without writing preference keys.
+    for(const [member,uid] of [[page,firstUid],[partner,secondUid]]){
+      await expect(member.locator('.daily-home-live')).toBeVisible();
+      await expect(member.getByRole('navigation',{name:'主な画面'}).getByRole('button')).toHaveText(['ホーム','暮らし','ToDo','記録'].map(x=>new RegExp(x)));
+      await expect(member.locator('.daily-weather,.daily-rail')).toHaveCount(0);
+      await choose(member,'暮らし');
+      const menu=member.getByRole('region',{name:'暮らしのメニュー'});
+      await expect(menu.getByRole('button',{name:/^保険・契約・保証/})).toBeVisible();
+      await expect(menu.getByRole('button',{name:/^ライフイベント/})).toBeVisible();
+      await expect(member.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true})).toBeVisible();
+      expect(await member.evaluate(uid=>['newlife-home-mode-v1:','newlife-daily-home-v1:','newlife-living-grouped-v1:'].map(key=>localStorage.getItem(key+uid)),uid)).toEqual([null,null,null]);
+    }
+    // Exercise explicit opt-outs before the existing legacy compatibility suite.
+    await page.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true}).click();
+    await settings(page);
+    await page.getByRole('button',{name:'従来のホームに戻す',exact:true}).click();
+    await page.getByRole('button',{name:'従来の画面に戻す',exact:true}).click();
+    await settings(partner);
+    await partner.getByRole('button',{name:'従来の画面に戻す',exact:true}).click();
+    await choose(partner,'ホーム');
     await signIn(outsider, 'three');
     await requestUid(outsider);
     await expect(outsider.getByRole('navigation', { name: '主な画面' })).toHaveCount(0);
@@ -916,6 +936,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     }
     await choose(page,'暮らし');
     const oldLiving=await page.evaluate(uid=>localStorage.getItem('newlife-living-layout-v1:'+uid),firstUid);
+    // Recreate an explicit previous-layout opt-out with projected old choices.
+    await page.evaluate(uid=>{const key='newlife-living-grouped-v1:'+uid;const saved=JSON.parse(localStorage.getItem(key));const old=JSON.parse(localStorage.getItem('newlife-living-layout-v1:'+uid));localStorage.setItem(key,JSON.stringify({...saved,active:false,preference:{...saved.preference,visible:old.visible}}))},firstUid);
+    await page.reload();await synced(page,'grouped-explicit-old-layout');await choose(page,'暮らし');
     const groupedSwitch=page.getByRole('button',{name:'新しい暮らしの構成を試す',exact:true});
     await expect(groupedSwitch).toBeVisible();
     await groupedSwitch.click();

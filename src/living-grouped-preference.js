@@ -22,15 +22,15 @@ const validState=value=>typeof value?.active==='boolean'&&validPreference(value.
 
 // Turning off the trial does not discard either layout.
 export function readGroupedLivingState(uid,previousEntries,groupedEntries,storage,defaultVisible){
- const fallback=legacy=>({active:false,preference:validPreference(legacy)||!Array.isArray(defaultVisible)?projectGroupedLivingPreference(legacy,previousEntries,groupedEntries):normalizeLivingPreference({enabled:false,order:groupedEntries.map(c=>c.id),visible:defaultVisible},groupedEntries)});
+ const fallback=(legacy,active=false)=>({active,preference:validPreference(legacy)||!Array.isArray(defaultVisible)?projectGroupedLivingPreference(legacy,previousEntries,groupedEntries):normalizeLivingPreference({enabled:active,order:groupedEntries.map(c=>c.id),visible:defaultVisible},groupedEntries)});
  if(!validUid(uid))return fallback(null);
  try{
   const target=storage??globalThis.localStorage;
   let legacy=null;
   try{legacy=JSON.parse(target.getItem('newlife-living-layout-v1:'+uid))}catch{}
-  let stored=null;
-  try{stored=JSON.parse(target.getItem(groupedKey(uid)))}catch{}
-  return validState(stored)?{active:stored.active,preference:normalizeLivingPreference(stored.preference,groupedEntries)}:fallback(legacy);
+  const raw=target.getItem(groupedKey(uid));
+  let stored=null;try{stored=JSON.parse(raw)}catch{}
+  return validState(stored)?{active:stored.active,preference:normalizeLivingPreference(stored.preference,groupedEntries)}:fallback(legacy,raw===null);
  }catch{return fallback(null)}
 }
 export function writeGroupedLivingState(uid,value,groupedEntries,storage){
