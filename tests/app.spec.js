@@ -1019,7 +1019,18 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(grouped.getByRole('button',{name:/^ライフイベント/})).toHaveCount(0);
     await grouped.getByRole('button',{name:/すべての機能を見る/}).click();
     await expect(grouped.getByRole('button',{name:/^ライフイベント/})).toBeVisible();
-    await settings(page);await livingMode.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true}).click();
+    await settings(page);
+    // Device-local display mode is usable even without Firestore write access.
+    await context.setOffline(true);
+    try{
+      await expect(page.getByText('オフライン',{exact:true})).toBeVisible();
+      const restore=livingMode.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true});
+      await expect(restore).toBeEnabled();await restore.click();
+      await expect(groupedSwitch).toBeEnabled();await choose(page,'暮らし');
+      await expect(page.getByRole('region',{name:'すべての機能',exact:true})).toBeVisible();
+      await expect(grouped).toHaveCount(0);
+    }finally{await context.setOffline(false)}
+    await synced(page,'living-mode-reconnect');await settings(page);
     await expect(groupedSwitch).toBeVisible();
     expect(await page.evaluate(uid=>localStorage.getItem('newlife-living-layout-v1:'+uid),firstUid)).toBe(oldLiving);
     expect(await partner.evaluate(uid=>localStorage.getItem('newlife-living-grouped-v1:'+uid),secondUid)).toBeNull();
