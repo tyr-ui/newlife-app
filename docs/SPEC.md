@@ -396,3 +396,5 @@ Museの指摘対応。削除確認に日付・金額・旧記録の内容と今�
 2026-12-16 利用者が権限変更を承認し、Cloud Shellの読取照合で既存本番Rulesと固定baseline 5add92e3の全文一致（match:true、SHA256 c8f0e4b73944e56d5cead7b849adfcba6eaaae9a10d0696bead373679c45e1dd）を確認した。既存2メンバー条件を再利用し、候補断片のみ追加する。既存match・認証・所属データ・インデックスは変更しない。候補テストを実際の追加後Rulesで実行し、旧Rulesへの復旧試験を継続。公開直前に読取再照合し、不一致なら停止。最新head CI・Museレビュー、先行Hosting公開確認後に統合する。問題時は保管した旧Rulesを再適用し投稿を削除しない。実UI入口は別PRで検証し、Rules確認前に利用可能と表示しない。
 
 - 連絡帳の本番接続準備：隔離試験の購読・競合・権限確認・履歴取得・書込み処理を共通ストアへ抽出。本番入口は新生活ノート専用projectとFirebase Authの現在UIDを照合し、他project・未ログインを拒否。エミュレーターはDEVと専用projectの組合せのみ。本番と隔離バックアップのformatおよび来歴を区別し、相互受理しない。UI入口や本番への接続はまだ行わず、#540のRules公開と別途統合試験を前提とする。復元書込みは未提供。正式CI未確認。
+
+- #541 Museレビュー対応：連絡帳Rulesの正本はリポジトリ直下の `firestore.rules` のみ。`experiments/notebook-production.rules.fragment` は既存ルールとの差分・復旧検証用の固定テストfixtureであり、公開元にしない。Rules変更時は正本・fixtureの一致と旧版復旧試験を確認する。実際の本番Rules本文・公開手順は変更しない。
