@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readPurposeCatalog,planPurposeCatalog,planPurposeAssignment,explicitPurposeAssignments,sharedPurposeActions} from '../src/shared-purpose-catalog.js';
+import {readPurposeCatalog,planPurposeCatalog,planPurposeAssignment,explicitPurposeAssignments,sharedPurposeActions,readSharedPurposeActions,readSharedPurchaseTotals} from '../src/shared-purpose-catalog.js';
 import {purchasePurposeTotals} from '../src/purchase-purpose-totals.js';
 import {pack,unpack,createBackup,parseImport,recordKey} from '../src/model.js';
 import {dailyActionCounts,actionEntries} from '../src/todo-period.js';
@@ -52,4 +52,25 @@ test('通常ToDoは旧種別を失わず、期限別件数・全件・未分類�
  assert.equal(sharedPurposeActions(entries,catalog,{period:'soon'}).entries.length,3);
  assert.equal(sharedPurposeActions(entries,catalog,{separateChores:false}).counts.all,5);
  assert.deepEqual(entries,before);
+});
+
+test('目的分類の不整合時も既存ToDoを保持し、曖昧な購入内訳だけを停止する',()=>{
+ const first={row:row('tasks','a',{title:'A',purposeId:'move'}),group:'today'};
+ const second={row:row('tasks','b',{title:'B'}),group:'unset'};
+ const duplicated=[first,second,{...second}];
+ const snapshot=structuredClone(duplicated);
+ const result=readSharedPurposeActions(duplicated,catalog);
+ assert.equal(result.invalid,true);assert.equal(result.available,false);
+ assert.deepEqual(result.entries,actionEntries(duplicated,true));
+ assert.deepEqual(duplicated,snapshot);
+ const invalidCatalog=readSharedPurposeActions([first],null);
+ assert.equal(invalidCatalog.invalid,true);assert.equal(invalidCatalog.entries.length,1);
+ const item=row('items','x',{name:'架空',purchasePlanned:true,estimatedPrice:1200,purposeId:'move'});
+ for(const rows of [[item,item],[{...item,key:'wrong'}]]){
+  const before=structuredClone(rows);
+  assert.deepEqual(readSharedPurchaseTotals(rows,catalog),{totals:null,invalid:true});
+  assert.deepEqual(rows,before);
+ }
+ assert.equal(readSharedPurchaseTotals([item],catalog).totals.total.pending,1200);
+ assert.equal(readSharedPurposeActions([first,second],catalog).available,true);
 });
