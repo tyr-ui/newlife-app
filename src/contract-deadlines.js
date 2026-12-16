@@ -7,6 +7,7 @@ const invalid=()=>Error('保険・契約・保証の分類と期限を確認し�
 const date=value=>typeof value==='string'&&(value===''||validDay(value));
 export function validateContractInfo(value){
  if(!value||Array.isArray(value)||Object.keys(value).length!==4||!supported.has(value.kind)||!date(value.endDate)||!date(value.cancelBy)||typeof value.itemId!=='string'||value.itemId.length>400||value.itemId!==value.itemId.trim()||value.kind==='warranty'&&value.cancelBy||value.kind!=='warranty'&&value.itemId)throw invalid();
+ if(value.cancelBy&&value.endDate&&value.cancelBy>value.endDate)throw Error('解約申出期限は満了日以前に設定してください。');
  return {kind:value.kind,endDate:value.endDate,cancelBy:value.cancelBy,itemId:value.itemId};
 }
 export function readContractInfo(data){
