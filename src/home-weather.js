@@ -14,7 +14,7 @@ export function parseWeather(raw,now=Date.now()){
  const days=d.time.map((day,i)=>{
   const expected=new Date(Date.parse(today+'T00:00:00Z')+i*86400000).toISOString().slice(0,10);
   const high=d.temperature_2m_max[i],low=d.temperature_2m_min[i],rain=d.precipitation_probability_max[i],sky=d.weather_code[i];
-  if(day!==expected||!temp(high)||!temp(low)||high<low||!finite(rain,0,100)||!code(sky))throw Error('週間予報の値を確認できません');
+  if(day!==expected||!temp(high)||!temp(low)||high<low||!(rain===null||finite(rain,0,100))||!code(sky))throw Error('週間予報の値を確認できません');
   return {day,high,low,rain,sky};
  });
  return {fetchedAt:now,raw,current:{temperature:c.temperature_2m,sky:c.weather_code},days};
@@ -22,6 +22,11 @@ export function parseWeather(raw,now=Date.now()){
 export function weatherSymbol(v){return v===0?['☀','晴れ']:v<=2?['⛅','晴れ・くもり']:v===3?['☁','くもり']:v<=48?['≋','霧']:v>=95?['⚡','雷雨']:[71,73,75,77,85,86].includes(v)?['❄','雪']:['☂','雨'];}
 export function clothingHint(high,low){return low<5?'厚手コート':low<10?'コート':high<18?'上着':high<24?'長袖':high<30?'薄手':'暑さ対策';}
 export function cacheState(entry,now=Date.now()){return !entry||entry.days[0].day!==tokyoDay(now)?'missing':now-entry.fetchedAt>=WEATHER_TTL?'stale':'fresh';}
+export function retryAfter(storage,now=Date.now()){
+ let persisted=0;try{persisted=Number(storage.getItem(attemptKey))||0}catch{}
+ const prior=Math.max(lastAttempt<=now?lastAttempt:0,persisted<=now?persisted:0);
+ return prior>0?Math.max(0,prior+RETRY_TTL-now):0;
+}
 export function readWeather(storage,now=Date.now()){
  try{const saved=JSON.parse(storage.getItem(key));if(!saved||!finite(saved.fetchedAt,0,now))return null;const value=parseWeather(saved.raw,saved.fetchedAt);return value.days[0].day===tokyoDay(now)?value:null}catch{return null}
 }
@@ -30,9 +35,7 @@ export async function getWeather({storage,force=false,fetcher=fetch,now=Date.now
  const cached=readWeather(storage,now)??(memory?.days[0].day===tokyoDay(now)?memory:null);
  if(!force&&cacheState(cached,now)==='fresh')return {entry:cached,status:'fresh'};
  if(inFlight)return inFlight;
- let persisted=0;try{persisted=Number(storage.getItem(attemptKey))||0}catch{}
- const prior=Math.max(lastAttempt,persisted<=now?persisted:0);
- if(prior>0&&now-prior<RETRY_TTL)return {entry:cached,status:'cooldown'};
+ if(retryAfter(storage,now)>0)return {entry:cached,status:'cooldown'};
  lastAttempt=now;try{storage.setItem(attemptKey,String(now))}catch{}
  inFlight=(async()=>{
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
