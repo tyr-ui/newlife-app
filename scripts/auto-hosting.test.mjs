@@ -101,3 +101,6 @@ test('ledger build configuration is pinned; disabled mode makes no request',asyn
  assert.deepEqual(await loadLedgerBuildEnv(async(url,options)=>{assert.equal(url,'https://futarikakeibo-f281b.web.app/__/firebase/init.json');assert.equal(options.redirect,'error');return {ok:true,json:async()=>config}},'read-only'),expected);
  await assert.rejects(loadLedgerBuildEnv(async()=>({ok:false}),'read-only'));
 });
+
+// Run the independent, network-free production Rules readback safety tests in the existing CI command.
+import './check-notebook-rules.test.mjs';
