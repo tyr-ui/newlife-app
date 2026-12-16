@@ -18,3 +18,42 @@ test('標準ToDoの未完了0件から完了済み一覧へ往復できる',asyn
  await page.getByRole('button',{name:'未完了の一覧へ'}).click();
  await expect(page.getByRole('heading',{name:'ToDoリスト 0件'})).toBeVisible();
 });
+
+test('標準ToDoの入力と補助操作を圧縮し、拡大文字と開閉に対応する',async({page,baseURL})=>{
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(baseURL).origin?r.continue():r.abort());
+ await page.goto('/tests/todo-standard-fixture.html');
+ const form=page.getByRole('form',{name:'ToDoの直接追加'});
+ const input=form.getByRole('textbox',{name:'やることを入力'});
+ const submit=form.getByRole('button',{name:'追加',exact:true});
+ const tools=page.locator('.todo-standard-tools');
+ const detail=tools.locator('.concept-add');
+ const filters=tools.locator('.compact-filter-details');
+ const first=page.locator('.todo-state-row .concept-line').first();
+ await expect(input).toBeVisible();
+ await expect(submit).toBeDisabled();
+ for(const [width,height] of [[320,568],[390,844]]){
+  await page.setViewportSize({width,height});
+  const compactHeight=await form.evaluate(el=>el.getBoundingClientRect().height);
+  const baselineHeight=await form.evaluate(el=>{el.classList.remove('todo-standard-entry');try{return el.getBoundingClientRect().height}finally{el.classList.add('todo-standard-entry')}});
+  expect(compactHeight).toBeLessThan(baselineHeight);
+  const bounds=await Promise.all([input.boundingBox(),submit.boundingBox(),detail.locator('summary').boundingBox(),filters.locator('summary').boundingBox()]);
+  for(const box of bounds)expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(bounds[0].y-bounds[1].y)).toBeLessThan(3);
+  console.log('TODO_STANDARD_ENTRY_DENSITY',width,{compactHeight,baselineHeight,firstRowTop:await first.evaluate(el=>el.getBoundingClientRect().top+scrollY)});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+ await input.fill('架空の入力');
+ await expect(input).toHaveValue('架空の入力');
+ await detail.locator('summary').click();
+ await expect(detail).toHaveAttribute('open','');
+ await expect(detail.getByRole('button',{name:'自由なToDo（詳細入力）を追加'})).toBeVisible();
+ await detail.locator('summary').click();
+ await filters.locator('summary').click();
+ await expect(filters.getByRole('combobox',{name:'大分類で絞り込む'})).toBeVisible();
+ await filters.locator('summary').click();
+ await page.setViewportSize({width:320,height:568});
+ await page.evaluate(()=>{document.documentElement.style.fontSize='150%';document.documentElement.dataset.reviewTheme='dark'});
+ await expect(input).toHaveValue('架空の入力');
+ await expect(submit).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
