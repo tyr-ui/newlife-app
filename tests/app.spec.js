@@ -1125,6 +1125,21 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button',{name:'全件',exact:true}).click();
     const allHeading=await page.getByRole('heading',{name:/^ToDoリスト \d+件$/}).innerText();
     const catalogButton=page.getByRole('button',{name:'目的の大分類を管理（0件）'});
+    const filters=page.locator('.compact-filter-details');
+    await expect(catalogButton).not.toBeVisible();
+    await expect(filters).not.toHaveAttribute('open','');
+    const todoRows=page.locator('.todo-state-row .concept-line');
+    await expect(todoRows.first()).toBeVisible();
+    for(const [width,height] of [[320,568],[390,844]]){
+      await page.setViewportSize({width,height});
+      const sizes=await todoRows.first().evaluate(el=>({firstRowTop:el.getBoundingClientRect().top+scrollY,headingTop:document.querySelector('main h2').getBoundingClientRect().top+scrollY,overflow:document.documentElement.scrollWidth>innerWidth+1}));
+      console.log('TODO_STANDARD_FIRST_ROW',width,sizes);
+      expect(sizes.overflow).toBe(false);
+    }
+    if(beforeDensityViewport)await page.setViewportSize(beforeDensityViewport);
+    const completedLink=page.getByRole('button',{name:/^完了済みを見る/});
+    expect(await completedLink.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('.todo-state-row .concept-line'))&Node.DOCUMENT_POSITION_PRECEDING))).toBe(true);
+    await filters.locator('summary').click();
     await catalogButton.click();
     const purposeDialog=page.getByRole('dialog',{name:'目的の大分類を管理'});
     await purposeDialog.getByLabel('新しい大分類').fill('架空の引っ越し分類');
@@ -1141,12 +1156,18 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(purposeEditor).toHaveCount(0);
     await purposeFilter.selectOption({label:'架空の引っ越し分類（1件）'});
     await expect(page.getByRole('heading',{name:'ToDoリスト 1件',exact:true})).toBeVisible();
+    await expect(filters).not.toHaveAttribute('open','');
+    await expect(filters.locator('summary')).toBeFocused();
+    await expect(page.locator('.todo-active-filters')).toHaveText('絞り込み中：架空の引っ越し分類');
+    await filters.locator('summary').click();
     await page.getByRole('button',{name:'目的の大分類を管理（1件）'}).click();
     await purposeDialog.getByLabel('分類 1 の名称').fill('架空の新居準備');
     await purposeDialog.getByRole('button',{name:'保存する',exact:true}).click();
     await expect(purposeDialog).toHaveCount(0);
     await expect(purposeFilter.locator('option:checked')).toHaveText('架空の新居準備（1件）');
+    await expect(page.locator('.todo-active-filters')).toHaveText('絞り込み中：架空の新居準備');
     await page.getByRole('button',{name:'全件',exact:true}).click();
+    await expect(page.locator('.todo-active-filters')).toHaveCount(0);
     await expect(page.getByRole('heading',{name:allHeading,exact:true})).toBeVisible();
     await choose(page,'ホーム');
     await expect(page.locator('main.compact-screens-live')).toHaveCount(0);
