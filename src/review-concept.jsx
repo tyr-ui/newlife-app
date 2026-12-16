@@ -227,13 +227,14 @@ export function ConceptActions({sharedCatalog=null,purposeControls=null,separate
  {!compact&&purposeOptions}
  {!streamlineTodo&&purposePanel}
  {streamlineTodo&&sharedProjection.invalid&&<p role="status">目的分類を読み取れません。元の記録は保持されています。従来のToDo一覧を表示しています。</p>}
- {live&&<form className="concept-card" aria-label="ToDoの直接追加" onSubmit={submitTask}><label>{compact&&purposeDemo?null:'やることを入力'}<input aria-label={compact&&purposeDemo?'やることを入力':undefined} ref={draftInput} value={draft} onChange={e=>setDraft(e.target.value)} maxLength={200} disabled={disabled||submitting} placeholder={compact&&purposeDemo?'やることを入力':'例：病院を予約する'}/></label><button className="button primary" type="submit" disabled={disabled||submitting||!draft.trim()}>追加</button></form>}
+ {live&&<form className={"concept-card"+(streamlineTodo?" todo-standard-entry":"")} aria-label="ToDoの直接追加" onSubmit={submitTask}><label>{compact&&purposeDemo?null:'やることを入力'}<input aria-label={compact&&purposeDemo?'やることを入力':undefined} ref={draftInput} value={draft} onChange={e=>setDraft(e.target.value)} maxLength={200} disabled={disabled||submitting} placeholder={compact&&purposeDemo?'やることを入力':'例：病院を予約する'}/></label><button className="button primary" type="submit" disabled={disabled||submitting||!draft.trim()}>追加</button></form>}
  {live&&duplicateName&&<Modal title="同じ名前の項目を確認" close={cancelDuplicate} busy={submitting} initialFocusRef={duplicateCancel}><p>同じ名前の未完了項目が{duplicateEntries.length}件あります。種類・期限を確認し、別の予定なら追加できます。</p><ul className="duplicate-task-list">{duplicateEntries.map(entry=><li key={entry.row.key}><strong>{title(entry.row)}</strong><br/>{type(entry.row)} ／ {entry.day||entry.relative||"期限なし・未確定"}</li>)}</ul><div className="record-actions"><button ref={duplicateCancel} type="button" className="button secondary" onClick={cancelDuplicate}>入力を続ける</button><button type="button" className="button primary" disabled={disabled||submitting} onClick={()=>void acceptDuplicate()}>それでも追加</button></div></Modal>}
- {!compact&&addOptions}
+ {!compact&&!streamlineTodo&&addOptions}
  {live?<><div className="concept-chips"><button type="button" aria-pressed={period==='soon'&&!kind&&!category&&!purpose} onClick={()=>patch({period:'soon',kind:'',category:'',purpose:''})}>今日・7日以内</button><button type="button" aria-pressed={period==='all'&&!kind&&!category&&!purpose} onClick={()=>patch({period:'all',kind:'',category:'',purpose:''})}>全件</button></div>
  {(compact||streamlineTodo)&&activeFilters&&<p className="todo-active-filters" role="status">絞り込み中：{activeFilters}</p>}
  {compact&&<div className="todo-extra-actions">{addOptions}{filters}</div>}
- {!compact&&filters}
+ {streamlineTodo&&<div className="todo-standard-tools">{addOptions}{filters}</div>}
+ {!compact&&!streamlineTodo&&filters}
 </>:<> <div className="concept-chips">{[['soon','今日・7日以内'],['overdue','期限超過'],['today','今日'],...(cards?[['upcoming','近日']]:[]),['unset','期限なし・未確定'],['all','全件']].map(([key,label])=><button key={key} aria-pressed={period===key} onClick={()=>patch({period:key})}>{label}</button>)}</div>
  <div className="concept-chips">{[['','全種類'],['tasks','手続き'],['chores','家事'],['delivery','配送'],['measurements','採寸'],['questions','確認事項'],['network','住まいの確認']].map(([key,label])=><button key={key} aria-pressed={kind===key} onClick={()=>patch({kind:key,category:''})}>{label}</button>)}</div>
  </>}
