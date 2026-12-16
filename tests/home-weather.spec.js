@@ -54,6 +54,7 @@ test('標準ホームの取得済み・古い・失敗と週間展開を320/390�
  const data={...fixture,current:{...fixture.current,time:today+'T12:00'},daily:{...fixture.daily,time:dates,precipitation_probability_max:[null,10,20,30,40,50,60]}};
  let fail=false,calls=0;
  await page.route('https://api.open-meteo.com/**',async route=>{calls++;expect(route.request().url()).toBe(WEATHER_URL);if(fail)await route.fulfill({status:503,body:'unavailable'});else await route.fulfill({json:data})});
+ await page.setViewportSize({width:390,height:844});
  await page.goto('/?weather-fixture=1');
  const opened=page.waitForEvent('popup');await page.getByRole('button',{name:'Googleでログイン'}).click();const popup=await opened;
  await popup.waitForURL(url=>url.pathname.includes('/emulator/auth/handler'));await popup.getByRole('button',{name:'Add new account'}).click();await popup.locator('#email-input').fill('demo-weather-ui@example.invalid');await popup.locator('#sign-in').click();
@@ -63,9 +64,14 @@ test('標準ホームの取得済み・古い・失敗と週間展開を320/390�
  await page.getByRole('button',{name:'アクセスを再確認'}).click();await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
  const weather=page.getByRole('region',{name:'天気・服装'});
  await expect(weather.getByRole('status')).toContainText('取得済み');await expect(weather.getByRole('link',{name:'Open-Meteo'})).toBeVisible();await expect(weather.getByRole('link',{name:'CC BY 4.0'})).toBeVisible();await expect(weather).toContainText('コート');await expect(weather).toContainText('不明');await expect(weather.getByRole('button',{name:'天気を更新'})).toBeDisabled();
+ await expect(weather.locator('details')).toHaveAttribute('open','');
+ await expect(weather.locator('.home-weather-temperature')).toHaveText('12℃');
+ await expect(weather.locator('.home-clothing-icon')).toBeVisible();
+ expect(await weather.locator('.home-weather-temperature').evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(26);
+ await weather.getByText('週間予報',{exact:true}).click();
  for(const [width,height] of [[320,568],[390,844]]){
   await page.setViewportSize({width,height});await expect(weather.locator('details')).not.toHaveAttribute('open','');
-  const sizes=await weather.evaluate(el=>({height:el.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,rail:document.querySelector('.daily-rail').getBoundingClientRect().height}));console.log('HOME_WEATHER_HEIGHT',width,sizes);expect(sizes.overflow).toBe(false);expect(sizes.height).toBeLessThan(175);expect(sizes.height+sizes.rail).toBeLessThan(240);
+  const sizes=await weather.evaluate(el=>({height:el.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,rail:document.querySelector('.daily-rail').getBoundingClientRect().height}));console.log('HOME_WEATHER_HEIGHT',width,sizes);expect(sizes.overflow).toBe(false);expect(sizes.height).toBeLessThan(230);expect(sizes.height+sizes.rail).toBeLessThan(295);
   await weather.getByText('週間予報',{exact:true}).click();await expect(weather.getByRole('group',{name:'週間予報'}).locator(':scope > div')).toHaveCount(7);await expect(weather.getByRole('group',{name:/晴れ.*最大降水確率不明/})).toBeVisible();await weather.getByText('週間予報',{exact:true}).click();
  }
  // Seed an expired but same-day cache and an expired attempt. Reload with a failing response.
@@ -73,6 +79,7 @@ test('標準ホームの取得済み・古い・失敗と週間展開を320/390�
  // On the first hour of a JST day an hour-old cache belongs to yesterday. Use a fixed same-day clock in that edge case.
  if(tokyoDay(stamp-3600001)!==today){await page.clock.setFixedTime(new Date(stamp+3600001));await page.evaluate(({data,stamp})=>localStorage.setItem('newlife-tokyo-weather-v1',JSON.stringify({fetchedAt:stamp,raw:data})),{data,stamp})}
  await page.reload();await expect(weather.getByRole('status')).toContainText('取得失敗・古い予報');
+ await expect(weather.locator('details')).not.toHaveAttribute('open','');
  for(const [width,height] of [[320,568],[390,844]]){await page.setViewportSize({width,height});await expect(weather).toContainText('取得失敗・古い予報');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)}
  await expect(weather.getByRole('link',{name:'Open-Meteo'})).toBeVisible();
  await expect(weather.getByRole('link',{name:'CC BY 4.0'})).toBeVisible();
