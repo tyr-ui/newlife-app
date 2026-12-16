@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {cacheState,clothingHint,getWeather,readWeather,retryAfter,tokyoDay,weatherSymbol} from './home-weather.js';
 const tokyoWeekday=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',weekday:'short'});
 import './home-weather-visual.css';
-const railLines=['京王新線'];
+import {HomeRail} from './home-rail.jsx';
 const rainLabel=value=>value===null?'不明':value+'%';
 function ClothingIcon({hint}){const coat=hint.includes('コート'),jacket=hint==='上着',short=hint==='薄手'||hint==='暑さ対策';return <svg className="home-clothing-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{coat||jacket?<><path d={coat?'M8 3 3 6 1 16l4 1 2-7-1 12h12l-1-12 2 7 4-1-2-10-5-3-4 3z':'M8 3 3 6 1 16l4 1 2-7v11h10V10l2 7 4-1-2-10-5-3-4 3z'}/><path d="M8 3l4 6 4-6M12 9v12M8 16h2m4 0h2"/></>:<path d={short?'M8 3 2 6l3 6 3-2v11h8V10l3 2 3-6-6-3a4 4 0 0 1-8 0z':'M8 3 3 6 1 19l4 1 3-10v11h8V10l3 10 4-1-2-13-5-3a4 4 0 0 1-8 0z'}/>}</svg>}
 function storage(){try{return localStorage}catch{return null}}
@@ -36,5 +36,5 @@ export function HomeWeather({demo=false,enabled=true,today,weekday,onClock}){
  <div className="home-weather-meta"><small role="status">{freshness}{data?' ／ '+new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(data.fetchedAt):''}{!demo&&cooldown?' ／ 更新間隔5分':''}</small>{data&&<small className="home-weather-source">出典：<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>（<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>・加工）</small>}</div>
  {data&&<details open={weekOpen}><summary onClick={toggleWeek}>週間予報</summary><div className="daily-week" role="group" aria-label="週間予報">{data.days.map((d,i)=><div key={d.day} role="group" aria-label={d.day+' '+weatherSymbol(d.sky)[1]+' 最高'+d.high+'度 最低'+d.low+'度 最大降水確率'+rainLabel(d.rain)}><span>{i===0?'今日':Number(d.day.slice(-2))+'日'}</span><span aria-hidden="true" className="daily-weather-symbol">{weatherSymbol(d.sky)[0]}</span><small>{Math.round(d.high)}°/{Math.round(d.low)}°</small><small>{rainLabel(d.rain)}</small></div>)}</div><small>降水確率は一日の最大値。服装は気温による目安です。</small></details>}
  
- </section><section className="concept-card daily-rail" aria-label="運行情報"><div className="daily-rail-line"><h2>運行情報</h2><p>{railLines.join('・')} <small>未取得・準備中</small></p></div></section></>;
+ </section><HomeRail demo={demo} enabled={enabled}/></>;
 }
