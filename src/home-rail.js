@@ -8,8 +8,8 @@ export const RAIL_GROUPS=Object.freeze({
 export const RAIL_LIMIT=8, RAIL_KEY='newlife-rail-lines-v1';
 const known=new Set(Object.values(RAIL_GROUPS).flat());
 export function normalizeRailLines(value){
- if(!Array.isArray(value)||value.length>RAIL_LIMIT||value.some(v=>typeof v!=='string'||!known.has(v))||new Set(value).size!==value.length)return ['京王新線'];
- return [...value];
+ if(!Array.isArray(value))return ['京王新線'];
+ return [...new Set(value.filter(v=>typeof v==='string'&&known.has(v)))].slice(0,RAIL_LIMIT);
 }
 export function readRailLines(storage){try{return normalizeRailLines(JSON.parse(storage.getItem(RAIL_KEY)))}catch{return ['京王新線']}}
 export function storeRailLines(storage,lines){try{storage.setItem(RAIL_KEY,JSON.stringify(lines));return true}catch{return false}}

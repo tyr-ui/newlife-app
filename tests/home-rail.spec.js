@@ -2,9 +2,10 @@ import {test,expect} from '@playwright/test';
 import {normalizeRailLines,RAIL_LIMIT,RAIL_GROUPS,RAIL_KEY} from '../src/home-rail.js';
 test('路線の保存値は既知の重複なし8件まで・明示空は保持',()=>{
  expect(normalizeRailLines(null)).toEqual(['京王新線']);
- expect(normalizeRailLines(['架空の路線'])).toEqual(['京王新線']);
- expect(normalizeRailLines(['山手線','山手線'])).toEqual(['京王新線']);
- expect(normalizeRailLines(Object.values(RAIL_GROUPS).flat().slice(0,RAIL_LIMIT+1))).toEqual(['京王新線']);
+ expect(normalizeRailLines(['架空の路線'])).toEqual([]);
+ expect(normalizeRailLines(['山手線','廃止された路線',null,'京王新線','山手線'])).toEqual(['山手線','京王新線']);
+ expect(normalizeRailLines(['山手線','山手線'])).toEqual(['山手線']);
+ expect(normalizeRailLines(Object.values(RAIL_GROUPS).flat().slice(0,RAIL_LIMIT+1))).toEqual(Object.values(RAIL_GROUPS).flat().slice(0,RAIL_LIMIT));
  expect(normalizeRailLines([])).toEqual([]);
  expect(normalizeRailLines(['山手線','京王新線'])).toEqual(['山手線','京王新線']);
 });
