@@ -892,7 +892,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     const daily=page.locator('.daily-home-live');
     await expect(daily).toBeVisible();
     await expect(daily).toHaveAttribute('data-daily-palette','sage');
-    await expect(daily.locator('.daily-weather,.daily-rail')).toHaveCount(0);
+    await expect(daily.getByRole('region',{name:'天気・服装'})).toBeVisible();
+    await expect(daily.getByRole('region',{name:'運行情報'})).toContainText('未取得・準備中');
+    await expect(daily.getByText('実際の天気は未取得（表示例）')).toHaveCount(0);
     await expect(daily.getByRole('button',{name:'AIに相談する',exact:true})).toHaveCount(0);
     await expect(page.locator('.review-demo-banner')).toHaveCount(0);
     await page.evaluate(()=>history.replaceState(null,'',location.pathname));
@@ -2177,7 +2179,8 @@ test('標準デモは新しい4ナビと統合暮らしを初期表示し、明�
   await expect(page.locator('.daily-home-live')).toBeVisible();
   const nav=page.getByRole('navigation',{name:'主な画面'});await expect(nav.getByRole('button')).toHaveCount(4);
   for(const [index,label] of ['ホーム','暮らし','ToDo','記録'].entries())await expect(nav.getByRole('button').nth(index)).toHaveAccessibleName(label);
-  await expect(page.locator('.daily-weather,.daily-rail')).toHaveCount(0);
+  await expect(page.getByRole('region',{name:'天気・服装'})).toContainText('デモ・取得なし');
+  await expect(page.getByRole('region',{name:'運行情報'})).toContainText('未取得・準備中');
   const home=page.locator('.daily-home-live');
   await expect(home.locator('.daily-chore-attention')).toBeVisible();
   for(const prefix of ['未完了','うち今日・期限超過','うち今後の期限付き','うち期限なし・未確定']){
