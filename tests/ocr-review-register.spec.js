@@ -36,11 +36,12 @@ for(const mode of ['legacy','standard'])test('OCRの候補は価格の確認欄�
   await expect(page.getByText('同期済み',{exact:true})).toBeVisible();
   if(mode==='legacy')await selectLegacyLayout(page);
   else await expect(page.locator('.daily-home-live')).toBeVisible();
+  const productName='架空OCR UI照明 '+mode,model='REV-177-'+mode;
   await openBulk();
   const dialog=page.getByRole('dialog',{name:'画像からまとめて登録'});
-  await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: 架空OCR UI照明\n型番: REV-177\n税込価格: 5000円');
+  await dialog.getByLabel('一括認識テキスト（貼り付け可）').fill('商品名: '+productName+'\n型番: '+model+'\n税込価格: 5000円');
   await dialog.getByRole('button',{name:'候補を抽出する'}).click();
-  const candidate=dialog.locator('article.bulk-candidate').filter({hasText:'架空OCR UI照明'});
+  const candidate=dialog.locator('article.bulk-candidate').filter({hasText:productName});
   const price=candidate.getByLabel('価格を直接入力（円）');
   const add=candidate.getByRole('button',{name:'この候補を登録する',exact:true});
   await expect(price).toHaveValue('5000');
@@ -61,7 +62,7 @@ for(const mode of ['legacy','standard'])test('OCRの候補は価格の確認欄�
   await dialog.getByRole('button',{name:'候補を抽出する'}).click();
   await dialog.getByRole('button',{name:'27,840円を使う（数字から推定）',exact:true}).click();
   const amountOnly=dialog.locator('article.bulk-candidate');
-  await amountOnly.getByLabel('品目名（新規の場合）',{exact:true}).fill('架空の単独読取');
+  await amountOnly.getByLabel('品目名（新規の場合）',{exact:true}).fill('架空の単独読取 '+mode);
   await amountOnly.getByRole('button',{name:'この候補を登録する',exact:true}).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('1件を共有ノートに反映しました。',{exact:true})).toBeVisible();
