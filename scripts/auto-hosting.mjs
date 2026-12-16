@@ -37,7 +37,7 @@ export function classifyChanges(raw) {
 
 // Conservative path-based floor, not proof that an arbitrary application change
 // is safe. Exact independent review of the cumulative diff remains required.
-const protectedHostingPaths=new Set(['firestore.rules','firestore.indexes.json','firebase.json','firebase.production.example.json','.firebaserc','src/firebase.js','src/schema.js','src/store.js','vite.config.js'])
+const protectedHostingPaths=new Set(['firestore.rules','firestore.indexes.json','firebase.json','firebase.production.example.json','.firebaserc','src/firebase.js','src/schema.js','src/store.js','vite.config.js','src/shared-fixed-cost-connection.js','src/shared-fixed-cost-mode.js','src/ledger-redirect-intent.js','experiments/shared-fixed-cost-edit.js','experiments/shared-fixed-cost-read.js','src/model.js','src/snapshot-rows.js','src/live-notebook-store.js','src/notebook-store.js','src/notebook-archive.js','experiments/notebook-candidate.js','experiments/notebook-candidate-backup.js','experiments/notebook-production.rules.fragment'])
 export function isProtectedHostingPath(path){
   if(typeof path!=='string'||!path)return false
   return protectedHostingPaths.has(path)||path.startsWith('.github/')||path.startsWith('scripts/')||
