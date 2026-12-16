@@ -15,10 +15,22 @@ export function createCandidateNotebook(db,uid){
  const checkAccess=()=>runTransaction(db,checkMember);
  const accessListeners=new Set();let accessState='pending',stopAccess=null;
  function publishAccess(state){accessState=state;for(const fn of [...accessListeners])fn(state)}
+ let accessEpoch=0;
+ function startAccess(){
+  if(stopAccess)return;
+  const epoch=++accessEpoch;
+  stopAccess=onSnapshot(group,{includeMetadataChanges:true},snap=>{if(epoch===accessEpoch)publishAccess(snap.metadata.fromCache||snap.metadata.hasPendingWrites?'pending':member(snap)?'confirmed':'denied')},()=>{if(epoch===accessEpoch){stopAccess=null;publishAccess('denied')}});
+ }
  function watchAccess(fn){
-  accessListeners.add(fn);fn(accessState);
-  if(!stopAccess)stopAccess=onSnapshot(group,{includeMetadataChanges:true},snap=>publishAccess(snap.metadata.fromCache||snap.metadata.hasPendingWrites?'pending':member(snap)?'confirmed':'denied'),()=>publishAccess('denied'));
-  return ()=>{accessListeners.delete(fn);if(!accessListeners.size){stopAccess?.();stopAccess=null;accessState='pending'}};
+  accessListeners.add(fn);fn(accessState);startAccess();
+  return ()=>{accessListeners.delete(fn);if(!accessListeners.size){++accessEpoch;stopAccess?.();stopAccess=null;accessState='pending'}};
+ }
+ async function refreshAccess(){
+  // A rejected Firestore listener is terminal. Explicit retry must establish
+  // fresh membership before restarting it, even if the backup panel is mounted.
+  await checkAccess();
+  ++accessEpoch;stopAccess?.();stopAccess=null;
+  publishAccess('pending');if(accessListeners.size)startAccess();
  }
  async function readPage(source,before){
   await checkAccess();const snapshot=await getDocsFromServer(recent(source,before));await checkAccess();return rows(snapshot);
@@ -97,7 +109,7 @@ export function createCandidateNotebook(db,uid){
   validateNotebookBackup(json,source);await checkAccess();return json;
  }
  return {
-  exportBackup,checkAccess,watchAccess,
+  exportBackup,checkAccess,watchAccess,refreshAccess,
   async renameTopic(id,name,expectedRevision){
    const ref=topic(id),next=checkedText(name,80);
    if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0||expectedRevision>=Number.MAX_SAFE_INTEGER)throw Error('テーマの更新版が不正です');

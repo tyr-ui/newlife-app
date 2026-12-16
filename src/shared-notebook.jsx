@@ -23,7 +23,8 @@ export function SharedNotebook({store,uid,onToDo,leaveGuard,disabled=false,trial
  const [accessDenied,setAccessDenied]=useState(false),[leavePending,setLeavePending]=useState(false);
  useEffect(()=>{
   let current=true,stop=()=>{},stopTopic=()=>{};
-  revoked.current=false;setAccessDenied(false);setLoading(true);setError('');setCached(false);setTopicReady(false);setLiveIds(null);
+  if(revoked.current)return;
+  setAccessDenied(false);setLoading(true);setError('');setCached(false);setTopicReady(false);setLiveIds(null);
   const receive=(rows,state={})=>{if(!current||revoked.current)return;const unconfirmed=Boolean(state.cached||state.pending);const setter=selected?setMessages:setTopics;setter(previous=>unconfirmed?previous:mergeHistory(previous,rows,Boolean(selected)));if(selected)setLiveIds(unconfirmed?null:new Set(rows.map(row=>row.id)));setCached(unconfirmed);setLoading(false)};
   const fail=()=>{if(current){revoked.current=true;setPostEditor(null);setPostCurrent(null);setPostReady(false);setAccessDenied(true);setSelected(null);setLeavePending(false);setRename(null);setTopicReady(false);setMessages([]);setTopics([]);setLiveIds(null);setName('');setBody('');setSearch('');pending.current=null;setHistoryEnd(false);setTopicEnd(false);setError('連絡帳を読み込めませんでした。再試行してください。');setLoading(false);setCached(true)}};
   const receiveTopic=(rows,state={})=>{if(!current||revoked.current)return;const confirmed=!state.cached&&!state.pending&&rows[0]?.id===selectedId;setTopicReady(confirmed);if(confirmed){const row=rows[0];setSelected(old=>old?.id===row.id&&nameRevision(row)>=nameRevision(old)?row:old);setTopics(old=>mergeHistory(old,[row],false))}};
@@ -43,6 +44,14 @@ export function SharedNotebook({store,uid,onToDo,leaveGuard,disabled=false,trial
  },[store,selectedId,postId,reload]);
  useEffect(()=>{const guard=e=>{if(name.trim()||body.trim()||renameDirty||postDirty||lock.current){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard)},[name,body,renameDirty,postDirty]);
  useEffect(()=>{if(!leaveGuard)return;const guard=()=>!lock.current&&(!(name.trim()||body.trim()||renameDirty||postDirty)||window.confirm('未送信の入力を破棄しますか？'));leaveGuard.current=guard;return()=>{if(leaveGuard.current===guard)leaveGuard.current=null}},[leaveGuard,name,body,renameDirty,postDirty]);
+ async function refresh(){
+  if(lock.current)return;
+  if(!revoked.current){setReload(n=>n+1);return}
+  lock.current=true;setBusy(true);setError('');
+  try{await (store.refreshAccess?.()??store.checkAccess?.());revoked.current=false;setAccessDenied(false);setSelected(null);setTopics([]);setMessages([]);setReload(n=>n+1)}
+  catch{setError('連絡帳へのアクセス権を確認できませんでした。再試行してください。')}
+  finally{lock.current=false;setBusy(false)}
+ }
  function finishLeave(){if(lock.current)return;setPostEditor(null);setPostCurrent(null);setPostReady(false);setLeavePending(false);setRename(null);setTopicReady(false);setSelected(null);setLiveIds(null);setBody('');pending.current=null;setMessages([]);setHistoryEnd(false);setError('');}
  function leave(){if(lock.current)return;if(renameDirty&&!window.confirm('変更中のテーマ名を破棄しますか？'))return;if(postDirty&&!window.confirm('編集中の投稿を破棄しますか？'))return;if(body.trim()){setLeavePending(true);return;}finishLeave();}
  async function write(kind){
@@ -118,6 +127,6 @@ export function SharedNotebook({store,uid,onToDo,leaveGuard,disabled=false,trial
    {store.readOlderTopics&&topics.length>=100&&!topicEnd&&<><p className="muted">検索対象は読み込み済みのテーマです。</p><button type="button" className="button secondary" disabled={disabled||busy||cached||loading} onClick={loadOlder}>以前のテーマを表示</button></>}
    <form onSubmit={e=>{e.preventDefault();write('topic')}}><label>新しいテーマ<input value={name} maxLength={80} onChange={e=>setName(e.target.value)} disabled={disabled||busy}/></label><button className="button primary" disabled={disabled||busy||cached||loading||!name.trim()}>テーマを作成</button></form>
   </>}
-  {loading&&<p role="status">読み込み中…</p>}{cached&&<p role="status">同期確認中です。確定するまで送信できません。</p>}{error&&<p className="alert" role="alert">{error}</p>}<button type="button" className="button secondary" disabled={busy||loading} onClick={()=>{if(accessDenied){setSelected(null);setMessages([]);setTopics([])}setReload(n=>n+1)}}>更新</button>
+  {loading&&<p role="status">読み込み中…</p>}{cached&&<p role="status">同期確認中です。確定するまで送信できません。</p>}{error&&<p className="alert" role="alert">{error}</p>}<button type="button" className="button secondary" disabled={busy||loading} onClick={()=>void refresh()}>更新</button>
  </section>
 }
