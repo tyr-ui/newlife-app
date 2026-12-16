@@ -39,7 +39,20 @@ test('標準ToDoの入力と補助操作を圧縮し、拡大文字と開閉に�
   const bounds=await Promise.all([input.boundingBox(),submit.boundingBox(),detail.locator('summary').boundingBox(),filters.locator('summary').boundingBox()]);
   for(const box of bounds)expect(box.height).toBeGreaterThanOrEqual(44);
   expect(Math.abs(bounds[0].y-bounds[1].y)).toBeLessThan(3);
-  console.log('TODO_STANDARD_ENTRY_DENSITY',width,{compactHeight,baselineHeight,firstRowTop:await first.evaluate(el=>el.getBoundingClientRect().top+scrollY)});
+  // Compare the same fixture and controls, changing only the new layout classes.
+  expect(Math.abs(bounds[2].y-bounds[3].y)).toBeLessThan(3);
+  expect(bounds[2].x+bounds[2].width).toBeLessThanOrEqual(bounds[3].x+1);
+  const compactFirstRowTop=await first.evaluate(el=>el.getBoundingClientRect().top+scrollY);
+  const baselineFirstRowTop=await first.evaluate(el=>{
+   const form=document.querySelector('.todo-standard-entry');
+   const tools=document.querySelector('.todo-standard-tools');
+   form.classList.remove('todo-standard-entry');
+   tools.classList.remove('todo-standard-tools');
+   try{return el.getBoundingClientRect().top+scrollY}
+   finally{form.classList.add('todo-standard-entry');tools.classList.add('todo-standard-tools')}
+  });
+  expect(compactFirstRowTop).toBeLessThan(baselineFirstRowTop);
+  console.log('TODO_STANDARD_ENTRY_DENSITY',width,{compactHeight,baselineHeight,firstRowTop:compactFirstRowTop,baselineFirstRowTop,savedBeforeFirstRow:baselineFirstRowTop-compactFirstRowTop});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
  await input.fill('架空の入力');
@@ -47,9 +60,11 @@ test('標準ToDoの入力と補助操作を圧縮し、拡大文字と開閉に�
  await detail.locator('summary').click();
  await expect(detail).toHaveAttribute('open','');
  await expect(detail.getByRole('button',{name:'自由なToDo（詳細入力）を追加'})).toBeVisible();
+ expect(Math.abs((await detail.boundingBox()).width-(await tools.boundingBox()).width)).toBeLessThan(2);
  await detail.locator('summary').click();
  await filters.locator('summary').click();
  await expect(filters.getByRole('combobox',{name:'大分類で絞り込む'})).toBeVisible();
+ expect(Math.abs((await filters.boundingBox()).width-(await tools.boundingBox()).width)).toBeLessThan(2);
  await filters.locator('summary').click();
  await page.setViewportSize({width:320,height:568});
  await page.evaluate(()=>{document.documentElement.style.fontSize='150%';document.documentElement.dataset.reviewTheme='dark'});
