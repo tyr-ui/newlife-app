@@ -477,14 +477,48 @@ test('連絡帳の本番候補パスを隔離Rulesで検証し、既存records�
   await assertSucceeds(getDoc(doc(b,rowPath('items~candidate'))));
   await assertSucceeds(setDoc(doc(b,rowPath('items~candidate')),envelope(uidB,2)));
   for(const db of [out,anon,password]){
-   await assertFails(getDoc(message(db)));await assertFails(getDocs(collection(db,groupPath+'/notebook')));
+   await assertFails(getDoc(message(db)));
+   await assertFails(getDocs(collection(db,groupPath+'/notebook')));
+   await assertFails(getDocs(collection(db,groupPath+'/notebook/travel/messages')));
+   await assertFails(setDoc(message(db,'unauthorized'),post(uidA)));
+   await assertFails(setDoc(message(db),{...edited,revision:4,updatedAt:serverTimestamp()}));
+   await assertFails(deleteDoc(message(db)));
+   await assertFails(setDoc(topic(db,'another'),topicData(uidA)));
+  }
+  for(const db of [a,b]){
+   await assertFails(getDoc(doc(db,'newlifeGroups/different/notebook/travel')));
+   await assertFails(setDoc(doc(db,'newlifeGroups/different/notebook/travel'),topicData(uidA)));
+   await assertFails(setDoc(doc(db,groupPath),{memberUids:[uidA,uidOutsider]}));
   }
   // Revocation also applies to new reads/writes on the candidate path.
   await trial.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),groupPath),{memberUids:[uidA,uidOutsider]}));
   const revoked=member(uidB);
   await assertFails(getDoc(message(revoked)));await assertFails(setDoc(message(revoked,'late'),post(uidB)));
   await assertSucceeds(getDoc(message(a)));
+  // Fail closed for invalid allowlists, including three members and duplicate UIDs.
+  for(const memberUids of [[uidA],[uidA,uidB,uidOutsider],[uidA,uidA],[uidA,123]]){
+   await trial.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),groupPath),{memberUids}));
+   await assertFails(getDoc(topic(a)));await assertFails(getDocs(collection(a,groupPath+'/notebook/travel/messages')));
+   await assertFails(setDoc(message(a,'invalid-members'),post(uidA)));
+  }
+  await trial.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),groupPath),{memberUids:[uidA,uidB]}));
+  await assertSucceeds(getDoc(message(a)));
   // Current unmodified Rules still reject the candidate path.
   await assertFails(getDoc(doc(user(uidA),groupPath+'/notebook/travel')));
  }finally{await trial.cleanup()}
+ // Reapply the previous Rules on the SAME isolated project. No document deletion.
+ // The notebook is inaccessible while existing records remain usable and data stays intact.
+ const rollback=await initializeTestEnvironment({projectId:'demo-newlife-notebook-candidate',firestore:{rules}});
+ try{
+  const db=rollback.authenticatedContext(uidA,google).firestore();
+  await assertFails(getDoc(doc(db,groupPath+'/notebook/travel')));
+  await assertFails(getDoc(doc(db,groupPath+'/notebook/travel/messages/first')));
+  await assertFails(setDoc(doc(db,groupPath+'/notebook/travel/messages/after-rollback'),{body:'架空',author:uidA,createdAt:serverTimestamp()}));
+  await assertSucceeds(getDoc(doc(db,rowPath('items~candidate'))));
+  await assertSucceeds(setDoc(doc(db,rowPath('items~candidate')),envelope(uidA,3)));
+  await rollback.withSecurityRulesDisabled(async ctx=>{
+   const snap=await getDoc(doc(ctx.firestore(),groupPath+'/notebook/travel/messages/first'));
+   assert.equal(snap.data().body,'架空の更新');assert.equal(snap.data().revision,3);
+  });
+ }finally{await rollback.cleanup()}
 });
