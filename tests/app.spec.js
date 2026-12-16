@@ -82,7 +82,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       await choose(member,'暮らし');await expect(member.getByRole('region',{name:'暮らしのメニュー'})).toBeVisible();
       expect(await member.evaluate(uid=>['newlife-home-mode-v1:','newlife-daily-home-v1:','newlife-living-grouped-v1:','newlife-live-nav-v1:'].map(key=>localStorage.getItem(key+uid)),uid)).toEqual([null,null,null,null]);
       // Explicitly choose the legacy layout for the existing legacy regression below.
-      if(member===page){await member.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true}).click();await settings(member);await member.getByRole('button',{name:'従来のホームに戻す',exact:true}).click();}
+      if(member===page){await expect(member.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true})).toHaveCount(0);await settings(member);await member.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true}).click();await member.getByRole('button',{name:'従来のホームに戻す',exact:true}).click();}
       else await settings(member);
       await member.getByRole('button',{name:'従来の画面に戻す',exact:true}).click();
       await choose(member,'ホーム');
@@ -220,10 +220,15 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('region',{name:'すべての機能'})).toBeVisible();
     await expect(partner.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true})).toBeVisible();
     const beforeLiving=await page.evaluate(uid=>['newlife-portal-layout-v1:','newlife-live-nav-v1:','newlife-home-mode-v1:'].map(k=>localStorage.getItem(k+uid)),firstUid);
-    await page.getByRole('button',{name:'暮らしの表示をカスタマイズ',exact:true}).click();
+    await expect(page.getByRole('button',{name:'暮らしの表示をカスタマイズ',exact:true})).toHaveCount(0);
+    await settings(page);
+    const livingMode=page.getByRole('region',{name:'暮らしの表示',exact:true});
+    await expect(livingMode.getByText(/別端末には同期されません/)).toBeVisible();
+    await livingMode.getByRole('button',{name:'暮らしの表示をカスタマイズ',exact:true}).click();
+    await choose(page,'暮らし');
     const living=page.getByRole('region',{name:'暮らしのメニュー'});
     const prefs=living.getByRole('group',{name:'暮らしの表示設定'});
-    await expect(living.getByText(/別端末には同期されません/)).toBeVisible();
+    await living.getByRole('button',{name:'表示・並び順を編集',exact:true}).click();
     // Only synthetic records from the local emulator may be captured by CI.
     const livingViewport=page.viewportSize();
     const captureLiving=async(stage,region=living,theme='dark')=>{
@@ -235,7 +240,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       }
       if(livingViewport)await page.setViewportSize(livingViewport);
     };
-    await expect(living.getByRole('button',{name:'従来の暮らし表示に戻す',exact:true})).toBeFocused();
+    await expect(living.getByRole('button',{name:'編集を閉じる',exact:true})).toBeFocused();
+    await expect(living.getByRole('button',{name:'従来の暮らし表示に戻す',exact:true})).toHaveCount(0);
     await captureLiving('editing');
     await expect(prefs.getByRole('checkbox',{name:'連絡先',exact:true})).toBeChecked();
     await page.evaluate(uid=>{
@@ -294,13 +300,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(living.getByRole('button',{name:/^連絡先/})).toBeVisible();
     await expect(living.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/');
     await expect(living.getByRole('link',{name:/献立・食材/})).toHaveAttribute('href','https://meallife.web.app/');
-    await living.getByRole('button',{name:'従来の暮らし表示に戻す',exact:true}).click();
+    await settings(page);await livingMode.getByRole('button',{name:'従来の暮らし表示に戻す',exact:true}).click();await choose(page,'暮らし');
     const normalDirectory=page.getByRole('region',{name:'すべての機能'});
     await expect(normalDirectory.getByRole('button',{name:/^連絡先/})).toBeVisible();
     await expect(normalDirectory).toBeVisible();
     await expect(normalDirectory.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/');
     await expect(normalDirectory.getByRole('link',{name:/献立・食材/})).toHaveAttribute('href','https://meallife.web.app/');
-    await expect(normalDirectory.getByRole('button',{name:'暮らしの表示をカスタマイズ',exact:true})).toBeFocused();
+    await expect(normalDirectory.getByRole('button',{name:'暮らしの表示をカスタマイズ',exact:true})).toHaveCount(0);
     await captureLiving('restored',normalDirectory);
     await expect(page.getByRole('button',{name:/連絡帳/})).toHaveCount(0);
     await expect(page.getByRole('group',{name:'暮らしの表示操作'})).toHaveCount(0);
@@ -309,10 +315,10 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.locator('html')).not.toHaveAttribute('data-review-theme','dark');
     await choose(page,'暮らし');
     await captureLiving('restored',normalDirectory,'light');
-    await normalDirectory.getByRole('button',{name:'暮らしの表示をカスタマイズ',exact:true}).click();
+    await settings(page);await livingMode.getByRole('button',{name:'暮らしの表示をカスタマイズ',exact:true}).click();await choose(page,'暮らし');await living.getByRole('button',{name:'表示・並び順を編集',exact:true}).click();
     await captureLiving('editing',living,'light');
-    await living.getByRole('button',{name:'従来の暮らし表示に戻す',exact:true}).click();
-    await expect(normalDirectory.getByRole('button',{name:'暮らしの表示をカスタマイズ',exact:true})).toBeFocused();
+    await settings(page);await livingMode.getByRole('button',{name:'従来の暮らし表示に戻す',exact:true}).click();await choose(page,'暮らし');
+    await expect(normalDirectory.getByRole('button',{name:'暮らしの表示をカスタマイズ',exact:true})).toHaveCount(0);
     await settings(page);
     await page.getByRole('button',{name:'ダークモードにする',exact:true}).click();
     await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
@@ -937,8 +943,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     }
     await choose(page,'暮らし');
     const oldLiving=await page.evaluate(uid=>localStorage.getItem('newlife-living-layout-v1:'+uid),firstUid);
-    const groupedSwitch=page.getByRole('button',{name:'標準の暮らしの構成にする',exact:true});
-    await expect(page.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true})).toBeVisible();
+    const groupedSwitch=livingMode.getByRole('button',{name:'標準の暮らしの構成にする',exact:true});
+    await expect(page.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true})).toHaveCount(0);
+    await expect(page.getByText('現在：暮らしの統合構成（標準）',{exact:true})).toHaveCount(0);
     const grouped=page.getByRole('region',{name:'暮らしのメニュー'});
     // Earlier in this test the user explicitly hid every legacy tile, then
     // disabled customization. The grouped opt-in must preserve that choice.
@@ -959,6 +966,53 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(grouped.getByRole('button',{name:/^旅行/})).toHaveCount(0);
     await expect(grouped.getByRole('button',{name:/^学習/})).toHaveCount(0);
     await expect(grouped.getByRole('button',{name:/^保険・契約・保証/})).toContainText('保険・契約・保証');
+    // Default visible grouped tiles: measure the whole directory and its menu.
+    // All screenshots are synthetic emulator fixtures and match the artifact allowlist.
+    const groupedViewport=page.viewportSize(),groupedDark=await page.locator('html').getAttribute('data-review-theme')==='dark';
+    const measureLiving=()=>grouped.evaluate(el=>{
+      const root=el.closest('.standard-living-directory'),hint=root.querySelector('.living-search-hint');
+      const tiles=[...el.querySelectorAll('.portal-tile')],rects=tiles.map(t=>t.getBoundingClientRect());
+      const navTop=document.querySelector('nav[aria-label="主な画面"]').getBoundingClientRect().top;
+      const bottom=el.getBoundingClientRect().bottom,directoryBottom=root.getBoundingClientRect().bottom;
+      return {tiles:tiles.length,columns:getComputedStyle(el.querySelector('.portal-grid')).gridTemplateColumns.split(' ').length,
+        smallest:Math.min(...rects.map(r=>Math.min(r.width,r.height))),lastTileBottom:Math.max(...rects.map(r=>r.bottom)),
+        bottom,directoryBottom,hintHeight:hint.getBoundingClientRect().height,hintBottom:hint.getBoundingClientRect().bottom,
+        navTop,menuOverrun:bottom-navTop,directoryOverrun:directoryBottom-navTop,
+        overflow:document.documentElement.scrollWidth>innerWidth+1};
+    });
+    const livingHint=page.getByText('記録のみ検索・非表示は全機能から',{exact:true});
+    for(const dark of [false,true]){
+      await ensureDailyTheme(dark);await choose(page,'暮らし');
+      await expect(grouped).toBeVisible();
+      await expect(livingHint).toBeVisible();
+      for(const [width,height] of [[320,568],[390,844]]){
+        await page.setViewportSize({width,height});await page.evaluate(()=>window.scrollTo(0,0));
+        const measured=await measureLiving();
+        console.log('LIVING_COMPACT_HEIGHT',width,dark?'dark':'light',measured);
+        expect(measured.tiles).toBeGreaterThan(0);expect(measured.columns).toBe(3);
+        expect(measured.hintHeight).toBeGreaterThan(0);expect(measured.smallest).toBeGreaterThanOrEqual(44);
+        expect(measured.overflow).toBe(false);
+        if(width===390)expect(measured.bottom).toBeLessThanOrEqual(measured.navTop+1);
+        await page.screenshot({path:'test-results/ui-review/portal-compact-living-grid-'+width+'-'+(dark?'dark':'light')+'.png',animations:'disabled'});
+      }
+    }
+    // Text enlargement is a separate accessibility check, not a one-screen requirement.
+    await page.setViewportSize({width:320,height:568});
+    const font=await page.evaluate(()=>{
+      const style=document.documentElement.style,before=parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const saved={value:style.getPropertyValue('font-size'),priority:style.getPropertyPriority('font-size'),before};
+      style.setProperty('font-size',before*1.5+'px','important');window.scrollTo(0,0);return saved;
+    });
+    try{
+      const large=await measureLiving();
+      console.log('LIVING_COMPACT_LARGE_TEXT',320,large);
+      expect(await page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize))).toBeGreaterThan(font.before);
+      expect(large.tiles).toBeGreaterThan(0);expect(large.smallest).toBeGreaterThanOrEqual(44);expect(large.overflow).toBe(false);
+      await expect(livingHint).toBeVisible();
+      await page.screenshot({path:'test-results/ui-review/portal-compact-living-grid-320-large-text.png',animations:'disabled'});
+    }finally{await page.evaluate(saved=>{const style=document.documentElement.style;if(saved.value)style.setProperty('font-size',saved.value,saved.priority);else style.removeProperty('font-size')},font)}
+    if(groupedViewport)await page.setViewportSize(groupedViewport);
+    await ensureDailyTheme(groupedDark);await choose(page,'暮らし');
     // The normal trial opens explicit contract deadlines, not inferred memo prices.
     await grouped.getByRole('button',{name:/^保険・契約/}).click();
     const contracts=page.getByRole('dialog',{name:'保険・契約・保証',exact:true});
@@ -1012,13 +1066,24 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(grouped.getByRole('button',{name:/^ライフイベント/})).toHaveCount(0);
     await grouped.getByRole('button',{name:/すべての機能を見る/}).click();
     await expect(grouped.getByRole('button',{name:/^ライフイベント/})).toBeVisible();
-    await page.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true}).click();
+    await settings(page);
+    // Device-local display mode is usable even without Firestore write access.
+    await context.setOffline(true);
+    try{
+      await expect(page.getByText('オフライン',{exact:true})).toBeVisible();
+      const restore=livingMode.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true});
+      await expect(restore).toBeEnabled();await restore.click();
+      await expect(groupedSwitch).toBeEnabled();await choose(page,'暮らし');
+      await expect(page.getByRole('region',{name:'すべての機能',exact:true})).toBeVisible();
+      await expect(grouped).toHaveCount(0);
+    }finally{await context.setOffline(false)}
+    await synced(page,'living-mode-reconnect');await settings(page);
     await expect(groupedSwitch).toBeVisible();
     expect(await page.evaluate(uid=>localStorage.getItem('newlife-living-layout-v1:'+uid),firstUid)).toBe(oldLiving);
     expect(await partner.evaluate(uid=>localStorage.getItem('newlife-living-grouped-v1:'+uid),secondUid)).toBeNull();
-    await groupedSwitch.click();
+    await groupedSwitch.click();await choose(page,'暮らし');
     await expect(grouped.getByRole('button',{name:/^ライフイベント/})).toHaveCount(0);
-    await page.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true}).click();
+    await settings(page);await livingMode.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true}).click();await choose(page,'暮らし');
     // The normal daily-home choice shares only spacing; the comparison flag remains isolated.
     await expect(page.locator('main.compact-screens-live')).toBeVisible();
     await expect(page.locator('main.compact-screens-demo')).toHaveCount(0);
