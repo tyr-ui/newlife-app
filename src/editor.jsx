@@ -1,3 +1,5 @@
+import {ContractFields} from './contract-deadline-list.jsx';
+import {readContractInfo,applyContractInfo} from './contract-deadlines.js';
 import {validatePurposeCatalog,supportsPurpose} from './shared-purpose-catalog.js';
 import { useEffect, useId, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
@@ -98,7 +100,7 @@ const purchaseGroups = [
   { key: 'delivery', label: '購入時期・配送・担当', keys: ['phase','delivery','buyer','owner','check'] },
 ];
 
-export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, live=false, remove, noteSettings={}, relativeDeadlineCount=0, focusMoveDate=false, purposeEnabled=false }) {
+export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, live=false, remove, noteSettings={}, relativeDeadlineCount=0, focusMoveDate=false, purposeEnabled=false, contractEnabled=false, contractItems=[], contractStartOpen=false }) {
   const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (['items','tasks','measurements','guides'].includes(kind)?draft:undefined) ?? {};
@@ -112,6 +114,10 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const initialPurpose=typeof initial.purposeId==='string'?initial.purposeId:'';
   const [purpose,setPurpose]=useState(initialPurpose);
   const purposeChanged=purposeEditable&&purpose!==initialPurpose;
+  const contractEditable=contractEnabled&&live&&!feedback&&kind==='guides';
+  const [originalContract]=useState(()=>readContractInfo(initial));
+  const [contract,setContract]=useState(originalContract.value);
+  const contractChanged=contractEditable&&!originalContract.invalid&&JSON.stringify(contract)!==JSON.stringify(originalContract.value);
   const classificationHelpId=useId();
   const originalClass=classifiable?todoClassification({kind,data:{...initial,todoClassification:undefined}}):'';
   const selectedClassLabel=todoClassifications.find(([key])=>key===classification)?.[1];
@@ -164,7 +170,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     target.scrollIntoView({block:'center'});
   };
   const jumpToOffers = () => focusOffers(offerHeading.current);
-  const dirty = JSON.stringify(values) !== initialSignature || classification!==initialClass || purposeChanged || ocrPending || thumbnailPending;
+  const dirty = JSON.stringify(values) !== initialSignature || classification!==initialClass || purposeChanged || contractChanged || ocrPending || thumbnailPending;
   const requestClose = useUnsavedClose(dirty||handoffPending, close);
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
@@ -223,6 +229,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
           next[key] = parsed;
         } else next[key] = value;
       }
+      if(contractChanged){const patched=applyContractInfo(next,contract);if(Object.hasOwn(patched,'contractInfo'))next.contractInfo=patched.contractInfo;else delete next.contractInfo;}
       if(purposeChanged){
         if(purpose&&!purposeCatalog.some(p=>p.id===purpose))throw new Error('目的の分類を選び直してください。');
         if(purpose)next.purposeId=purpose;else delete next.purposeId;
@@ -278,6 +285,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {linkedGuide&&<p className="muted">家計簿で管理中の固定費です。名称・金額・支払周期は共用固定費画面で変更してください。元の記録は対応付け解除のため保持しています。</p>}
         {kind==='tasks'&&Boolean(values.completed)!==(values.status==='完了')&&<p className="notice">以前の状況と完了記録が一致していません。状況または完了チェックを選び直すと、両方を揃えて保存できます。ほかの項目だけ編集する場合は既存の完了記録を変更しません。</p>}
         <fieldset className="editor-fields" disabled={busy}>
+          {contractEditable&&<ContractFields startOpen={contractStartOpen} value={contract} set={setContract} invalid={originalContract.invalid} items={contractItems}/>}
           {purposeEditable&&<label>大分類（目的）<select aria-label="大分類（目的）" value={purpose} onChange={event=>setPurpose(event.target.value)}><option value="">未分類</option>{purpose&&!purposeCatalog.some(p=>p.id===purpose)&&<option value={purpose}>以前の分類（要確認）</option>}{purposeCatalog.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
           {classifiable&&<label>ToDoの種類<select aria-label="ToDoの種類" aria-describedby={showClassificationHelp?classificationHelpId:undefined} value={classification} onChange={event=>setClassification(event.target.value)}>{todoClassifications.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
           {showClassificationHelp&&<p className="muted" id={classificationHelpId}>

@@ -382,3 +382,46 @@ test('共用目的分類は2人で共有・競合拒否・旧編集・予算と�
  assert.equal(restored.find(r=>r.kind==='tasks').data.stage,'契約');
  for(const key of ['meta',itemRow.key,taskRow.key])await assertFails(getDoc(doc(user(uidOutsider),rowPath(key))));
 });
+
+
+// Use the existing records collection and Rules; no new permissions or store.
+test('契約と保証の共有・競合・備品参照・旧画面編集・バックアップを保護する',async()=>{
+ const {applyContractInfo,contractDeadlineRows}=await import('../src/contract-deadlines.js');
+ const {createBackup}=await import('../src/model.js');
+ const alice=createStore(user(uidA),uidA),bob=createStore(user(uidB),uidB);
+ const read=async(store,key)=>(await store.readAll()).find(r=>r.key===key);
+ const item={kind:'items',data:{id:'contract-acceptance-item',name:'架空の洗濯機',estimatedPrice:40000,purchasePlanned:true}};
+ const original={id:'contract-acceptance-guide',title:'架空の保守契約',topic:'契約',detail:'保持するメモ',amount:3000,costBasis:'年額固定費（確定）'};
+ const warranty={id:'contract-acceptance-warranty',title:'架空の製品保証',costBasis:'集計対象外'};
+ const info={kind:'contract',endDate:'2028-03-31',cancelBy:'2028-02-29',itemId:''};
+ const warrantyInfo={kind:'warranty',endDate:'2029-03-31',cancelBy:'',itemId:item.data.id};
+ await alice.save([item,{kind:'guides',data:applyContractInfo(original,info)},{kind:'guides',data:applyContractInfo(warranty,warrantyInfo)}].map(record=>({record,revision:0})));
+ const contract=await read(bob,'guides~contract-acceptance-guide'),guarantee=await read(bob,'guides~contract-acceptance-warranty'),product=await read(bob,'items~contract-acceptance-item');
+ assert.deepEqual(contract.data.contractInfo,info);
+ assert.equal(contract.data.amount,original.amount);assert.equal(contract.data.costBasis,original.costBasis);
+ const first=contractDeadlineRows([contract,guarantee,product]);
+ assert.deepEqual(first.entries.map(e=>e.day),['2028-02-29','2028-03-31','2029-03-31']);
+ assert.equal(first.entries[2].item.data.id,item.data.id);
+ const revised=endDate=>({record:{...contract,data:applyContractInfo(contract.data,{...info,endDate})},revision:contract.revision});
+ const race=await Promise.allSettled([alice.save([revised('2028-04-30')]),bob.save([revised('2028-05-31')])]);
+ assert.equal(race.filter(x=>x.status==='fulfilled').length,1);
+ assert.ok(race.find(x=>x.status==='rejected').reason instanceof EditConflict);
+ const winner=await read(alice,contract.key);
+ assert.ok(['2028-04-30','2028-05-31'].includes(winner.data.contractInfo.endDate));
+ // Ordinary old editor changes only a known field and retains the new metadata.
+ await bob.save([{record:{...winner,data:{...winner.data,detail:'旧画面から編集'}},revision:winner.revision}]);
+ const latest=await read(alice,contract.key);
+ assert.deepEqual(latest.data.contractInfo,winner.data.contractInfo);
+ assert.equal(latest.data.amount,original.amount);assert.equal(latest.data.costBasis,original.costBasis);
+ await assert.rejects(alice.save([revised('2028-06-30')]),EditConflict);
+ await alice.save([{record:{...product,deleted:true},revision:product.revision}]);
+ const trashed=await read(bob,product.key);
+ assert.equal(contractDeadlineRows([latest,guarantee,trashed]).entries.find(e=>e.kind==='warranty').itemMissing,true);
+ await bob.save([{record:{...trashed,deleted:false},revision:trashed.revision}]);
+ const restoredProduct=await read(alice,product.key);
+ assert.equal(contractDeadlineRows([latest,guarantee,restoredProduct]).entries.find(e=>e.kind==='warranty').item.data.id,item.data.id);
+ const restored=parseImport(JSON.stringify(createBackup([latest,guarantee,restoredProduct])));
+ assert.deepEqual(restored.find(r=>r.data.id===original.id).data,latest.data);
+ assert.deepEqual(restored.find(r=>r.data.id===warranty.id).data.contractInfo,warrantyInfo);
+ for(const key of [contract.key,guarantee.key,product.key])await assertFails(getDoc(doc(user(uidOutsider),rowPath(key))));
+});
