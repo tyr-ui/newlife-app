@@ -7,7 +7,7 @@ import {planNotebookRestore,stageNotebookRestore} from '../experiments/notebook-
 
 test('連絡帳: 独立した2画面がエミュレーターで投稿を相互受信し第三者は拒否される',async({browser})=>{
  const base=await readFile('firestore.rules','utf8');
- expect(base.split(marker)).toHaveLength(2);
+ expect(base.split('    match /newlifeGroups/shared/notebook/{topicId} {')).toHaveLength(2);
  expect(process.env.FIRESTORE_EMULATOR_HOST).toBeTruthy();
  const env=await initializeTestEnvironment({projectId:'demo-newlife-notebook-candidate-ui',firestore:{rules:base}});
  const contexts=[];
@@ -146,7 +146,7 @@ test('連絡帳: 独立した2画面がエミュレーターで投稿を相互�
 
 test('連絡帳の権限: なりすまし・親のない投稿・編集削除・退会後の操作を拒否',async()=>{
  const base=await readFile('firestore.rules','utf8');
- expect(base.split(marker)).toHaveLength(2);
+ expect(base.split('    match /newlifeGroups/shared/notebook/{topicId} {')).toHaveLength(2);
  expect(process.env.FIRESTORE_EMULATOR_HOST).toBeTruthy();
  const env=await initializeTestEnvironment({projectId:'demo-newlife-notebook-candidate-authz',firestore:{rules:base}});
  try{
@@ -220,7 +220,7 @@ test('連絡帳の権限: なりすまし・親のない投稿・編集削除・
 
 test('連絡帳のテーマ名称変更は2人に許可し、古い版・権限喪失・作成情報の改変を拒否する',async()=>{
  const base=await readFile('firestore.rules','utf8');
- expect(base.split(marker)).toHaveLength(2);expect(process.env.FIRESTORE_EMULATOR_HOST).toBeTruthy();
+ expect(base.split('    match /newlifeGroups/shared/notebook/{topicId} {')).toHaveLength(2);expect(process.env.FIRESTORE_EMULATOR_HOST).toBeTruthy();
  const env=await initializeTestEnvironment({projectId:'demo-newlife-notebook-candidate-rename',firestore:{rules:base}});
  try{
   await env.clearFirestore();const group='newlifeGroups/shared',root=group+'/notebook';
@@ -258,7 +258,7 @@ test('連絡帳のテーマ名称変更は2人に許可し、古い版・権限�
 
 test('連絡帳の既存投稿を本人だけが編集・論理削除・復元でき、旧バックアップに削除状態を落とさない',async()=>{
  const base=await readFile('firestore.rules','utf8');
- expect(base.split(marker)).toHaveLength(2);expect(process.env.FIRESTORE_EMULATOR_HOST).toBeTruthy();
+ expect(base.split('    match /newlifeGroups/shared/notebook/{topicId} {')).toHaveLength(2);expect(process.env.FIRESTORE_EMULATOR_HOST).toBeTruthy();
  const env=await initializeTestEnvironment({projectId:'demo-newlife-notebook-candidate-message-change',firestore:{rules:base}});
  try{
   await env.clearFirestore();const group='newlifeGroups/shared',root=group+'/notebook';
