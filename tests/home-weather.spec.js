@@ -110,6 +110,13 @@ test('週間予報の初期開閉・文字拡大と両配色の実測',async({pa
   if(initial)await expect(details).toHaveAttribute('open','');else await expect(details).not.toHaveAttribute('open','');
   if(large)expect(await page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize))).toBeGreaterThanOrEqual(24);
   const measure=()=>weather.evaluate(el=>({weather:el.getBoundingClientRect().height,rail:document.querySelector('.daily-rail').getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1}));
+  const regionPicker=weather.getByRole('combobox',{name:'天気の地域'});
+  const pickerMetrics=await regionPicker.evaluate(el=>{const style=getComputedStyle(el);return {height:el.getBoundingClientRect().height,font:parseFloat(style.fontSize),rightPadding:parseFloat(style.paddingInlineEnd)}});
+  expect(pickerMetrics.height).toBeGreaterThanOrEqual(44);
+  expect(pickerMetrics.font).toBeGreaterThanOrEqual(16);
+  expect(pickerMetrics.rightPadding).toBeGreaterThanOrEqual(25);
+  const homeMetrics=await weather.evaluate(el=>({cardTop:el.getBoundingClientRect().top+scrollY,homeTop:el.closest('.concept-home').getBoundingClientRect().top+scrollY,dateHeight:el.querySelector('.daily-date-strip').getBoundingClientRect().height}));
+  console.log('HOME_REGION_PICKER_MATRIX',JSON.stringify({theme,width,large,pickerMetrics,homeMetrics}));
   const first=await measure();await weather.getByText('週間予報',{exact:true}).click();const second=await measure();
   const closed=initial?second:first,opened=initial?first:second;
   console.log('HOME_WEATHER_MATRIX',JSON.stringify({theme,width,large,initial,closed,opened}));
