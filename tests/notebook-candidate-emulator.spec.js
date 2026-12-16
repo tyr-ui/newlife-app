@@ -127,9 +127,15 @@ test('連絡帳: 独立した2画面がエミュレーターで投稿を相互�
   await oldEdit.getByRole('button',{name:'ToDoに追加'}).click();await expect(preview).toHaveCount(0);await expect(A.getByText('変更後の架空履歴 001',{exact:true})).toBeVisible();
   await oldEdit.getByRole('button',{name:'ToDoに追加'}).click();await expect(preview).toContainText('変更後の架空履歴 001');await preview.getByRole('button',{name:'転記プレビューを閉じる'}).click();
   await A.getByLabel('メッセージ').fill('失効前の架空下書き');
+  await A.getByLabel('メッセージ').fill('破棄される架空の下書き');
   await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'newlifeGroups/shared'),{memberUids:['trial-b','trial-c']}));
   await expect(A.getByRole('region',{name:'連絡帳',exact:true})).toContainText('アクセスできません');await expect(A.locator('.notebook-message')).toHaveCount(0);await expect(A.getByLabel('メッセージ')).toHaveCount(0);await expect(panel.getByRole('button',{name:'バックアップを取得'})).toBeDisabled();await expect(B.getByText('履歴を開いた後の新着',{exact:true})).toBeVisible();
   await expect(notebook.exportBackup()).rejects.toThrow();
+  await expect(A.getByText('架空の旅行',{exact:true})).toHaveCount(0);
+  await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'newlifeGroups/shared'),{memberUids:['trial-a','trial-b']}));
+  await A.getByRole('region',{name:'連絡帳',exact:true}).getByRole('button',{name:'更新',exact:true}).click();
+  await A.getByRole('button',{name:/架空の旅行/}).click();
+  await expect(A.getByLabel('メッセージ')).toHaveValue('');
   await env.withSecurityRulesDisabled(async c=>{expect((await getDocs(collection(c.firestore(),'newlifeGroups/shared/records'))).size).toBe(0)});
  }finally{for(const context of contexts)await context.close();await env.cleanup();}
 });
