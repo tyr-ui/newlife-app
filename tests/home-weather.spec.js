@@ -72,7 +72,11 @@ test('標準ホームの取得済み・古い・失敗と週間展開を320/390�
  for(const [width,height] of [[320,568],[390,844]]){
   await page.setViewportSize({width,height});await expect(weather.locator('details')).not.toHaveAttribute('open','');
   const sizes=await weather.evaluate(el=>({height:el.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,rail:document.querySelector('.daily-rail').getBoundingClientRect().height}));console.log('HOME_WEATHER_HEIGHT',width,sizes);expect(sizes.overflow).toBe(false);expect(sizes.height).toBeLessThan(230);expect(sizes.height+sizes.rail).toBeLessThan(295);
-  await weather.getByText('週間予報',{exact:true}).click();await expect(weather.getByRole('group',{name:'週間予報'}).locator(':scope > div')).toHaveCount(7);await expect(weather.getByRole('group',{name:/晴れ.*最大降水確率不明/})).toBeVisible();await weather.getByText('週間予報',{exact:true}).click();
+  await weather.getByText('週間予報',{exact:true}).click();await expect(weather.getByRole('group',{name:'週間予報'}).locator(':scope > div')).toHaveCount(7);await expect(weather.getByRole('group',{name:/晴れ.*最大降水確率不明/})).toBeVisible();
+  const expanded=await weather.evaluate(el=>({height:el.getBoundingClientRect().height,rail:document.querySelector('.daily-rail').getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,nav:document.querySelector('nav')?.getBoundingClientRect().top??null}));
+  console.log('HOME_WEATHER_EXPANDED',width,expanded);
+  expect(expanded.overflow).toBe(false);expect(expanded.height).toBeGreaterThan(sizes.height);
+  await weather.getByText('週間予報',{exact:true}).click();
  }
  // Seed an expired but same-day cache and an expired attempt. Reload with a failing response.
  fail=true;await page.evaluate(({data,stamp})=>{localStorage.setItem('newlife-tokyo-weather-v1',JSON.stringify({fetchedAt:stamp-3600001,raw:data}));localStorage.removeItem('newlife-tokyo-weather-v1-attempt')},{data,stamp});
@@ -89,4 +93,26 @@ test('標準ホームの取得済み・古い・失敗と週間展開を320/390�
  await expect(weather.getByRole('link',{name:'Open-Meteo'})).toHaveCount(0);
  await expect(weather.getByRole('link',{name:'CC BY 4.0'})).toHaveCount(0);
  expect(calls).toBe(3);
+});
+
+// Separate lightweight synthetic fixture; no Firebase or real forecast access.
+test('週間予報の初期開閉・文字拡大と両配色の実測',async({page,baseURL})=>{
+ await page.clock.setFixedTime(new Date(now));
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(baseURL).origin?r.continue():r.abort());
+ await page.route('https://api.open-meteo.com/**',r=>r.fulfill({json:fixture}));
+ await page.addInitScript(()=>{const p=new URLSearchParams(location.search);localStorage.removeItem('newlife-weather-week-open');if(p.get('large')==='1')document.documentElement.style.setProperty('font-size','24px','important');document.documentElement.dataset.reviewTheme=p.get('fixture-theme')||'light'});
+ for(const theme of ['light','dark'])for(const [width,height] of [[320,568],[390,844]])for(const large of [false,true]){
+  await page.setViewportSize({width,height});
+  await page.goto('/tests/dot-weather-midnight.html?weather-fixture=1&fixture-theme='+theme+'&large='+(large?'1':'0'));
+  const weather=page.getByRole('region',{name:'天気・服装'});
+  await expect(weather.getByRole('status')).toContainText('取得済み');
+  const details=weather.locator('details'),initial=width>=375&&!large;
+  if(initial)await expect(details).toHaveAttribute('open','');else await expect(details).not.toHaveAttribute('open','');
+  if(large)expect(await page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize))).toBeGreaterThanOrEqual(24);
+  const measure=()=>weather.evaluate(el=>({weather:el.getBoundingClientRect().height,rail:document.querySelector('.daily-rail').getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1}));
+  const first=await measure();await weather.getByText('週間予報',{exact:true}).click();const second=await measure();
+  const closed=initial?second:first,opened=initial?first:second;
+  console.log('HOME_WEATHER_MATRIX',JSON.stringify({theme,width,large,initial,closed,opened}));
+  expect(closed.overflow).toBe(false);expect(opened.overflow).toBe(false);expect(opened.weather).toBeGreaterThan(closed.weather);
+ }
 });
