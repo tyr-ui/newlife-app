@@ -20,7 +20,7 @@ export function HomeWeather({demo=false,enabled=true,today,weekday}){
  const state=cacheState(entry,now),data=state==='missing'?null:entry,day=data?.days[0],sky=data?weatherSymbol(data.current.sky):null;
  const cooldown=retryAfter(storage(),now)>0;
  const age=state==='stale'?'古い予報':state==='fresh'?'取得済み':'未取得';
- const freshness=demo?'デモ・取得なし':!enabled?'試験環境・取得なし':[loading?'取得中':status==='failed'?'取得失敗':null,age].filter(Boolean).join('・');
+ const freshness=demo?'デモ・取得なし':!enabled?'試験環境・取得なし':loading?'取得中':[status==='failed'?'取得失敗':null,age].filter(Boolean).join('・');
  return <><section className="concept-card daily-weather home-live-weather" aria-label="天気・服装">
  <div className="daily-date-strip"><time dateTime={today}>{today.replaceAll('-','/')}（{weekday}）</time><span>東京23区</span>{!demo&&<button type="button" className="button secondary home-weather-refresh" disabled={!enabled||loading||cooldown} onClick={()=>void refresh(true)} aria-label="天気を更新" title={cooldown?'5分間隔で更新できます':'天気を更新'}>↻</button>}</div>
  <div className="home-weather-line">{data?<><span aria-label={sky[1]}>{sky[0]} {Math.round(data.current.temperature)}℃</span><span aria-label={'最高'+Math.round(day.high)+'度 最低'+Math.round(day.low)+'度'}>{Math.round(day.high)}°/{Math.round(day.low)}°</span><span aria-label={'最大降水確率'+rainLabel(day.rain)}>☂ {rainLabel(day.rain)}</span><span aria-label="服装の目安">{clothingHint(day.high,day.low)}</span></>:<span>天気・服装 未取得</span>}</div>

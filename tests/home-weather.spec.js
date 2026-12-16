@@ -55,7 +55,7 @@ test('標準ホームの取得済み・古い・失敗と週間展開を320/390�
  await page.route('https://api.open-meteo.com/**',async route=>{calls++;expect(route.request().url()).toBe(WEATHER_URL);if(fail)await route.fulfill({status:503,body:'unavailable'});else await route.fulfill({json:data})});
  await page.goto('/?weather-fixture=1');
  const opened=page.waitForEvent('popup');await page.getByRole('button',{name:'Googleでログイン'}).click();const popup=await opened;
- await popup.waitForURL(/\\/emulator\\/auth\\/handler/);await popup.getByRole('button',{name:'Add new account'}).click();await popup.locator('#email-input').fill('demo-weather-ui@example.invalid');await popup.locator('#sign-in').click();
+ await popup.waitForURL(url=>url.pathname.includes('/emulator/auth/handler'));await popup.getByRole('button',{name:'Add new account'}).click();await popup.locator('#email-input').fill('demo-weather-ui@example.invalid');await popup.locator('#sign-in').click();
  await expect(page.getByText('共有ノートにアクセスできません。',{exact:false})).toBeVisible();await page.getByText('管理者に伝える登録用UID').click();const uid=await page.locator('.uid').innerText();
  const env=await initializeTestEnvironment({projectId:'demo-newlife',firestore:{rules:await readFile('firestore.rules','utf8')}});
  try{await env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),groupPath),{memberUids:[uid,'demo-weather-partner']}))}finally{await env.cleanup()}
@@ -64,7 +64,7 @@ test('標準ホームの取得済み・古い・失敗と週間展開を320/390�
  await expect(weather.getByRole('status')).toContainText('取得済み');await expect(weather).toContainText('コート');await expect(weather).toContainText('不明');await expect(weather.getByRole('button',{name:'天気を更新'})).toBeDisabled();
  for(const [width,height] of [[320,568],[390,844]]){
   await page.setViewportSize({width,height});await expect(weather.locator('details')).not.toHaveAttribute('open','');
-  const sizes=await weather.evaluate(el=>({height:el.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,rail:document.querySelector('.daily-rail').getBoundingClientRect().height}));console.log('HOME_WEATHER_HEIGHT',width,sizes);expect(sizes.overflow).toBe(false);expect(sizes.height).toBeLessThan(175);
+  const sizes=await weather.evaluate(el=>({height:el.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,rail:document.querySelector('.daily-rail').getBoundingClientRect().height}));console.log('HOME_WEATHER_HEIGHT',width,sizes);expect(sizes.overflow).toBe(false);expect(sizes.height).toBeLessThan(175);expect(sizes.height+sizes.rail).toBeLessThan(240);
   await weather.getByText('週間予報',{exact:true}).click();await expect(weather.getByRole('group',{name:'週間予報'}).locator(':scope > div')).toHaveCount(7);await expect(weather.getByRole('group',{name:/晴れ.*最大降水確率不明/})).toBeVisible();await weather.getByText('週間予報',{exact:true}).click();
  }
  // Seed an expired but same-day cache and an expired attempt. Reload with a failing response.
