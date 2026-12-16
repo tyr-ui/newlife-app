@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {initializeTestEnvironment} from '@firebase/rules-unit-testing';
 import {doc,setDoc} from 'firebase/firestore';
 import {groupPath} from './fixtures.js';
-import {parseWeather,cacheState,tokyoDay,WEATHER_TTL,WEATHER_URL,getWeather,readWeather} from '../src/home-weather.js';
+import {parseWeather,cacheState,tokyoDay,WEATHER_TTL,WEATHER_URL,getWeather,readWeather,weatherUrl,weatherRegion,retryAfter,WEATHER_REGIONS} from '../src/home-weather.js';
 const now=Date.parse('2026-12-16T03:00:00Z'),days=Array.from({length:7},(_,i)=>'2026-12-'+(16+i));
 const fixture={current:{temperature_2m:12,weather_code:0,time:'2026-12-16T12:00'},daily:{time:days,weather_code:days.map(()=>0),temperature_2m_max:days.map(()=>14),temperature_2m_min:days.map(()=>5),precipitation_probability_max:days.map(()=>10)}};
 test('東京の日付・欠損・古いデータを区別する',()=>{
@@ -82,4 +82,31 @@ test('標準ホームの取得済み・古い・失敗と週間展開を320/390�
  await expect(weather.getByRole('link',{name:'Open-Meteo'})).toHaveCount(0);
  await expect(weather.getByRole('link',{name:'CC BY 4.0'})).toHaveCount(0);
  expect(calls).toBe(3);
+});
+
+test('地域別の取得・キャッシュ・再取得抑制を分離し、遅い別地域の応答を混ぜない',async()=>{
+ const mem=new Map(),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)};
+ const calls=[];let release;
+ const slow=new Promise(resolve=>{release=resolve});
+ const fetcher=async url=>{calls.push(url);if(url===weatherUrl('yokohama'))await slow;return {ok:true,json:async()=>({...fixture,current:{...fixture.current,temperature_2m:url===weatherUrl('yokohama')?18:3}})}};
+ expect(weatherRegion('__proto__')).toBe('tokyo');expect(weatherRegion('invalid')).toBe('tokyo');
+ expect(Object.isFrozen(WEATHER_REGIONS.yokohama)).toBe(true);expect(weatherUrl('tokyo')).toBe(WEATHER_URL);
+ const pending=getWeather({storage,fetcher,now,region:'yokohama'});
+ const same=getWeather({storage,fetcher,now,region:'yokohama',force:true});
+ expect(readWeather(storage,now,'yokohama')).toBeNull();
+ expect(retryAfter(storage,now,'yokohama')).toBeGreaterThan(0);
+ expect(retryAfter(storage,now,'saitama')).toBe(0);
+ try{
+  const fast=await getWeather({storage,fetcher,now,region:'saitama'});
+  expect(fast.entry.current.temperature).toBe(3);
+  expect(readWeather(storage,now,'saitama').current.temperature).toBe(3);
+  expect(readWeather(storage,now,'yokohama')).toBeNull();
+ }finally{release()}
+ const [a,b]=await Promise.all([pending,same]);expect(a.entry.current.temperature).toBe(18);expect(b.entry.current.temperature).toBe(18);
+ expect(readWeather(storage,now,'yokohama').current.temperature).toBe(18);
+ expect(readWeather(storage,now,'saitama').current.temperature).toBe(3);
+ expect(calls).toEqual([weatherUrl('yokohama'),weatherUrl('saitama')]);
+ const failed=await getWeather({storage,fetcher:async()=>{throw Error('offline')},now:now+WEATHER_TTL,region:'yokohama'});
+ expect(failed.status).toBe('failed');expect(failed.entry.current.temperature).toBe(18);
+ expect(cacheState(failed.entry,now+WEATHER_TTL)).toBe('stale');
 });
