@@ -75,5 +75,5 @@
 .todo-standard-tools>details{min-width:0;grid-column:auto}
 .todo-standard-tools summary{min-height:44px;overflow-wrap:anywhere}
 @media(min-width:320px){
- .todo-standard-tools:not(:has(>details[open])){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .todo-standard-tools:not(:has(>details[open])){grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr))}
 }

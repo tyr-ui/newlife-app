@@ -88,10 +88,11 @@ test('標準ToDoの入力と補助操作を圧縮し、拡大文字と開閉に�
    const stacked=b.y>=i.y+i.height-1;
    expect(adjacent||stacked).toBe(true);
    expect(b.x>=container.x-1&&b.x+b.width<=container.x+container.width+1&&b.y+b.height<=container.y+container.height+1).toBe(true);
+   console.log('TODO_STANDARD_EXPANDED_DENSITY',{width,theme,input:i,submit:b,detailSummaryHeight:d.height,filterSummaryHeight:f.height,layout:adjacent?'adjacent':'stacked'});
    expect(d.height).toBeLessThanOrEqual(96);
    expect(f.height).toBeLessThanOrEqual(96);
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
-   console.log('TODO_STANDARD_EXPANDED_DENSITY',{width,theme,input:i,submit:b,detailSummaryHeight:d.height,filterSummaryHeight:f.height,layout:adjacent?'adjacent':'stacked'});
+
   }
  }
 });
