@@ -921,6 +921,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     }
     if(initialViewport)await page.setViewportSize(initialViewport);
     await ensureDailyTheme(initialDark);
+    const standardNav=page.getByRole('navigation',{name:'主な画面'});
+    await expect(standardNav.getByRole('button')).toHaveCount(4);
+    for(const [index,label] of ['ホーム','暮らし','ToDo','記録'].entries())await expect(standardNav.getByRole('button').nth(index)).toHaveAccessibleName(label);
     const dailyTotalBefore=await daily.getByRole('button',{name:/^未完了 [0-9]+件$/}).getAttribute('aria-label');
     for(const prefix of ['未完了','うち今日・期限超過','うち今後の期限付き','うち期限なし・未確定']){
       const button=daily.getByRole('button',{name:new RegExp('^'+prefix+' [0-9]+件')});
@@ -2189,6 +2192,20 @@ test('標準デモは新しい4ナビと統合暮らしを初期表示し、明�
   await expect(page.getByRole('heading',{name:'架空の定期掃除',exact:true})).toBeVisible();
   await choose(page,'ホーム');
   await choose(page,'暮らし');const living=page.getByRole('region',{name:'暮らしのメニュー'});await expect(living).toBeVisible();
+  await expect(page.locator('.live-feature-directory,.living-jump-target')).toHaveCount(0);
+  await expect(page.getByRole('region',{name:'AIに相談する'})).toHaveCount(0);
+  const ai=living.getByRole('button',{name:'AIに相談',exact:true});await ai.click();
+  const aiDialog=page.getByRole('dialog',{name:'AIに相談',exact:true});await expect(aiDialog.getByLabel('相談目的')).toBeVisible();
+  await aiDialog.getByRole('button',{name:'閉じる',exact:true}).click();await expect(ai).toBeFocused();
+  const memo=living.getByRole('button',{name:'メモ・リンク',exact:true});await memo.click();
+  const memoDialog=page.getByRole('dialog',{name:'メモ・リンク',exact:true});await expect(memoDialog).toBeVisible();await memoDialog.getByRole('button',{name:'閉じる',exact:true}).click();await expect(memo).toBeFocused();
+  await living.getByRole('button',{name:'連絡先',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'連絡先',exact:true})).toBeVisible();
+  await choose(page,'暮らし');
+  await living.getByRole('button',{name:/すべての機能を見る/}).click();
+  for(const name of ['住まい','購入・備品','家事','保険・契約・保証','固定費','連絡先','メモ・リンク','AIに相談','ToDo','ライフイベント','健康','学習','旅行'])await expect(living.getByRole('button',{name:new RegExp('^'+name+'(?: |$)')})).toBeVisible();
+  await living.getByRole('button',{name:'選択した機能に戻す',exact:true}).click();
+  await expect(living.getByRole('button',{name:'保険・契約・保証',exact:true}).locator('small')).toHaveCount(0);
   await living.getByRole('button',{name:/^保険・契約・保証/}).click();const contract=page.getByRole('dialog',{name:'保険・契約・保証',exact:true});await expect(contract).toBeVisible();
   await expect(contract).toContainText('このデモでは契約登録は未接続です。');
   await expect(contract.getByRole('button',{name:'保険・契約・保証を追加 ›',exact:true})).toBeDisabled();
