@@ -9,6 +9,7 @@ test('日本時間の翌日になったら天気欄の日付も翌日に切り�
   const days=Array.from({length:7},(_,i)=>new Date(Date.parse(date)+i*86400000).toISOString().slice(0,10));
   return r.fulfill({json:{current:{time:date+'T00:00',temperature_2m:12,weather_code:0},daily:{time:days,weather_code:days.map(()=>0),temperature_2m_max:days.map(()=>14),temperature_2m_min:days.map(()=>5),precipitation_probability_max:days.map(()=>10)}}});
  });
+ await page.setViewportSize({width:320,height:568});
  await page.goto('/tests/dot-weather-midnight.html?weather-fixture=1');
  const card=page.getByRole('region',{name:'天気・服装'});
  await expect(card.getByRole('status')).toContainText('取得済み');
