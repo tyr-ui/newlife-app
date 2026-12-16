@@ -2189,7 +2189,9 @@ test('標準デモは新しい4ナビと統合暮らしを初期表示し、明�
   await expect(page.getByRole('heading',{name:'架空の定期掃除',exact:true})).toBeVisible();
   await choose(page,'ホーム');
   await choose(page,'暮らし');const living=page.getByRole('region',{name:'暮らしのメニュー'});await expect(living).toBeVisible();
-  await living.getByRole('button',{name:/^保険・契約・保証/}).click();await expect(page.getByRole('dialog',{name:'保険・契約・保証',exact:true})).toBeVisible();
+  await living.getByRole('button',{name:/^保険・契約・保証/}).click();const contract=page.getByRole('dialog',{name:'保険・契約・保証',exact:true});await expect(contract).toBeVisible();
+  await expect(contract).toContainText('このデモでは契約登録は未接続です。');
+  await expect(contract.getByRole('button',{name:'保険・契約・保証を追加 ›',exact:true})).toBeDisabled();
   await page.getByRole('dialog',{name:'保険・契約・保証',exact:true}).getByRole('button',{name:'閉じる',exact:true}).click();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
