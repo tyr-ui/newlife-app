@@ -144,3 +144,48 @@ test('地域別の取得・キャッシュ・再取得抑制を分離し、遅�
  expect(failed.status).toBe('failed');expect(failed.entry.current.temperature).toBe(18);
  expect(cacheState(failed.entry,now+WEATHER_TTL)).toBe('stale');
 });
+
+test('地域選択を端末内に保持し、切替前の遅い応答と切替後の失敗を混ぜない',async({page,baseURL})=>{
+ await page.clock.setFixedTime(new Date(now));
+ await page.setViewportSize({width:320,height:568});
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(baseURL).origin?r.continue():r.abort());
+ let release,started,finished;
+ const slow=new Promise(resolve=>{release=resolve});
+ const first=new Promise(resolve=>{started=resolve});
+ const settled=new Promise(resolve=>{finished=resolve});
+ const calls=[];
+ await page.route('https://api.open-meteo.com/**',async r=>{
+  const url=r.request().url();calls.push(url);
+  if(url===WEATHER_URL){started();await slow;try{await r.fulfill({json:fixture})}finally{finished()};return}
+  if(url===weatherUrl('yokohama')){await r.fulfill({json:{...fixture,current:{...fixture.current,temperature_2m:18}}});return}
+  await r.fulfill({status:503,body:'unavailable'});
+ });
+ try{
+  await page.goto('/tests/dot-weather-midnight.html?weather-fixture=1');
+  const weather=page.getByRole('region',{name:'天気・服装'}),picker=weather.getByRole('combobox',{name:'天気の地域'});
+  await first;
+  await expect(picker).toHaveValue('tokyo');
+  await picker.focus();
+  await picker.selectOption('yokohama');
+  await expect(picker).toBeFocused();
+  await expect(picker).toHaveValue('yokohama');
+  await expect(weather.locator('.home-weather-temperature')).toHaveText('18℃');
+  release();await settled;
+  await expect.poll(()=>page.evaluate(()=>Boolean(localStorage.getItem('newlife-tokyo-weather-v1')))).toBe(true);
+  await expect(weather.locator('.home-weather-temperature')).toHaveText('18℃');
+  await picker.selectOption('chiba');
+  await expect(weather.getByRole('status')).toContainText('取得失敗・未取得');
+  await expect(weather.locator('.home-weather-temperature')).toHaveCount(0);
+  await picker.selectOption('yokohama');
+  await expect(weather.locator('.home-weather-temperature')).toHaveText('18℃');
+  await page.reload();
+  await expect(picker).toHaveValue('yokohama');
+  await expect(weather.locator('.home-weather-temperature')).toHaveText('18℃');
+  for(const width of [320,390]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)}
+  expect(calls).toEqual([WEATHER_URL,weatherUrl('yokohama'),weatherUrl('chiba')]);
+  await page.goto('/?demo=1');
+  await expect(page.getByRole('region',{name:'天気・服装'})).toContainText('東京23区');
+  await expect(page.getByRole('combobox',{name:'天気の地域'})).toHaveCount(0);
+  expect(calls).toHaveLength(3);
+ }finally{release()}
+});
