@@ -6,6 +6,7 @@ import {SharedNotebook} from '../src/shared-notebook.jsx';
 import {NotebookBackupPanel} from './notebook-candidate-backup-panel.jsx';
 import {createCandidateNotebook} from './notebook-candidate.js';
 import '../src/style.css';
+import '../src/review-dark.css';
 // A separate Vite dev entry, not part of the production build. Fail closed before initializing Firebase.
 const root=createRoot(document.getElementById('root'));
 const allowed=import.meta.env.DEV&&import.meta.env.VITE_USE_EMULATORS==='true'&&['localhost','127.0.0.1'].includes(location.hostname);
@@ -13,6 +14,7 @@ const uid=new URLSearchParams(location.search).get('actor');
 if(!allowed||!['trial-a','trial-b','outsider'].includes(uid)){
  root.render(<p>隔離試験専用です。</p>);
 }else{
+ document.documentElement.dataset.reviewTheme=new URLSearchParams(location.search).get('theme')==='dark'?'dark':'light';
  const projectId='demo-newlife-notebook-candidate-ui';
  const app=initializeApp({apiKey:'demo-notebook-ui',projectId});
  const db=initializeFirestore(app,{localCache:memoryLocalCache()});

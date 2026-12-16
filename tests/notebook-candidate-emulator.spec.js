@@ -15,9 +15,10 @@ test('連絡帳: 独立した2画面がエミュレーターで投稿を相互�
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async c=>setDoc(doc(c.firestore(),'newlifeGroups/shared'),{memberUids:['trial-a','trial-b']}));
   async function actor(uid){
-   const context=await browser.newContext({viewport:{width:390,height:700}});contexts.push(context);
+   const narrow=uid==='trial-b';
+   const context=await browser.newContext({viewport:{width:narrow?320:390,height:700},colorScheme:narrow?'dark':'light'});contexts.push(context);
    await context.route('**/*',route=>{const u=new URL(route.request().url());return ['localhost','127.0.0.1'].includes(u.hostname)?route.continue():route.abort()});
-   const page=await context.newPage();await page.goto('http://localhost:4173/experiments/notebook-candidate-harness.html?actor='+uid);return page;
+   const page=await context.newPage();await page.goto('http://localhost:4173/experiments/notebook-candidate-harness.html?actor='+uid+'&theme='+(narrow?'dark':'light'));if(narrow)await page.evaluate(()=>document.documentElement.style.fontSize='125%');return page;
   }
   const A=await actor('trial-a'),B=await actor('trial-b');
   await A.getByLabel('新しいテーマ').fill('架空の旅行');
@@ -25,12 +26,14 @@ test('連絡帳: 独立した2画面がエミュレーターで投稿を相互�
   await A.getByRole('button',{name:'テーマを作成'}).click();
   for(const page of [A,B])await page.getByRole('button',{name:/架空の旅行/}).click();
   await A.getByLabel('メッセージ').fill('宿泊先の候補を比較');
-  await B.getByLabel('メッセージ').fill('交通費を確認');
+  await B.getByLabel('メッセージ').fill('交通費を確認 '+ '架空の長い本文'.repeat(24));
   await Promise.all([A.getByRole('button',{name:'送信'}).click(),B.getByRole('button',{name:'送信'}).click()]);
   for(const [page,own,other] of [[A,'宿泊先の候補を比較','交通費を確認'],[B,'交通費を確認','宿泊先の候補を比較']]){
    await expect(page.locator('.notebook-message.own').filter({hasText:own})).toHaveCount(1);
    await expect(page.locator('.notebook-message:not(.own)').filter({hasText:other})).toHaveCount(1);
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+   const send=page.getByRole('button',{name:'送信',exact:true});
+   expect((await send.boundingBox()).height).toBeGreaterThanOrEqual(44);
   }
   // Backdated synthetic messages with identical timestamps exercise document-ID tie breaking.
   await env.withSecurityRulesDisabled(async c=>{
