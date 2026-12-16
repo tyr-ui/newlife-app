@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {tables} from './schema.js';
 import {buildLiveConsultation,liveConsultPurposes,liveConsultTypes} from './live-ai-consult.js';
-export function LiveAIConsult({rows,meta}){
+export function LiveAIConsult({rows,meta,initialOpen=false}){
  const [purpose,setPurpose]=useState(''),[question,setQuestion]=useState(''),[selected,setSelected]=useState([]),[includeNames,setIncludeNames]=useState(false),[preview,setPreview]=useState(''),[approved,setApproved]=useState(false),[notice,setNotice]=useState('');
  const candidates=rows.filter(r=>!r.deleted&&Object.hasOwn(liveConsultTypes,r.kind));
  const invalidate=()=>{setPreview('');setApproved(false);setNotice('')};
@@ -13,7 +13,7 @@ export function LiveAIConsult({rows,meta}){
   catch{setNotice('自動コピーできません。端末のコピー機能を使用してください。')}
  }
  return <section className="concept-card portal-ai portal-ai-compact" aria-label="AIに相談する">
- <details><summary>AIに相談する</summary>
+ <details open={initialOpen||undefined}><summary>AIに相談する</summary>
  <p>選んだ記録から相談文を作成します。自動送信・自動登録なし。相手の情報は了承を得てから共有してください。</p>
  <label>相談目的<select aria-label="相談目的" value={purpose} onChange={e=>{setPurpose(e.target.value);invalidate()}}><option value="">選択してください</option>{Object.entries(liveConsultPurposes).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
  <label>相談したいこと（自由入力）<textarea aria-label="相談したいこと" value={question} maxLength={2000} rows={3} onChange={e=>{setQuestion(e.target.value);invalidate()}} placeholder="個人情報を含めず、相談したい内容を入力"/></label><p className="concept-muted">献立・家計など他アプリのデータは自動取得しません。自由入力と選んだ記録だけを使います。</p><details><summary>対象の記録を選ぶ（{selected.length}件）</summary><p>対象 {selected.length}/20件。期限・完了・購入対象・仮予算を含めます。連絡先、メモ、画像、リンク、IDは含めません。</p>
