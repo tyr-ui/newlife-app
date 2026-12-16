@@ -425,3 +425,66 @@ test('契約と保証の共有・競合・備品参照・旧画面編集・バ�
  assert.deepEqual(restored.find(r=>r.data.id===warranty.id).data.contractInfo,warrantyInfo);
  for(const key of [contract.key,guarantee.key,product.key])await assertFails(getDoc(doc(user(uidOutsider),rowPath(key))));
 });
+
+
+// Candidate authorization boundary only; the deployed firestore.rules stays unchanged.
+test('連絡帳の本番候補パスを隔離Rulesで検証し、既存records権限を維持する',async()=>{
+ const fragment=await readFile('experiments/notebook-production.rules.fragment','utf8');
+ const marker='    match /newlifeGroups/shared {';
+ assert.equal(rules.split(marker).length,2);
+ const candidate=rules.replace(marker,()=>fragment+marker);
+ const trial=await initializeTestEnvironment({projectId:'demo-newlife-notebook-candidate',firestore:{rules:candidate}});
+ try{
+  await trial.withSecurityRulesDisabled(async ctx=>{
+   const db=ctx.firestore();
+   await setDoc(doc(db,groupPath),{memberUids:[uidA,uidB]});
+   await setDoc(doc(db,rowPath('items~candidate')),envelope(uidA));
+  });
+  const member=uid=>trial.authenticatedContext(uid,google).firestore();
+  const a=member(uidA),b=member(uidB),out=member(uidOutsider),anon=trial.unauthenticatedContext().firestore();
+  const password=trial.authenticatedContext(uidA,{firebase:{sign_in_provider:'password'}}).firestore();
+  const topic=(db,id='travel')=>doc(db,groupPath+'/notebook/'+id);
+  const message=(db,id='first',topicId='travel')=>doc(db,groupPath+'/notebook/'+topicId+'/messages/'+id);
+  const topicData=(uid,name='架空の旅行')=>({name,createdBy:uid,createdAt:serverTimestamp()});
+  const post=(uid,body='架空の予約確認')=>({body,author:uid,createdAt:serverTimestamp()});
+  for(const db of [out,anon,password]){
+   await assertFails(getDoc(topic(db)));await assertFails(setDoc(topic(db),topicData(uidA)));
+   await assertFails(getDoc(doc(db,rowPath('items~candidate'))));
+  }
+  await assertSucceeds(setDoc(topic(a),topicData(uidA)));
+  await assertSucceeds(getDoc(topic(b)));
+  await assertFails(setDoc(topic(a,'bad.id'),topicData(uidA)));
+  await assertFails(setDoc(topic(a,'blank'),topicData(uidA,'　\u00a0\n')));
+  await assertFails(setDoc(message(a,'orphan','missing'),post(uidA)));
+  await assertFails(setDoc(message(a,'bad.id'),post(uidA)));
+  await assertFails(setDoc(message(a,'blank'),post(uidA,'　\u00a0\n')));
+  await assertFails(setDoc(message(a,'spoof'),post(uidB)));
+  await assertSucceeds(setDoc(message(a),post(uidA)));
+  await assertSucceeds(setDoc(message(b,'reply'),post(uidB,'架空の返信')));
+  const original=(await getDoc(message(b))).data();
+  const edited={...original,body:'架空の更新',revision:1,updatedAt:serverTimestamp(),deleted:false};
+  await assertFails(setDoc(message(b),edited));
+  await assertSucceeds(setDoc(message(a),edited));
+  await assertFails(setDoc(message(a),{...edited,body:'競合',updatedAt:serverTimestamp()}));
+  await assertFails(setDoc(message(a),{...edited,revision:2,author:uidB,updatedAt:serverTimestamp()}));
+  await assertFails(setDoc(message(a),{...edited,revision:2,deleted:true,body:'削除時の変更',updatedAt:serverTimestamp()}));
+  await assertSucceeds(setDoc(message(a),{...edited,revision:2,deleted:true,updatedAt:serverTimestamp()}));
+  await assertFails(deleteDoc(message(a)));
+  await assertSucceeds(setDoc(message(a),{...edited,revision:3,deleted:false,updatedAt:serverTimestamp()}));
+  const name=(await getDoc(topic(b))).data();
+  await assertSucceeds(setDoc(topic(b),{...name,name:'架空の変更',nameRevision:1,nameUpdatedBy:uidB,nameUpdatedAt:serverTimestamp()}));
+  await assertFails(deleteDoc(topic(b)));
+  await assertSucceeds(getDoc(doc(b,rowPath('items~candidate'))));
+  await assertSucceeds(setDoc(doc(b,rowPath('items~candidate')),envelope(uidB,2)));
+  for(const db of [out,anon,password]){
+   await assertFails(getDoc(message(db)));await assertFails(getDocs(collection(db,groupPath+'/notebook')));
+  }
+  // Revocation also applies to new reads/writes on the candidate path.
+  await trial.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),groupPath),{memberUids:[uidA,uidOutsider]}));
+  const revoked=member(uidB);
+  await assertFails(getDoc(message(revoked)));await assertFails(setDoc(message(revoked,'late'),post(uidB)));
+  await assertSucceeds(getDoc(message(a)));
+  // Current unmodified Rules still reject the candidate path.
+  await assertFails(getDoc(doc(user(uidA),groupPath+'/notebook/travel')));
+ }finally{await trial.cleanup()}
+});
