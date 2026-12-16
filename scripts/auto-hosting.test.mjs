@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { classifyChanges, hostingOnly, validatePublicConfig, reviewedDevDependencyPatch } from './auto-hosting.mjs'
+import { classifyChanges, hostingOnly, validatePublicConfig, reviewedDevDependencyPatch, isProtectedHostingPath } from './auto-hosting.mjs'
 const css='src/style.css'
 test('only an existing stylesheet modification plus optional known docs can publish',()=>{
   assert.equal(classifyChanges('M\0'+css+'\0'),true)
@@ -80,6 +80,34 @@ test('actual git baseline gate stops inactive, risky, and non-ancestor revisions
     assert.match(gate(),/^eligible=false/)
     git('rm','package-lock.json');git('commit','-qm','remove lock')
     assert.match(gate(),/^eligible=false/)
+  }finally{rmSync(dir,{recursive:true,force:true})}
+})
+
+test('exact tree approval cannot bypass protected paths, including gate changes and renames',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'auto-hosting-protected-'))
+  try{
+    const git=(...args)=>execFileSync('git',args,{cwd:dir,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim()
+    const script=fileURLToPath(new URL('./auto-hosting.mjs',import.meta.url))
+    const put=(path,body)=>{mkdirSync(dirname(join(dir,path)),{recursive:true});writeFileSync(join(dir,path),body)}
+    const protectedPaths=['firestore.rules','firestore.indexes.json','firebase.json','firebase.production.example.json','.firebaserc','src/firebase.js','src/schema.js','src/store.js','vite.config.js','.github/workflows/verify.yml','.github/actions/release/action.yml','scripts/auto-hosting.mjs','scripts/ledger-web-config.mjs','scripts/setup-github-wif.sh','src/auth/session.js','src/permissions.js','src/migrations/v2.js']
+    git('init','-q');git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid')
+    put(css,'body{}');put('package-lock.json','{}')
+    for(const path of protectedPaths){assert.equal(isProtectedHostingPath(path),true,path);put(path,'baseline')}
+    git('add','.');git('commit','-qm','baseline')
+    const base=git('rev-parse','HEAD'),out=join(dir,'.output')
+    git('update-ref','refs/remotes/origin/hosting-approved-base',base)
+    const gate=()=>{writeFileSync(out,'');execFileSync(process.execPath,[script,'gate'],{cwd:dir,env:{...process.env,GITHUB_SHA:git('rev-parse','HEAD'),GITHUB_OUTPUT:out},stdio:['ignore','pipe','pipe']});return readFileSync(out,'utf8')}
+    const approve=()=>git('update-ref','refs/remotes/origin/hosting-approved-release',git('rev-parse','HEAD'))
+    for(const path of protectedPaths){
+      git('reset','--hard',base);put(path,'changed');git('add',path);git('commit','-qm','protected change');approve()
+      assert.match(gate(),/^eligible=false/,path)
+    }
+    git('reset','--hard',base);put('.github/workflows/new.yml','added');git('add','.github/workflows/new.yml');git('commit','-qm','new workflow');approve();assert.match(gate(),/^eligible=false/)
+    git('reset','--hard',base);git('rm','scripts/auto-hosting.mjs');git('commit','-qm','remove gate');approve();assert.match(gate(),/^eligible=false/)
+    git('reset','--hard',base);git('mv','src/schema.js','src/fixture.js');git('commit','-qm','rename protected schema');approve();assert.match(gate(),/^eligible=false/)
+    git('reset','--hard',base);put('src/review-concept.jsx','reviewed UI');git('add','src/review-concept.jsx');git('commit','-qm','reviewed UI');approve();assert.match(gate(),/^eligible=true/)
+    put(css,'body{margin:0}');git('add',css);git('commit','-qm','unreviewed additional change');assert.match(gate(),/^eligible=false/)
+    git('reset','--hard',base);put(css,'body{margin:0}');git('add',css);git('commit','-qm','CSS only');assert.match(gate(),/^eligible=true/)
   }finally{rmSync(dir,{recursive:true,force:true})}
 })
 
