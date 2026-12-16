@@ -196,3 +196,23 @@ test('地域選択を端末内に保持し、切替前の遅い応答と切替�
   expect(calls).toHaveLength(3);
  }finally{release()}
 });
+
+
+test('全国60地域の固定候補を都道府県・読みで絞り込み、検索だけでは取得しない',async({page,baseURL})=>{
+ const {searchWeatherRegions,WEATHER_REGIONS,weatherUrl}=await import('../src/home-weather.js');
+ expect(Object.keys(WEATHER_REGIONS)).toHaveLength(60);expect(new Set(Object.values(WEATHER_REGIONS).map(r=>r.prefecture)).size).toBe(47);
+ expect(searchWeatherRegions('北海道').map(([id])=>id)).toEqual(['sapporo','hakodate','asahikawa','kushiro','obihiro']);
+ expect(searchWeatherRegions('ナハ').map(([id])=>id)).toEqual(['naha']);expect(searchWeatherRegions('神奈川 よこはま').map(([id])=>id)).toEqual(['yokohama']);expect(searchWeatherRegions('架空の場所')).toEqual([]);
+ for(const [id,r] of Object.entries(WEATHER_REGIONS)){expect(r.latitude).toBeGreaterThan(24);expect(r.latitude).toBeLessThan(46);expect(r.longitude).toBeGreaterThan(122);expect(r.longitude).toBeLessThan(146);expect(new URL(weatherUrl(id)).hostname).toBe('api.open-meteo.com')}
+ await page.clock.setFixedTime(new Date(now));await page.setViewportSize({width:320,height:568});
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(baseURL).origin?r.continue():r.abort());
+ const calls=[];await page.route('https://api.open-meteo.com/**',r=>{calls.push(r.request().url());return r.fulfill({json:fixture})});
+ await page.goto('/tests/dot-weather-midnight.html?weather-fixture=1');const weather=page.getByRole('region',{name:'天気・服装'});
+ await expect(weather.getByRole('status')).toContainText('取得済み');const picker=weather.getByRole('combobox',{name:'天気の地域'});
+ await expect(picker.locator('option')).toHaveCount(60);await weather.getByRole('button',{name:'天気の地域を検索'}).click();
+ const panel=weather.getByRole('region',{name:'地域候補'}),input=panel.getByRole('searchbox');await expect(input).toBeFocused();
+ await input.fill('架空の場所');await expect(panel.getByRole('status')).toContainText('0件');await input.fill('ナハ');await expect(panel.getByRole('status')).toContainText('1件');expect(calls).toEqual([WEATHER_URL]);
+ for(const width of [320,390]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)}
+ await panel.getByRole('button',{name:'那覇（沖縄県）'}).click();await expect(picker).toHaveValue('naha');await expect(picker).toBeFocused();await expect(panel).toHaveCount(0);await expect(weather.getByRole('status')).toContainText('取得済み');
+ expect(calls).toEqual([WEATHER_URL,weatherUrl('naha')]);await page.reload();await expect(picker).toHaveValue('naha');await expect(weather.getByRole('status')).toContainText('取得済み');expect(calls).toHaveLength(2);
+});
