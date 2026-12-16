@@ -19,7 +19,7 @@ import {todayIn,includesPurchase,wishlistDraft,taskProgressPatch,purchaseDisplay
 import {canClassifyTodo,todoClassification,todoClassificationLabel} from './todo-classification.js';
 import {categoryEntries,categoryKinds,categoryLayoutKey,categoryName} from './list-organize.js';
 import {defaultTabs,homeSections,readLayout,writeLayout,normalizeLayout,moveItem} from './layout-preferences.js';
-import {watchAppUpdates,appBuildLabel} from './app-update.js';
+import {watchAppUpdates,appBuildLabel,activateAppUpdate} from './app-update.js';
 import {SharedFixedCosts} from './shared-fixed-costs.jsx';
 import {sharedCostsEnabled,sharedCostsReadOnly,connectSharedFixedCosts} from './shared-fixed-cost-connection.js';
 import {createReviewStore} from './review-demo.js';
@@ -207,6 +207,8 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     if(document.activeElement===document.body||document.activeElement===purchaseReceipt.trigger){purchaseReceiptRef.current.focus({preventScroll:true});purchaseReceiptRef.current.scrollIntoView({block:'nearest'});}
   },[purchaseReceipt]);
   const [busy, setBusy] = useState(false);
+  const [updating,setUpdating]=useState(false),[updateError,setUpdateError]=useState('');
+  const updateLock=useRef(false);
   const writing=useRef(false);
   useEffect(()=>{
     if(!busy)return;
@@ -368,6 +370,13 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const savedItemRow=savedItem?visible.find(row=>row.kind==='items'&&row.data.id===savedItem.id):null;
   const editorLatest=editor?.row?view.rows.find(row=>row.key===editor.row.key):null;
   const editorStale=Boolean(editor?.row&&!view.cached&&(!editorLatest||editorLatest.deleted||editorLatest.revision!==editor.row.revision));
+  const updateSafe=kind==='home'&&canWrite&&!busy&&!writing.current&&!editor&&!deleteRow&&!bulkOpen&&!quickAdd&&!ledgerResume&&!updating;
+  async function updateNow(){
+    if(!updateSafe||updateLock.current||!canLeaveLedger()||!window.confirm('保存済みの状態でアプリを更新しますか？'))return;
+    updateLock.current=true;setUpdating(true);setUpdateError('');
+    try{await activateAppUpdate(navigator.serviceWorker);location.reload();}
+    catch(error){setUpdateError(error instanceof Error?error.message:'更新できませんでした。');setUpdating(false);updateLock.current=false;}
+  }
   return <>
     {demo&&<p className={'review-demo-banner'+(compactCards?' review-demo-banner-compact':'')} role="status"><span>{parityDemo&&reviewParams.get('living-layout')==='custom'?'架空デモ・記録は再読込で初期化／表示設定は端末に保存':compactCards?'架空デモ（再読込で初期化）':portal?'架空デモ・再読込で初期化（表示設定は保持）':concept?'架空デモ・再読込で初期化':'デモ（架空データ・再読み込みで初期化）'}</span>{!parityDemo&&concept&&<span> ／ 比較試作・既定デモとは別構成</span>}<span className="review-build-id"> ／ ビルド元：{__APP_BUILD_SHA__ || '開発・識別子なし'}</span></p>}
     <header className="header"><div className="header-inner">
@@ -379,7 +388,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       </div>
     </div></header>
     <main className={'content'+(compactCards&&tab==='home'?' compact-home-content':'')+(compactScreens?' compact-screens-demo':'')+(normalDailyHome&&tab!=='home'?' compact-screens-live':'')}>
-      {updateAvailable&&<details className="app-update-note" aria-label="アプリの更新"><summary>新しいバージョンがあります（更新方法）</summary><p className="muted">編集中の内容を保存してから、このアプリとSafariで開いている新生活ノートの画面をすべて閉じ、開き直してください。自動では再読み込みしません。</p></details>}
+      {updateAvailable&&<section className="app-update-note" aria-label="アプリの更新"><p>新しいバージョンがあります。</p><button type="button" className="button secondary" disabled={!updateSafe} onClick={()=>void updateNow()}>今すぐ更新</button>{!updateSafe&&!updating&&<p className="muted">編集を保存してホームに戻り、同期完了後に更新してください。</p>}{updateError&&<p role="alert">{updateError}</p>}</section>}
       {!canWrite && <p className="offline-note" role="status">最後に同期した内容を表示しています。編集・保存は通信の再開後にできます。</p>}
       {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
       {bulkNotice&&<p role="status">{bulkNotice}</p>}
@@ -452,6 +461,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     {bulkOpen&&<BulkScreenshot hideRetired={livePortal} initialMode={bulkOriginMode??(kind==='items'?'items':'auto')} rows={view.rows} itemCategories={categoryEntries('items',visible,settings).map(e=>e.name)} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch} onSavedItems={rememberBulkItems} close={message=>{setBulkOpen(false);setBulkOriginMode(null);if(message)setBulkNotice(message);if(!bulkOriginMode||message)window.scrollTo(0,0)}}/>}
     {editor && <Editor {...editor} contractEnabled={normalDailyHome} contractItems={visible.filter(r=>r.kind==='items')} purposeEnabled={normalDailyHome} noteSettings={settings} relativeDeadlineCount={editor.kind==='meta'?visible.filter(r=>['tasks','delivery'].includes(r.kind)&&!listComplete(r.kind,r.data)&&!validDay(r.kind==='delivery'?r.data.date:r.data.due)&&Number.isInteger(r.data.dueOffsetDays)).length:0} live={livePortal} reviewDemo={demo} stale={editorStale} categories={categoryKinds.includes(editor.kind)?categoryEntries(editor.kind,visible,settings).map(e=>e.name).filter(n=>n!=='未分類'):[]} measurements={visible.filter(row=>row.kind==='measurements')} stores={stores} actor={uid} online={canWrite} busy={busy} error={error} close={closeEditor} remove={async row=>{if(await save({...row,deleted:true},row.revision))closeEditor()}}
       save={async (record, revision) => { if (await savePurchaseChange(editor.row,record, revision)) {closeEditor();if(livePortal&&editor.row&&canClassifyTodo(record)&&todoClassification(editor.row)!==todoClassification(record)){const target=todoClassification(record);if(kind==='actions')patchList('actions',{period:(record.kind==='tasks'?record.data.completed:record.data.checked)?'completed':'all',kind:target,category:''});if(kind==='preparation')patchList('preparation',{kind:'',page:0});setEditorNotice('「'+record.data.title+'」の分類を「'+todoClassificationLabel(record)+'」に変更しました。')}else if(record.kind==='tasks')setEditorNotice('「'+record.data.title+'」を保存しました。'+(record.data.completed?'完了済み':'未完了')+'です。');if(record.kind==='items'&&!editor.row&&(kind==='items'||compactCards)){const landed=livePortal&&kind!=='items'&&select('items');if(landed){patchList('items',{search:record.data.name,group:'',status:'',page:0,layout:'flat'});pendingScroll.current=0;}setSavedItem({id:record.data.id,name:record.data.name,category:categoryName('items',record.data,settings),planned:includesPurchase(record.data),landed});window.scrollTo(0,0)}} }} />}
+    {updating&&<Modal title="アプリを更新中" busy close={()=>{}}><p role="status">新しいバージョンへの切替を確認しています。</p></Modal>}
     {deleteRow && <Modal title="項目をゴミ箱へ移動" close={closeDelete} busy={busy}>
       <p>「{deleteRow.data[tables[deleteRow.kind].title]||'無題'}」（{tables[deleteRow.kind].label}）をゴミ箱へ移動します。</p>
       <p>{demo?'デモでは個別に復元できません。再読み込みで架空データ全体が初期状態に戻ります。':'設定画面のゴミ箱から復元できます。'}</p>
