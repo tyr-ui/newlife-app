@@ -29,3 +29,16 @@ OIDCは対象リポジトリの数値ID、所有者数値ID、main、特定ワ�
 
 ## レビュー済み機能変更のHosting限定公開
 CSS限定の自動公開条件は維持する。非CSS差分がある場合に限り、`hosting-approved-release` が指すコミットのGit treeとmainの実行コミットのGit treeが完全一致する場合に、既存CI成功後のHosting限定公開を許可する。承認基準ブランチの存在・祖先関係・lockfileを引き続き要求し、公開直前にmain、基準、承認refとtreeを再確認する。レビュー済みPRの最新headでCIが成功し、基準からの累積差分をレビューした後にのみ承認refを設定する。squash統合でもtreeが一致すれば有効、無関係な差分が混入すれば停止。Rules/インデックスの変更が必要なリリース、権限・認証・課金変更はこの経路で公開しない。承認refは自動更新しない。既存の専用WIFとHostingのみの権限を維持する。公開成功のログを確認してから基準を公開済みSHAに進め、承認refを削除または次のレビュー済みtreeへ変更する。パス判定やtree一致は内容の安全性を証明しない。GitHub main/refの更新権限を信頼する設計。停止は基準refの削除。CI・初回機能公開・実機は検証後に記録する。
+
+## 連絡帳の本番Rules照合（読み取り専用、候補）
+- #540公開の前に、現行本番の既定Firestore Rulesと追加前の固定コミット 5add92e3094c3fd399857244ac2dc9a33a376c4c を照合する。公開後は候補6b11632f05fda1a4cde674c8999bb603e8da68b6と照合する（Rules本文が変更された場合は候補固定値を再レビューする）。
+- Firebase Rules REST APIのreleases.get / rulesets.getだけを使用し、対象projectを固定。既定releaseの旧形式/明示形式が両方あれば一致を要求する。取得前後のrelease確認、単一firestore.rulesファイル、UTF-8全文一致を要求。空白や改行を勝手に正規化しない。結果は一致可否・SHA256・Ruleset IDのみ、アクセストークンや本文は出さない。
+- 認証済みで既存の読み取り権限があるCloud Shell等、対象リポジトリと固定コミットが取得済みの環境から実行する。シェルのxtraceは無効のまま。認証の追加・IAM変更・課金・データ変更を行わない。
+
+```sh
+node --test scripts/check-notebook-rules.test.mjs
+gcloud auth print-access-token | node scripts/check-notebook-rules.mjs --before
+```
+
+- match:true（終了0）かつ取得時点の一致を確認した場合だけ、別途レビュー・正式CI・既存の公開手続きへ進む。不一致（終了2）・権限/通信/形式の失敗（終了1）は停止。公開直前に再照合し、公開後は --after で確認する。照合と公開の間の競合を完全には排除しない。旧Rules本文とRuleset IDは管理者が保管し、必要なら旧Rulesを再適用、投稿は削除しない。照合ツール自体は公開しない。
+- 公式API: https://firebase.google.com/docs/reference/rules/rest/v1/projects.releases/get 、https://firebase.google.com/docs/reference/rules/rest/v1/projects.rulesets/get 。本番API実行は未実施。現在のコネクタからは実行できないため、既存の認証済み環境での照合結果が必要。追加権限で回避しない。
