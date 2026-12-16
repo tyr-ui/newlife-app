@@ -985,6 +985,33 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       expect(sizes.overflow).toBe(false);
     }
     if(beforeDensityViewport)await page.setViewportSize(beforeDensityViewport);
+    // Shared purpose management is explicit; legacy tasks stay unclassified until edited.
+    await page.getByRole('button',{name:'全件',exact:true}).click();
+    const allHeading=await page.getByRole('heading',{name:/^ToDoリスト \d+件$/}).innerText();
+    const catalogButton=page.getByRole('button',{name:'目的の大分類を管理（0件）'});
+    await catalogButton.click();
+    const purposeDialog=page.getByRole('dialog',{name:'目的の大分類を管理'});
+    await purposeDialog.getByLabel('新しい大分類').fill('架空の引っ越し分類');
+    await purposeDialog.getByRole('button',{name:'保存する',exact:true}).click();
+    await expect(purposeDialog).toHaveCount(0);
+    const purposeFilter=page.getByLabel('大分類で絞り込む');
+    await expect(purposeFilter).toBeVisible();
+    await expect(page.getByRole('heading',{name:allHeading,exact:true})).toBeVisible();
+    const taskLink=page.locator('.todo-state-row .concept-line').filter({hasText:'架空の手続き'}).first();
+    await taskLink.click();
+    const purposeEditor=page.getByRole('dialog',{name:'項目を編集'});
+    await purposeEditor.getByLabel('大分類（目的）').selectOption({label:'架空の引っ越し分類'});
+    await purposeEditor.getByRole('button',{name:'保存',exact:true}).click();
+    await expect(purposeEditor).toHaveCount(0);
+    await purposeFilter.selectOption({label:'架空の引っ越し分類（1件）'});
+    await expect(page.getByRole('heading',{name:'ToDoリスト 1件',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'目的の大分類を管理（1件）'}).click();
+    await purposeDialog.getByLabel('分類 1 の名称').fill('架空の新居準備');
+    await purposeDialog.getByRole('button',{name:'保存する',exact:true}).click();
+    await expect(purposeDialog).toHaveCount(0);
+    await expect(purposeFilter.locator('option:checked')).toHaveText('架空の新居準備（1件）');
+    await page.getByRole('button',{name:'全件',exact:true}).click();
+    await expect(page.getByRole('heading',{name:allHeading,exact:true})).toBeVisible();
     await choose(page,'ホーム');
     await expect(page.locator('main.compact-screens-live')).toHaveCount(0);
     await choose(page,'暮らし');
