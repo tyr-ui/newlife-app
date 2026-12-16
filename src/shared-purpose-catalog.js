@@ -1,3 +1,4 @@
+import {purchasePurposeTotals} from './purchase-purpose-totals.js';
 import {recordKey} from './model.js';
 import {canClassifyTodo,todoClassification} from './todo-classification.js';
 import {actionPeriodMatches,actionEntries,dailyActionCounts} from './todo-period.js';
@@ -57,4 +58,18 @@ export function sharedPurposeActions(entries,catalog,{separateChores=true,purpos
  });
  const selected=pending.filter(e=>purposeId===undefined||e.purposeId===purposeId);
  return {entries:selected.filter(e=>actionPeriodMatches(e,period)),counts:dailyActionCounts(selected),unclassified:pending.filter(e=>e.purposeId===null).length};
+}
+
+// Optional read-only projections must fail closed without breaking the original
+// list or showing an ambiguous subtotal. The underlying strict validators stay
+// in place for save/assignment and tests.
+export function readSharedPurposeActions(entries,catalog,options={}){
+ const original=actionEntries(entries,options.separateChores??true);
+ if(!Array.isArray(catalog)||!catalog.length)return {entries:original,available:false,invalid:catalog===null};
+ try{return {entries:sharedPurposeActions(entries,catalog,options).entries,available:true,invalid:false}}
+ catch{return {entries:original,available:false,invalid:true}}
+}
+export function readSharedPurchaseTotals(rows,catalog){
+ try{return {totals:purchasePurposeTotals(rows,catalog,explicitPurposeAssignments(rows)),invalid:false}}
+ catch{return {totals:null,invalid:true}}
 }

@@ -7,11 +7,13 @@ function CatalogDialog({snapshot,close,save,disabled}){
  const [draft,setDraft]=useState(()=>original.map(p=>({...p})));
  const [name,setName]=useState(''),[error,setError]=useState(''),[saving,setSaving]=useState(false);
  const input=useRef(null);
+ const names=[...draft.map(p=>p.name.trim()),...(name.trim()?[name.trim()]:[])];
+ const duplicate=new Set(names.filter(Boolean)).size!==names.filter(Boolean).length;
  const dirty=JSON.stringify(draft)!==JSON.stringify(original)||name.trim()!=='';
  const requestClose=useUnsavedClose(dirty,close);
- const append=()=>{if(!name.trim()||draft.length>=30||disabled||saving)return;setDraft(prev=>[...prev,{id:crypto.randomUUID(),name:name.trim()}]);setName('');setError('')};
+ const append=()=>{if(!name.trim()||draft.length>=30||disabled||saving||duplicate)return;setDraft(prev=>[...prev,{id:crypto.randomUUID(),name:name.trim()}]);setName('');setError('')};
  async function submit(event){
-  event.preventDefault();if(disabled||saving)return;
+  event.preventDefault();if(disabled||saving||duplicate)return;
   try{
    const next=draft.map(p=>({...p,name:p.name.trim()}));
    if(name.trim())next.push({id:crypto.randomUUID(),name:name.trim()});
@@ -23,11 +25,12 @@ function CatalogDialog({snapshot,close,save,disabled}){
  }
  return <Modal title="目的の大分類を管理" close={requestClose} busy={saving} initialFocusRef={input}><form onSubmit={submit}>
  <p className="muted">ToDo・購入品で共通の分類です。2人の共有ノートに保存します。名称を変更しても関連記録は維持されます。</p>
- <fieldset disabled={disabled||saving}><label>新しい大分類<input ref={input} maxLength={40} value={name} onChange={event=>setName(event.target.value)} placeholder="例：引っ越し"/></label><button type="button" className="button secondary" disabled={!name.trim()||draft.length>=30} onClick={append}>分類を追加</button>
+ <fieldset disabled={disabled||saving}><label>新しい大分類<input ref={input} maxLength={40} value={name} onChange={event=>setName(event.target.value)} placeholder="例：引っ越し"/></label><button type="button" className="button secondary" disabled={!name.trim()||draft.length>=30||duplicate} onClick={append}>分類を追加</button>
  {draft.map((p,i)=><label key={p.id}>分類 {i+1} の名称<input aria-label={'分類 '+(i+1)+' の名称'} maxLength={40} value={p.name} required onChange={event=>setDraft(prev=>prev.map(x=>x.id===p.id?{...x,name:event.target.value}:x))}/></label>)}
  <p className="muted">最大30件。削除は関連記録の保護のため未対応です。</p>
+ {duplicate&&<p role="status" className="muted">同じ名前の分類があります。別の名称を入力してください。</p>}
  {error&&<p role="alert" className="alert">{error}</p>}
- <button type="submit" className="button primary" disabled={!dirty}>保存する</button>
+ <button type="submit" className="button primary" disabled={!dirty||duplicate}>保存する</button>
  </fieldset></form></Modal>;
 }
 export function PurposeCatalogPanel({meta,save,disabled}){

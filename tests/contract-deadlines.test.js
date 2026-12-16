@@ -27,3 +27,16 @@ test('既存の保存とJSONバックアップ往復で明示した期限を保�
  const restored=parseImport(JSON.stringify(createBackup([r])));
  assert.deepEqual(restored[0].data,data);
 });
+
+test('不整合な契約・重複備品で他の期限表示を停止せず、元の記録を維持する',()=>{
+ const good=row('guides','good',{title:'正規の契約',contractInfo:info('contract','2027-01-01')});
+ const duplicate=row('guides','dup',{contractInfo:info('insurance','2027-02-01')});
+ const warranty=row('guides','warranty',{contractInfo:info('warranty','','','washer')});
+ const washer=row('items','washer',{name:'架空の洗濯機'});
+ const rows=[good,duplicate,{...duplicate},{...good,key:'broken'},warranty,washer,{...washer}];
+ const before=structuredClone(rows),result=contractDeadlineRows(rows);
+ assert.deepEqual(result.entries.map(e=>e.row.data.id),['good','warranty']);
+ assert.equal(result.invalidRows.length,3);
+ assert.equal(result.entries[1].itemMissing,true);
+ assert.deepEqual(rows,before);
+});

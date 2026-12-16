@@ -22,14 +22,16 @@ export function applyContractInfo(data,value){
  return next;
 }
 export function contractDeadlineRows(rows){
- const items=new Map(rows.filter(r=>r.kind==='items'&&!r.deleted).map(r=>[r.data.id,r]));
+ const items=new Map(),duplicateItems=new Set(),guideKeys=new Set(),duplicateGuides=new Set();
+ for(const r of rows){if(r?.deleted)continue;if(r?.kind==='items'){const id=r.data?.id;if(typeof id!=='string'||!id)continue;if(items.has(id))duplicateItems.add(id);else items.set(id,r)}else if(r?.kind==='guides'){if(guideKeys.has(r.key))duplicateGuides.add(r.key);else guideKeys.add(r.key)}}
+ for(const id of duplicateItems)items.delete(id);
  const entries=[],invalidRows=[];
  for(const row of rows){
   if(row.kind!=='guides'||row.deleted)continue;
   const {value,invalid}=readContractInfo(row.data);
   if(invalid){invalidRows.push(row);continue}
   if(!value.kind)continue;
-  if(row.key!==recordKey('guides',row.data.id))throw Error('契約の参照先を確認してください。');
+  try{if(duplicateGuides.has(row.key)||row.key!==recordKey('guides',row.data.id))throw Error('契約の参照先を確認してください。')}catch{invalidRows.push(row);continue}
   const item=value.itemId?items.get(value.itemId):undefined;
   const endLabel=value.kind==='insurance'?'保険満了日':value.kind==='warranty'?'保証終了日':'契約満了日';
   const base={row,kind:value.kind,item,itemMissing:Boolean(value.itemId&&!item)};

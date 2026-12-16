@@ -2,9 +2,10 @@ import {useState} from 'react';
 import {contractKinds,contractDeadlineRows,emptyContract} from './contract-deadlines.js';
 
 export function ContractFields({value,set,invalid,items=[]}){
+ const [expanded,setExpanded]=useState(Boolean(value.kind));
  if(invalid)return <p role="status" className="muted">以前の契約分類を読み取れません。元の情報は変更しません。</p>;
  const selected=items.find(r=>r.data.id===value.itemId);
- return <details className="data-card" open={Boolean(value.kind)||undefined}><summary>保険・契約・保証の設定</summary>
+ return <details className="data-card" open={expanded} onToggle={event=>setExpanded(event.currentTarget.open)}><summary>保険・契約・保証の設定</summary>
  <label>契約の種類<select aria-label="契約の種類" value={value.kind} onChange={event=>{const kind=event.target.value;set(kind?{...value,kind,cancelBy:kind==='warranty'?'':value.cancelBy,itemId:kind==='warranty'?value.itemId:''}:emptyContract())}}><option value="">指定しない（通常のメモ）</option>{contractKinds.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
  {value.kind&&<><label>{value.kind==='insurance'?'保険満了日':value.kind==='warranty'?'保証終了日':'契約満了日'}<input type="date" value={value.endDate} onChange={event=>set({...value,endDate:event.target.value})}/></label>
  {value.kind!=='warranty'&&<label>解約申出期限<input type="date" value={value.cancelBy} onChange={event=>set({...value,cancelBy:event.target.value})}/></label>}
