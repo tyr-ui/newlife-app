@@ -1,0 +1,14 @@
+/* Standard live home only. Preserve the existing card, refresh target and move-in date. */
+.concept-home .home-live-weather .daily-date-strip{align-items:center;flex-wrap:wrap;gap:4px}
+.concept-home .home-live-weather .daily-date-strip time{font-size:1.12rem;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.concept-home .home-live-weather .home-weather-refresh{min-width:44px;min-height:44px;background:transparent}
+.concept-home .home-live-weather .home-weather-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.home-live-weather .home-weather-current{display:flex;align-items:center;gap:7px;flex:1 1 108px;min-width:0}
+.home-live-weather .home-weather-current-icon{font-size:2rem;line-height:1.1}
+.home-live-weather .home-weather-temperature{display:block;font-size:1.85rem;line-height:1.1;font-weight:700}
+.home-live-weather .home-weather-sky{display:block;font-size:.82rem}
+.home-live-weather .home-weather-day-values{display:flex;flex-direction:column;gap:3px;font-size:.82rem;line-height:1.35}
+.home-live-weather .home-weather-clothing{display:flex;align-items:center;gap:5px;font-size:.82rem}
+.home-live-weather .home-clothing-icon{width:1.6rem;height:1.6rem;flex:none}
+.home-live-weather .home-weather-meta{overflow-wrap:anywhere}
+@media(max-width:374px){.home-live-weather .home-weather-current{flex:1 1 100px}.home-live-weather .home-weather-day-values{font-size:.78rem}}
