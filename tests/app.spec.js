@@ -966,17 +966,53 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(grouped.getByRole('button',{name:/^旅行/})).toHaveCount(0);
     await expect(grouped.getByRole('button',{name:/^学習/})).toHaveCount(0);
     await expect(grouped.getByRole('button',{name:/^保険・契約・保証/})).toContainText('保険・契約・保証');
-    // Default visible grouped tiles: measure actual space without hiding or clipping entries.
-    const groupedViewport=page.viewportSize();
-    for(const [width,height] of [[320,568],[390,844]]){
-      await page.setViewportSize({width,height});await page.evaluate(()=>window.scrollTo(0,0));
-      const measured=await grouped.evaluate(el=>{const tiles=[...el.querySelectorAll('.portal-tile')],rects=tiles.map(t=>t.getBoundingClientRect());return {tiles:tiles.length,columns:getComputedStyle(el.querySelector('.portal-grid')).gridTemplateColumns.split(' ').length,smallest:Math.min(...rects.map(r=>Math.min(r.width,r.height))),bottom:el.getBoundingClientRect().bottom,navTop:document.querySelector('nav[aria-label="主な画面"]').getBoundingClientRect().top,overflow:document.documentElement.scrollWidth>innerWidth+1}});
-      console.log('LIVING_COMPACT_HEIGHT',width,measured);
-      expect(measured.columns).toBe(3);await expect(page.getByText('記録のみ検索・非表示は全機能から',{exact:true})).toBeVisible();expect(measured.smallest).toBeGreaterThanOrEqual(44);expect(measured.overflow).toBe(false);
-      if(width===390)expect(measured.bottom).toBeLessThanOrEqual(measured.navTop+1);
-      await page.screenshot({path:'test-results/ui-review/living-compact-'+width+'.png',animations:'disabled'});
+    // Default visible grouped tiles: measure the whole directory and its menu.
+    // All screenshots are synthetic emulator fixtures and match the artifact allowlist.
+    const groupedViewport=page.viewportSize(),groupedDark=await page.locator('html').getAttribute('data-review-theme')==='dark';
+    const measureLiving=()=>grouped.evaluate(el=>{
+      const root=el.closest('.standard-living-directory'),hint=root.querySelector('.living-search-hint');
+      const tiles=[...el.querySelectorAll('.portal-tile')],rects=tiles.map(t=>t.getBoundingClientRect());
+      const navTop=document.querySelector('nav[aria-label="主な画面"]').getBoundingClientRect().top;
+      const bottom=el.getBoundingClientRect().bottom,directoryBottom=root.getBoundingClientRect().bottom;
+      return {tiles:tiles.length,columns:getComputedStyle(el.querySelector('.portal-grid')).gridTemplateColumns.split(' ').length,
+        smallest:Math.min(...rects.map(r=>Math.min(r.width,r.height))),lastTileBottom:Math.max(...rects.map(r=>r.bottom)),
+        bottom,directoryBottom,hintHeight:hint.getBoundingClientRect().height,hintBottom:hint.getBoundingClientRect().bottom,
+        navTop,menuOverrun:bottom-navTop,directoryOverrun:directoryBottom-navTop,
+        overflow:document.documentElement.scrollWidth>innerWidth+1};
+    });
+    const livingHint=page.getByText('記録のみ検索・非表示は全機能から',{exact:true});
+    for(const dark of [false,true]){
+      await ensureDailyTheme(dark);await choose(page,'暮らし');
+      await expect(grouped).toBeVisible();
+      await expect(livingHint).toBeVisible();
+      for(const [width,height] of [[320,568],[390,844]]){
+        await page.setViewportSize({width,height});await page.evaluate(()=>window.scrollTo(0,0));
+        const measured=await measureLiving();
+        console.log('LIVING_COMPACT_HEIGHT',width,dark?'dark':'light',measured);
+        expect(measured.tiles).toBeGreaterThan(0);expect(measured.columns).toBe(3);
+        expect(measured.hintHeight).toBeGreaterThan(0);expect(measured.smallest).toBeGreaterThanOrEqual(44);
+        expect(measured.overflow).toBe(false);
+        if(width===390)expect(measured.bottom).toBeLessThanOrEqual(measured.navTop+1);
+        await page.screenshot({path:'test-results/ui-review/portal-compact-living-grid-'+width+'-'+(dark?'dark':'light')+'.png',animations:'disabled'});
+      }
     }
+    // Text enlargement is a separate accessibility check, not a one-screen requirement.
+    await page.setViewportSize({width:320,height:568});
+    const font=await page.evaluate(()=>{
+      const style=document.documentElement.style,before=parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const saved={value:style.getPropertyValue('font-size'),priority:style.getPropertyPriority('font-size'),before};
+      style.setProperty('font-size',before*1.5+'px','important');window.scrollTo(0,0);return saved;
+    });
+    try{
+      const large=await measureLiving();
+      console.log('LIVING_COMPACT_LARGE_TEXT',320,large);
+      expect(await page.evaluate(()=>parseFloat(getComputedStyle(document.documentElement).fontSize))).toBeGreaterThan(font.before);
+      expect(large.tiles).toBeGreaterThan(0);expect(large.smallest).toBeGreaterThanOrEqual(44);expect(large.overflow).toBe(false);
+      await expect(livingHint).toBeVisible();
+      await page.screenshot({path:'test-results/ui-review/portal-compact-living-grid-320-large-text.png',animations:'disabled'});
+    }finally{await page.evaluate(saved=>{const style=document.documentElement.style;if(saved.value)style.setProperty('font-size',saved.value,saved.priority);else style.removeProperty('font-size')},font)}
     if(groupedViewport)await page.setViewportSize(groupedViewport);
+    await ensureDailyTheme(groupedDark);await choose(page,'暮らし');
     // The normal trial opens explicit contract deadlines, not inferred memo prices.
     await grouped.getByRole('button',{name:/^保険・契約/}).click();
     const contracts=page.getByRole('dialog',{name:'保険・契約・保証',exact:true});
