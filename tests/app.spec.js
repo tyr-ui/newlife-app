@@ -80,6 +80,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       expect(await nav.getByRole('button').allTextContents()).toHaveLength(4);
       for(const [index,label] of ['ホーム','暮らし','ToDo','記録'].entries())await expect(nav.getByRole('button').nth(index)).toHaveAccessibleName(label);
       await choose(member,'暮らし');await expect(member.getByRole('region',{name:'暮らしのメニュー'})).toBeVisible();
+      if(member===page){
+        await member.getByRole('region',{name:'暮らしのメニュー'}).getByRole('button',{name:'購入・備品',exact:true}).click();
+        await expect(member.getByRole('region',{name:'購入予算の概要'}).getByRole('button',{name:'購入予算の内訳を見る ›',exact:true})).toBeVisible();
+        await choose(member,'暮らし');
+      }
       expect(await member.evaluate(uid=>['newlife-home-mode-v1:','newlife-daily-home-v1:','newlife-living-grouped-v1:','newlife-live-nav-v1:'].map(key=>localStorage.getItem(key+uid)),uid)).toEqual([null,null,null,null]);
       // Explicitly choose the legacy layout for the existing legacy regression below.
       if(member===page){await expect(member.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true})).toHaveCount(0);await settings(member);await member.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true}).click();await member.getByRole('button',{name:'前のホームに戻す',exact:true}).click();}
@@ -219,6 +224,10 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button',{name:/暮らしを開く/}).click();await expect(page.getByRole('heading',{name:'暮らし',exact:true})).toBeFocused();
     await expect(page.getByRole('region',{name:'すべての機能'})).toBeVisible();
     await expect(partner.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true})).toBeVisible();
+    await page.getByRole('region',{name:'すべての機能'}).getByRole('button',{name:/家具・家電/}).click();
+    // This device explicitly selected the previous home above; preserve its old label.
+    await expect(page.getByRole('region',{name:'購入予算の概要'}).getByRole('button',{name:'分類別の内訳を見る ›',exact:true})).toBeVisible();
+    await choose(page,'暮らし');
     const beforeLiving=await page.evaluate(uid=>['newlife-portal-layout-v1:','newlife-live-nav-v1:','newlife-home-mode-v1:'].map(k=>localStorage.getItem(k+uid)),firstUid);
     await expect(page.getByRole('button',{name:'暮らしの表示をカスタマイズ',exact:true})).toHaveCount(0);
     await settings(page);
