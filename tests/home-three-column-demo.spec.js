@@ -110,3 +110,39 @@ test('ホーム表示の初期化は選択した列数を維持する',async({pa
  expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
  await page.reload();expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
 });
+
+
+test('前のホームの表示上限は6件目以降だけを明示し並び順と連動する',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});
+  await page.goto('/?demo=1&ui=live&home-layout=split');
+  await page.evaluate(()=>localStorage.clear());await page.reload();
+  await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();
+  const area=page.getByRole('region',{name:'画面の表示設定'});
+  const settings=area.locator('.portal-settings');
+  await settings.locator('summary').click();
+  const selected=settings.locator('input[type=checkbox]:checked');
+  await expect(selected).toHaveCount(6);
+  const row=box=>box.locator('..');
+  const badge=settings.locator('.portal-cap-note');
+  await expect(badge).toHaveCount(1);
+  await expect(row(selected.nth(5)).locator('.portal-cap-note')).toHaveCount(1);
+  const last=await selected.nth(5).getAttribute('aria-label');
+  await expect(selected.nth(5)).toHaveAccessibleDescription('6件目以降・ホームに表示されません');
+  await settings.getByRole('button',{name:last+'を上へ',exact:true}).click();
+  await expect(row(settings.getByRole('checkbox',{name:last,exact:true})).locator('.portal-cap-note')).toHaveCount(0);
+  await expect(row(selected.nth(5)).locator('.portal-cap-note')).toHaveCount(1);
+  await selected.first().uncheck();await expect(badge).toHaveCount(0);
+  await page.evaluate(()=>document.documentElement.style.fontSize='150%');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.reload();await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();
+  await settings.locator('summary').click();await expect(selected).toHaveCount(5);await expect(badge).toHaveCount(0);
+ }
+ await page.goto('/?demo=1&ui=live');
+ await page.evaluate(()=>localStorage.clear());await page.reload();
+ await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();
+ const unlimited=page.getByRole('region',{name:'画面の表示設定'}).locator('.portal-settings');
+ await unlimited.locator('summary').click();
+ await expect(unlimited.locator('input[type=checkbox]:checked')).toHaveCount(6);
+ await expect(unlimited.locator('.portal-cap-note')).toHaveCount(0);
+});
