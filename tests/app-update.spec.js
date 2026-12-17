@@ -1,5 +1,5 @@
 import {expect,test} from '@playwright/test';
-import {watchAppUpdates,appBuildLabel,activateAppUpdate} from '../src/app-update.js';
+import {watchAppUpdates,appBuildLabel,activateAppUpdate,appUpdateFailure,appUpdateAction} from '../src/app-update.js';
 
 function setup(controlled){
  const doc=new EventTarget();doc.visibilityState='visible';
@@ -94,4 +94,19 @@ test('更新用hooksは共有ノートの接続待ち分岐より前に置く',a
  const notebook=main.slice(main.indexOf('function Notebook('),main.indexOf('function App()'));
  const gate=notebook.indexOf('if (!view.ready) return');expect(gate).toBeGreaterThan(0);
  for(const hook of ['const [updating,setUpdating]','const updateLock=useRef(false)']){const pos=notebook.indexOf(hook);expect(pos).toBeGreaterThan(0);expect(pos).toBeLessThan(gate)}
+});
+
+
+test('複数画面の拒否後は閉じ方を案内し、確認ダイアログではなく明示的な再試行へ切り替える',async()=>{
+ expect(appUpdateAction(null)).toEqual({label:'今すぐ更新',needsConfirmation:true});
+ const f=activationFixture();const attempt=f.activate().catch(appUpdateFailure);await Promise.resolve();f.reply('newlife-update-blocked');const failure=await attempt;
+ expect(failure.blocked).toBe(true);expect(failure.message).toContain('Safariのタブ');expect(failure.message).toContain('入力を保存');expect(failure.message).toContain('この画面は開いたまま');
+ expect(appUpdateAction(failure)).toEqual({label:'別の画面を閉じたので再試行',needsConfirmation:false});
+ expect(appUpdateAction(appUpdateFailure(Error('通信失敗'))).needsConfirmation).toBe(true);
+ // Verify the real Notebook routes both actions through the same save/leave/lock guard.
+ const {readFile}=await import('node:fs/promises');const main=await readFile('src/main.jsx','utf8');
+ expect(main).toContain('if(!updateSafe||updateLock.current||!canLeaveLedger())return;');
+ expect(main).toContain('if(updateAction.needsConfirmation&&!window.confirm(');
+ expect(main).toContain('setUpdateError(appUpdateFailure(error))');
+ expect(main).toContain('updateAction.label');
 });

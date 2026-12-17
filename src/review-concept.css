@@ -65,3 +65,15 @@
 .todo-purpose-select{grid-column:1/-1;display:flex;gap:6px;align-items:center;font-size:.82rem}.todo-purpose-select select{flex:1;min-width:0;min-height:44px}
 /* Keep keyboard focus above the fixed navigation as its labels grow with text size. */
 .todo-purpose-select select{scroll-margin-bottom:calc(max(var(--nav-height),5rem) + env(safe-area-inset-bottom))}
+
+/* Standard live ToDo only: keep the label and actions while reducing vertical overhead. */
+.todo-standard-entry{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px}
+.todo-standard-entry>label{flex:1 1 10rem;min-width:0}
+.todo-standard-entry input{min-width:0;width:100%;min-height:44px}
+.todo-standard-entry>.button{flex:0 0 auto;min-height:44px;max-width:100%}
+.todo-standard-tools{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-items:start}
+.todo-standard-tools>details{min-width:0;grid-column:auto}
+.todo-standard-tools summary{min-height:44px;overflow-wrap:anywhere;line-height:1.4;padding-block:.35em}
+@media(min-width:320px){
+ .todo-standard-tools:not(:has(>details[open])){grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr))}
+}
