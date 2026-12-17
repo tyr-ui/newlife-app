@@ -2,7 +2,7 @@ import {syntheticJapanesePng} from './ocr-fixture.js';
 import { readFile } from 'node:fs/promises';
 import { devices, expect, test } from '@playwright/test';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, deleteDoc } from 'firebase/firestore';
 import { groupPath, legacyFixture } from './fixtures.js';
 
 async function signIn(page, name, existing = false) {
@@ -2072,6 +2072,61 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
   } finally {
     await second.close();
     await guest.close();
+  }
+});
+
+// A controlled local-emulator delay verifies the diagnostic and the existing retry path.
+test('初回サーバーsnapshotを遅延させても書込前に停止し、再試行で復旧する',async({page})=>{
+  const observed=await observeSync(page);syncObservers.set(page,observed);
+  const fixture=await initializeTestEnvironment({projectId:'demo-newlife',firestore:{rules:await readFile('firestore.rules','utf8')}});
+  let previous,changed=false,release;
+  const held=new Promise(resolve=>{release=resolve});
+  const listen=url=>url.hostname==='127.0.0.1'&&url.port==='8088'&&url.pathname.endsWith('/Listen/channel');
+  const delay=async route=>{await held;await route.continue().catch(()=>{})};
+  try{
+    await signIn(page,'snapshot-diagnostic');
+    const uid=await requestUid(page);
+    await fixture.withSecurityRulesDisabled(async admin=>{
+      const group=doc(admin.firestore(),groupPath);
+      previous=await getDoc(group);
+      await setDoc(group,{memberUids:[uid]});
+      changed=true;
+    });
+    await page.getByRole('button',{name:'アクセスを再確認'}).click();
+    await synced(page,'diagnostic-initial');
+    observed.events.length=0;
+    await page.route(listen,delay);
+    observed.record('reload-start');
+    await page.reload();
+    await expect(page.getByRole('alert')).toContainText('共有ノートへの接続に時間がかかっています',{timeout:20000});
+    await expect(page.getByRole('navigation',{name:'主な画面'})).toHaveCount(0);
+    const retry=page.getByRole('button',{name:'アクセスを再確認'});
+    await expect(retry).toBeEnabled();
+    await expect.poll(()=>observed.events.some(e=>e.kind==='listen-request')).toBe(true);
+    await expect.poll(()=>observed.events.some(e=>e.kind==='auth-user')).toBe(true);
+    await expect.poll(()=>observed.events.some(e=>e.kind==='gate-timeout-check')).toBe(true);
+    expect(observed.events.some(e=>e.kind.startsWith('server-'))).toBe(false);
+    const before=observed.events.filter(e=>e.kind==='subscribe').length;
+    observed.record('manual-retry');
+    await retry.click();
+    await expect.poll(()=>observed.events.filter(e=>e.kind==='subscribe').length).toBeGreaterThan(before);
+    release();
+    await page.unrouteAll({behavior:'wait'});
+    await synced(page,'diagnostic-controlled-retry');
+    await expect.poll(()=>observed.events.some(e=>e.kind.startsWith('server-'))).toBe(true);
+    await expect(page.getByRole('navigation',{name:'主な画面'})).toBeVisible();
+    console.log('SYNC_CONTROLLED_DELAY_EVIDENCE '+JSON.stringify({events:observed.events}));
+  }finally{
+    release();
+    await page.unrouteAll({behavior:'wait'}).catch(()=>{});
+    await page.close().catch(()=>{});
+    try{
+      if(changed)await fixture.withSecurityRulesDisabled(async admin=>{
+        const group=doc(admin.firestore(),groupPath);
+        if(previous.exists())await setDoc(group,previous.data());
+        else await deleteDoc(group);
+      });
+    }finally{await fixture.cleanup()}
   }
 });
 
