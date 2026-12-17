@@ -19,7 +19,7 @@ import {todayIn,includesPurchase,wishlistDraft,taskProgressPatch,purchaseDisplay
 import {canClassifyTodo,todoClassification,todoClassificationLabel} from './todo-classification.js';
 import {categoryEntries,categoryKinds,categoryLayoutKey,categoryName} from './list-organize.js';
 import {defaultTabs,homeSections,readLayout,writeLayout,normalizeLayout,moveItem} from './layout-preferences.js';
-import {watchAppUpdates,appBuildLabel,activateAppUpdate} from './app-update.js';
+import {watchAppUpdates,appBuildLabel,activateAppUpdate,appUpdateFailure,appUpdateAction} from './app-update.js';
 import {SharedFixedCosts} from './shared-fixed-costs.jsx';
 import {sharedCostsEnabled,sharedCostsReadOnly,connectSharedFixedCosts} from './shared-fixed-cost-connection.js';
 import {createReviewStore} from './review-demo.js';
@@ -207,7 +207,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     if(document.activeElement===document.body||document.activeElement===purchaseReceipt.trigger){purchaseReceiptRef.current.focus({preventScroll:true});purchaseReceiptRef.current.scrollIntoView({block:'nearest'});}
   },[purchaseReceipt]);
   const [busy, setBusy] = useState(false);
-  const [updating,setUpdating]=useState(false),[updateError,setUpdateError]=useState('');
+  const [updating,setUpdating]=useState(false),[updateError,setUpdateError]=useState(null);
   const updateLock=useRef(false);
   const writing=useRef(false);
   useEffect(()=>{
@@ -371,11 +371,13 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const editorLatest=editor?.row?view.rows.find(row=>row.key===editor.row.key):null;
   const editorStale=Boolean(editor?.row&&!view.cached&&(!editorLatest||editorLatest.deleted||editorLatest.revision!==editor.row.revision));
   const updateSafe=kind==='home'&&canWrite&&!busy&&!writing.current&&!editor&&!deleteRow&&!bulkOpen&&!quickAdd&&!ledgerResume&&!updating;
+  const updateAction=appUpdateAction(updateError);
   async function updateNow(){
-    if(!updateSafe||updateLock.current||!canLeaveLedger()||!window.confirm('保存済みの状態でアプリを更新しますか？'))return;
-    updateLock.current=true;setUpdating(true);setUpdateError('');
+    if(!updateSafe||updateLock.current||!canLeaveLedger())return;
+    if(updateAction.needsConfirmation&&!window.confirm('保存済みの状態でアプリを更新しますか？'))return;
+    updateLock.current=true;setUpdating(true);setUpdateError(null);
     try{await activateAppUpdate(navigator.serviceWorker);location.reload();}
-    catch(error){setUpdateError(error instanceof Error?error.message:'更新できませんでした。');setUpdating(false);updateLock.current=false;}
+    catch(error){setUpdateError(appUpdateFailure(error));setUpdating(false);updateLock.current=false;}
   }
   return <>
     {demo&&<p className={'review-demo-banner'+(compactCards?' review-demo-banner-compact':'')} role="status"><span>{parityDemo&&reviewParams.get('living-layout')==='custom'?'架空デモ・記録は再読込で初期化／表示設定は端末に保存':compactCards?'架空デモ（再読込で初期化）':portal?'架空デモ・再読込で初期化（表示設定は保持）':concept?'架空デモ・再読込で初期化':'デモ（架空データ・再読み込みで初期化）'}</span>{!parityDemo&&concept&&<span> ／ 比較試作・既定デモとは別構成</span>}<span className="review-build-id"> ／ ビルド元：{__APP_BUILD_SHA__ || '開発・識別子なし'}</span></p>}
@@ -388,7 +390,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       </div>
     </div></header>
     <main className={'content'+(compactCards&&tab==='home'?' compact-home-content':'')+(compactScreens?' compact-screens-demo':'')+(normalDailyHome&&tab!=='home'?' compact-screens-live':'')}>
-      {updateAvailable&&<section className="app-update-note" aria-label="アプリの更新"><p>新しいバージョンがあります。</p><button type="button" className="button secondary" disabled={!updateSafe} onClick={()=>void updateNow()}>今すぐ更新</button>{!updateSafe&&!updating&&<p className="muted">編集を保存してホームに戻り、同期完了後に更新してください。</p>}{updateError&&<p role="alert">{updateError}</p>}</section>}
+      {updateAvailable&&<section className="app-update-note" aria-label="アプリの更新"><p>新しいバージョンがあります。</p><button type="button" className="button secondary" disabled={!updateSafe} onClick={()=>void updateNow()}>{updating?'更新中…':updateAction.label}</button>{!updateSafe&&!updating&&<p className="muted">編集を保存してホームに戻り、同期完了後に更新してください。</p>}{updateError&&<p role="alert">{updateError.message}</p>}</section>}
       {!canWrite && <p className="offline-note" role="status">最後に同期した内容を表示しています。編集・保存は通信の再開後にできます。</p>}
       {error && !editor && !deleteRow && <p className="alert" role="alert">{error}</p>}
       {bulkNotice&&<p role="status">{bulkNotice}</p>}
