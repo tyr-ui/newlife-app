@@ -29,5 +29,14 @@ test('引っ越し準備の追加候補は時期別に確認でき、勝手に�
   await expect(panel.getByRole('button',{name:'鍵の受取・本数確認を追加候補として開く',exact:true})).toBeVisible();
   await expect(prep.getByText('未完了・未確認 0件 ／ 完了・確認済み 0件',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await expect(panel.getByText('別の部屋を測る場合は',{exact:false})).toBeVisible();
+  await prep.getByText('＋ 準備項目を追加',{exact:true}).click();
+  await prep.getByLabel('追加する準備の種類').selectOption('measurements');
+  await prep.getByRole('button',{name:'追加する',exact:true}).click();
+  await expect(draft.getByLabel('採寸箇所',{exact:true})).toBeVisible();
+  await draft.getByLabel('採寸箇所',{exact:true}).fill('寝室の家具配置スペース');
+  await draft.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(draft).toHaveCount(0);
+  await expect(prep.getByText('未完了・未確認 0件 ／ 完了・確認済み 0件',{exact:true})).toBeVisible();
  }
 });

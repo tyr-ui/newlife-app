@@ -1929,11 +1929,18 @@ test('explicit ISO dates in measurement and confirmation timing are fixed deadli
 });
 
 
-test('追加の居室・玄関・洗面収納採寸候補は代表別名と完了項目を尊重する',()=>{
+test('追加の居室・玄関・洗面収納採寸候補は同範囲の別名だけ照合し完了項目を尊重する',()=>{
  const rows=[{key:'a',kind:'measurements',data:{title:'ベッド置き場の採寸',checked:true,answer:'200',unit:'cm'}},{key:'b',kind:'measurements',data:{title:'玄関収納の採寸',checked:false}},{key:'c',kind:'measurements',deleted:true,data:{title:'洗面収納の採寸'}},{key:'d',kind:'measurements',data:{title:'洗濯機置き場',checked:true}}];
  const before=JSON.stringify(rows),suggestions=preparationSuggestions(preparationRows(rows));
  const find=id=>suggestions.find(s=>s.id===id);
- assert.equal(find('room-layout').registered,true);
+ assert.equal(find('room-layout').registered,false);
+ const narrow=['ベッド設置スペース','居室の採寸','洗面台収納の寸法','靴箱の採寸'];
+ const narrowRows=narrow.map((title,i)=>({key:'n'+i,kind:'measurements',data:{title,checked:true}}));
+ const narrowCandidates=preparationSuggestions(preparationRows(narrowRows));
+ for(const id of ['room-layout','entry-storage','washroom-storage'])assert.equal(narrowCandidates.find(s=>s.id===id).registered,false);
+ const broadRows=['居室の家具配置の採寸','玄関収納の寸法','洗面所収納の寸法'].map((title,i)=>({key:'w'+i,kind:'measurements',data:{title,checked:true}}));
+ const broadCandidates=preparationSuggestions(preparationRows(broadRows));
+ for(const id of ['room-layout','entry-storage','washroom-storage'])assert.equal(broadCandidates.find(s=>s.id===id).registered,true);
  assert.equal(find('entry-storage').registered,true);
  assert.equal(find('washroom-storage').registered,false);
  assert.equal(find('washer').registered,true);
