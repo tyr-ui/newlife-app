@@ -178,3 +178,43 @@ test('approval history preserves exact reviewed tree across squash merges withou
   assert.equal(tree(riskyRecord),tree(risky));assert.match(gate(),/^eligible=false/)
  }finally{rmSync(dir,{recursive:true,force:true})}
 })
+
+test('dependency configuration cannot bypass the actual gate even with exact tree approval',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'auto-hosting-dependencies-'));
+ try{
+  const git=(...args)=>execFileSync('git',args,{cwd:dir,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+  const script=fileURLToPath(new URL('./auto-hosting.mjs',import.meta.url));
+  const put=(path,body)=>{mkdirSync(dirname(join(dir,path)),{recursive:true});writeFileSync(join(dir,path),body)};
+  const protectedPaths=['.npmrc','nested/.npmrc','npm-shrinkwrap.json','nested/package.json','nested/package-lock.json','.gitmodules','.gitattributes','.yarnrc.yml','yarn.lock','pnpm-lock.yaml','pnpm-workspace.yaml','bun.lock','bun.lockb'];
+  const ordinary='src/fixture.js',baseRef='refs/remotes/origin/hosting-approved-base',releaseRef='refs/remotes/origin/hosting-approved-release';
+  git('init','-q');git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid');
+  put(css,'body{}');put('package.json','{}');put('package-lock.json','{}');put(ordinary,'fixture');
+  git('add','.');git('commit','-qm','empty configuration baseline');const empty=git('rev-parse','HEAD');
+  for(const path of protectedPaths){assert.equal(isProtectedHostingPath(path),true,path);put(path,'fixture '+path)}
+  git('add','.');git('commit','-qm','configuration baseline');const populated=git('rev-parse','HEAD');
+  const out=join(dir,'.output');
+  const check=(base,eligible,label)=>{
+   git('update-ref',baseRef,base);
+   const head=git('rev-parse','HEAD');
+   git('update-ref',releaseRef,head);
+   assert.equal(git('rev-parse',releaseRef+'^{tree}'),git('rev-parse','HEAD^{tree}'));
+   writeFileSync(out,'');
+   const reason=execFileSync(process.execPath,[script,'gate'],{cwd:dir,env:{...process.env,GITHUB_SHA:head,GITHUB_OUTPUT:out},encoding:'utf8',stdio:['ignore','pipe','pipe']});
+   assert.match(readFileSync(out,'utf8'),new RegExp('^eligible='+eligible+'\\n'),label);
+   if(!eligible)assert.match(reason,/Protected production configuration changed/,label);
+  };
+  for(const path of protectedPaths){
+   git('reset','--hard',empty);put(path,'added');git('add','--',path);git('commit','-qm','add');check(empty,false,'add '+path);
+   git('reset','--hard',populated);put(path,'changed');git('add','--',path);git('commit','-qm','modify');check(populated,false,'modify '+path);
+   git('reset','--hard',populated);git('rm','--',path);git('commit','-qm','delete');check(populated,false,'delete '+path);
+   git('reset','--hard',populated);git('rm','--',ordinary);git('mv','--',path,ordinary);git('commit','-qm','rename out');check(populated,false,'rename out '+path);
+   git('reset','--hard',empty);mkdirSync(dirname(join(dir,path)),{recursive:true});git('mv','--',ordinary,path);git('commit','-qm','rename in');check(empty,false,'rename in '+path);
+  }
+  // Keep root package paths on the separate existing exact blob exception route.
+  assert.equal(isProtectedHostingPath('package.json'),false);
+  assert.equal(isProtectedHostingPath('package-lock.json'),false);
+  assert.equal(isProtectedHostingPath(ordinary),false);
+  git('reset','--hard',populated);put(ordinary,'reviewed UI');git('add',ordinary);git('commit','-qm','reviewed application');check(populated,true,'reviewed application');
+  git('reset','--hard',populated);put(css,'body{margin:0}');git('add',css);git('commit','-qm','CSS');check(populated,true,'CSS only');
+ }finally{rmSync(dir,{recursive:true,force:true})}
+});

@@ -41,6 +41,8 @@ const protectedHostingPaths=new Set(['firestore.rules','firestore.indexes.json',
 export function isProtectedHostingPath(path){
   if(typeof path!=='string'||!path)return false
   return protectedHostingPaths.has(path)||path.startsWith('.github/')||path.startsWith('scripts/')||
+    /(?:^|\/)(?:\.npmrc|npm-shrinkwrap\.json|\.gitmodules|\.gitattributes|\.yarnrc(?:\.yml)?|yarn\.lock|pnpm-lock\.yaml|pnpm-workspace\.yaml|bun\.lockb?)$/.test(path)||
+    /\/(?:package\.json|package-lock\.json)$/.test(path)||
     /(?:^|\/)(?:auth|authentication|authorization|permissions?|migrations?|schemas?)(?:\/|[.-]|$)/i.test(path)||
     /(?:^|\/)(?:firebase(?:\.[^/]+)?\.json|firestore(?:\.[^/]+)?\.rules|firestore\.indexes\.json|\.firebaserc|vite\.config\.[^/]+)$/.test(path)
 }

@@ -37,3 +37,5 @@ CSS限定の自動公開条件は維持する。非CSS差分がある場合に�
 - 追加監査：共用固定費の接続モジュールはFirebase再認証とrunTransaction、編集ストアは取引書込を行う。接続/モード/redirect intent/読書きストア、model/snapshot decoder、連絡帳の候補ストア/アーカイブ/Rules断片も明示保護に追加し、各パスをexact承認付きの否定試験に含める。新規名称・実行時の挙動は独立レビューで補う。ゲートは現行checkoutから動くため、意図的に判定自体を削除した変更をこの自己検査だけで防げるとは主張しない。workflow/ゲート変更の独立承認を必須とする。
 
 - 承認履歴の分岐対策候補：旧承認refと独立レビュー済みheadを親に持ち、そのheadのtreeを正確に保持する承認記録commitをfast-forwardで設定する案。実際のgateを呼ぶ架空git回帰でsquash後の分岐、古いexpected ref拒否、exact tree一致時の許可、未レビュー混入とRules変更の拒否を検証する。承認者の本人性・レビュー証跡・同時更新の管理は別途必要。実際のref更新手順の採用はMuseレビューとCI成功まで保留、ゲート条件やworkflow/権限に変更なし。
+
+- 依存設定の追加監査：階層を問わず npmrc、shrinkwrap、Git属性・サブモジュール設定、Yarn/pnpm/Bun設定・lockfile、および別階層のpackage.json/package-lock.jsonを保護する。ルートpackage/lockの既存exact blob例外は維持。実gateを用いた架空gitの5操作×13パスと通常UI/CSS対照を追加。最新mainへの同期・正式CI・独立レビュー・公開は未完。
