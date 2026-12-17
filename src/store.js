@@ -18,7 +18,7 @@ export function createStore(db, uid) {
     const evidence=kind=>{if(observeRows&&import.meta.env?.DEV&&import.meta.env?.VITE_USE_EMULATORS==='true'&&globalThis.__newlifeSyncEvidence===true)console.debug('SYNC_EMULATOR_CALLBACK '+kind)};
     evidence('subscribe');
     return onSnapshot(target, { includeMetadataChanges: true }, (snapshot) => {
-      evidence(snapshot.metadata.fromCache?'cached':'server');
+      evidence((snapshot.metadata.fromCache?'cached':'server')+(snapshot.metadata.hasPendingWrites?'-pending':'-clean'));
       try {
         callback(convert(snapshot), snapshot.metadata.fromCache);
       } catch {
