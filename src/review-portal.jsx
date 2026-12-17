@@ -1,5 +1,5 @@
 import {ContractDeadlineList} from './contract-deadline-list.jsx';
-import {useLayoutEffect,useRef,useState} from 'react';
+import {useId,useLayoutEffect,useRef,useState} from 'react';
 import {listMatchesStatus,purchaseOverview,todayIn} from './model.js';
 import {preparationRows} from './preparation.js';
 import {choreOverview,restockNeededRows} from './chores.js';
@@ -161,9 +161,11 @@ function LivingLayoutControls({layout,entries,apply,activeDefaults=false,default
 function PortalLayoutControls({layout,apply,notice,liveUid,initialOpen=false,legacyOnly=false,splitHome=false}){
  const entries=liveUid?liveCategories:categories;
  const ordered=layout.order.map(k=>entries.find(c=>c.id===k));
- return <details className="portal-settings" open={initialOpen||undefined}><summary>{legacyOnly?'従来ホームの表示・並び順を変更':'ホームの表示・並び順を変更'}</summary><p>{legacyOnly?'この設定は従来ホームに適用されます。標準のコンパクトホームにはタイルを表示しません。':''}{liveUid?(splitHome?'従来の分割ホームには、選んだ機能を並び順の先頭から最大5件表示します。他の機能は暮らしから開けます。':'ホームに表示する機能の数に上限はありません。ホームの「すべての機能」から非表示の機能も開けます。'):''}ホームから隠してもデータは削除されません。個人・共用のアクセス権限とは別です。{liveUid?'この端末の本人用表示設定だけを保存します。':'デモの表示設定だけをこのブラウザに保存します。'}</p>
+ const overflowIds=new Set(liveUid&&splitHome?ordered.filter(c=>layout.visible.includes(c.id)).slice(5).map(c=>c.id):[]);
+ const descriptionId=useId();
+ return <details className="portal-settings" open={initialOpen||undefined}><summary>{legacyOnly?'前のホームの表示・並び順を変更':'ホームの表示・並び順を変更'}</summary><p>{legacyOnly?'この設定は前のホームに適用されます。標準ホームにはタイルを表示しません。':''}{liveUid?(splitHome?'前のホームには、選んだ機能を並び順の先頭から最大5件表示します。6件目以降も暮らしから開けます。':'ホームに表示する機能の数に上限はありません。ホームの「すべての機能」から非表示の機能も開けます。'):''}ホームから隠してもデータは削除されません。個人・共用のアクセス権限とは別です。{liveUid?'この端末の本人用表示設定だけを保存します。':'デモの表示設定だけをこのブラウザに保存します。'}</p>
  {liveUid&&<div className="concept-chips" role="group" aria-label="ホームのタイル列数">{[2,3].map(columns=><button type="button" key={columns} aria-pressed={layout.columns===columns} onClick={()=>apply({...layout,columns})}>{columns}列</button>)}</div>}
- {ordered.map((c,i)=><div className="portal-setting" key={c.id}><label><input type="checkbox" checked={layout.visible.includes(c.id)} onChange={e=>apply({...layout,visible:e.target.checked?[...layout.visible,c.id]:layout.visible.filter(k=>k!==c.id)})}/>{c.name}</label><button type="button" aria-label={c.name+'を上へ'} disabled={i===0} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,-1)})}>↑</button><button type="button" aria-label={c.name+'を下へ'} disabled={i===ordered.length-1} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,1)})}>↓</button></div>)}
+ {ordered.map((c,i)=><div className="portal-setting" key={c.id}><label><input type="checkbox" aria-label={c.name} aria-describedby={overflowIds.has(c.id)?descriptionId+'-'+c.id:undefined} checked={layout.visible.includes(c.id)} onChange={e=>apply({...layout,visible:e.target.checked?[...layout.visible,c.id]:layout.visible.filter(k=>k!==c.id)})}/><span>{c.name}{overflowIds.has(c.id)&&<small className="portal-cap-note" id={descriptionId+'-'+c.id}>6件目以降・ホームに表示されません</small>}</span></label><button type="button" aria-label={c.name+'を上へ'} disabled={i===0} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,-1)})}>↑</button><button type="button" aria-label={c.name+'を下へ'} disabled={i===ordered.length-1} onClick={()=>apply({...layout,order:moveItem(layout.order,c.id,1)})}>↓</button></div>)}
  <button type="button" className="button secondary" onClick={()=>apply({...normalizePortalLayout(null,entries),...(liveUid?{columns:layout.columns}:{})})}>初期表示に戻す</button>{liveUid&&<p className="muted">表示する機能と並び順を初期化します。列数は変わりません。</p>}{notice&&<p role="status">{notice}</p>}</details>;
 }
 // Layout mode is an infrequent device-local preference; keep daily tile editing in the directory.
