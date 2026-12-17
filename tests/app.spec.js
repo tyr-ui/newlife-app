@@ -2089,7 +2089,10 @@ test('初回サーバーsnapshotを遅延させても書込前に停止し、再
     await fixture.withSecurityRulesDisabled(async admin=>{
       const group=doc(admin.firestore(),groupPath);
       previous=await getDoc(group);
-      await setDoc(group,{memberUids:[uid]});
+      // Production Rules require exactly two distinct member UIDs even in this isolated fixture.
+      const secondUid='snapshot-diagnostic-partner';
+      expect(uid).not.toBe(secondUid);
+      await setDoc(group,{memberUids:[uid,secondUid]});
       changed=true;
     });
     await page.getByRole('button',{name:'アクセスを再確認'}).click();
