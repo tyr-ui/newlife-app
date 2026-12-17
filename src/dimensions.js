@@ -3,7 +3,7 @@ export function lengthMm(value,unit,{allowZero=false}={}) {
   const raw=String(value??'').normalize('NFKC').trim();
   const u=String(unit??'').normalize('NFKC').trim().toLowerCase();
   const multiplier=({mm:1,cm:10,m:1000})[u];
-  if(!multiplier||!/^\d{1,7}(?:\.\d{1,3})?$/.test(raw))return null;
+  if(!multiplier||!/^(?:\d{1,7}(?:\.\d{1,3})?|\.\d{1,3})$/.test(raw))return null;
   const length=Math.round(Number(raw)*multiplier*1000)/1000;
   return Number.isFinite(length)&&length<=1000000&&(allowZero?length>=0:length>0)?length:null;
 }
