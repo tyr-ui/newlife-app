@@ -146,6 +146,14 @@ export function ConceptActions({sharedCatalog=null,purposeControls=null,separate
   if((addedRow&&todoCompleted(addedRow))||(!addedRow&&added.observed))setAdded(null);
   else if(addedRow&&!added.observed)setAdded(old=>old?.id===added.id?{...old,observed:true}:old);
  },[added,addedRow]);
+ // If a peer removed/completed a new record before our first snapshot, its ID
+ // might never be observed. Bound only the pending receipt, not an observed one.
+ const pendingAddedId=added&&!added.observed?added.id:null;
+ useEffect(()=>{
+  if(!pendingAddedId)return;
+  const timeout=setTimeout(()=>setAdded(old=>old?.id===pendingAddedId&&!old.observed?null:old),60000);
+  return()=>clearTimeout(timeout);
+ },[pendingAddedId]);
  const [recent,setRecent]=useState(null),[undoMessage,setUndoMessage]=useState(null);
  const undoToastRef=useRef(null),landingHeading=useRef(null);
  useEffect(()=>{if(!landing||!landingHeading.current)return;const heading=landingHeading.current;heading.focus({preventScroll:true});heading.scrollIntoView({block:'center'});consumeLanding?.()},[landing]);

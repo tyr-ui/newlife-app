@@ -52,3 +52,25 @@ for(const [width,theme] of [[320,'dark'],[390,'light']]){
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  });
 }
+
+test('初回同期未観測の追加通知は60秒で消え、期限内に観測した通知は残る',async({page,baseURL})=>{
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(baseURL).origin?route.continue():route.abort());
+ await page.clock.install();
+ await page.goto('/tests/todo-notice-delay-fixture.html');
+ const form=page.getByRole('form',{name:'ToDoの直接追加'}),receipt=page.getByRole('region',{name:'ToDoの追加結果'});
+ const add=async name=>{await form.getByLabel('やることを入力').fill(name);await form.getByRole('button',{name:'追加',exact:true}).click();await expect(receipt).toContainText(name)};
+ await add('架空の未着通知');
+ await expect(receipt.getByRole('button',{name:'追加したToDoを見る'})).toBeDisabled();
+ await page.clock.fastForward(59000);
+ await expect(receipt).toBeVisible();
+ await page.clock.fastForward(2000);
+ await expect(receipt).toHaveCount(0);
+ await add('架空の遅延同期');
+ await page.clock.fastForward(30000);
+ await page.getByRole('button',{name:'架空の同期結果を反映'}).click();
+ await expect(receipt.getByRole('button',{name:'追加したToDoを見る'})).toBeEnabled();
+ await page.clock.fastForward(31000);
+ await expect(receipt).toContainText('架空の遅延同期');
+ await page.getByRole('button',{name:'架空の共有相手が削除'}).click();
+ await expect(receipt).toHaveCount(0);
+});
