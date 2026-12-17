@@ -275,3 +275,6 @@ body:has(.daily-home-review) .header{padding-inline:max(8px,env(safe-area-inset-
 .daily-home-review .home-live-weather .daily-date-strip{flex-wrap:nowrap}
 .daily-home-review .home-weather-source{font-size:.7rem;color:var(--daily-muted)}
 .daily-home-review .home-weather-source a{color:inherit;text-decoration:underline}
+
+.portal-setting .portal-cap-note{display:block;font-size:.75rem;line-height:1.4;color:inherit;overflow-wrap:anywhere}
+.portal-setting label>span{min-width:0}
