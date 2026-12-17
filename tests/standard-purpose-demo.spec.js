@@ -1,0 +1,64 @@
+import {test,expect} from '@playwright/test';
+
+for(const [width,theme] of [[320,'dark'],[390,'light']]){
+ test('標準デモの実目的別予算と明示割当は総額を保ち再読込で初期化する '+width,async({page})=>{
+  await page.setViewportSize({width,height:844});
+  const url='/?demo=1&theme='+theme;
+  const nav=page.getByRole('navigation',{name:'主な画面'});
+  const openBudget=async()=>{
+   await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+   await page.getByRole('region',{name:'暮らしのメニュー'}).getByRole('button',{name:'購入・備品',exact:true}).click();
+   await page.getByRole('region',{name:'購入予算の概要'}).getByRole('button',{name:/内訳を見る/}).click();
+  };
+  await page.goto(url);
+  await openBudget();
+  const standard=page.getByRole('region',{name:'買い物予算'});
+  const purpose=page.getByRole('region',{name:'共有の目的別購入予算'});
+  const move=purpose.getByRole('group',{name:'引っ越しの購入予算'});
+  const marriage=purpose.getByRole('group',{name:'結婚の購入予算'});
+  const unclassified=purpose.getByRole('group',{name:'未分類の購入予算'});
+  const total=standard.locator('.concept-total');
+  const original=await total.innerText();
+  await expect(total).toContainText('444,800');
+  await expect(purpose.getByText('全目的の支出見込み',{exact:false})).toContainText(original);
+  await expect(move).toContainText('3件');
+  await expect(move).toContainText('149,800');
+  await expect(marriage).toContainText('1件');
+  await expect(marriage).toContainText('1,000');
+  await expect(unclassified).toBeVisible();
+  await purpose.getByText('購入品の大分類を確認・編集',{exact:true}).click();
+  const item=purpose.getByRole('button',{name:/架空のダイニングテーブル/});
+  await item.click();
+  const editor=page.getByRole('dialog',{name:'項目を編集'});
+  const classification=editor.getByLabel('大分類（目的）',{exact:true});
+  await expect(classification).toHaveValue('demo-move');
+  await classification.selectOption('demo-marriage');
+  await editor.getByRole('button',{name:'保存',exact:true}).click();
+  await expect(editor).toHaveCount(0);
+  await expect(move).toContainText('2件');
+  await expect(move).toContainText('120,000');
+  await expect(marriage).toContainText('2件');
+  await expect(marriage).toContainText('30,800');
+  await expect(total).toHaveText(original);
+  await expect(purpose.getByText('全目的の支出見込み',{exact:false})).toContainText(original);
+  await item.click();
+  await expect(classification).toHaveValue('demo-marriage');
+  await editor.getByRole('button',{name:'閉じる',exact:true}).click();
+  await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+  await page.getByText(/詳細フィルター/).click();
+  const filter=page.getByLabel('大分類で絞り込む',{exact:true});
+  await filter.selectOption('demo-move');
+  const task=page.locator('.todo-state-row .concept-line').filter({hasText:'架空の電気契約'});
+  await expect(task).toBeVisible();
+  await expect(page.locator('.todo-state-row .concept-line').filter({hasText:'架空の手続き（期限超過）'})).toHaveCount(0);
+  await task.click();
+  await expect(classification).toHaveValue('demo-move');
+  await editor.getByRole('button',{name:'閉じる',exact:true}).click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.reload();
+  await openBudget();
+  await expect(move).toContainText('149,800');
+  await expect(marriage).toContainText('1,000');
+  await expect(total).toHaveText(original);
+ });
+}
