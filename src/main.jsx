@@ -180,7 +180,10 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const screen=tab==='other'?other:tab;
   const liveRoot=screen==='menu'||screen==='guides'&&listViews.guides?.status!=='guide-cost'?'other':screen;
   const fallbackNav=conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status,true);
-  const currentNav=screen==='settings'?'settings':liveTabs.some(([id])=>id===liveRoot)?liveRoot:liveTabs.some(([id])=>id===fallbackNav)?fallbackNav:'other';
+  // The standard bar describes the current screen, not a persistent registration action.
+  // Housing screens belong to Living; the task list and its task-specific screens to ToDo.
+  const standardCurrentNav=screen==='settings'||screen==='feedback'?null:screen==='home'?'home':['actions','tasks','questions','delivery'].includes(screen)?'actions':'other';
+  const currentNav=fixedStandardNav?standardCurrentNav:screen==='settings'?'settings':liveTabs.some(([id])=>id===liveRoot)?liveRoot:liveTabs.some(([id])=>id===fallbackNav)?fallbackNav:'other';
   useLayoutEffect(()=>{if(!livePortal||liveTabs.length<=4)return;const nav=navRef.current,active=nav?.querySelector('[aria-current="page"]');if(!active)return;const n=nav.getBoundingClientRect(),a=active.getBoundingClientRect();if(a.left<n.left)nav.scrollLeft-=n.left-a.left;else if(a.right>n.right)nav.scrollLeft+=a.right-n.right;},[livePortal,liveTabs,currentNav]);
   useLayoutEffect(()=>{if(pendingScroll.current!==null){window.scrollTo(0,pendingScroll.current);pendingScroll.current=null}if(screen==='contacts'&&pendingContactFocus.current){pendingContactFocus.current=false;const heading=contactHeading.current;if(heading){heading.focus({preventScroll:true});heading.scrollIntoView({block:'nearest'})}}if(screen!=='settings'&&pendingSettingsFocus.current){pendingSettingsFocus.current=false;settingsTrigger.current?.focus({preventScroll:true})}},[screen]);
   useLayoutEffect(()=>{
@@ -391,7 +394,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
       <div className="header-actions">
         <span className={canWrite ? 'sync synced' : 'sync'} role="status">{busy ? '保存中' : demo ? 'デモ' : canWrite ? '同期済み' : online ? '再接続中' : 'オフライン'}</span>
         {demo&&!parityDemo&&concept&&<button type="button" className="settings-button review-theme-toggle" disabled={busy} onClick={toggleReviewTheme} aria-label={darkReview?'ライト配色に切替':'ダーク配色に切替'}>{darkReview?'明':'暗'}</button>}
-        <button ref={settingsTrigger} className={'settings-button'+(livePortal?' live-settings-button':'')} disabled={busy} onClick={() => select('settings')} aria-label="設定・バックアップ">{livePortal?'⚙ 設定':'⚙'}</button>
+        <button ref={settingsTrigger} className={'settings-button'+(livePortal?' live-settings-button':'')} disabled={busy} onClick={() => select('settings')} aria-label="設定・バックアップ" aria-current={fixedStandardNav&&screen==='settings'?'page':undefined}>{livePortal?'⚙ 設定':'⚙'}</button>
       </div>
     </div></header>
     <main className={'content'+(compactCards&&tab==='home'?' compact-home-content':'')+(compactScreens?' compact-screens-demo':'')+(normalDailyHome&&tab!=='home'?' compact-screens-live':'')}>
@@ -442,8 +445,8 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
             onDelete={(row) => { setError(''); setDeleteRow(row); }}
             change={(row, patch) => savePurchaseChange(row,{ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
     </main>
-    <nav ref={navRef} className={'bottom-nav'+(compactCards&&(livePortal||new URLSearchParams(location.search).get('palette')==='neutral')?' portal-neutral-nav':'')+(livePortal&&liveTabs.length>4?' live-custom-nav':'')} aria-label="主な画面"><div style={concept?{gridTemplateColumns:'repeat('+navTabs.length+', minmax('+(livePortal&&liveTabs.length>4?'88px':'0')+', 1fr))',...(livePortal&&liveTabs.length>4?{minWidth:navTabs.length*88+'px'}:{})}:undefined}>
-      {(navTabs??layout.tabs.map(id=>tabs.find(([key])=>key===id))).map(([key, icon, label]) => <button key={key} className={livePortal&&key==='quick-add'?'live-quick-add':undefined} aria-current={(concept?(livePortal?currentNav:cards&&conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status)==='money'?'other':conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status))===key:tab===key) ? 'page' : undefined} disabled={busy} onClick={() => {
+    <nav ref={navRef} className={'bottom-nav'+(compactCards&&(livePortal||new URLSearchParams(location.search).get('palette')==='neutral')?' portal-neutral-nav':'')+(livePortal&&liveTabs.length>4?' live-custom-nav':'')+(fixedStandardNav?' standard-current-nav':'')} aria-label="主な画面"><div style={concept?{gridTemplateColumns:'repeat('+navTabs.length+', minmax('+(livePortal&&liveTabs.length>4?'88px':'0')+', 1fr))',...(livePortal&&liveTabs.length>4?{minWidth:navTabs.length*88+'px'}:{})}:undefined}>
+      {(navTabs??layout.tabs.map(id=>tabs.find(([key])=>key===id))).map(([key, icon, label]) => <button key={key} className={livePortal&&key==='quick-add'?'live-quick-add':undefined} aria-haspopup={fixedStandardNav&&key==='quick-add'?'dialog':undefined} aria-expanded={fixedStandardNav&&key==='quick-add'?quickAdd:undefined} aria-current={(concept?(livePortal?currentNav:cards&&conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status)==='money'?'other':conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status))===key:tab===key) ? 'page' : undefined} disabled={busy} onClick={() => {
         if(key==='quick-add'){if(!busy&&!writing.current&&canWrite&&canLeaveLedger())openQuickAdd();return;}
         // Re-selecting the current root tab is a scroll action, not a new list
         // selection. Keep filters, saved notices and unsaved in-screen state.
