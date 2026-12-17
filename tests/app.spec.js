@@ -219,6 +219,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await page.getByRole('button',{name:/暮らしを開く/}).click();await expect(page.getByRole('heading',{name:'暮らし',exact:true})).toBeFocused();
     await expect(page.getByRole('region',{name:'すべての機能'})).toBeVisible();
     await expect(partner.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'買い物',exact:true})).toBeVisible();
+    await page.getByRole('region',{name:'すべての機能'}).getByRole('button',{name:/家具・家電/}).click();
+    await expect(page.getByRole('region',{name:'購入予算の概要'}).getByRole('button',{name:'購入予算の内訳を見る ›',exact:true})).toBeVisible();
+    await choose(page,'暮らし');
     const beforeLiving=await page.evaluate(uid=>['newlife-portal-layout-v1:','newlife-live-nav-v1:','newlife-home-mode-v1:'].map(k=>localStorage.getItem(k+uid)),firstUid);
     await expect(page.getByRole('button',{name:'暮らしの表示をカスタマイズ',exact:true})).toHaveCount(0);
     await settings(page);

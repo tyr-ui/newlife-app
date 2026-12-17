@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {standardNavForScreen} from '../src/live-nav-preference.js';
+import {standardNavForScreen,retiredStandardDestination,normalizeLiveNav} from '../src/live-nav-preference.js';
 import {tables} from '../src/schema.js';
 
 test('標準ナビの所属を全登録種別・独立画面で固定する',()=>{
@@ -7,6 +7,8 @@ test('標準ナビの所属を全登録種別・独立画面で固定する',()=
  for(const [screen,owner] of Object.entries(expected))expect(standardNavForScreen(screen),screen).toBe(owner);
  for(const screen of Object.keys(tables))expect(Object.hasOwn(expected,screen),screen).toBe(true);
  for(const screen of ['unknown','quick-add','__proto__','constructor'])expect(standardNavForScreen(screen)).toBeNull();
+ for(const screen of ['delivery','network']){expect(retiredStandardDestination(screen)).toEqual({screen:'settings',notice:'この機能は廃止されました。設定の「廃止した記録の整理」で旧記録を確認できます。'});expect(normalizeLiveNav({order:[screen],visible:[screen]}).visible).not.toContain(screen)}
+ expect(retiredStandardDestination('items')).toBeNull();
 });
 for(const [width,theme] of [[320,'dark'],[390,'light']]){
  test('標準下部ナビは実画面の所属を示し記録ダイアログで現在地を変えない '+width,async({page,baseURL})=>{
@@ -59,12 +61,16 @@ for(const [width,theme] of [[320,'dark'],[390,'light']]){
   await page.getByRole('region',{name:'暮らしのメニュー'}).getByRole('button',{name:'購入・備品',exact:true}).click();
   await expect(page.getByRole('region',{name:'購入予算の概要'})).toBeVisible();
   await current('暮らし');
-  await page.getByRole('region',{name:'購入予算の概要'}).getByRole('button',{name:/内訳を見る/}).click();
+  await page.getByRole('region',{name:'購入予算の概要'}).getByRole('button',{name:'購入予算の内訳を見る ›',exact:true}).click();
   await expect(page.getByRole('heading',{name:'購入予算',exact:true})).toBeVisible();
   await openRecord('暮らし');
   await settings.click();
   await current(null);
   await expect(settings).toHaveAttribute('aria-current','page');
+  const feedback=page.getByRole('button',{name:'アプリ改善要望',exact:true});
+  await feedback.click();await current(null);await expect(settings).toHaveAttribute('aria-current','location');
+  await page.getByRole('button',{name:'‹ 設定に戻る',exact:true}).click();await current(null);await expect(settings).toHaveAttribute('aria-current','page');await expect(feedback).toBeFocused();
+  const retired=page.getByRole('region',{name:'廃止した記録の整理'});await expect(retired).toContainText('配送 1件・住まいの確認 1件');await retired.getByText('旧記録の内容（2件）',{exact:true}).click();await expect(retired).toContainText('架空の通信環境確認');await expect(retired.getByRole('button',{name:'旧項目を整理する',exact:true})).toBeVisible();await expect(retired).toContainText('復元しても通常の一覧には戻りません。');
   await page.getByRole('button',{name:/前の画面に戻る/}).click();
   await current('暮らし');
   await expect(settings).not.toHaveAttribute('aria-current','page');
@@ -78,3 +84,9 @@ for(const [width,theme] of [[320,'dark'],[390,'light']]){
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  });
 }
+
+test('比較URLの購入予算入口は従来の文言を保持する',async({page})=>{
+ await page.goto('/?demo=1&ui=live');
+ await page.getByRole('button',{name:/購入品|家具・家電/}).first().click();
+ await expect(page.getByRole('region',{name:'購入予算の概要'}).getByRole('button',{name:'分類別の内訳を見る ›',exact:true})).toBeVisible();
+});
