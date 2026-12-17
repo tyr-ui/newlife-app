@@ -82,7 +82,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       await choose(member,'暮らし');await expect(member.getByRole('region',{name:'暮らしのメニュー'})).toBeVisible();
       expect(await member.evaluate(uid=>['newlife-home-mode-v1:','newlife-daily-home-v1:','newlife-living-grouped-v1:','newlife-live-nav-v1:'].map(key=>localStorage.getItem(key+uid)),uid)).toEqual([null,null,null,null]);
       // Explicitly choose the legacy layout for the existing legacy regression below.
-      if(member===page){await expect(member.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true})).toHaveCount(0);await settings(member);await member.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true}).click();await member.getByRole('button',{name:'従来のホームに戻す',exact:true}).click();}
+      if(member===page){await expect(member.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true})).toHaveCount(0);await settings(member);await member.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true}).click();await member.getByRole('button',{name:'前のホームに戻す',exact:true}).click();}
       else await settings(member);
       await member.getByRole('button',{name:'従来の画面に戻す',exact:true}).click();
       await choose(member,'ホーム');
@@ -874,7 +874,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await settings(page);
     await page.getByRole('button',{name:'新しいホームを使う',exact:true}).click();
     await page.getByRole('button',{name:'ホームと暮らしを分ける（標準）',exact:true}).click();
-    const dailySwitch=page.getByRole('button',{name:'コンパクトなホームにする',exact:true});
+    const dailySwitch=page.getByRole('button',{name:'標準ホームにする',exact:true});
     await page.evaluate(uid=>{
       const original=Storage.prototype.setItem;
       window.restoreDailyStorage=()=>{Storage.prototype.setItem=original;delete window.restoreDailyStorage};
@@ -890,11 +890,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     }finally{await page.evaluate(()=>window.restoreDailyStorage?.())}
     const legacyHomePrefs=await page.evaluate(uid=>localStorage.getItem('newlife-portal-layout-v1:'+uid),firstUid);
     await dailySwitch.click();
-    const legacyHomeSettings=page.getByText('従来ホームの表示・並び順を変更',{exact:true});
+    const legacyHomeSettings=page.getByText('前のホームの表示・並び順を変更',{exact:true});
     await expect(legacyHomeSettings).toBeVisible();
     await expect(page.getByText('ホームの表示・並び順を変更',{exact:true})).toHaveCount(0);
     await legacyHomeSettings.click();
-    await expect(page.locator('.portal-settings')).toContainText('標準のコンパクトホームにはタイルを表示しません。');
+    await expect(page.locator('.portal-settings')).toContainText('標準ホームにはタイルを表示しません。');
     await expect(page.locator('.portal-settings')).toContainText('並び順の先頭から最大5件表示');
     await expect(page.locator('.portal-settings')).not.toContainText('上限はありません');
     expect(await page.evaluate(uid=>localStorage.getItem('newlife-portal-layout-v1:'+uid),firstUid)).toBe(legacyHomePrefs);
@@ -1202,9 +1202,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(daily.locator('.daily-chore-attention')).toHaveCount(0);
     await expect(daily.getByRole('button',{name:/^未完了 [0-9]+件$/})).toHaveAttribute('aria-label',dailyTotalBefore);
     await settings(page);
-    await page.getByRole('button',{name:'従来のホームに戻す',exact:true}).click();
+    await page.getByRole('button',{name:'前のホームに戻す',exact:true}).click();
     await expect(page.getByText('ホームの表示・並び順を変更',{exact:true})).toBeVisible();
-    await expect(page.getByText('従来ホームの表示・並び順を変更',{exact:true})).toHaveCount(0);
+    await expect(page.getByText('前のホームの表示・並び順を変更',{exact:true})).toHaveCount(0);
     await choose(page,'ホーム');
     await expect(page.locator('.daily-home-live')).toHaveCount(0);
     expect(await page.evaluate(uid=>localStorage.getItem('newlife-daily-home-v1:'+uid),firstUid)).toBe('standard');
