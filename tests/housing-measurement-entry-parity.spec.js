@@ -11,8 +11,8 @@ test('標準暮らしの住まい・準備・ToDoで採寸の完了状態と結�
   const prep=page.getByRole('region',{name:'引っ越し準備チェックリスト'});
   const openHouse=async(label)=>{
    await nav.getByRole('button',{name:'暮らし',exact:true}).click();
-   if(!await living.getByRole('button',{name:'住まい',exact:true}).count())await living.getByRole('button',{name:/すべての機能を見る/}).click();
-   await living.getByRole('button',{name:'住まい',exact:true}).click();
+   if(!await living.getByRole('button',{name:/^住まい(?: 暮らしに非表示)?$/}).count())await living.getByRole('button',{name:/すべての機能を見る/}).click();
+   await living.getByRole('button',{name:/^住まい(?: 暮らしに非表示)?$/}).click();
    await house.getByRole('button',{name:label}).click();
    await expect(house).toHaveCount(0);
   };
@@ -62,9 +62,11 @@ test('標準暮らしの住まい・準備・ToDoで採寸の完了状態と結�
   const prefs=living.getByRole('group',{name:'暮らしの表示設定'});
   await prefs.getByRole('checkbox',{name:'住まい',exact:true}).uncheck();
   await living.getByRole('button',{name:'編集を閉じる',exact:true}).click();
-  await expect(living.getByRole('button',{name:'住まい',exact:true})).toHaveCount(0);
+  await expect(living.getByRole('button',{name:/^住まい(?: 暮らしに非表示)?$/})).toHaveCount(0);
   await living.getByRole('button',{name:/すべての機能を見る/}).click();
-  await living.getByRole('button',{name:'住まい',exact:true}).click();
+  const hiddenHousing=living.getByRole('button',{name:'住まい 暮らしに非表示',exact:true});
+  await expect(hiddenHousing).toBeVisible();
+  await hiddenHousing.click();
   await house.getByRole('button',{name:/引っ越し準備の未完了項目を見る/}).click();
   await expect(prep.getByRole('button',{name:second,exact:true})).toBeVisible();
   await expect(prep.getByText('未完了・未確認 1件 ／ 完了・確認済み 1件',{exact:true})).toBeVisible();
@@ -87,7 +89,7 @@ test('標準暮らしの住まい・準備・ToDoで採寸の完了状態と結�
   await living.getByRole('button',{name:'表示・並び順を編集',exact:true}).click();
   await prefs.getByRole('checkbox',{name:'住まい',exact:true}).check();
   await living.getByRole('button',{name:'編集を閉じる',exact:true}).click();
-  await expect(living.getByRole('button',{name:'住まい',exact:true})).toBeVisible();
+  await expect(living.getByRole('button',{name:/^住まい(?: 暮らしに非表示)?$/})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
 });
