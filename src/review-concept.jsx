@@ -138,25 +138,35 @@ export function ConceptActions({sharedCatalog=null,purposeControls=null,separate
  const cancelDuplicate=()=>{setDuplicateName(null);requestAnimationFrame(()=>{const input=draftInput.current;if(input?.isConnected&&!input.disabled){input.focus({preventScroll:true});input.setSelectionRange(input.value.length,input.value.length);input.scrollIntoView({block:'nearest'})}})};
  const [submitting,setSubmitting]=useState(false),[added,setAdded]=useState(null);
  const addedRowRef=useRef(null),addedNoticeRef=useRef(null),handledAdded=useRef(null);
- const [recent,setRecent]=useState(null),[undoMessage,setUndoMessage]=useState('');
+ const addedRow=added&&rows.find(r=>r.kind==='tasks'&&r.data.id===added.id&&!r.deleted);
+ // A successful write can precede its subscription snapshot. Do not mistake that for deletion.
+ const showAdded=Boolean(added&&(addedRow?!todoCompleted(addedRow):!added.observed));
+ useEffect(()=>{
+  if(!added)return;
+  if((addedRow&&todoCompleted(addedRow))||(!addedRow&&added.observed))setAdded(null);
+  else if(addedRow&&!added.observed)setAdded(old=>old?.id===added.id?{...old,observed:true}:old);
+ },[added,addedRow]);
+ const [recent,setRecent]=useState(null),[undoMessage,setUndoMessage]=useState(null);
  const undoToastRef=useRef(null),landingHeading=useRef(null);
  useEffect(()=>{if(!landing||!landingHeading.current)return;const heading=landingHeading.current;heading.focus({preventScroll:true});heading.scrollIntoView({block:'center'});consumeLanding?.()},[landing]);
  useLayoutEffect(()=>{if(!recent?.focus||!undoToastRef.current)return;const active=document.activeElement;if(active===document.body||active===recent.trigger)undoToastRef.current.focus({preventScroll:true})},[recent]);
  useEffect(()=>{if(!recent)return;const timer=setTimeout(()=>setRecent(null),20000);return()=>clearTimeout(timer)},[recent]);
  async function completeTask(row,trigger){
-  setUndoMessage('');if(disabled||!toggleTask)return;
+  setUndoMessage(null);if(disabled||!toggleTask)return;
   const focus=document.activeElement===trigger||document.activeElement===document.body;
   if(await toggleTask(row,true)){setRecent({before:row,focus,trigger});}
  }
- const undoRow=recent&&rows.find(r=>r.key===recent.before.key);
+ const undoRow=recent&&rows.find(r=>r.key===recent.before.key&&!r.deleted);
+ const undoMessageRow=undoMessage&&rows.find(r=>r.key===undoMessage.key&&!r.deleted);
+ useEffect(()=>{if(recent&&!undoRow)setRecent(null);if(undoMessage&&!undoMessageRow)setUndoMessage(null)},[recent,undoRow,undoMessage,undoMessageRow]);
  const undoReady=Boolean(undoRow&&todoCheckable(undoRow)&&!undoRow.deleted&&undoRow.revision===recent.before.revision+1&&todoCompleted(undoRow));
  const undoStale=Boolean(recent&&(!undoRow||undoRow.revision>recent.before.revision+1||undoRow.revision===recent.before.revision+1&&!todoCompleted(undoRow)));
  async function undoRecent(){
   if(disabled||!undoReady||!restoreTask)return;
-  if(await restoreTask(undoRow,recent.before)){setRecent(null);setUndoMessage('完了を取り消しました。');}
-  else{setRecent(null);setUndoMessage('取り消せませんでした。最新の状態を確認してください。');}
+  if(await restoreTask(undoRow,recent.before)){setRecent(null);setUndoMessage({key:undoRow.key,text:'完了を取り消しました。'});}
+  else{setRecent(null);setUndoMessage({key:undoRow.key,text:'取り消せませんでした。最新の状態を確認してください。'});}
  }
- const undoNotice=live&&<>{undoMessage&&<p role="status">{undoMessage}</p>}{recent&&<section className="todo-undo-toast" aria-label="直前の完了操作" tabIndex={-1} ref={undoToastRef}><p role="status">{title(recent.before)} を完了しました。{undoStale?'記録が変更されたため直前の操作は取り消せません。':''}</p>{undoRow&&!undoRow.deleted&&todoCheckable(undoRow)&&missingTodoAnswer(undoRow)&&<div className="todo-missing-answer"><p>{missingTodoAnswer(undoRow)}です。必要に応じて内容を入力してください。</p><button type="button" className="button secondary" disabled={disabled} onClick={event=>open(undoRow.kind,undoRow,'edit-measurement',event.currentTarget)}>{undoRow.kind==='measurements'?'採寸結果を入力':'回答を入力'}</button></div>}<div><button type="button" className="button secondary" disabled={disabled||!undoReady||!restoreTask} onClick={()=>void undoRecent()}>元に戻す</button><button type="button" className="button secondary" onClick={()=>setRecent(null)}>閉じる</button></div></section>}</>;
+ const undoNotice=live&&<>{undoMessageRow&&<p role="status">{undoMessage.text}</p>}{recent&&undoRow&&<section className="todo-undo-toast" aria-label="直前の完了操作" tabIndex={-1} ref={undoToastRef}><p role="status">{title(recent.before)} を完了しました。{undoStale?'記録が変更されたため直前の操作は取り消せません。':''}</p>{undoRow&&!undoRow.deleted&&todoCheckable(undoRow)&&missingTodoAnswer(undoRow)&&<div className="todo-missing-answer"><p>{missingTodoAnswer(undoRow)}です。必要に応じて内容を入力してください。</p><button type="button" className="button secondary" disabled={disabled} onClick={event=>open(undoRow.kind,undoRow,'edit-measurement',event.currentTarget)}>{undoRow.kind==='measurements'?'採寸結果を入力':'回答を入力'}</button></div>}<div><button type="button" className="button secondary" disabled={disabled||!undoReady||!restoreTask} onClick={()=>void undoRecent()}>元に戻す</button><button type="button" className="button secondary" onClick={()=>setRecent(null)}>閉じる</button></div></section>}</>;
  const allEntries=conceptActions(rows,meta,todayIn(meta.timezone));
  const sharedProjection=readSharedPurposeActions(allEntries,sharedCatalog,{separateChores});
  const sharedPurpose=sharedProjection.available;
@@ -223,7 +233,7 @@ export function ConceptActions({sharedCatalog=null,purposeControls=null,separate
  <div className="concept-chips" role="group" aria-label="ToDoの種類">{kindOptions.map(([key,label])=><button key={key} aria-pressed={kind===key} onClick={()=>patch({kind:key,category:''})}>{label}</button>)}</div>
  {live&&['tasks','todo'].includes(kind)&&<label>ToDoの分類<select aria-label="ToDoの分類" value={category} onChange={e=>patch({category:e.target.value})}><option value="">すべての分類</option>{purposeDemo&&category&&!taskCategories.includes(category)&&<option value={category}>{category}（0件）</option>}{taskCategories.map(n=><option key={n} value={n}>{n}</option>)}</select></label>}</details>;
  return <div className="concept-home">{undoNotice}<h2 ref={landingHeading} tabIndex={-1}>{live?'ToDoリスト':'やること'}{live?` ${entries.filter(matches).length}件`:null}</h2>{live?(compact||streamlineTodo?null:howTo):<p className="concept-muted">期限の昇順、未確定は予定日の早い順、未設定は後ろ。同日は種類・項目名順（時刻は未管理）。完了・受取・家事の実施は既存画面で記録します。</p>}
- {live&&added&&<section className={"concept-card"+(compact?" todo-add-receipt":"")} aria-label="ToDoの追加結果" tabIndex={-1} ref={addedNoticeRef}>{compact?<p role="status" className="todo-add-success"><span>ToDoを追加しました。</span>{added.cleared&&<span>絞り込みを解除して全件を表示中</span>}<span className="todo-compact-title">「{added.name}」</span></p>:<p role="status">「{added.name}」を追加しました。</p>}<button type="button" className="button secondary" disabled={disabled||!rows.some(r=>r.kind==='tasks'&&r.data.id===added.id&&!r.deleted&&!todoCompleted(r))} onClick={()=>{patch({period:'all',kind:'',category:'',purpose:''});requestAnimationFrame(()=>{const target=addedRowRef.current;if(target){if(compact)setAdded(null);requestAnimationFrame(()=>{target.focus({preventScroll:true});target.scrollIntoView({block:'center'})})}})}}>追加したToDoを見る</button><button type="button" className="button secondary" onClick={()=>{setAdded(null);if(compact)requestAnimationFrame(()=>draftInput.current?.focus({preventScroll:true}))}}>閉じる</button></section>}
+ {live&&showAdded&&<section className={"concept-card"+(compact?" todo-add-receipt":"")} aria-label="ToDoの追加結果" tabIndex={-1} ref={addedNoticeRef}>{compact?<p role="status" className="todo-add-success"><span>ToDoを追加しました。</span>{added.cleared&&<span>絞り込みを解除して全件を表示中</span>}<span className="todo-compact-title">「{added.name}」</span></p>:<p role="status">「{added.name}」を追加しました。</p>}<button type="button" className="button secondary" disabled={disabled||!addedRow||todoCompleted(addedRow)} onClick={()=>{patch({period:'all',kind:'',category:'',purpose:''});requestAnimationFrame(()=>{const target=addedRowRef.current;if(target){if(compact)setAdded(null);requestAnimationFrame(()=>{target.focus({preventScroll:true});target.scrollIntoView({block:'center'})})}})}}>追加したToDoを見る</button><button type="button" className="button secondary" onClick={()=>{setAdded(null);if(compact)requestAnimationFrame(()=>draftInput.current?.focus({preventScroll:true}))}}>閉じる</button></section>}
  {!compact&&purposeOptions}
  {!streamlineTodo&&purposePanel}
  {streamlineTodo&&sharedProjection.invalid&&<p role="status">目的分類を読み取れません。元の記録は保持されています。従来のToDo一覧を表示しています。</p>}
