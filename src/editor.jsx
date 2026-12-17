@@ -104,12 +104,14 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [reading,setReading]=useState(Boolean(row&&kind==='measurements'&&initialReadOnly));
   const measurementTitleRef=useRef(null),measurementReadRef=useRef(null),focusMeasurementEdit=useRef(false);
   useEffect(()=>{if(!reading&&focusMeasurementEdit.current){focusMeasurementEdit.current=false;const field=measurementTitleRef.current;field?.focus({preventScroll:true});field?.scrollIntoView({block:'center'});}},[reading]);
-  const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
+  const baseFields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (['items','tasks','measurements','guides'].includes(kind)?draft:undefined) ?? {};
   const classifiable=live&&!feedback&&canClassifyTodo({kind,data:initial});
   const initialClass=classifiable?todoClassification({kind,data:initial}):'';
   const [classification,setClassification]=useState(initialClass);
+  const fields = kind === 'tasks' && classification === 'todo'
+    ? { ...baseFields, title: 'ToDo名' } : baseFields;
   // Read-only until a valid shared catalog is supplied. No inferred assignments.
   let purposeCatalog=[];
   try{purposeCatalog=validatePurposeCatalog(noteSettings.purposeCatalog??[])}catch{}
@@ -152,6 +154,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [id] = useState(() => row?.data.id ?? (kind === 'meta' ? null : crypto.randomUUID()));
   const [changed, setChanged] = useState({});
   const [validation, setValidation] = useState('');
+  const missingTitleMessage = () => `${fieldSpec(fields[titleField]).label}を入力してください。`;
   const moveDateRef=useRef(null),validationId=useId();
   const moveDateError=kind==='meta'&&validation==='確定した入居日を入力してください。';
   useEffect(()=>{if(moveDateError){moveDateRef.current?.focus({preventScroll:true});moveDateRef.current?.scrollIntoView({block:'center'})}},[moveDateError]);
@@ -212,6 +215,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
       setChanged(previous=>({...previous,estimatedPrice:true,purchasePlanned:true}));
     }:undefined}
     set={value => {
+      if(kind==='tasks'&&key===titleField&&validation===missingTitleMessage()&&value.trim())setValidation('');
       if(moveDateError&&['moveInDate','moveInConfirmed'].includes(key))setValidation('');
       if(kind==='tasks'&&['status','completed'].includes(key)){
         setValues(previous=>({...previous,...taskProgressPatch(previous,key,value)}));
@@ -271,7 +275,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         }else if(!isWishlistItem(next))next.wishCandidate=false;
       }
       if (kind !== 'meta' || changed.title) {
-        if (!next[titleField]?.trim()) throw new Error(`${fieldSpec(fields[titleField]).label}を入力してください。`);
+        if (!next[titleField]?.trim()) throw new Error(missingTitleMessage());
         next[titleField] = next[titleField].trim();
       }
       if (changed.url && next.url && !safeUrl(next.url)) throw new Error('URLは http:// または https:// から入力してください。');
@@ -330,7 +334,10 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         <fieldset className="editor-fields" disabled={busy}>
           {contractEditable&&<ContractFields startOpen={contractStartOpen} value={contract} set={setContract} invalid={originalContract.invalid} items={contractItems}/>}
           {purposeEditable&&<label>大分類（目的）<select aria-label="大分類（目的）" value={purpose} onChange={event=>setPurpose(event.target.value)}><option value="">未分類</option>{purpose&&!purposeCatalog.some(p=>p.id===purpose)&&<option value={purpose}>以前の分類（要確認）</option>}{purposeCatalog.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
-          {classifiable&&<label>ToDoの種類<select aria-label="ToDoの種類" aria-describedby={showClassificationHelp?classificationHelpId:undefined} value={classification} onChange={event=>setClassification(event.target.value)}>{todoClassifications.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
+          {classifiable&&<label>ToDoの種類<select aria-label="ToDoの種類" aria-describedby={showClassificationHelp?classificationHelpId:undefined} value={classification} onChange={event=>{
+            if(kind==='tasks'&&validation===missingTitleMessage())setValidation('');
+            setClassification(event.target.value);
+          }}>{todoClassifications.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
           {showClassificationHelp&&<p className="muted" id={classificationHelpId}>
             {classificationChanged?'保存すると一覧では「'+selectedClassLabel+'」に表示されます。':'一覧では「'+selectedClassLabel+'」に表示しています。'}
             {retainsOriginalFields?'この画面では元の'+originalClassLabel+'用の入力欄を引き続き使います。':''}
