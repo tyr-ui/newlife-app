@@ -174,7 +174,21 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   };
   const jumpToOffers = () => focusOffers(offerHeading.current);
   const dirty = JSON.stringify(values) !== initialSignature || classification!==initialClass || purposeChanged || contractChanged || ocrPending || thumbnailPending;
-  const requestClose = useUnsavedClose(dirty||handoffPending, close);
+  // Keep ToDo's discard decision inside the editor: mobile browsers may suppress native confirm.
+  const [closeConfirm,setCloseConfirm]=useState(false);
+  const closeDecisionRef=useRef(null),lastEditFocus=useRef(null);
+  const inlineClose=live&&kind==='tasks'&&!feedback;
+  const resumeEditing=()=>{
+    setCloseConfirm(false);
+    const target=lastEditFocus.current;
+    requestAnimationFrame(()=>{if(target?.isConnected&&!target.disabled)target.focus({preventScroll:true});});
+  };
+  useEffect(()=>{
+    if(closeConfirm){closeDecisionRef.current?.focus({preventScroll:true});closeDecisionRef.current?.scrollIntoView({block:'nearest'});}
+  },[closeConfirm]);
+  const requestClose = useUnsavedClose(dirty||handoffPending, close,inlineClose?()=>{
+    if(closeConfirm)resumeEditing();else setCloseConfirm(true);
+  }:undefined);
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
     reviewTarget={key==='offers'?offerHeading:undefined}
@@ -266,6 +280,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
       return;
     }
     setValidation('');
+    setCloseConfirm(false);
     await save({
       kind, data: kind === 'meta'
         ? { settings: next, extras: row?.data.extras ?? {} }
@@ -280,7 +295,15 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {!online&&<p role="status" className="muted">同期・通信または編集権限を確認できないため、現在は閲覧のみ可能です。</p>}
         <dl>{Object.entries(fields).filter(([key])=>key!=='unit'&&(['title','answer','checked'].includes(key)||String(initial[key]??'').trim())).map(([key,field])=><div key={key}><dt>{fieldSpec(field).label}</dt><dd>{key==='checked'?(initial.checked===true?'確認済み':'未確認'):key==='answer'?(String(initial.answer??'').trim()?[initial.answer,initial.unit].filter(v=>v!=null&&v!=='').join(' '):'未入力'+(initial.unit?'（単位：'+initial.unit+'）':'')):String(initial[key]??'').trim()||'未入力'}</dd></div>)}</dl>
         <button type="button" className="button primary" disabled={!online||busy||stale} onClick={()=>{focusMeasurementEdit.current=true;setReading(false)}}>編集する</button>
-      </section>:<form className={kind==='measurements'?'measurement-editor':undefined} onSubmit={submit} onInvalidCapture={revealInvalid}>
+      </section>:<form className={kind==='measurements'?'measurement-editor':undefined} onSubmit={submit} onInvalidCapture={revealInvalid} onFocusCapture={event=>{if(!event.target.closest('[data-todo-close-confirm]'))lastEditFocus.current=event.target;}}>
+        {inlineClose&&closeConfirm&&<section className="data-card" aria-label="未保存の変更の確認" data-todo-close-confirm>
+          <p role="alert">未保存の入力があります。保存するか、破棄して閉じるかを選んでください。</p>
+          <div className="record-actions">
+            <button ref={closeDecisionRef} type="button" className="button secondary" disabled={busy} onClick={resumeEditing}>編集に戻る</button>
+            <button type="button" className="button text-danger" disabled={busy||handoffCopying||thumbnailPending} onClick={close}>破棄して閉じる</button>
+            <button type="submit" className="button primary" disabled={busy||!online||stale||ocrPending||thumbnailPending||handoffCopying||trashConfirm}>保存して閉じる</button>
+          </div>
+        </section>}
         {dirty&&<p className="muted" role="status">未保存の入力があります。</p>}
         {stale&&<p className="alert" role="alert">別の編集が先に保存されました。入力内容は保持しています。必要な内容を控え、閉じて最新の項目を開き直してください。</p>}
         {['items','contacts'].includes(kind)&&<ScreenshotIntake kind={kind} itemValues={kind==='items'?values:undefined} disabled={busy} onPending={setOcrPending} apply={parsed=>{
