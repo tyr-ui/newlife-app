@@ -129,3 +129,52 @@ test('ledger build configuration is pinned; disabled mode makes no request',asyn
  assert.deepEqual(await loadLedgerBuildEnv(async(url,options)=>{assert.equal(url,'https://futarikakeibo-f281b.web.app/__/firebase/init.json');assert.equal(options.redirect,'error');return {ok:true,json:async()=>config}},'read-only'),expected);
  await assert.rejects(loadLedgerBuildEnv(async()=>({ok:false}),'read-only'));
 });
+
+
+test('approval history preserves exact reviewed tree across squash merges without force updates',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'auto-hosting-approval-history-'))
+ try{
+  const git=(...args)=>execFileSync('git',args,{cwd:dir,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim()
+  const script=fileURLToPath(new URL('./auto-hosting.mjs',import.meta.url))
+  const baseRef='refs/remotes/origin/hosting-approved-base',releaseRef='refs/remotes/origin/hosting-approved-release'
+  const out=join(dir,'.output')
+  const gate=()=>{writeFileSync(out,'');execFileSync(process.execPath,[script,'gate'],{cwd:dir,env:{...process.env,GITHUB_SHA:git('rev-parse','HEAD'),GITHUB_OUTPUT:out},stdio:['ignore','pipe','pipe']});return readFileSync(out,'utf8')}
+  const tree=ref=>git('rev-parse',ref+'^{tree}')
+  const commit=(parent,source,message)=>git('commit-tree',tree(source),'-p',parent,'-m',message)
+  const put=(path,body)=>{mkdirSync(dirname(join(dir,path)),{recursive:true});writeFileSync(join(dir,path),body)}
+  git('init','-q');git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid')
+  put(css,'body{}');put('package-lock.json','{}');put('firestore.rules','baseline')
+  git('add','.');git('commit','-qm','baseline')
+  const initial=git('rev-parse','HEAD')
+  git('update-ref',baseRef,initial)
+  put('src/fixture.js','export const fixture=1');git('add','src/fixture.js');git('commit','-qm','first reviewed PR')
+  const first=git('rev-parse','HEAD')
+  git('update-ref',releaseRef,first)
+  const published=commit(initial,first,'first squash')
+  git('reset','--hard',published)
+  assert.notEqual(published,first);assert.equal(tree(published),tree(first));assert.match(gate(),/^eligible=true/)
+  // Advance only after the first simulated release, then prepare the next exact tree.
+  git('update-ref',baseRef,published,initial)
+  put('src/fixture.js','export const fixture=2');git('add','src/fixture.js');git('commit','-qm','second reviewed PR')
+  const reviewed=git('rev-parse','HEAD')
+  assert.throws(()=>git('merge-base','--is-ancestor',first,reviewed))
+  const record=git('commit-tree',tree(reviewed),'-p',first,'-p',reviewed,'-m','fixture independent review record')
+  git('merge-base','--is-ancestor',first,record);git('merge-base','--is-ancestor',reviewed,record)
+  assert.equal(tree(record),tree(reviewed))
+  // A stale writer cannot replace a newer approval record.
+  assert.throws(()=>git('update-ref',releaseRef,record,initial))
+  git('update-ref',releaseRef,record,first)
+  const nextMain=commit(published,reviewed,'second squash')
+  git('reset','--hard',nextMain)
+  assert.equal(tree(nextMain),tree(reviewed));git('merge-base','--is-ancestor',published,nextMain)
+  assert.match(gate(),/^eligible=true/);assert.match(gate(),new RegExp('approved_release='+record))
+  put('src/fixture.js','export const fixture=3');git('add','src/fixture.js');git('commit','-qm','unreviewed addition')
+  assert.match(gate(),/^eligible=false/)
+  // Even an exact tree held by an approval record cannot bypass protected paths.
+  git('reset','--hard',nextMain)
+  put('firestore.rules','changed');git('add','firestore.rules');git('commit','-qm','protected change')
+  const risky=git('rev-parse','HEAD'),riskyRecord=git('commit-tree',tree(risky),'-p',record,'-p',risky,'-m','fixture protected approval')
+  git('update-ref',releaseRef,riskyRecord,record)
+  assert.equal(tree(riskyRecord),tree(risky));assert.match(gate(),/^eligible=false/)
+ }finally{rmSync(dir,{recursive:true,force:true})}
+})
