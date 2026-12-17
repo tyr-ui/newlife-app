@@ -1400,7 +1400,7 @@ test('同名の準備候補は種類と完了状態を横断し、元データ�
 test('準備の追加候補は既存名と代表別名を照合し、完了項目も重複扱いする',()=>{
  const rows=[{key:'a',kind:'tasks',data:{title:'ガス開栓',completed:true}},{key:'b',kind:'questions',data:{title:'  搬入経路  '}},{key:'c',kind:'tasks',data:{title:'住所変更'},deleted:true},{key:'d',kind:'questions',data:{title:'水道契約',to:feedbackMarker}}];
  const before=JSON.stringify(rows),suggestions=preparationSuggestions(preparationRows(rows));
- assert.equal(suggestions.length,17);
+ assert.equal(suggestions.length,20);
  assert.deepEqual(suggestions.filter(s=>s.registered).map(s=>s.id),['gas','route']);
  assert.equal(suggestions.find(s=>s.id==='washer').data.when,'購入前');
  assert.equal(suggestions.find(s=>s.id==='damage').data.phase,'入居当日');
@@ -1858,7 +1858,7 @@ test('所有と今回の未注文を区別する表示判定は予算や既存�
 test('引っ越し参考資料の追加候補は独立した確認内容に限定し既存完了と別名を尊重する',()=>{
  const rows=[{key:'a',kind:'measurements',data:{title:'冷蔵庫置き場',checked:true}},{key:'b',kind:'tasks',data:{title:'郵便転送',completed:true}},{key:'c',kind:'tasks',data:{title:'住所変更',completed:true}},{key:'d',kind:'questions',data:{title:'照明・電源確認'}},{key:'e',kind:'tasks',deleted:true,data:{title:'初日用品の確認'}},{key:'f',kind:'items',data:{name:'冷蔵庫',owned:true}}];
  const before=JSON.stringify(rows),suggestions=preparationSuggestions(preparationRows(rows));
- assert.equal(new Set(suggestions.map(s=>s.id)).size,17);
+ assert.equal(new Set(suggestions.map(s=>s.id)).size,20);
  assert.deepEqual(suggestions.filter(s=>s.registered).map(s=>s.id),['address','postal','fridge','outlets']);
  for(const id of ['internet','kitchen','laundry-space','delivery-arrangement','first-day'])assert.equal(suggestions.find(s=>s.id===id).registered,false);
  for(const s of suggestions){assert.ok(['tasks','measurements','questions'].includes(s.kind));assert.ok(['before','purchase','day','after'].includes(preparationStage({kind:s.kind,data:s.data})));assert.equal(s.data.due,undefined);assert.equal(s.data.dueOffsetDays,undefined);}
@@ -1925,5 +1925,20 @@ test('explicit ISO dates in measurement and confirmation timing are fixed deadli
  const confirmed=preparationRows(rows,{moveInDate:'2028-03-12',moveInConfirmed:true},true);
  assert.equal(confirmed.find(e=>e.row.key==='m').day,'2028-02-29');
  assert.equal(confirmed.find(e=>e.row.key==='m').stage,'before');
+ assert.equal(JSON.stringify(rows),before);
+});
+
+
+test('追加の居室・玄関・洗面収納採寸候補は代表別名と完了項目を尊重する',()=>{
+ const rows=[{key:'a',kind:'measurements',data:{title:'ベッド置き場の採寸',checked:true,answer:'200',unit:'cm'}},{key:'b',kind:'measurements',data:{title:'玄関収納の採寸',checked:false}},{key:'c',kind:'measurements',deleted:true,data:{title:'洗面収納の採寸'}},{key:'d',kind:'measurements',data:{title:'洗濯機置き場',checked:true}}];
+ const before=JSON.stringify(rows),suggestions=preparationSuggestions(preparationRows(rows));
+ const find=id=>suggestions.find(s=>s.id===id);
+ assert.equal(find('room-layout').registered,true);
+ assert.equal(find('entry-storage').registered,true);
+ assert.equal(find('washroom-storage').registered,false);
+ assert.equal(find('washer').registered,true);
+ for(const id of ['room-layout','entry-storage','washroom-storage']){
+  const s=find(id);assert.equal(s.kind,'measurements');assert.equal(preparationStage(s),'purchase');assert.equal(s.data.answer,undefined);assert.equal(s.data.checked,undefined);assert.equal(s.data.due,undefined);assert.equal(s.data.dueOffsetDays,undefined);
+ }
  assert.equal(JSON.stringify(rows),before);
 });

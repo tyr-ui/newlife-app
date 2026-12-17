@@ -75,6 +75,9 @@ const preparationTemplates=[
  {id:'laundry-space',kind:'measurements',data:{title:'物干しスペースの寸法',area:'洗濯・物干し',when:'購入前',impact:'屋内外の利用条件と幅・高さを確認し、干す量に合う物干し用品を選ぶ。'},aliases:['物干しの採寸','物干しスペース','物干し場の採寸']},
  {id:'delivery-arrangement',kind:'tasks',data:{title:'大型荷物の受取・搬入予定を確認',stage:'配送',phase:'入居前',detail:'鍵受領、受取可能時間、搬入経路、共用部の使用条件、立会いの要否を照合。個別の配送状況は家具・家電の品目に記録。'},aliases:['大型家具家電の配送日確認','大型荷物の搬入日確認','配送立会いの確認']},
  {id:'first-day',kind:'tasks',data:{title:'入居初日に使う物の準備状況を確認',stage:'入居',phase:'入居前',detail:'就寝、洗面、衛生、照明、食事に必要な品が当日使えるか確認。持参・所有・購入済み・見送りは購入品一覧で確認し、必要な不足分だけ購入候補にする。'},aliases:['初日の生活必需品確認','入居初日の持ち物確認','初日用品の確認']},
+ {id:'room-layout',kind:'measurements',data:{title:'居室の家具配置スペース',area:'居室',when:'購入前',impact:'ベッド・机・椅子などの設置可能な幅・奥行と、扉や収納の開閉、通路の余地を確認。既存の間取り・採寸結果を先に参照。'},aliases:['居室の採寸','居室の寸法','家具配置の採寸','ベッド設置スペース','ベッド置き場の採寸']},
+ {id:'entry-storage',kind:'measurements',data:{title:'玄関収納の有効寸法',area:'玄関',when:'購入前',impact:'既存収納の内寸、棚間隔、扉の開閉と通路を確認。搬入経路の採寸とは区別し、必要な場合だけ追加収納を検討。'},aliases:['玄関収納の採寸','玄関収納の寸法','下駄箱の寸法','靴箱の採寸','シューズボックスの寸法']},
+ {id:'washroom-storage',kind:'measurements',data:{title:'洗面所収納の有効寸法',area:'洗面所',when:'購入前',impact:'洗面台周囲・既存収納の幅、奥行、高さ、扉の開閉を確認。洗濯機置き場の採寸とは分け、必要な収納用品だけ検討。'},aliases:['洗面収納の採寸','洗面所収納の採寸','洗面所収納の寸法','洗面台収納の寸法']},
 
 ];
 const templateName=value=>typeof value==='string'?value.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase():'';
