@@ -207,7 +207,7 @@ test('dependency configuration cannot bypass the actual gate even with exact tre
    git('reset','--hard',empty);put(path,'added');git('add','--',path);git('commit','-qm','add');check(empty,false,'add '+path);
    git('reset','--hard',populated);put(path,'changed');git('add','--',path);git('commit','-qm','modify');check(populated,false,'modify '+path);
    git('reset','--hard',populated);git('rm','--',path);git('commit','-qm','delete');check(populated,false,'delete '+path);
-   git('reset','--hard',populated);git('rm','--',ordinary);git('mv','--',path,ordinary);git('commit','-qm','rename out');check(populated,false,'rename out '+path);
+   git('reset','--hard',populated);git('mv','--',path,'src/renamed-config');git('commit','-qm','rename out');check(populated,false,'rename out '+path);
    git('reset','--hard',empty);mkdirSync(dirname(join(dir,path)),{recursive:true});git('mv','--',ordinary,path);git('commit','-qm','rename in');check(empty,false,'rename in '+path);
   }
   // Keep root package paths on the separate existing exact blob exception route.
