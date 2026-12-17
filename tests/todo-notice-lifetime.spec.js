@@ -94,3 +94,41 @@ test('初回同期未観測の追加通知は60秒で消え、期限内に観測
  await expect(page.locator('.todo-state-row .concept-line').filter({hasText:'架空の遅延中完了'})).toBeVisible();
  await expect(receipt).toHaveCount(0);
 });
+
+test('通知失効後の同期は後から開いた完了履歴・フォーカス・スクロール位置を変えない',async({page,baseURL})=>{
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(baseURL).origin?route.continue():route.abort());
+ await page.clock.install();
+ await page.goto('/tests/todo-notice-delay-fixture.html');
+ const title='架空の履歴閲覧中の遅延同期';
+ const form=page.getByRole('form',{name:'ToDoの直接追加'});
+ const receipt=page.getByRole('region',{name:'ToDoの追加結果'});
+ const item=page.locator('.todo-state-row .concept-line').filter({hasText:title});
+ await form.getByLabel('やることを入力').fill(title);
+ await form.getByRole('button',{name:'追加',exact:true}).click();
+ await expect(receipt).toContainText(title);
+ await page.clock.fastForward(61000);
+ await expect(receipt).toHaveCount(0);
+ await page.getByRole('button',{name:/完了済みを見る/}).click();
+ const history=page.getByRole('region',{name:'完了済みのToDo・手続き'});
+ const back=page.getByRole('button',{name:'未完了の一覧へ',exact:true});
+ await expect(history).toBeVisible();
+
+ // Give the empty history real scroll range so a jump to the top is detectable.
+ await page.addStyleTag({content:'#root { padding-block: 100vh; }'});
+ await back.focus();
+ await back.evaluate(button=>button.scrollIntoView({block:'center',behavior:'instant'}));
+ await expect(back).toBeFocused();
+ const before=await page.evaluate(()=>window.scrollY);
+ expect(before).toBeGreaterThan(0);
+ // Simulate the snapshot without a pointer click moving focus or scrolling to the fixture control.
+ await page.getByRole('button',{name:'架空の同期結果を反映',exact:true}).evaluate(button=>button.click());
+ await page.clock.runFor(100);
+ await expect(history).toBeVisible();
+ await expect(item).toHaveCount(0);
+ await expect(receipt).toHaveCount(0);
+ await expect(back).toBeFocused();
+ expect(await page.evaluate(()=>window.scrollY)).toBe(before);
+ await back.click();
+ await expect(item).toBeVisible();
+ await expect(receipt).toHaveCount(0);
+});

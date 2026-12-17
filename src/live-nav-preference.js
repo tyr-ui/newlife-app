@@ -12,3 +12,10 @@ export function visibleLiveNav(value,entries=liveNavEntries){const n=normalizeLi
 export function defaultLiveNav(splitHome=false){return normalizeLiveNav(splitHome?{order:['home','other','actions','quick-add']}:null)}
 export function readLiveNav(uid,storage,splitHome=false){if(typeof uid!=='string'||!uid.trim())return defaultLiveNav(splitHome);try{const saved=JSON.parse((storage??globalThis.localStorage).getItem(key(uid)));return saved?normalizeLiveNav(saved):defaultLiveNav(splitHome)}catch{return defaultLiveNav(splitHome)}}
 export function writeLiveNav(uid,value,storage){if(typeof uid!=='string'||!uid.trim())return false;try{const s=storage??globalThis.localStorage,v=JSON.stringify(normalizeLiveNav(value));s.setItem(key(uid),v);return s.getItem(key(uid))===v}catch{return false}}
+
+// Standard screen ownership. Retired screens and unknown screens have no selected tab.
+const standardScreenOwners=Object.freeze({home:'home',menu:'other',items:'other',money:'other',guides:'other',contacts:'other',floorplan:'other',measurements:'other',preparation:'other',chores:'other',actions:'actions',tasks:'actions',questions:'actions',settings:null,feedback:null,delivery:null,network:null});
+export function standardNavForScreen(screen){return Object.hasOwn(standardScreenOwners,screen)?standardScreenOwners[screen]:null;}
+
+// A stale direct request for a retired screen has an explicit safe destination.
+export function retiredStandardDestination(screen){return ['delivery','network'].includes(screen)?{screen:'settings',notice:'この機能は廃止されました。設定の「廃止した記録の整理」で旧記録を確認できます。'}:null;}
