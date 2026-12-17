@@ -56,6 +56,38 @@ test('標準暮らしの住まい・準備・ToDoで採寸の完了状態と結�
   await expect(prep.getByRole('button',{name:second,exact:true})).toBeVisible();
   await expect(prep.getByRole('button',{name:first,exact:true})).toHaveCount(0);
   await expect(prep.getByText('未完了・未確認 1件 ／ 完了・確認済み 1件',{exact:true})).toBeVisible();
+  // The hidden tile must remain accessible through the full directory.
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+  await living.getByRole('button',{name:'表示・並び順を編集',exact:true}).click();
+  const prefs=living.getByRole('group',{name:'暮らしの表示設定'});
+  await prefs.getByRole('checkbox',{name:'住まい',exact:true}).uncheck();
+  await living.getByRole('button',{name:'編集を閉じる',exact:true}).click();
+  await expect(living.getByRole('button',{name:'住まい',exact:true})).toHaveCount(0);
+  await living.getByRole('button',{name:/すべての機能を見る/}).click();
+  await living.getByRole('button',{name:'住まい',exact:true}).click();
+  await house.getByRole('button',{name:/引っ越し準備の未完了項目を見る/}).click();
+  await expect(prep.getByRole('button',{name:second,exact:true})).toBeVisible();
+  await expect(prep.getByText('未完了・未確認 1件 ／ 完了・確認済み 1件',{exact:true})).toBeVisible();
+  // Complete the second entry in ToDo, then read both original results.
+  await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+  await page.getByRole('button',{name:second+'を完了',exact:true}).click();
+  await expect(page.getByRole('button',{name:second+'を完了',exact:true})).toHaveCount(0);
+  await openHouse(/引っ越し準備の完了項目を見る/);
+  await expect(prep.getByText('未完了・未確認 0件 ／ 完了・確認済み 2件',{exact:true})).toBeVisible();
+  for(const title of [first,second])await expect(prep.getByRole('button',{name:title+'の準備チェック',exact:true})).toHaveAttribute('aria-pressed','true');
+  await openHouse(/確認済みの採寸結果を見る/);
+  for(const [title,answer] of [[first,'90'],[second,'120']]){
+   await page.getByRole('button',{name:title,exact:true}).click();
+   await expect(editor.getByLabel('採寸結果',{exact:true})).toHaveValue(answer);
+   await expect(editor.getByLabel('単位',{exact:true})).toHaveValue('cm');
+   await expect(editor.getByLabel('確認済み',{exact:true})).toBeChecked();
+   await editor.getByRole('button',{name:'閉じる',exact:true}).click();
+  }
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+  await living.getByRole('button',{name:'表示・並び順を編集',exact:true}).click();
+  await prefs.getByRole('checkbox',{name:'住まい',exact:true}).check();
+  await living.getByRole('button',{name:'編集を閉じる',exact:true}).click();
+  await expect(living.getByRole('button',{name:'住まい',exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
 });
