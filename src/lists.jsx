@@ -201,7 +201,7 @@ function Row({ row, meta, edit, inspect=edit, change, enabled, onDelete, detaile
   return <article className={`record ${detailed?'record-detailed':'record-compact'}`}>
     <div className="record-main">
       <div>{thumbnail&&<ItemPhoto key={thumbnail} value={thumbnail} className="purchase-thumbnail" alt={label+"の登録写真"} placeholder={<p className="muted">写真を表示できません</p>}/> }{data[table.group] && <p className="record-category">{category}</p>}
-        <h3><button className={'text-button'+(targetRef?' saved-purchase-target':'')} ref={targetRef} onClick={() => inspect(row)}>{label}</button></h3>
+        <h3><button className={'text-button'+(targetRef?' saved-purchase-target':'')} ref={targetRef} onClick={event => inspect(row,event.currentTarget)}>{label}</button></h3>
         {summary.length > 0 && <p className="record-summary">{summary.join(' ・ ')}</p>}
       </div>
       {kind === 'items' && includesPurchase(data) && <div className="record-amount">
@@ -214,7 +214,7 @@ function Row({ row, meta, edit, inspect=edit, change, enabled, onDelete, detaile
     {kind === 'items' && data.notes && detailed && <p className="record-note">{data.notes}</p>}
     {kind === 'items' && <OfferComparison offers={data.offers}/>}
     <div className="record-actions">
-      <button className="button secondary" aria-label={label + 'を編集'} onClick={()=>edit(row)}>編集</button>
+      <button className="button secondary" aria-label={label + 'を編集'} onClick={event=>edit(row,event.currentTarget)}>編集</button>
       {kind === 'items' && <select aria-label={`${label}の購入状況`} value={data.status ?? ''} disabled={!enabled||quickSaving}
         onChange={(event) => void quickChange({ status: event.target.value })}>
         <option value="">購入状況</option>
