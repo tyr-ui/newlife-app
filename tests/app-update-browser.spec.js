@@ -15,7 +15,7 @@ test('実Service Worker: 別画面の入力を保護し、単一画面で新版�
   if(path==='/sw.js')body=generated.replace(/const cacheName = 'newlife-shell-[a-f0-9]{16}';/,"const cacheName = 'newlife-shell-"+version+"';").replace(/const shell = \[[^\n]*\];/,'const shell = '+JSON.stringify(['/','/activation.js','/asset-'+version+'.js'])+';');
   else if(path==='/activation.js')body=activation;
   else if(path==='/asset-'+version+'.js')body='window.loadedAsset='+JSON.stringify(version)+';';
-  else if(path==='/'){type='text/html';body='<!doctype html><html lang="ja"><body><p id="version">'+version+'</p><textarea id="draft"></textarea><script type="module">import {activateAppUpdate} from "/activation.js";window.activate=()=>activateAppUpdate(navigator.serviceWorker,{timeout:5000});window.reg=await navigator.serviceWorker.register("/sw.js");</script><script src="/asset-'+version+'.js"></script></body></html>'}
+  else if(path==='/'){type='text/html';body='<!doctype html><html lang="ja"><body><p id="version">'+version+'</p><textarea id="draft"></textarea><script type="module">import {activateAppUpdate,appUpdateFailure,appUpdateAction} from "/activation.js";window.activate=()=>activateAppUpdate(navigator.serviceWorker,{timeout:5000});window.describeFailure=e=>({failure:appUpdateFailure(e),action:appUpdateAction(appUpdateFailure(e))});window.reg=await navigator.serviceWorker.register("/sw.js");</script><script src="/asset-'+version+'.js"></script></body></html>'}
   else{res.writeHead(404);res.end();return}
   res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'});res.end(body);
  });
@@ -30,8 +30,9 @@ test('実Service Worker: 別画面の入力を保護し、単一画面で新版�
   version='v2';await a.evaluate(()=>window.reg.update());await a.waitForFunction(()=>window.reg.waiting?.state==='installed');
   expect(await a.evaluate(()=>window.loadedAsset)).toBe('v1');
   expect(await b.evaluate(()=>window.loadedAsset)).toBe('v1');
-  const blocked=await a.evaluate(()=>window.activate().then(()=> 'unexpected',e=>e.message));
-  expect(blocked).toContain('別の新生活ノート');await expect(b.locator('#draft')).toHaveValue('架空の未保存入力');
+  const blocked=await a.evaluate(()=>window.activate().then(()=> 'unexpected',window.describeFailure));
+  expect(blocked.failure.blocked).toBe(true);expect(blocked.failure.message).toContain('Safariのタブ');expect(blocked.action).toEqual({label:'別の画面を閉じたので再試行',needsConfirmation:false});await expect(b.locator('#draft')).toHaveValue('架空の未保存入力');
+  const stillBlocked=await a.evaluate(()=>window.activate().then(()=> 'unexpected',window.describeFailure));expect(stillBlocked).toEqual(blocked);await expect(b.locator('#draft')).toHaveValue('架空の未保存入力');
   expect(await a.evaluate(()=>window.reg.waiting?.state)).toBe('installed');
   await b.close();
   const success=await a.evaluate(()=>window.activate().then(()=> 'ok',e=>e.message));
