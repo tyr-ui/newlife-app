@@ -19,3 +19,23 @@ test('玄関の収納寸法と搬入経路は別件だが、明示された搬�
  assert.equal(preparationOverlapGroups(preparationRows(sameName))[0].label,'同名');
  assert.equal(duplicateReview(sameName).groups[0].type,'exact');
 });
+
+test('場所と項目名に分かれた玄関収納や靴入れを、通路の寸法と区別する',()=>{
+ const task={key:'task',kind:'tasks',data:{title:'玄関・廊下の採寸'}};
+ for(const [title,area,isRoute] of [
+  ['収納の幅','玄関',false],
+  ['収納棚の開口幅','玄関',false],
+  ['玄関の靴入れの寸法','',false],
+  ['下足入れの幅','玄関',false],
+  ['下足箱の幅','玄関・搬入経路',false],
+  ['通路の幅','玄関',true],
+  ['収納前の搬入経路の幅','玄関',true],
+  ['下足入れ前の搬入ルートの幅','玄関',true],
+  ['通路の幅','玄関収納前の搬入経路',true],
+ ]){
+  const rows=[task,{key:'measure',kind:'measurements',data:{title,area}}];
+  const label=area+'／'+title;
+  assert.equal(preparationOverlapGroups(preparationRows(rows)).some(g=>g.label==='搬入経路の採寸関連'),isRoute,label+'（引っ越し準備）');
+  assert.equal(duplicateReview(rows).groups.some(g=>g.label==='搬入経路・駐停車'),isRoute,label+'（重複整理）');
+ }
+});
