@@ -15,7 +15,7 @@ function entryDeadline(entry){
 }
 function entryContext(entry){
   const {row}=entry,{kind:k,data}=row,table=tables[k];
-  return [data[table.group],k==='delivery'?entry.area:'',data.assignee,data.phase||data.when,k==='measurements'&&data.answer?[data.answer,data.unit].filter(Boolean).join(' '):'',k==='delivery'?data.status:'',data.carryIn].filter(Boolean).join(' ・ ');
+  return [data[table.group],k==='delivery'?entry.area:'',data.assignee,data.phase||data.when,k==='measurements'?(data.answer!==''&&data.answer!=null?[data.answer,data.unit].filter(v=>v!=null&&v!=='').join(' '):'採寸結果：未入力'):'',k==='delivery'?data.status:'',data.carryIn].filter(Boolean).join(' ・ ');
 }
 export function Preparation({rows,meta,view,patchView,open,add,edit,remove,change,enabled,busy,live=false,saveBatch,demo=false}){
   const {kind:rawKind='',status='open',search='',stage='',area='',assignee='',deadline='',duplicates=false,page=0}=view??{};
