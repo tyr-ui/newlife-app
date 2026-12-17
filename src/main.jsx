@@ -27,7 +27,7 @@ import {QuickCreateReview} from './quick-create-review.jsx';
 import {ConceptHome,ConceptDirectory,ConceptActions,ConceptMoney,PurchaseBudgetOverview,conceptTabs,conceptActiveTab} from './review-concept.jsx';
 import {PortalCategories,PortalLayoutSettings,LivingModeSettings} from './review-portal.jsx';
 import {readHomeMode,writeHomeMode,readLiveTheme,writeLiveTheme,readDailyHome,writeDailyHome} from './home-mode-preference.js';
-import {normalizeLiveNav,readLiveNav,writeLiveNav,visibleLiveNav,defaultLiveNav} from './live-nav-preference.js';
+import {normalizeLiveNav,readLiveNav,writeLiveNav,visibleLiveNav,defaultLiveNav,standardNavForScreen} from './live-nav-preference.js';
 import {LiveNavSettings,LiveFeatureDirectory} from './live-nav-settings.jsx';
 import './style.css';
 import './review-dark.css';
@@ -182,7 +182,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const fallbackNav=conceptActiveTab(screen,listViews.guides?.status,listViews.network?.status,true);
   // The standard bar describes the current screen, not a persistent registration action.
   // Housing screens belong to Living; the task list and its task-specific screens to ToDo.
-  const standardCurrentNav=screen==='settings'||screen==='feedback'?null:screen==='home'?'home':['actions','tasks','questions','delivery'].includes(screen)?'actions':'other';
+  const standardCurrentNav=standardNavForScreen(screen);
   const currentNav=fixedStandardNav?standardCurrentNav:screen==='settings'?'settings':liveTabs.some(([id])=>id===liveRoot)?liveRoot:liveTabs.some(([id])=>id===fallbackNav)?fallbackNav:'other';
   useLayoutEffect(()=>{if(!livePortal||liveTabs.length<=4)return;const nav=navRef.current,active=nav?.querySelector('[aria-current="page"]');if(!active)return;const n=nav.getBoundingClientRect(),a=active.getBoundingClientRect();if(a.left<n.left)nav.scrollLeft-=n.left-a.left;else if(a.right>n.right)nav.scrollLeft+=a.right-n.right;},[livePortal,liveTabs,currentNav]);
   useLayoutEffect(()=>{if(pendingScroll.current!==null){window.scrollTo(0,pendingScroll.current);pendingScroll.current=null}if(screen==='contacts'&&pendingContactFocus.current){pendingContactFocus.current=false;const heading=contactHeading.current;if(heading){heading.focus({preventScroll:true});heading.scrollIntoView({block:'nearest'})}}if(screen!=='settings'&&pendingSettingsFocus.current){pendingSettingsFocus.current=false;settingsTrigger.current?.focus({preventScroll:true})}},[screen]);
