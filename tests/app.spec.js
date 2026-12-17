@@ -24,6 +24,20 @@ async function signIn(page, name, existing = false) {
 
 const choose = async (page, name) => { const nav=page.getByRole('navigation', { name: '主な画面' }); if(['手続き','採寸','配送'].includes(name)){await nav.getByRole('button',{name:'その他',exact:true}).click();await page.getByRole('navigation',{name:'その他の項目'}).getByRole('button',{name:'引っ越し準備チェックリスト',exact:true}).click();await page.getByText('種類別の詳細管理',{exact:true}).click();await page.getByRole('button',{name:name+'を管理',exact:true}).click();}else await nav.getByRole('button',{name,exact:true}).click(); };
 const settings = (page) => page.getByRole('button', { name: '設定・バックアップ', exact: true }).first().click();
+// Observe only local emulator traffic, without recording URLs, query strings, bodies, or IDs.
+async function observeSync(page) {
+  const start=Date.now(),events=[];
+  const record=(kind,extra={})=>{events.push({ms:Date.now()-start,kind,...extra});if(events.length>80)events.shift()};
+  const listen=req=>{const u=new URL(req.url());return u.hostname==='127.0.0.1'&&u.port==='8088'&&u.pathname.endsWith('/Listen/channel')};
+  page.on('request',req=>{if(listen(req))record('listen-request',{method:req.method()})});
+  page.on('response',res=>{if(listen(res.request()))record('listen-response',{status:res.status()})});
+  page.on('requestfailed',req=>{if(listen(req))record('listen-failed')});
+  page.on('requestfinished',req=>{if(listen(req))record('listen-finished')});
+  page.on('console',msg=>{const match=/^SYNC_EMULATOR_CALLBACK (subscribe|cached|server|error|decode-error)$/.exec(msg.text());if(match)record(match[1])});
+  await page.addInitScript(()=>{window.__newlifeSyncEvidence=true});
+  return {events,record};
+}
+const syncObservers=new WeakMap();
 const synced = async (page,stage) => {
   try { await expect(page.getByText('同期済み', { exact: true })).toBeVisible({timeout:15000}); }
   catch(issue){
@@ -36,6 +50,7 @@ const synced = async (page,stage) => {
         alertKind:[...document.querySelectorAll('[role="alert"]')].map(e=>{const t=e.textContent;return t.includes('共有ノートへの接続に時間')?'first-snapshot-timeout':t.includes('共有ノートにアクセスできません')?'permission-denied':t.includes('共有データを読み取れません')?'decode-error':t.includes('通信できません')?'unavailable':'other'})};
     }).catch(()=>({unavailable:true}));
     console.log('SYNC_STAGE_EVIDENCE '+JSON.stringify({stage,...evidence}));
+    console.log('SYNC_EMULATOR_TIMELINE '+JSON.stringify({stage,events:syncObservers.get(page)?.events??[]}));
     throw issue;
   }
 };
@@ -53,6 +68,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
   const partner = await second.newPage();
   const outsider = await guest.newPage();
   try {
+    for(const member of [page,partner])syncObservers.set(member,await observeSync(member));
     await signIn(page, 'one');
     const firstUid = await requestUid(page);
     await signIn(partner, 'two');
@@ -200,7 +216,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await settings(page);
     await page.getByText('下部タブの表示・並び順',{exact:true}).click();
     await page.locator('.live-nav-settings').getByRole('checkbox',{name:'購入予算',exact:true}).check();
-    await page.reload();await synced(page,'new-home-reload');
+    syncObservers.get(page)?.record('reload-start');await page.reload();await synced(page,'new-home-reload');
     await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'購入予算',exact:true})).toBeAttached();
     await settings(page);
     await page.getByText('下部タブの表示・並び順',{exact:true}).click();
@@ -269,7 +285,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     // Reuse the existing reload, without adding a second auth or snapshot cycle.
     const comparisonQuery='?ui=live&home-layout=split&home-variant=daily&living-layout=custom&living-directory=unified&screens-density=compact&todo-purpose=compare&todo-purpose-edit=compact&living-default=active&communication=compare&theme=light';
     await page.evaluate(query=>history.replaceState(null,'',location.pathname+query),comparisonQuery);
-    await page.reload();await synced(page,'split-home-reload');
+    syncObservers.get(page)?.record('reload-start');await page.reload();await synced(page,'split-home-reload');
     await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true})).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
     await expect(page.locator('.daily-home-review')).toHaveCount(0);
