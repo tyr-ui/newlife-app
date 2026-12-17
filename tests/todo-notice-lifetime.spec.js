@@ -1,0 +1,54 @@
+import {test,expect} from '@playwright/test';
+
+for(const [width,theme] of [[320,'dark'],[390,'light']]){
+ test('対象のゴミ箱移動でToDoの古い操作通知だけを消す '+width,async({page,baseURL})=>{
+  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(baseURL).origin?route.continue():route.abort());
+  await page.setViewportSize({width,height:844});
+  await page.goto('/?demo=1&empty=1&theme='+theme);
+  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();
+  const form=page.getByRole('form',{name:'ToDoの直接追加'});
+  const receipt=page.getByRole('region',{name:'ToDoの追加結果'});
+  const toast=page.getByRole('region',{name:'直前の完了操作'});
+  const undo=page.getByRole('status').filter({hasText:'完了を取り消しました。'});
+  const item=title=>page.locator('.todo-state-row .concept-line').filter({hasText:title});
+  const add=async title=>{
+   await form.getByLabel('やることを入力').fill(title);
+   await form.getByRole('button',{name:'追加',exact:true}).click();
+   await expect(receipt).toContainText(title);
+   await expect(receipt.getByRole('button',{name:'追加したToDoを見る',exact:true})).toBeEnabled();
+   await expect(item(title)).toHaveCount(1);
+  };
+  const remove=async title=>{
+   await item(title).click();
+   const editor=page.getByRole('dialog',{name:'項目を編集'});
+   await editor.getByRole('button',{name:'ゴミ箱へ移動',exact:true}).click();
+   await editor.getByRole('region',{name:'編集項目のゴミ箱移動確認'}).getByRole('button',{name:'ゴミ箱へ移動する',exact:true}).click();
+   await expect(editor).toHaveCount(0);
+   await expect(item(title)).toHaveCount(0);
+  };
+  const complete=async title=>{
+   await page.getByRole('button',{name:title+'を完了',exact:true}).click();
+   await expect(toast).toContainText(title);
+   await expect(toast.getByRole('button',{name:'元に戻す',exact:true})).toBeEnabled();
+  };
+  const first='架空の別項目',second='架空の追加通知',third='架空の完了取消通知',fourth='架空の完了通知';
+  await add(first);await add(second);
+  await remove(first);await expect(receipt).toContainText(second);
+  await remove(second);await expect(receipt).toHaveCount(0);
+  await add(third);await complete(third);
+  await expect(receipt).toHaveCount(0);
+  await toast.getByRole('button',{name:'元に戻す',exact:true}).click();
+  await expect(undo).toBeVisible();
+  await expect(item(third)).toHaveCount(1);
+  await remove(third);
+  await expect(undo).toHaveCount(0);
+  await add(fourth);await complete(fourth);
+  await page.getByRole('button',{name:/完了済みを見る/}).click();
+  await remove(fourth);await expect(toast).toHaveCount(0);
+  await page.getByRole('button',{name:'未完了の一覧へ'}).click();
+  await expect(receipt).toHaveCount(0);
+  await expect(undo).toHaveCount(0);
+  await expect(toast).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ });
+}
