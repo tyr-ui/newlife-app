@@ -146,3 +146,20 @@ test('前のホームの表示上限は6件目以降だけを明示し並び順�
  await expect(unlimited.locator('input[type=checkbox]:checked')).toHaveCount(6);
  await expect(unlimited.locator('.portal-cap-note')).toHaveCount(0);
 });
+
+
+test('設定のビルド情報は日常の設定操作より後に置き、識別子を確認できる',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.goto('/?demo=1&ui=live&home-layout=split&home-variant=daily');
+ await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();
+ const display=page.getByRole('region',{name:'画面の表示設定'});
+ const info=page.getByRole('region',{name:'アプリ情報',exact:true});
+ await expect(info).toHaveCount(1);
+ await expect(info).toContainText('ビルド元：');
+ await expect(info).toContainText('アセット識別子：');
+ await expect(display.getByText(/ビルド元：/)).toHaveCount(0);
+ expect(await info.evaluate(el=>Boolean(document.querySelector('[aria-label="画面の表示設定"]').compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+ expect(await info.evaluate(el=>Boolean([...document.querySelectorAll('button')].find(b=>b.textContent==='デモを終了').compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+ await page.evaluate(()=>document.documentElement.style.fontSize='150%');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
