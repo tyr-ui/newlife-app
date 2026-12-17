@@ -18,9 +18,11 @@ test('標準住まいから全採寸を表示し状態を切替えて住まい�
   await expect(page.getByLabel('状態',{exact:true})).toHaveValue('open');
   await page.getByRole('button',{name:'すべて 1件',exact:true}).click();
   const rowTitle=page.getByRole('button',{name:'架空の洗濯機置場',exact:true});
-  await rowTitle.click();
+  // Safari/touch can activate a button without giving it DOM focus.
+  await rowTitle.evaluate(el=>{document.activeElement?.blur();el.click()});
   const viewer=page.getByRole('dialog',{name:'採寸結果',exact:true});
   await expect(viewer.getByRole('region',{name:'採寸の閲覧'})).toContainText('閲覧中');
+  await expect(viewer.getByText('閲覧中・内容は変更されません。',{exact:true})).toBeFocused();
   await expect(viewer.locator('input,select,textarea')).toHaveCount(0);
   await expect(viewer.getByRole('button',{name:'保存',exact:true})).toHaveCount(0);
   await viewer.getByRole('button',{name:'閉じる',exact:true}).click();
@@ -46,9 +48,20 @@ test('標準住まいから全採寸を表示し状態を切替えて住まい�
   expect(await viewer.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await viewer.getByRole('button',{name:'閉じる',exact:true}).click();
   await expect(rowTitle).toBeFocused();
+  const direct=page.getByRole('button',{name:'架空の洗濯機置場を編集',exact:true});
+  await direct.evaluate(el=>{document.activeElement?.blur();el.click()});
+  await expect(editor.getByLabel('採寸箇所',{exact:true})).toBeFocused();
+  await editor.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(direct).toBeFocused();
+  await direct.evaluate(el=>{document.activeElement?.blur();el.click()});
+  await editor.getByLabel('採寸結果',{exact:true}).fill('87');
+  await editor.getByRole('button',{name:'保存',exact:true}).click();
+  await expect(direct).toBeFocused();
+  await expect(page.getByText('87 cm',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:/住まいに戻る/}).click();
   await expect(house).toBeVisible();
   await house.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(living.getByRole('button',{name:'住まい',exact:true})).toBeFocused();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
 });
