@@ -222,6 +222,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   useEffect(() => {
     let active = true;
     const timeout = window.setTimeout(() => {
+      if(active&&import.meta.env.DEV&&import.meta.env.VITE_USE_EMULATORS==='true'&&globalThis.__newlifeSyncEvidence===true)console.debug('SYNC_EMULATOR_CALLBACK gate-timeout-check');
       if (active) setView(current => current.ready || current.error ? current : {
         ...current, error: '共有ノートへの接続に時間がかかっています。通信を確認して再試行してください。',
       });
@@ -495,7 +496,7 @@ function App() {
   useEffect(() => {
     if (firebase.issue) return;
     firebase.redirectResult().then(uid=>{if(uid)setLedgerResumeUid(uid)}).catch((issue) => setError(issue?.code?.startsWith('ledger/')?'家計簿のGoogle再認証が完了しませんでした。生活情報から再接続してください。':errorMessage(issue)));
-    return firebase.subscribeAuth(setUser);
+    return firebase.subscribeAuth(user=>{if(import.meta.env.DEV&&import.meta.env.VITE_USE_EMULATORS==='true'&&globalThis.__newlifeSyncEvidence===true)console.debug('SYNC_EMULATOR_CALLBACK '+(user?'auth-user':'auth-none'));setUser(user)});
   }, []);
   async function login(redirect) {
     setWorking(true);
