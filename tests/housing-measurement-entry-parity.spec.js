@@ -39,16 +39,34 @@ test('標準暮らしの住まい・準備・ToDoで採寸の完了状態と結�
   await expect(prep.getByRole('button',{name:first,exact:true})).toBeVisible();
   await expect(prep.getByRole('button',{name:second,exact:true})).toHaveCount(0);
   await expect(prep.getByRole('button',{name:first+'の準備チェック',exact:true})).toHaveAttribute('aria-pressed','true');
-  await openHouse(/確認済みの採寸結果を見る/);
+  const readResult=async(title,answer,checked)=>{
+   const row=page.getByRole('button',{name:title,exact:true});
+   await expect(row).toHaveCount(1);
+   await row.click();
+   const viewer=page.getByRole('dialog',{name:'採寸結果',exact:true});
+   const region=viewer.getByRole('region',{name:'採寸の閲覧'});
+   await expect(region.locator('dd').filter({hasText:title})).toHaveText(title);
+   await expect(region.locator('dd').filter({hasText:answer+' cm'})).toHaveText(answer+' cm');
+   await expect(region.locator('dd').filter({hasText:checked?'確認済み':'未確認'})).toHaveText(checked?'確認済み':'未確認');
+   await expect(viewer.locator('input,select,textarea')).toHaveCount(0);
+   await expect(viewer.getByRole('button',{name:'保存',exact:true})).toHaveCount(0);
+   await viewer.getByRole('button',{name:'閉じる',exact:true}).click();
+   await expect(row).toBeFocused();
+  };
+  const expectCounts=async(open,done)=>{
+   await expect(page.getByRole('button',{name:'すべて 2件',exact:true})).toBeVisible();
+   await expect(page.getByRole('button',{name:'未完了・未確認 '+open+'件',exact:true})).toBeVisible();
+   await expect(page.getByRole('button',{name:'完了・確認済み '+done+'件',exact:true})).toBeVisible();
+  };
+  await openHouse(/^採寸結果を見る/);
+  await expect(page.getByLabel('状態',{exact:true})).toHaveValue('');
+  await expectCounts(1,1);
+  await readResult(first,'90',true);
+  await readResult(second,'120',false);
+  await page.getByRole('button',{name:'完了・確認済み 1件',exact:true}).click();
   await expect(page.getByLabel('状態',{exact:true})).toHaveValue('done');
   await expect(page.getByRole('button',{name:second,exact:true})).toHaveCount(0);
-  await page.getByRole('button',{name:first,exact:true}).click();
-  const editor=page.getByRole('dialog');
-  await expect(editor.getByLabel('採寸箇所',{exact:true})).toHaveValue(first);
-  await expect(editor.getByLabel('採寸結果',{exact:true})).toHaveValue('90');
-  await expect(editor.getByLabel('単位',{exact:true})).toHaveValue('cm');
-  await expect(editor.getByLabel('確認済み',{exact:true})).toBeChecked();
-  await editor.getByRole('button',{name:'閉じる',exact:true}).click();
+  await readResult(first,'90',true);
   await nav.getByRole('button',{name:'ToDo',exact:true}).click();
   await expect(page.getByRole('button',{name:second+'を完了',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:first+'を完了',exact:true})).toHaveCount(0);
@@ -77,19 +95,19 @@ test('標準暮らしの住まい・準備・ToDoで採寸の完了状態と結�
   await openHouse(/引っ越し準備の完了項目を見る/);
   await expect(prep.getByText('未完了・未確認 0件 ／ 完了・確認済み 2件',{exact:true})).toBeVisible();
   for(const title of [first,second])await expect(prep.getByRole('button',{name:title+'の準備チェック',exact:true})).toHaveAttribute('aria-pressed','true');
-  await openHouse(/確認済みの採寸結果を見る/);
-  for(const [title,answer] of [[first,'90'],[second,'120']]){
-   await page.getByRole('button',{name:title,exact:true}).click();
-   await expect(editor.getByLabel('採寸結果',{exact:true})).toHaveValue(answer);
-   await expect(editor.getByLabel('単位',{exact:true})).toHaveValue('cm');
-   await expect(editor.getByLabel('確認済み',{exact:true})).toBeChecked();
-   await editor.getByRole('button',{name:'閉じる',exact:true}).click();
-  }
+  await openHouse(/^採寸結果を見る/);
+  await expect(page.getByLabel('状態',{exact:true})).toHaveValue('');
+  await expectCounts(0,2);
+  await page.getByRole('button',{name:'完了・確認済み 2件',exact:true}).click();
+  await expect(page.getByLabel('状態',{exact:true})).toHaveValue('done');
+  for(const [title,answer] of [[first,'90'],[second,'120']])await readResult(title,answer,true);
   await nav.getByRole('button',{name:'暮らし',exact:true}).click();
   await living.getByRole('button',{name:'表示・並び順を編集',exact:true}).click();
   await prefs.getByRole('checkbox',{name:'住まい',exact:true}).check();
+  await expect(prefs.getByRole('checkbox',{name:'住まい',exact:true})).toBeChecked();
   await living.getByRole('button',{name:'編集を閉じる',exact:true}).click();
-  await expect(living.getByRole('button',{name:/^住まい(?: 暮らしに非表示)?$/})).toBeVisible();
+  await expect(living.getByRole('button',{name:'住まい',exact:true})).toBeVisible();
+  await expect(hiddenHousing).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
 });
