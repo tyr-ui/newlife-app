@@ -33,7 +33,7 @@ async function observeSync(page) {
   page.on('response',res=>{if(listen(res.request()))record('listen-response',{status:res.status()})});
   page.on('requestfailed',req=>{if(listen(req))record('listen-failed')});
   page.on('requestfinished',req=>{if(listen(req))record('listen-finished')});
-  page.on('console',msg=>{const match=/^SYNC_EMULATOR_CALLBACK (subscribe|cached|server|error|decode-error)$/.exec(msg.text());if(match)record(match[1])});
+  page.on('console',msg=>{const match=/^SYNC_EMULATOR_CALLBACK (subscribe|cached-pending|cached-clean|server-pending|server-clean|error|decode-error|auth-user|auth-none|gate-timeout-check)$/.exec(msg.text());if(match)record(match[1])});
   await page.addInitScript(()=>{window.__newlifeSyncEvidence=true});
   return {events,record};
 }
