@@ -26,11 +26,16 @@ function fixtures(today,live){
   {kind:'chores',data:{id:'review-chore',title:'架空の定期掃除',category:'キッチン',interval:7,mode:'fixed',nextDue:today,active:true,assignee:'',notes:'',url:'',history:[]}},
  ];
 }
-export function createReviewStore(today=todayIn('Asia/Tokyo'),concept=false,empty=false,live=false,photoFixture=demoLampPhoto){
+export function createReviewStore(today=todayIn('Asia/Tokyo'),concept=false,empty=false,live=false,photoFixture=demoLampPhoto,standardPurpose=false){
  // Packed snapshots avoid accidental mutation and use the production schema validation.
  const examples=concept?[{kind:'guides',data:{id:'review-guide-ac',title:'架空のエアコン説明書',topic:'設備',detail:'型番 REVIEW-AC、説明書は入居書類ファイルに保管。保証期限は原本を確認。',costBasis:'集計対象外'}},{kind:'guides',data:{id:'review-guide-insurance',title:'架空の火災保険',topic:'契約',detail:'契約条件と更新日は保険証券を参照。',costBasis:'集計対象外'}}]:[];
  const wishes=live?[{kind:'items',data:wishlistDraft({id:'review-wish-lamp',name:'架空のデスクライト',category:'家具',estimatedPrice:4800,qty:1,thumbnail:safeThumbnail(photoFixture)})},{kind:'items',data:wishlistDraft({id:'review-wish-kettle',name:'架空の電気ケトル',category:'家電',estimatedPrice:6900,qty:1})}]:[];
- let rows=new Map((empty?[]:[...fixtures(today,live),...examples,...wishes]).map(record=>{const {key,...payload}=pack(record);return [key,{...payload,revision:1}]}));
+ const sample=empty?[]:[...fixtures(today,live),...examples,...wishes];
+ // Only the populated standard demo gets purpose examples; old comparison fixtures are unchanged.
+ const purposes=[{id:'demo-move',name:'引っ越し'},{id:'demo-marriage',name:'結婚'}];
+ const assigned=new Map([['review-table','demo-move'],['review-fridge','demo-move'],['review-washer','demo-move'],['review-list-0','demo-marriage'],['review-task-next','demo-move'],['review-task-relative','demo-move'],['review-task-overdue','demo-marriage']]);
+ const records=standardPurpose?sample.map(record=>record.kind==='meta'?{...record,data:{...record.data,settings:{...record.data.settings,purposeCatalog:purposes}}}:assigned.has(record.data.id)?{...record,data:{...record.data,purposeId:assigned.get(record.data.id)}}:record):sample;
+ let rows=new Map(records.map(record=>{const {key,...payload}=pack(record);return [key,{...payload,revision:1}]}));
  const subscribers=new Set(),images=new Set();
  const read=(key,value)=>unpack(key,value);
  const list=()=>[...rows].map(([key,value])=>read(key,value));
