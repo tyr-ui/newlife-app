@@ -3,8 +3,8 @@ test('編集画面からのゴミ箱移動は取消時に未保存入力を保�
  await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live&empty=1');
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();
  const form=page.getByRole('form',{name:'ToDoの直接追加'});await form.getByLabel('やることを入力').fill('架空の編集削除');await form.getByRole('button',{name:'追加',exact:true}).click();
- await page.locator('.concept-line').filter({hasText:'架空の編集削除'}).click();const dialog=page.getByRole('dialog');await dialog.getByLabel('手続き名',{exact:true}).fill('架空の未保存変更');
- await dialog.getByRole('button',{name:'ゴミ箱へ移動',exact:true}).click();const confirm=dialog.getByRole('region',{name:'編集項目のゴミ箱移動確認'});await expect(confirm).toContainText('未保存の入力');await confirm.getByRole('button',{name:'キャンセル',exact:true}).click();await expect(dialog.getByLabel('手続き名',{exact:true})).toHaveValue('架空の未保存変更');
+ await page.locator('.concept-line').filter({hasText:'架空の編集削除'}).click();const dialog=page.getByRole('dialog');await dialog.getByLabel('ToDo名',{exact:true}).fill('架空の未保存変更');
+ await dialog.getByRole('button',{name:'ゴミ箱へ移動',exact:true}).click();const confirm=dialog.getByRole('region',{name:'編集項目のゴミ箱移動確認'});await expect(confirm).toContainText('未保存の入力');await confirm.getByRole('button',{name:'キャンセル',exact:true}).click();await expect(dialog.getByLabel('ToDo名',{exact:true})).toHaveValue('架空の未保存変更');
  await dialog.getByRole('button',{name:'ゴミ箱へ移動',exact:true}).click();await confirm.getByRole('button',{name:'ゴミ箱へ移動する',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(page.getByRole('button',{name:'架空の編集削除を完了',exact:true})).toHaveCount(0);
 });
 test('ほしい物と家事の専用一覧で複数選択してゴミ箱へ移動できる',async({page})=>{

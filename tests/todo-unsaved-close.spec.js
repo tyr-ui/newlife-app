@@ -16,7 +16,7 @@ for(const [width,theme] of [[320,'dark'],[390,'light']]){
   await expect(row).toHaveCount(1);
   await row.click();
   const editor=page.getByRole('dialog',{name:'項目を編集'});
-  const name=editor.getByLabel('手続き名',{exact:true});
+  const name=editor.getByLabel('ToDo名',{exact:true});
   const close=editor.getByRole('button',{name:'閉じる',exact:true});
   const prompt=editor.getByRole('region',{name:'未保存の変更の確認'});
   const resume=prompt.getByRole('button',{name:'編集に戻る'});
@@ -89,7 +89,7 @@ test('ToDoの確認中に保存が失敗しても入力と選択肢を保持し�
  await page.setViewportSize({width:320,height:844});
  await page.goto('/tests/todo-close-error-fixture.html');
  const editor=page.getByRole('dialog',{name:'項目を編集'});
- const name=editor.getByLabel('手続き名',{exact:true});
+ const name=editor.getByLabel('ToDo名',{exact:true});
  const prompt=editor.getByRole('region',{name:'未保存の変更の確認'});
  await name.fill('架空の変更');
  await editor.getByRole('button',{name:'閉じる',exact:true}).click();
