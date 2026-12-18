@@ -60,3 +60,27 @@ test('注文合計ラベルと金額の間に税内訳があっても商品価�
   line('うち消費税 ¥116',0,36),line('¥1,280',0,54),line('販売価格 ¥980',140,54)];
  assert.deepEqual(spatialPriceHints(candidates,lines),[{index:1,amount:980,uncertain:true}]);
 });
+
+test('税内訳直後の通貨記号脱落・税込注記・区切り誤読でも注文合計を除外する',()=>{
+ const line=(text,x,y)=>({text,bbox:{x0:x,x1:x+100,y0:y,y1:y+12}});
+ const candidates=['架空A','架空B'].map(name=>({kind:'items',data:{name}}));
+ for(const detail of ['うち消費税 ¥116','うち消費税 ¥116円','うち消費税116円','内消費税額：116','うち消費税：116円']){
+  for(const amount of ['¥1,280','1,280','1.280','1,280円(税込)','¥1,280円','1280','1280円']){
+   const total=['お支払い合計額',detail,amount].join('\n');
+   for(const sale of [null,980]){
+    const raw=['商品名：架空の棚',total,sale===null?'':'販売価格 ¥980'].filter(Boolean).join('\n');
+    assert.equal(parseScreenshot('items',raw).price,sale,raw);
+    for(const priceOnly of [false,true])assert.deepEqual(extractPriceHints(raw,{priceOnly}).map(x=>x.amount),sale===null?[]:[sale],raw);
+    const retail=['冷蔵庫 RT-125','商品コード 1234567890123',sale===null?'':'980円',total].filter(Boolean).join('\n');
+    assert.equal(parseScreenshot('items',retail).price,sale,retail);
+   }
+   const rows=[line('商品名:架空A',0,0),line('商品名:架空B',140,0),line('お支払い合計額',0,18),
+    line(detail,0,36),line(amount,0,54),line('販売価格 ¥980',140,54)];
+   assert.deepEqual(spatialPriceHints(candidates,rows),[{index:1,amount:980,uncertain:true}],total);
+  }
+ }
+ const nextProduct='商品名：架空の棚\nお支払い合計額\nうち消費税 ¥116\n1,280\n商品名：架空の照明\n¥980';
+ assert.deepEqual(extractPriceHints(nextProduct).map(x=>x.amount),[980]);
+ const explicitSale='商品名：架空の棚\nお支払い合計額\nうち消費税 ¥116\n販売価格 ¥980';
+ assert.deepEqual(extractPriceHints(explicitSale).map(x=>x.amount),[980]);
+});
