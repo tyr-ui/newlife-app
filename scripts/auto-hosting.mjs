@@ -43,8 +43,9 @@ export function isProtectedHostingPath(path){
   return protectedHostingPaths.has(path)||path.startsWith('.github/')||path.startsWith('scripts/')||
     /(?:^|\/)(?:\.npmrc|npm-shrinkwrap\.json|\.gitmodules|\.gitattributes|\.yarnrc(?:\.yml)?|yarn\.lock|pnpm-lock\.yaml|pnpm-workspace\.yaml|bun\.lockb?)$/.test(path)||
     /\/(?:package\.json|package-lock\.json)$/.test(path)||
-    /(?:^|\/)(?:auth|authentication|authorization|oauth|session|token|credentials?|login|permissions?|migrations?|schemas?)(?:\/|[.-]|$)/i.test(path)||
-    /(?:^|[/-])(?:migrations?|schemas?)(?:\/|[.-]|$)/i.test(path)||
+    /(?:^|\/)(?:auth|authentication|authorization|oauth|session|token|credentials?|login|permissions?|migrations?|schemas?)(?:\/|[._-]|$)/i.test(path)||
+    /(?:^|[/_-])(?:migrations?|schemas?)(?:\/|[._-]|$)/i.test(path)||
+    /(?:^|\/)(?:(?:playwright|vitest|jest)(?:\.[a-z]+)?\.config\.[^/]+|tsconfig(?:\.[^/]+)?\.json)$/i.test(path)||
     /(?:^|\/)(?:\.env(?:\.[^/]*)?|test-config(?:[.-][^/]*)?)$/.test(path)||
     /(?:^|\/)test-config(?:\/|[.-]|$)/i.test(path)||
     /(?:^|\/)(?:firebase(?:\.[^/]+)?\.json|firestore(?:\.[^/]+)?\.rules|firestore\.indexes\.json|\.firebaserc|vite\.config\.[^/]+)$/.test(path)
