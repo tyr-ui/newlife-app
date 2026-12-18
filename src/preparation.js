@@ -3,6 +3,7 @@ import {tables} from './schema.js';
 import {feedbackMarker} from './offers.js';
 import {todoClassification,todoClassificationLabel} from './todo-classification.js';
 import {normalizeSearch,searchTerms} from './list-search.js';
+import {allowsDeliveryRouteMatch} from './entry-measurement-subject.js';
 
 export const preparationKinds=['tasks','measurements','delivery','questions','network'];
 export const preparationStages=[['purchase','購入・手配前'],['before','入居前'],['day','入居当日'],['after','入居後'],['unknown','時期未整理']];
@@ -130,16 +131,16 @@ const measurementSubjects=[
  ['洗濯機置き場',/洗濯機|防水パン/],
  ['冷蔵庫置き場',/冷蔵庫/],
  ['窓・カーテン',/カーテン|窓/],
- ['搬入経路',/搬入経路|玄関|廊下|エレベーター/],
+ ['搬入経路',/搬入[\s・の]*(?:経路|ルート)|玄関|廊下|エレベーター/,allowsDeliveryRouteMatch],
  ['ベッド設置場所',/ベッド|寝室/],
  ['家具設置場所',/家具|収納家具/]
 ];
 const measurementWords=/採寸|寸法|測定|測る|内寸|幅|奥行|高さ|防水パン/;
 export function preparationOverlapGroups(entries){
  const groups=preparationDuplicateNames(entries).map(items=>({label:'同名',items}));
- for(const [label,subject] of measurementSubjects){
-  const tasks=entries.filter(({row})=>row.kind==='tasks'&&subject.test(templateName(row.data.title))&&measurementWords.test(templateName(row.data.title)));
-  const measurements=entries.filter(({row})=>row.kind==='measurements'&&subject.test(templateName(row.data.title)+' '+templateName(row.data.area)));
+ for(const [label,subject,allowsTitle] of measurementSubjects){
+  const tasks=entries.filter(({row})=>row.kind==='tasks'&&(!allowsTitle||allowsTitle(templateName(row.data.title)))&&subject.test(templateName(row.data.title))&&measurementWords.test(templateName(row.data.title)));
+  const measurements=entries.filter(({row})=>row.kind==='measurements'&&(!allowsTitle||allowsTitle(templateName(row.data.title),templateName(row.data.area)))&&subject.test(templateName(row.data.title)+' '+templateName(row.data.area)));
   if(tasks.length&&measurements.length)groups.push({label:label+'の採寸関連',items:[...tasks,...measurements]});
  }
  return groups;
