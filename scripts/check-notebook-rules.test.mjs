@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {verifyRules} from './check-notebook-rules.mjs';
+import {verifyRules,readToken} from './check-notebook-rules.mjs';
 const project='projects/shinseikatsu-a8922',release=project+'/releases/cloud.firestore',name=project+'/rulesets/reviewed-1',source='rules_version = \'2\';\n';
 function fixture({content=source,conflict=false,changed=false,foreign=false,multi=false,denied=false}={}){
  let rounds=0;const calls=[];
@@ -44,4 +44,19 @@ test('manual readback dispatch rejects any attempt to deploy or override the ded
  assert.match(workflow,/if: inputs\.notebook_rules_check == 'before' \|\| inputs\.notebook_rules_check == 'after'/);
  assert.equal((workflow.match(/if: inputs\.deploy == true && inputs\.notebook_rules_check == 'none'/g)??[]).length,2);
  assert.match(workflow,/gcloud auth print-access-token --quiet \| node scripts\/check-notebook-rules\.mjs/);
+});
+
+
+import {Readable} from 'node:stream';
+test('readback waits for a delayed token piped from another command',()=>{
+ const moduleUrl=new URL('./check-notebook-rules.mjs',import.meta.url).href;
+ const script=`import {readToken} from ${JSON.stringify(moduleUrl)}; const token=await readToken(); if(token!=='mock-token')process.exitCode=1;`;
+ const command='set -o pipefail; { sleep 0.3; printf mock-; sleep 0.1; printf "token\\n"; } | "$1" --input-type=module -e "$2"';
+ const result=spawnSync('bash',['-c',command,'readback-test',process.execPath,script],{encoding:'utf8',timeout:5000});
+ assert.equal(result.status,0,result.stderr);
+ assert.equal(result.stdout,'');
+});
+test('readback token input is bounded and trims only surrounding whitespace',async()=>{
+ assert.equal(await readToken(Readable.from([' mock-','token\n'])),'mock-token');
+ await assert.rejects(()=>readToken(Readable.from(['x'.repeat(16385)])),/認証入力が長すぎます/);
 });
