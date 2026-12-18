@@ -56,10 +56,20 @@ export async function activateAppUpdate(serviceWorkers,{timeout=15000,createChan
   serviceWorkers.addEventListener('controllerchange',changed);
   channel.port1.onmessage=event=>{
    if(event.data?.type==='newlife-update-accepted'){accepted=true;changed();}
-   else if(event.data?.type==='newlife-update-blocked')finish(Error('別の新生活ノートの画面が開いています。その画面だけ閉じてから更新してください。'));
+   else if(event.data?.type==='newlife-update-blocked')finish(Object.assign(Error('別の新生活ノートの画面が開いています。'),{code:'other-clients'}));
    else if(event.data?.type==='newlife-update-failed')finish(Error('更新を開始できませんでした。再試行してください。'));
   };
   timer=setTimeout(()=>finish(Error('更新の切替を確認できませんでした。保存済みの状態で再試行してください。')),timeout);
   try{if(registration.waiting!==waiting)throw Error('更新版が変わりました。再試行してください。');waiting.postMessage({type:'newlife-activate-update-v1'},[channel.port2]);}catch(error){channel.port2.close();finish(error);}
  });
+}
+
+// Keep the worker's authoritative refusal. Retrying requires a fresh explicit click,
+// but never asks the same native confirmation again after a known multi-window refusal.
+export function appUpdateFailure(error){
+ if(error?.code==='other-clients')return {blocked:true,message:'別の新生活ノートの画面が開いています。Safariのタブやホーム画面から開いたアプリを確認し、別の画面の入力を保存してから閉じてください。この画面は開いたままで大丈夫です。'};
+ return {blocked:false,message:error instanceof Error?error.message:'更新できませんでした。'};
+}
+export function appUpdateAction(failure){
+ return failure?.blocked?{label:'別の画面を閉じたので再試行',needsConfirmation:false}:{label:'今すぐ更新',needsConfirmation:true};
 }

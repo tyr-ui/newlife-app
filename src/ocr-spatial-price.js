@@ -1,4 +1,4 @@
-import {extractPriceHints,nonExactPriceContext,paymentFeeHeading,adjustmentHeading,recurringPaymentHeading,referencePriceHeading,orderTotalHeading} from './screenshot-intake.js';
+import {extractPriceHints,nonExactPriceContext,paymentFeeHeading,adjustmentHeading,recurringPaymentHeading,referencePriceHeading,orderTotalHeading,orderTotalTaxBreakdown} from './screenshot-intake.js';
 
 // Suggestions only: no automatic assignment. The caller supplies lines from
 // one image and the product candidates parsed from that same image.
@@ -55,6 +55,8 @@ export function spatialPriceHints(candidates,lines){
   if(possible[1]&&a.row.bbox.y1-possible[1].row.bbox.y1<h)continue;
   const context=rows.filter(l=>l!==row&&l.bbox.y1<=b.y0&&sameColumn(l.bbox,b)).sort((a,b)=>b.bbox.y1-a.bbox.y1);
   const [preceding,prior]=context;
+  if(preceding&&prior&&b.y0-preceding.bbox.y1<=2*h&&preceding.bbox.y0>=prior.bbox.y1
+    &&preceding.bbox.y0-prior.bbox.y1<=2*h&&orderTotalTaxBreakdown(prior.text,preceding.text,text))continue;
   if(preceding&&b.y0-preceding.bbox.y1<=2*h&&nonExactPriceContext(text,preceding.text))continue;
   // An isolated price heading can sit between a fee heading and a bare amount.
   // Keep using explicit gross amounts after tax-exclusive labels only.

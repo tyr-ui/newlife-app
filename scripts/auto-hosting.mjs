@@ -35,6 +35,21 @@ export function classifyChanges(raw) {
   return changed
 }
 
+// Conservative path-based floor, not proof that an arbitrary application change
+// is safe. Exact independent review of the cumulative diff remains required.
+const protectedHostingPaths=new Set(['firestore.rules','firestore.indexes.json','firebase.json','firebase.production.example.json','.firebaserc','src/firebase.js','src/schema.js','src/store.js','vite.config.js','src/shared-fixed-cost-connection.js','src/shared-fixed-cost-mode.js','src/ledger-redirect-intent.js','experiments/shared-fixed-cost-edit.js','experiments/shared-fixed-cost-read.js','src/model.js','src/snapshot-rows.js','src/live-notebook-store.js','src/notebook-store.js','src/notebook-archive.js','experiments/notebook-candidate.js','experiments/notebook-candidate-backup.js','experiments/notebook-production.rules.fragment'])
+export function isProtectedHostingPath(path){
+  if(typeof path!=='string'||!path)return false
+  return protectedHostingPaths.has(path)||path.startsWith('.github/')||path.startsWith('scripts/')||
+    /(?:^|\/)(?:\.npmrc|npm-shrinkwrap\.json|\.gitmodules|\.gitattributes|\.yarnrc(?:\.yml)?|yarn\.lock|pnpm-lock\.yaml|pnpm-workspace\.yaml|bun\.lockb?)$/.test(path)||
+    /\/(?:package\.json|package-lock\.json)$/.test(path)||
+    /(?:^|\/)(?:auth|authentication|authorization|oauth|session|token|credentials?|login|permissions?|migrations?|schemas?)(?:\/|[._-]|$)/i.test(path)||
+    /(?:^|[/_-])(?:migrations?|schemas?)(?:\/|[._-]|$)/i.test(path)||
+    /(?:^|\/)(?:(?:playwright|vitest|jest)(?:\.[a-z]+)?\.config\.[^/]+|tsconfig(?:\.[^/]+)?\.json)$/i.test(path)||
+    /(?:^|\/)(?:\.env(?:\.[^/]*)?|test-config(?:[.-][^/]*)?)$/.test(path)||
+    /(?:^|\/)test-config(?:\/|[.-]|$)/i.test(path)||
+    /(?:^|\/)(?:firebase(?:\.[^/]+)?\.json|firestore(?:\.[^/]+)?\.rules|firestore\.indexes\.json|\.firebaserc|vite\.config\.[^/]+)$/.test(path)
+}
 export function validatePublicConfig(config) {
   if (!config || config.projectId !== project ||
       typeof config.appId !== 'string' || !new RegExp('^1:' + number + ':web:[a-f0-9]+$', 'i').test(config.appId) ||
@@ -83,9 +98,8 @@ function gate() {
   // A separately reviewed commit can approve one exact source tree, not an open-ended path.
   // The baseline remains required and cannot be advanced before a confirmed deployment.
   // These changes require a separately reviewed manual release even with an exact tree approval.
-  const protectedPaths=['firestore.rules','firestore.indexes.json','firebase.json','firebase.production.example.json','.firebaserc','src/firebase.js','vite.config.js','.github/workflows/deploy-firebase.yml','scripts/deploy-production.mjs','scripts/setup-github-wif.sh','scripts/setup-auto-hosting-wif.sh']
   const fields=raw.split('\0')
-  if(fields.some((field,i)=>i%2===1&&protectedPaths.includes(field)))return finish(false,base,'Protected production configuration changed; use manual release.')
+  if(fields.some((field,i)=>i%2===1&&isProtectedHostingPath(field)))return finish(false,base,'Protected production configuration changed; use manual release.')
   if(fields.some((field,i)=>i%2===1&&(field==='package-lock.json'||field==='package.json'))){
     const blob=(ref,path)=>git(['ls-tree','--format=%(objectname)',ref,'--',path]).trim()
     if(!reviewedDevDependencyPatch(blob(base,'package.json'),blob(base,'package-lock.json'),blob(head,'package.json'),blob(head,'package-lock.json')))return finish(false,base,'Dependency or package configuration changed; use manual release.')
