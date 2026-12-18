@@ -3,6 +3,7 @@ import {tables} from './schema.js';
 import {feedbackMarker} from './offers.js';
 import {todoClassification,todoClassificationLabel} from './todo-classification.js';
 import {normalizeSearch,searchTerms} from './list-search.js';
+import {allowsDeliveryRouteMatch} from './entry-measurement-subject.js';
 
 export const preparationKinds=['tasks','measurements','delivery','questions','network'];
 export const preparationStages=[['purchase','購入・手配前'],['before','入居前'],['day','入居当日'],['after','入居後'],['unknown','時期未整理']];
@@ -75,6 +76,9 @@ const preparationTemplates=[
  {id:'laundry-space',kind:'measurements',data:{title:'物干しスペースの寸法',area:'洗濯・物干し',when:'購入前',impact:'屋内外の利用条件と幅・高さを確認し、干す量に合う物干し用品を選ぶ。'},aliases:['物干しの採寸','物干しスペース','物干し場の採寸']},
  {id:'delivery-arrangement',kind:'tasks',data:{title:'大型荷物の受取・搬入予定を確認',stage:'配送',phase:'入居前',detail:'鍵受領、受取可能時間、搬入経路、共用部の使用条件、立会いの要否を照合。個別の配送状況は家具・家電の品目に記録。'},aliases:['大型家具家電の配送日確認','大型荷物の搬入日確認','配送立会いの確認']},
  {id:'first-day',kind:'tasks',data:{title:'入居初日に使う物の準備状況を確認',stage:'入居',phase:'入居前',detail:'就寝、洗面、衛生、照明、食事に必要な品が当日使えるか確認。持参・所有・購入済み・見送りは購入品一覧で確認し、必要な不足分だけ購入候補にする。'},aliases:['初日の生活必需品確認','入居初日の持ち物確認','初日用品の確認']},
+ {id:'room-layout',kind:'measurements',data:{title:'居室の家具配置スペース',area:'居室',when:'購入前',impact:'ベッド・机・椅子などの設置可能な幅・奥行と、扉や収納の開閉、通路の余地を確認。既存の間取り・採寸結果を先に参照。部屋ごとに分け、採寸箇所に部屋名と対象を記載。採寸結果は代表の1寸法、他の寸法・開閉余地はメモに記録。'},aliases:['居室の家具配置の採寸','居室の家具配置の寸法']},
+ {id:'entry-storage',kind:'measurements',data:{title:'玄関収納の有効寸法',area:'玄関',when:'購入前',impact:'既存収納の内寸、棚間隔、扉の開閉と通路を確認。搬入経路の採寸とは区別し、必要な場合だけ追加収納を検討。採寸結果は代表の1寸法、棚間隔・他の寸法・開閉余地はメモに記録。'},aliases:['玄関収納の採寸','玄関収納の寸法']},
+ {id:'washroom-storage',kind:'measurements',data:{title:'洗面所収納の有効寸法',area:'洗面所',when:'購入前',impact:'洗面台周囲・既存収納の幅、奥行、高さ、扉の開閉を確認。洗濯機置き場の採寸とは分け、必要な収納用品だけ検討。採寸結果は代表の1寸法、他の寸法・開閉余地はメモに記録。'},aliases:['洗面収納の採寸','洗面所収納の採寸','洗面所収納の寸法']},
 
 ];
 const templateName=value=>typeof value==='string'?value.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase():'';
@@ -127,16 +131,16 @@ const measurementSubjects=[
  ['洗濯機置き場',/洗濯機|防水パン/],
  ['冷蔵庫置き場',/冷蔵庫/],
  ['窓・カーテン',/カーテン|窓/],
- ['搬入経路',/搬入経路|玄関|廊下|エレベーター/],
+ ['搬入経路',/搬入[\s・の]*(?:経路|ルート)|玄関|廊下|エレベーター/,allowsDeliveryRouteMatch],
  ['ベッド設置場所',/ベッド|寝室/],
  ['家具設置場所',/家具|収納家具/]
 ];
 const measurementWords=/採寸|寸法|測定|測る|内寸|幅|奥行|高さ|防水パン/;
 export function preparationOverlapGroups(entries){
  const groups=preparationDuplicateNames(entries).map(items=>({label:'同名',items}));
- for(const [label,subject] of measurementSubjects){
-  const tasks=entries.filter(({row})=>row.kind==='tasks'&&subject.test(templateName(row.data.title))&&measurementWords.test(templateName(row.data.title)));
-  const measurements=entries.filter(({row})=>row.kind==='measurements'&&subject.test(templateName(row.data.title)+' '+templateName(row.data.area)));
+ for(const [label,subject,allowsTitle] of measurementSubjects){
+  const tasks=entries.filter(({row})=>row.kind==='tasks'&&(!allowsTitle||allowsTitle(templateName(row.data.title)))&&subject.test(templateName(row.data.title))&&measurementWords.test(templateName(row.data.title)));
+  const measurements=entries.filter(({row})=>row.kind==='measurements'&&(!allowsTitle||allowsTitle(templateName(row.data.title),templateName(row.data.area)))&&subject.test(templateName(row.data.title)+' '+templateName(row.data.area)));
   if(tasks.length&&measurements.length)groups.push({label:label+'の採寸関連',items:[...tasks,...measurements]});
  }
  return groups;

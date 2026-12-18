@@ -446,3 +446,13 @@ h3 {font-weight:650;}
 /* Programmatic focus must remain visible after a successful chore action. */
 .chore-result:focus, .chore-target-heading { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 3px; }
 .chore-result .record-actions { gap: .5rem; }
+
+/* Measurement fields stay unobscured by the save bar, including enlarged text. */
+.measurement-editor .dialog-foot { position: static; }
+.measurement-read dl { display: grid; gap: .65rem; margin-block: .75rem; }
+.measurement-read dt { font-size: .875em; color: var(--muted); }
+.measurement-read dd { margin: .15rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Standard nav: the record action is not a selected page. Keep its plus icon, but reserve the selected fill and top border for the current page. */
+.bottom-nav.standard-current-nav button.live-quick-add{background:transparent;color:inherit;border:1px solid transparent}
+.bottom-nav.standard-current-nav button.live-quick-add[aria-expanded="true"]{border-color:var(--border)}
