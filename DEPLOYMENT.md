@@ -30,12 +30,10 @@ OIDCは対象リポジトリの数値ID、所有者数値ID、main、特定ワ�
 ## レビュー済み機能変更のHosting限定公開
 CSS限定の自動公開条件は維持する。非CSS差分がある場合に限り、`hosting-approved-release` が指すコミットのGit treeとmainの実行コミットのGit treeが完全一致する場合に、既存CI成功後のHosting限定公開を許可する。承認基準ブランチの存在・祖先関係・lockfileを引き続き要求し、公開直前にmain、基準、承認refとtreeを再確認する。レビュー済みPRの最新headでCIが成功し、基準からの累積差分をレビューした後にのみ承認refを設定する。squash統合でもtreeが一致すれば有効、無関係な差分が混入すれば停止。Rules/インデックスの変更が必要なリリース、権限・認証・課金変更はこの経路で公開しない。承認refは自動更新しない。既存の専用WIFとHostingのみの権限を維持する。公開成功のログを確認してから基準を公開済みSHAに進め、承認refを削除または次のレビュー済みtreeへ変更する。パス判定やtree一致は内容の安全性を証明しない。GitHub main/refの更新権限を信頼する設計。停止は基準refの削除。CI・初回機能公開・実機は検証後に記録する。
 
-## Hosting自動公開の保護範囲拡充候補（2026-12-17）
-- exact tree承認があっても既存保護パスに加え全.github配下、scripts配下、既知の保存/スキーマ、認証・権限・移行関連名、Firebase・Rules・Vite設定名の変更は自動公開不可とする。依存の既存exact blob例外は変更しない。CSS限定・基準祖先・exact tree確認を維持。名称/パスは最低限の機械判定であり、未知のコードの安全性を保証しない。独立レビューと累積差分の確認は必要。
-- 架空gitリポジトリで承認tree一致でも保護変更・追加・削除・改名を拒否、通常UIとCSSの既存経路維持、承認後の混入停止を検証する。ゲート自身も保護対象のため本候補は通常UIと分け、手動の安全性レビュー・別途承認後に統合する。実際のref・Workflow・権限・公開設定・Rules・本番データは変更しない。新CI未確認。
+## Hosting自動公開の保護範囲拡充（#562、未採用）
+状態：候補。2026-12-18に現main `e955671c` へ再同期した（対象3ファイルはmain側で未変更のため差分はそのまま適用可能）。採用はCI成功・独立レビュー・ユーザー確認を経たマージ後で、それまでは現行の保護範囲が正。
 
-- 追加監査：共用固定費の接続モジュールはFirebase再認証とrunTransaction、編集ストアは取引書込を行う。接続/モード/redirect intent/読書きストア、model/snapshot decoder、連絡帳の候補ストア/アーカイブ/Rules断片も明示保護に追加し、各パスをexact承認付きの否定試験に含める。新規名称・実行時の挙動は独立レビューで補う。ゲートは現行checkoutから動くため、意図的に判定自体を削除した変更をこの自己検査だけで防げるとは主張しない。workflow/ゲート変更の独立承認を必須とする。
-
-- 承認履歴の分岐対策候補：旧承認refと独立レビュー済みheadを親に持ち、そのheadのtreeを正確に保持する承認記録commitをfast-forwardで設定する案。実際のgateを呼ぶ架空git回帰でsquash後の分岐、古いexpected ref拒否、exact tree一致時の許可、未レビュー混入とRules変更の拒否を検証する。承認者の本人性・レビュー証跡・同時更新の管理は別途必要。実際のref更新手順の採用はMuseレビューとCI成功まで保留、ゲート条件やworkflow/権限に変更なし。
-
-- 依存設定の追加監査：階層を問わず npmrc、shrinkwrap、Git属性・サブモジュール設定、Yarn/pnpm/Bun設定・lockfile、および別階層のpackage.json/package-lock.jsonを保護する。ルートpackage/lockの既存exact blob例外は維持。実gateを用いた架空gitの5操作×13パスと通常UI/CSS対照を追加。最新mainへの同期・正式CI・独立レビュー・公開は未完。
+- exact tree承認があっても、既存保護パスに加え全`.github`配下、`scripts`配下、既知の保存/スキーマ/接続モジュール、認証・権限・移行関連名（`auth`/`oauth`/`session`/`token`/`credential`/`login`等で始まる要素、`*-schema`/`*-migration`名を含む）、`.env*`、`test-config*`、依存設定（npmrc・shrinkwrap・Git属性/サブモジュール・Yarn/pnpm/Bun設定とlockfile、別階層の`package.json`/`package-lock.json`）、Firebase・Rules・Vite設定名の変更は自動公開不可とする。ルート`package.json`/`package-lock.json`の既存exact blob例外、CSS限定・基準祖先・exact tree確認は変更しない。
+- 名称/パス判定は最低限の機械判定であり、未知のコードの安全性を保証しない。ゲートは現行checkoutから動くため、判定自体を削除する変更をこの自己検査だけで防げるとは主張しない。workflow/ゲート変更の独立承認と、累積差分のレビューを必須とする。
+- 検証：架空gitで、承認tree一致でも保護対象の変更・追加・削除・改名を拒否し、通常UI/CSSの既存経路と承認後の混入停止が維持されることを否定試験で確認する。実際のref・Workflow・権限・公開設定・Rules・本番データは変更しない。
+- 未採用の別案：承認履歴の分岐対策として、旧承認refと独立レビュー済みheadを親に持ち、そのheadのtreeを正確に保持する承認記録commitをfast-forwardで設定する案がある。架空git回帰では検証済みだが、承認者の本人性・レビュー証跡・同時更新の管理が別途必要なため、実際のref更新手順への採用は保留する。
