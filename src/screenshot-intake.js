@@ -421,12 +421,21 @@ const spacedHintLabels=new RegExp(hintLabelWords.sort((a,b)=>b.length-a.length).
 // Money hints deliberately do not depend on successful product classification.
 // They are never a product price until explicitly chosen by the user.
 // Basket totals are not a product price, even with a neighboring price caption.
-const orderTotalLabel='お?支払(?:い)?(?:総額|合計(?:金額)?|金額)(?:\\(税込(?:価格)?\\))?';
+const orderTotalLabel='(?:今回の)?(?:お?支払(?:い)?(?:総額|合計(?:金?額)?|金?額)|ご?請求(?:総額|金?額))(?:\\(税込(?:価格)?\\))?';
 const basketHeading=new RegExp('^'+orderTotalLabel+':?$');
 const basketInline=new RegExp('^'+orderTotalLabel+'(?::|¥|[0-9])');
 export const orderTotalHeading=line=>basketHeading.test(compactPayment(line));
+// OCR can omit the currency mark or misread the grouping separator. Only
+// suppress an entire monetary line in this explicit heading + tax-detail context.
+const orderMoneyToken='(?:¥)?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,3}(?:\\.[0-9]{3})+)円?';
+const orderTaxDetail=new RegExp('^(?:うち|内)消費税(?:額)?:?'+orderMoneyToken+'$');
+const orderTaxTotal=new RegExp('^'+orderMoneyToken+'(?:\\(税込\\))?$');
+export const orderTotalTaxBreakdown=(heading,detail,amount)=>orderTotalHeading(heading)
+  &&orderTaxDetail.test(compactPayment(detail))
+  &&orderTaxTotal.test(compactPayment(amount));
 const orderTotalAmountContext=(lines,i)=>basketInline.test(compactPayment(lines[i]))
   ||orderTotalHeading(lines[i-1]??'')
+  ||orderTotalTaxBreakdown(lines[i-2]??'',lines[i-1]??'',lines[i])
   ||(standalonePriceHeading.test(lines[i-1]??'')||feeTaxHeading.test(compactPayment(lines[i-1]??'')))&&orderTotalHeading(lines[i-2]??'');
 
 export function extractPriceHints(raw,{priceOnly=false}={}){
