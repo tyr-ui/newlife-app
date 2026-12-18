@@ -16,6 +16,15 @@ on:
         required: false
         type: boolean
         default: false
+      notebook_rules_check:
+        description: 'Read-only exact Firestore Rules comparison; requires deploy and hosting_only unchecked'
+        required: true
+        type: choice
+        default: none
+        options:
+          - none
+          - before
+          - after
 permissions:
   contents: read
 concurrency:
@@ -32,9 +41,29 @@ jobs:
     env:
       FIREBASE_PROJECT_NUMBER: ${{ inputs.project_number || vars.FIREBASE_PROJECT_NUMBER || '648692031563' }}
     steps:
+      - name: Validate notebook Rules readback mode
+        env:
+          RULES_READBACK: ${{ inputs.notebook_rules_check }}
+          DEPLOY: ${{ inputs.deploy }}
+          HOSTING_ONLY: ${{ inputs.hosting_only }}
+          PROJECT_OVERRIDE: ${{ inputs.project_number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$RULES_READBACK" in
+            none) ;;
+            before|after)
+              if [[ "$DEPLOY" != 'false' || "$HOSTING_ONLY" != 'false' || -n "$PROJECT_OVERRIDE" || "$FIREBASE_PROJECT_NUMBER" != '648692031563' ]]; then
+                echo 'Rules readback requires the configured project and no deployment.'
+                exit 1
+              fi
+              ;;
+            *) echo 'Invalid Rules readback mode.'; exit 1 ;;
+          esac
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: ${{ inputs.notebook_rules_check != 'none' && '0' || '1' }}
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
@@ -52,8 +81,17 @@ jobs:
           service_account: github-firebase-deploy@shinseikatsu-a8922.iam.gserviceaccount.com
       - name: Check Firebase configuration
         run: node scripts/deploy-production.mjs --check
+      - name: Read back notebook Rules without changing production
+        if: inputs.notebook_rules_check == 'before' || inputs.notebook_rules_check == 'after'
+        env:
+          RULES_READBACK: ${{ inputs.notebook_rules_check }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v gcloud >/dev/null || { echo 'gcloud unavailable; readback stopped.'; exit 1; }
+          gcloud auth print-access-token --quiet | node scripts/check-notebook-rules.mjs "--${RULES_READBACK}"
       - name: Refuse publishing an outdated main commit
-        if: inputs.deploy == true
+        if: inputs.deploy == true && inputs.notebook_rules_check == 'none'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -65,7 +103,7 @@ jobs:
             exit 1
           fi
       - name: Deploy approved main
-        if: inputs.deploy == true
+        if: inputs.deploy == true && inputs.notebook_rules_check == 'none'
         env:
           HOSTING_ONLY: ${{ inputs.hosting_only }}
         run: |
