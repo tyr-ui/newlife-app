@@ -104,12 +104,14 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [reading,setReading]=useState(Boolean(row&&kind==='measurements'&&initialReadOnly));
   const measurementTitleRef=useRef(null),measurementReadRef=useRef(null),focusMeasurementEdit=useRef(false);
   useEffect(()=>{if(!reading&&focusMeasurementEdit.current){focusMeasurementEdit.current=false;const field=measurementTitleRef.current;field?.focus({preventScroll:true});field?.scrollIntoView({block:'center'});}},[reading]);
-  const fields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
+  const baseFields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (['items','tasks','measurements','guides'].includes(kind)?draft:undefined) ?? {};
   const classifiable=live&&!feedback&&canClassifyTodo({kind,data:initial});
   const initialClass=classifiable?todoClassification({kind,data:initial}):'';
   const [classification,setClassification]=useState(initialClass);
+  const fields = kind === 'tasks' && classification === 'todo'
+    ? { ...baseFields, title: 'ToDo名' } : baseFields;
   // Read-only until a valid shared catalog is supplied. No inferred assignments.
   let purposeCatalog=[];
   try{purposeCatalog=validatePurposeCatalog(noteSettings.purposeCatalog??[])}catch{}
@@ -152,6 +154,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [id] = useState(() => row?.data.id ?? (kind === 'meta' ? null : crypto.randomUUID()));
   const [changed, setChanged] = useState({});
   const [validation, setValidation] = useState('');
+  const missingTitleMessage = () => `${fieldSpec(fields[titleField]).label}を入力してください。`;
   const moveDateRef=useRef(null),validationId=useId();
   const moveDateError=kind==='meta'&&validation==='確定した入居日を入力してください。';
   useEffect(()=>{if(moveDateError){moveDateRef.current?.focus({preventScroll:true});moveDateRef.current?.scrollIntoView({block:'center'})}},[moveDateError]);
@@ -174,7 +177,32 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   };
   const jumpToOffers = () => focusOffers(offerHeading.current);
   const dirty = JSON.stringify(values) !== initialSignature || classification!==initialClass || purposeChanged || contractChanged || ocrPending || thumbnailPending;
-  const requestClose = useUnsavedClose(dirty||handoffPending, close);
+  // Keep ToDo's discard decision inside the editor: mobile browsers may suppress native confirm.
+  const [closeConfirm,setCloseConfirm]=useState(false);
+  const closeDecisionRef=useRef(null),lastEditFocus=useRef(null),saveErrorRef=useRef(null);
+  // PurchaseHandoff is items-only; its pending-input confirmation stays unchanged.
+  const inlineClose=live&&kind==='tasks'&&!feedback;
+  const showCloseConfirm=inlineClose&&closeConfirm&&(dirty||handoffPending);
+  const resumeEditing=()=>{
+    setCloseConfirm(false);
+    const target=lastEditFocus.current;
+    requestAnimationFrame(()=>{if(target?.isConnected&&!target.disabled)target.focus({preventScroll:true});});
+  };
+  useEffect(()=>{
+    if(closeConfirm&&!dirty&&!handoffPending)setCloseConfirm(false);
+  },[closeConfirm,dirty,handoffPending]);
+  useEffect(()=>{
+    if(showCloseConfirm){closeDecisionRef.current?.focus({preventScroll:true});closeDecisionRef.current?.scrollIntoView({block:'nearest'});}
+  },[showCloseConfirm]);
+  useEffect(()=>{
+    if(showCloseConfirm&&!busy&&(error||validation)){
+      saveErrorRef.current?.focus({preventScroll:true});
+      saveErrorRef.current?.scrollIntoView({block:'nearest'});
+    }
+  },[showCloseConfirm,busy,error,validation]);
+  const requestClose = useUnsavedClose(dirty||handoffPending, close,inlineClose?()=>{
+    if(showCloseConfirm)resumeEditing();else setCloseConfirm(true);
+  }:undefined);
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
     reviewTarget={key==='offers'?offerHeading:undefined}
@@ -187,6 +215,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
       setChanged(previous=>({...previous,estimatedPrice:true,purchasePlanned:true}));
     }:undefined}
     set={value => {
+      if(kind==='tasks'&&key===titleField&&validation===missingTitleMessage()&&value.trim())setValidation('');
       if(moveDateError&&['moveInDate','moveInConfirmed'].includes(key))setValidation('');
       if(kind==='tasks'&&['status','completed'].includes(key)){
         setValues(previous=>({...previous,...taskProgressPatch(previous,key,value)}));
@@ -246,7 +275,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         }else if(!isWishlistItem(next))next.wishCandidate=false;
       }
       if (kind !== 'meta' || changed.title) {
-        if (!next[titleField]?.trim()) throw new Error(`${fieldSpec(fields[titleField]).label}を入力してください。`);
+        if (!next[titleField]?.trim()) throw new Error(missingTitleMessage());
         next[titleField] = next[titleField].trim();
       }
       if (changed.url && next.url && !safeUrl(next.url)) throw new Error('URLは http:// または https:// から入力してください。');
@@ -266,6 +295,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
       return;
     }
     setValidation('');
+    // Keep the decision visible on failed saves; successful saves close the Editor in the parent.
     await save({
       kind, data: kind === 'meta'
         ? { settings: next, extras: row?.data.extras ?? {} }
@@ -280,7 +310,15 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {!online&&<p role="status" className="muted">同期・通信または編集権限を確認できないため、現在は閲覧のみ可能です。</p>}
         <dl>{Object.entries(fields).filter(([key])=>key!=='unit'&&(['title','answer','checked'].includes(key)||String(initial[key]??'').trim())).map(([key,field])=><div key={key}><dt>{fieldSpec(field).label}</dt><dd>{key==='checked'?(initial.checked===true?'確認済み':'未確認'):key==='answer'?(String(initial.answer??'').trim()?[initial.answer,initial.unit].filter(v=>v!=null&&v!=='').join(' '):'未入力'+(initial.unit?'（単位：'+initial.unit+'）':'')):String(initial[key]??'').trim()||'未入力'}</dd></div>)}</dl>
         <button type="button" className="button primary" disabled={!online||busy||stale} onClick={()=>{focusMeasurementEdit.current=true;setReading(false)}}>編集する</button>
-      </section>:<form className={kind==='measurements'?'measurement-editor':undefined} onSubmit={submit} onInvalidCapture={revealInvalid}>
+      </section>:<form className={kind==='measurements'?'measurement-editor':undefined} onSubmit={submit} onInvalidCapture={revealInvalid} onFocusCapture={event=>{if(!event.target.closest('[data-todo-close-confirm]'))lastEditFocus.current=event.target;}}>
+        {showCloseConfirm&&<section className="data-card" aria-label="未保存の変更の確認" data-todo-close-confirm>
+          <p role="alert">{dirty?'未保存の入力があります。保存するか、破棄して閉じるかを選んでください。':'連携用の未コピー入力があります。'}</p>
+          <div className="record-actions">
+            <button ref={closeDecisionRef} type="button" className="button secondary" disabled={busy} onClick={resumeEditing}>編集に戻る</button>
+            <button type="button" className="button text-danger" disabled={busy||handoffCopying||thumbnailPending} onClick={close}>破棄して閉じる</button>
+            <button type="submit" className="button primary" disabled={busy||!online||stale||ocrPending||thumbnailPending||handoffCopying||trashConfirm}>保存して閉じる</button>
+          </div>
+        </section>}
         {dirty&&<p className="muted" role="status">未保存の入力があります。</p>}
         {stale&&<p className="alert" role="alert">別の編集が先に保存されました。入力内容は保持しています。必要な内容を控え、閉じて最新の項目を開き直してください。</p>}
         {['items','contacts'].includes(kind)&&<ScreenshotIntake kind={kind} itemValues={kind==='items'?values:undefined} disabled={busy} onPending={setOcrPending} apply={parsed=>{
@@ -296,7 +334,10 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         <fieldset className="editor-fields" disabled={busy}>
           {contractEditable&&<ContractFields startOpen={contractStartOpen} value={contract} set={setContract} invalid={originalContract.invalid} items={contractItems}/>}
           {purposeEditable&&<label>大分類（目的）<select aria-label="大分類（目的）" value={purpose} onChange={event=>setPurpose(event.target.value)}><option value="">未分類</option>{purpose&&!purposeCatalog.some(p=>p.id===purpose)&&<option value={purpose}>以前の分類（要確認）</option>}{purposeCatalog.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
-          {classifiable&&<label>ToDoの種類<select aria-label="ToDoの種類" aria-describedby={showClassificationHelp?classificationHelpId:undefined} value={classification} onChange={event=>setClassification(event.target.value)}>{todoClassifications.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
+          {classifiable&&<label>ToDoの種類<select aria-label="ToDoの種類" aria-describedby={showClassificationHelp?classificationHelpId:undefined} value={classification} onChange={event=>{
+            if(kind==='tasks'&&validation===missingTitleMessage())setValidation('');
+            setClassification(event.target.value);
+          }}>{todoClassifications.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
           {showClassificationHelp&&<p className="muted" id={classificationHelpId}>
             {classificationChanged?'保存すると一覧では「'+selectedClassLabel+'」に表示されます。':'一覧では「'+selectedClassLabel+'」に表示しています。'}
             {retainsOriginalFields?'この画面では元の'+originalClassLabel+'用の入力欄を引き続き使います。':''}
@@ -339,7 +380,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {kind==='items'&&<DimensionCheck rows={measurements}/>}
         {!reviewDemo&&kind==='items'&&row&&<PurchaseHandoff item={initial} dirty={stale||Object.keys(changed).length>0} onPending={setHandoffPending} onCopying={setHandoffCopying}/>}
         {row?.updatedAt && <p className="muted">更新 {row.updatedAt.toDate().toLocaleString('ja-JP')}・{row.updatedBy === actor ? '自分' : '共有相手'}</p>}
-        {(validation || error) && <p id={validationId} className="alert" role="alert">{validation || error}</p>}
+        {(validation || error) && <p id={validationId} className="alert" role="alert" ref={saveErrorRef} tabIndex={inlineClose?-1:undefined}>{validation || error}</p>}
         {!online && <p className="muted">通信が戻ると保存できます。</p>}
         {ocrPending&&<p className="muted" role="status">画像の読み取り中、または未反映の文字・金額の選択があります。取り込みを完了するか、未反映の内容を取り消してから保存してください。</p>}
         {canTrash&&trashConfirm&&<section className="data-card" aria-label="編集項目のゴミ箱移動確認"><p>「{initial[titleField]||'無題'}」をゴミ箱へ移動します。{reviewDemo?'デモは再読み込みで初期化されます。':'設定のゴミ箱から復元できます。'}</p>{(dirty||handoffPending)&&<p className="alert">未保存の入力は反映せず、保存済みの内容をゴミ箱へ移動します。</p>}<div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>setTrashConfirm(false)}>キャンセル</button><button type="button" className="button text-danger" disabled={busy||!online||stale||ocrPending||thumbnailPending||handoffCopying} onClick={()=>void remove(row)}>ゴミ箱へ移動する</button></div></section>}

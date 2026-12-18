@@ -1,5 +1,6 @@
 import {tables} from './schema.js';
 import {feedbackMarker} from './offers.js';
+import {allowsDeliveryRouteMatch} from './entry-measurement-subject.js';
 
 const nameOf=row=>String(row.data[tables[row.kind].title]??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
 const stable=value=>Array.isArray(value)?value.map(stable):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,stable(value[k])])):value;
@@ -11,7 +12,7 @@ const subjects=[
  ['洗濯機の設置・給排水',/洗濯機|洗濯パン|防水パン/,/置[き]?場|設置|内寸|寸法|採寸|蛇口|給水|給排水|排水|高さ|室内|屋外|アース|開[き閉]|ふた|かさ上げ|マット/],
  ['冷蔵庫の設置',/冷蔵庫/,/置[き]?場|設置|幅|奥行|高さ|寸法|採寸|放熱|扉/],
  ['窓・カーテン',/窓|カーテン/,/幅|丈|寸法|採寸|サイズ|レール|枚数/],
- ['搬入経路・駐停車',/搬入|玄関|廊下|共用部|エレベーター|駐停車/,/搬入|開口|幅|採寸|寸法|駐停車|養生|制限/],
+ ['搬入経路・駐停車',/搬入|玄関|廊下|共用部|エレベーター|駐停車/,/搬入|開口|幅|採寸|寸法|駐停車|養生|制限/,allowsDeliveryRouteMatch],
  ['通信回線・接続設備',/ネット|wi-fi|wifi|lan|回線|配線|ルーター|onu|モデム/i,/方式|接続|配線|回線|契約|機器|端子|貸与|費用|速度|開通|ルーター/i],
  ['照明・エアコン',/照明|エアコン/,/備付|有無|設置|故障|動作|シーリング|確認/],
  ['コンロ・調理設備',/コンロ/,/種類|口数|ガス|備付|確認/],
@@ -39,8 +40,8 @@ export function duplicateReview(rows){
   const allExact=size===1;
   group(allExact?'exact':'related',(allExact?'同一内容：':'同名：')+String(items[0].data[tables[items[0].kind].title]),items,!allExact&&size<items.length);
  }
- for(const [label,subject,detail] of subjects){
-  const items=eligible.filter(row=>!used.has(row.key)&&subject.test(nameOf(row)+' '+String(row.data.area??'').normalize('NFKC'))&&detail.test(nameOf(row)));
+ for(const [label,subject,detail,allowsTitle] of subjects){
+  const items=eligible.filter(row=>!used.has(row.key)&&(!allowsTitle||allowsTitle(nameOf(row),String(row.data.area??'').normalize('NFKC')))&&subject.test(nameOf(row)+' '+String(row.data.area??'').normalize('NFKC'))&&detail.test(nameOf(row)));
   if(items.length>1&&new Set(items.map(row=>row.kind)).size>1)group('related',label,items);
  }
  return {scanned:eligible.length,groups,matched:used.size};
