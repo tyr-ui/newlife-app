@@ -421,12 +421,16 @@ const spacedHintLabels=new RegExp(hintLabelWords.sort((a,b)=>b.length-a.length).
 // Money hints deliberately do not depend on successful product classification.
 // They are never a product price until explicitly chosen by the user.
 // Basket totals are not a product price, even with a neighboring price caption.
-const orderTotalLabel='お?支払(?:い)?(?:総額|合計(?:金額)?|金額)(?:\\(税込(?:価格)?\\))?';
+const orderTotalLabel='(?:今回の)?(?:お?支払(?:い)?(?:総額|合計(?:金?額)?|金?額)|ご?請求(?:総額|金?額))(?:\\(税込(?:価格)?\\))?';
 const basketHeading=new RegExp('^'+orderTotalLabel+':?$');
 const basketInline=new RegExp('^'+orderTotalLabel+'(?::|¥|[0-9])');
 export const orderTotalHeading=line=>basketHeading.test(compactPayment(line));
+export const orderTotalTaxBreakdown=(heading,detail,amount)=>orderTotalHeading(heading)
+  &&/^(?:うち|内)消費税(?:額)?:?(?:¥[\d,]+|[\d,]+円)$/.test(compactPayment(detail))
+  &&/^(?:¥[\d,]+(?:円)?|[\d,]+円)$/.test(compactPayment(amount));
 const orderTotalAmountContext=(lines,i)=>basketInline.test(compactPayment(lines[i]))
   ||orderTotalHeading(lines[i-1]??'')
+  ||orderTotalTaxBreakdown(lines[i-2]??'',lines[i-1]??'',lines[i])
   ||(standalonePriceHeading.test(lines[i-1]??'')||feeTaxHeading.test(compactPayment(lines[i-1]??'')))&&orderTotalHeading(lines[i-2]??'');
 
 export function extractPriceHints(raw,{priceOnly=false}={}){
