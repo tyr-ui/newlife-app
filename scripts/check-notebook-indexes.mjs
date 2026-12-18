@@ -1,0 +1,108 @@
+import {readFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+import {readToken} from './check-notebook-rules.mjs';
+
+const project='shinseikatsu-a8922', number='648692031563';
+const database='(default)';
+const root=`projects/${project}/databases/${database}`;
+const prefix= root+'/collectionGroups/';
+const defaultField='__default__/fields/*';
+const expectedFields=['deleted','json','revision','updatedAt','updatedBy'].map(f=>'records/fields/'+f);
+const origin='https://firestore.googleapis.com/v1/';
+const isRecord=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+const explicit=config=>isRecord(config)&&(config.usesAncestorConfig===false||config.usesAncestorConfig===undefined)&&(config.reverting===false||config.reverting===undefined);
+const list=value=>value===undefined?[]:Array.isArray(value)?value:null;
+const relative=name=>{
+ if(typeof name!=='string')return null;
+ for(const p of [project,number]){
+  const start=`projects/${p}/databases/${database}/collectionGroups/`;
+  if(name.startsWith(start))return name.slice(start.length);
+ }
+ return null;
+};
+
+function defaultModes(field){
+ if(relative(field?.name)!==defaultField||!explicit(field.indexConfig)||field.ttlConfig!==undefined)return null;
+ const indexes=list(field.indexConfig.indexes);
+ if(!indexes)return null;
+ const modes=[];
+ for(const index of indexes){
+  if(!isRecord(index)||index.queryScope!=='COLLECTION'||(index.state!==undefined&&index.state!=='READY')||(index.apiScope!==undefined&&index.apiScope!=='ANY_API'))return null;
+  const fields=list(index.fields);
+  if(!fields||fields.length<1||fields.length>2||fields[0]?.fieldPath!=='*')return null;
+  if(fields.length===2&&(fields[1]?.fieldPath!=='__name__'||fields[1]?.order!==(fields[0].order==='DESCENDING'?'DESCENDING':'ASCENDING')))return null;
+  const f=fields[0];
+  const mode=f.order==='ASCENDING'&&f.arrayConfig===undefined&&f.vectorConfig===undefined?'ASCENDING':
+   f.order==='DESCENDING'&&f.arrayConfig===undefined&&f.vectorConfig===undefined?'DESCENDING':
+   f.arrayConfig==='CONTAINS'&&f.order===undefined&&f.vectorConfig===undefined?'CONTAINS':null;
+  if(!mode)return null;
+  modes.push(mode);
+ }
+ return modes.sort();
+}
+const standardDefault=field=>JSON.stringify(defaultModes(field))===JSON.stringify(['ASCENDING','CONTAINS','DESCENDING']);
+
+function expectedConfig(config){
+ return isRecord(config)&&Array.isArray(config.indexes)&&config.indexes.length===0&&Array.isArray(config.fieldOverrides)&&
+ config.fieldOverrides.length===expectedFields.length&&
+ JSON.stringify(config.fieldOverrides.map(f=>isRecord(f)&&Array.isArray(f.indexes)&&f.indexes.length===0&&Object.keys(f).sort().join(',')==='collectionGroup,fieldPath,indexes'?f.collectionGroup+'/fields/'+f.fieldPath:null).sort())===JSON.stringify([...expectedFields].sort());
+}
+
+export async function checkIndexes({token,config,fetcher=fetch}){
+ if(typeof token!=='string'||!/^[^\s]+$/.test(token)||!expectedConfig(config))throw Error('認証または固定インデックス定義が不正です');
+ async function get(path,params={}){
+  const url=new URL(origin+path);
+  for(const [key,value] of Object.entries(params))url.searchParams.set(key,value);
+  let response;
+  try{response=await fetcher(url.href,{method:'GET',headers:{Authorization:'Bearer '+token,Accept:'application/json'},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)})}catch{throw Error('Firestore管理APIに接続できません')}
+  if(!response.ok)throw Error('Firestore管理API読み取り失敗 (HTTP '+response.status+')');
+  let body;
+  try{body=await response.json()}catch{throw Error('Firestore管理APIの応答形式が不正です')}
+  if(!isRecord(body))throw Error('Firestore管理APIの応答形式が不正です');
+  return body;
+ }
+ async function getAll(path,key,params={}){
+  const result=[],seen=new Set();
+  let pageToken='';
+  for(let i=0;i<100;i++){
+   const body=await get(path,{...params,pageSize:'100',...(pageToken?{pageToken}:{})});
+   if(Object.keys(body).some(k=>k!==key&&k!=='nextPageToken'))throw Error('一覧応答に未知の項目があります');
+   const rows=list(body[key]);
+   if(!rows||rows.some(v=>!isRecord(v)))throw Error('一覧応答の形式が不正です');
+   result.push(...rows);
+   if(body.nextPageToken===undefined||body.nextPageToken==='')return result;
+   if(typeof body.nextPageToken!=='string'||seen.has(body.nextPageToken))throw Error('一覧のページ継続が不正です');
+   seen.add(body.nextPageToken);pageToken=body.nextPageToken;
+  }
+  throw Error('一覧の確認上限に達しました');
+ }
+ const [indexes,fields,ttls,defaults,operations]=await Promise.all([
+  getAll(prefix+'-/indexes','indexes'),
+  getAll(prefix+'-/fields','fields',{filter:'indexConfig.usesAncestorConfig:false'}),
+  getAll(prefix+'-/fields','fields',{filter:'ttlConfig:*'}),
+  get(prefix+defaultField),
+  getAll(root+'/operations','operations')
+ ]);
+ const known=fields.filter(f=>expectedFields.includes(relative(f.name)));
+ const empty=known.filter(f=>explicit(f.indexConfig)&&list(f.indexConfig.indexes)?.length===0&&f.ttlConfig===undefined);
+ const fieldNames=known.map(f=>relative(f.name));
+ const defaultRows=fields.filter(f=>relative(f.name)===defaultField);
+ const unexpected=fields.length-known.length-defaultRows.length;
+ const defaultMatch=standardDefault(defaults)&&defaultRows.length<=1&&defaultRows.every(standardDefault);
+ const pending=operations.filter(o=>o.done!==true).length;
+ const operationNamesValid=operations.every(o=>typeof o.name==='string'&&[project,number].some(p=>o.name.startsWith(`projects/${p}/databases/${database}/operations/`)));
+ const match=indexes.length===0&&ttls.length===0&&pending===0&&operationNamesValid&&unexpected===0&&known.length===expectedFields.length&&new Set(fieldNames).size===expectedFields.length&&empty.length===expectedFields.length&&defaultMatch;
+ // Never print resource bodies, page tokens, unknown field names, credentials, or document data.
+ return {match,compositeCount:indexes.length,expectedOverrideCount:known.length,emptyExplicitCount:empty.length,unexpectedOverrides:unexpected,ttlCount:ttls.length,defaultMatch,pendingOperationCount:pending,operationNamesValid};
+}
+
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
+ try{
+  if(process.argv.length!==2||process.stdin.isTTY)throw Error('Use a short-lived authenticated access token via stdin only');
+  const config=JSON.parse(readFileSync(new URL('../firestore.indexes.json',import.meta.url),'utf8'));
+  const result=await checkIndexes({token:await readToken(),config});
+  console.log(JSON.stringify({project,database,...result}));
+  if(!result.match)process.exitCode=2;
+ }catch(error){console.error(error.message);process.exitCode=1}
+}
