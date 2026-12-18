@@ -2,7 +2,7 @@ import {syntheticJapanesePng} from './ocr-fixture.js';
 import { readFile } from 'node:fs/promises';
 import { devices, expect, test } from '@playwright/test';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, deleteDoc } from 'firebase/firestore';
 import { groupPath, legacyFixture } from './fixtures.js';
 
 async function signIn(page, name, existing = false) {
@@ -24,6 +24,20 @@ async function signIn(page, name, existing = false) {
 
 const choose = async (page, name) => { const nav=page.getByRole('navigation', { name: '主な画面' }); if(['手続き','採寸','配送'].includes(name)){await nav.getByRole('button',{name:'その他',exact:true}).click();await page.getByRole('navigation',{name:'その他の項目'}).getByRole('button',{name:'引っ越し準備チェックリスト',exact:true}).click();await page.getByText('種類別の詳細管理',{exact:true}).click();await page.getByRole('button',{name:name+'を管理',exact:true}).click();}else await nav.getByRole('button',{name,exact:true}).click(); };
 const settings = (page) => page.getByRole('button', { name: '設定・バックアップ', exact: true }).first().click();
+// Observe only local emulator traffic, without recording URLs, query strings, bodies, or IDs.
+async function observeSync(page) {
+  const start=Date.now(),events=[];
+  const record=(kind,extra={})=>{events.push({ms:Date.now()-start,kind,...extra});if(events.length>80)events.shift()};
+  const listen=req=>{const u=new URL(req.url());return u.hostname==='127.0.0.1'&&u.port==='8088'&&u.pathname.endsWith('/Listen/channel')};
+  page.on('request',req=>{if(listen(req))record('listen-request',{method:req.method()})});
+  page.on('response',res=>{if(listen(res.request()))record('listen-response',{status:res.status()})});
+  page.on('requestfailed',req=>{if(listen(req))record('listen-failed')});
+  page.on('requestfinished',req=>{if(listen(req))record('listen-finished')});
+  page.on('console',msg=>{const match=/^SYNC_EMULATOR_CALLBACK (subscribe|cached-pending|cached-clean|server-pending|server-clean|error|decode-error|auth-user|auth-none|gate-timeout-check)$/.exec(msg.text());if(match)record(match[1])});
+  await page.addInitScript(()=>{window.__newlifeSyncEvidence=true});
+  return {events,record};
+}
+const syncObservers=new WeakMap();
 const synced = async (page,stage) => {
   try { await expect(page.getByText('同期済み', { exact: true })).toBeVisible({timeout:15000}); }
   catch(issue){
@@ -36,6 +50,7 @@ const synced = async (page,stage) => {
         alertKind:[...document.querySelectorAll('[role="alert"]')].map(e=>{const t=e.textContent;return t.includes('共有ノートへの接続に時間')?'first-snapshot-timeout':t.includes('共有ノートにアクセスできません')?'permission-denied':t.includes('共有データを読み取れません')?'decode-error':t.includes('通信できません')?'unavailable':'other'})};
     }).catch(()=>({unavailable:true}));
     console.log('SYNC_STAGE_EVIDENCE '+JSON.stringify({stage,...evidence}));
+    console.log('SYNC_EMULATOR_TIMELINE '+JSON.stringify({stage,events:syncObservers.get(page)?.events??[]}));
     throw issue;
   }
 };
@@ -53,6 +68,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
   const partner = await second.newPage();
   const outsider = await guest.newPage();
   try {
+    for(const member of [page,partner])syncObservers.set(member,await observeSync(member));
     await signIn(page, 'one');
     const firstUid = await requestUid(page);
     await signIn(partner, 'two');
@@ -205,7 +221,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await settings(page);
     await page.getByText('下部タブの表示・並び順',{exact:true}).click();
     await page.locator('.live-nav-settings').getByRole('checkbox',{name:'購入予算',exact:true}).check();
-    await page.reload();await synced(page,'new-home-reload');
+    syncObservers.get(page)?.record('reload-start');await page.reload();await synced(page,'new-home-reload');
     await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'購入予算',exact:true})).toBeAttached();
     await settings(page);
     await page.getByText('下部タブの表示・並び順',{exact:true}).click();
@@ -278,7 +294,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     // Reuse the existing reload, without adding a second auth or snapshot cycle.
     const comparisonQuery='?ui=live&home-layout=split&home-variant=daily&living-layout=custom&living-directory=unified&screens-density=compact&todo-purpose=compare&todo-purpose-edit=compact&living-default=active&communication=compare&theme=light';
     await page.evaluate(query=>history.replaceState(null,'',location.pathname+query),comparisonQuery);
-    await page.reload();await synced(page,'split-home-reload');
+    syncObservers.get(page)?.record('reload-start');await page.reload();await synced(page,'split-home-reload');
     await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true})).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
     await expect(page.locator('.daily-home-review')).toHaveCount(0);
@@ -2065,6 +2081,73 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
   } finally {
     await second.close();
     await guest.close();
+  }
+});
+
+// A controlled local-emulator delay verifies the diagnostic and the existing retry path.
+test('初回サーバーsnapshotを遅延させても書込前に停止し、再試行で復旧する',async({page})=>{
+  const observed=await observeSync(page);syncObservers.set(page,observed);
+  const fixture=await initializeTestEnvironment({projectId:'demo-newlife',firestore:{rules:await readFile('firestore.rules','utf8')}});
+  let previous,changed=false,release;
+  const held=new Promise(resolve=>{release=resolve});
+  const listen=url=>url.hostname==='127.0.0.1'&&url.port==='8088'&&url.pathname.endsWith('/Listen/channel');
+  const delay=async route=>{await held;await route.continue().catch(()=>{})};
+  try{
+    await signIn(page,'snapshot-diagnostic');
+    const uid=await requestUid(page);
+    await fixture.withSecurityRulesDisabled(async admin=>{
+      const group=doc(admin.firestore(),groupPath);
+      previous=await getDoc(group);
+      // Production Rules require exactly two distinct member UIDs even in this isolated fixture.
+      const secondUid='snapshot-diagnostic-partner';
+      expect(uid).not.toBe(secondUid);
+      await setDoc(group,{memberUids:[uid,secondUid]});
+      changed=true;
+    });
+    await page.getByRole('button',{name:'アクセスを再確認'}).click();
+    await synced(page,'diagnostic-initial');
+    // Sample normal reloads first. Never retry or suppress a real sync failure.
+    for(let sample=1;sample<=3;sample++){
+      observed.events.length=0;
+      observed.record('reload-start');
+      await page.reload();
+      await synced(page,'diagnostic-natural-'+sample);
+      await expect.poll(()=>observed.events.some(e=>e.kind.startsWith('server-'))).toBe(true);
+      console.log('SYNC_NATURAL_RELOAD '+JSON.stringify({sample,events:observed.events}));
+    }
+    observed.events.length=0;
+    await page.route(listen,delay);
+    observed.record('reload-start');
+    await page.reload();
+    await expect(page.getByRole('alert')).toContainText('共有ノートへの接続に時間がかかっています',{timeout:20000});
+    await expect(page.getByRole('navigation',{name:'主な画面'})).toHaveCount(0);
+    const retry=page.getByRole('button',{name:'アクセスを再確認'});
+    await expect(retry).toBeEnabled();
+    await expect.poll(()=>observed.events.some(e=>e.kind==='listen-request')).toBe(true);
+    await expect.poll(()=>observed.events.some(e=>e.kind==='auth-user')).toBe(true);
+    await expect.poll(()=>observed.events.some(e=>e.kind==='gate-timeout-check')).toBe(true);
+    expect(observed.events.some(e=>e.kind.startsWith('server-'))).toBe(false);
+    const before=observed.events.filter(e=>e.kind==='subscribe').length;
+    observed.record('manual-retry');
+    await retry.click();
+    await expect.poll(()=>observed.events.filter(e=>e.kind==='subscribe').length).toBeGreaterThan(before);
+    release();
+    await page.unrouteAll({behavior:'wait'});
+    await synced(page,'diagnostic-controlled-retry');
+    await expect.poll(()=>observed.events.some(e=>e.kind.startsWith('server-'))).toBe(true);
+    await expect(page.getByRole('navigation',{name:'主な画面'})).toBeVisible();
+    console.log('SYNC_CONTROLLED_DELAY_EVIDENCE '+JSON.stringify({events:observed.events}));
+  }finally{
+    release();
+    await page.unrouteAll({behavior:'wait'}).catch(()=>{});
+    await page.close().catch(()=>{});
+    try{
+      if(changed)await fixture.withSecurityRulesDisabled(async admin=>{
+        const group=doc(admin.firestore(),groupPath);
+        if(previous.exists())await setDoc(group,previous.data());
+        else await deleteDoc(group);
+      });
+    }finally{await fixture.cleanup()}
   }
 });
 

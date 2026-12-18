@@ -13,18 +13,23 @@ export class EditConflict extends Error {
 export function createStore(db, uid) {
   const records = collection(db, 'newlifeGroups/shared/records');
   const readRows = (snapshot) => snapshot.docs.map((entry) => unpack(entry.id, entry.data()));
-  function subscribe(target, callback, onError, convert) {
+  function subscribe(target, callback, onError, convert, observeRows = false) {
+    // Diagnostic only: local dev emulator, explicitly enabled by synthetic browser tests.
+    const evidence=kind=>{if(observeRows&&import.meta.env?.DEV&&import.meta.env?.VITE_USE_EMULATORS==='true'&&globalThis.__newlifeSyncEvidence===true)console.debug('SYNC_EMULATOR_CALLBACK '+kind)};
+    evidence('subscribe');
     return onSnapshot(target, { includeMetadataChanges: true }, (snapshot) => {
+      evidence((snapshot.metadata.fromCache?'cached':'server')+(snapshot.metadata.hasPendingWrites?'-pending':'-clean'));
       try {
         callback(convert(snapshot), snapshot.metadata.fromCache);
       } catch {
+        evidence('decode-error');
         onError(new Error('共有データを読み取れません。管理者に確認してください。'));
       }
-    }, onError);
+    }, issue=>{evidence('error');onError(issue)});
   }
   return {
     subscribeRows: (callback, onError) => subscribe(
-      query(records, where('kind', '!=', 'floorplan')), callback, onError, createSnapshotRowsReader(unpack),
+      query(records, where('kind', '!=', 'floorplan')), callback, onError, createSnapshotRowsReader(unpack), true,
     ),
     subscribeImage: (callback, onError) => subscribe(
       doc(records, 'floorplan'), callback, onError,
