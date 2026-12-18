@@ -1,5 +1,4 @@
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
@@ -38,6 +37,16 @@ export async function verifyRules({token,expected,fetcher=fetch}){
  // No whitespace normalization: a mismatch is a blocker, not automatic approval.
  return {match:actual===expected,expectedSha256:hash(expected),deployedSha256:hash(actual),rulesetId:name.split('/').at(-1)};
 }
+// gcloud may not write until several seconds after this process starts.
+// Async stream iteration waits on a nonblocking pipe instead of failing with EAGAIN.
+export async function readToken(stream=process.stdin){
+ let token='';
+ for await(const chunk of stream){
+  token+=chunk.toString('utf8');
+  if(token.length>16384)throw Error('認証入力が長すぎます');
+ }
+ return token.trim();
+}
 function readExpected(ref){
  const result=spawnSync('git',['show',ref+':firestore.rules'],{encoding:'utf8',stdio:['ignore','pipe','pipe'],maxBuffer:1024*1024});
  if(result.error||result.status!==0)throw Error('固定された比較元コミットを取得できません');
@@ -48,9 +57,10 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
   const mode=process.argv[2];
   if(process.argv.length!==3||!['--before','--after'].includes(mode)||process.stdin.isTTY)throw Error('Use an authenticated access token via stdin and --before or --after');
   const expected=readExpected(mode==='--before'?baseline:candidate);
-  const token=readFileSync(0,'utf8').trim();
+  const token=await readToken();
   const result=await verifyRules({token,expected});
   console.log(JSON.stringify({mode,project,...result}));
   if(!result.match)process.exitCode=2;
  }catch(error){console.error(error.message);process.exitCode=1}
 }
+
