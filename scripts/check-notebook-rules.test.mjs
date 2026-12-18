@@ -26,3 +26,22 @@ test('whitespace or content mismatch fails closed without revealing source',asyn
 test('different project, ambiguous release, changed release, denied access and extra files reject',async()=>{
  for(const options of [{foreign:true},{conflict:true},{changed:true},{denied:true},{multi:true}])await assert.rejects(()=>verifyRules({token:'mock-token',expected:source,fetcher:fixture(options).fetcher}));
 });
+
+import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+const workflow=readFileSync(new URL('../.github/workflows/deploy-firebase.yml',import.meta.url),'utf8');
+test('manual readback dispatch rejects any attempt to deploy or override the dedicated project',()=>{
+ const marker='      - name: Validate notebook Rules readback mode';
+ const block=workflow.split(marker)[1]?.split('      - uses: actions/checkout@')[0];
+ assert.ok(block,'missing readback guard');
+ const script=block.split('        run: |\n')[1]?.split('\n').filter(line=>line.startsWith('          ')).map(line=>line.slice(10)).join('\n');
+ assert.ok(script?.includes('set -euo pipefail'));
+ const run=overrides=>spawnSync('bash',['-c',script],{encoding:'utf8',env:{...process.env,RULES_READBACK:'before',DEPLOY:'false',HOSTING_ONLY:'false',PROJECT_OVERRIDE:'',FIREBASE_PROJECT_NUMBER:'648692031563',...overrides}}).status;
+ assert.equal(run({}),0);
+ assert.equal(run({RULES_READBACK:'after'}),0);
+ assert.equal(run({RULES_READBACK:'none',DEPLOY:'true'}),0);
+ for(const overrides of [{DEPLOY:'true'},{HOSTING_ONLY:'true'},{PROJECT_OVERRIDE:'123'},{FIREBASE_PROJECT_NUMBER:'123'},{RULES_READBACK:'unknown'}])assert.notEqual(run(overrides),0,JSON.stringify(overrides));
+ assert.match(workflow,/if: inputs\.notebook_rules_check == 'before' \|\| inputs\.notebook_rules_check == 'after'/);
+ assert.equal((workflow.match(/if: inputs\.deploy == true && inputs\.notebook_rules_check == 'none'/g)??[]).length,2);
+ assert.match(workflow,/gcloud auth print-access-token --quiet \| node scripts\/check-notebook-rules\.mjs/);
+});

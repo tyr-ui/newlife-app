@@ -52,3 +52,5 @@ gcloud auth print-access-token | node scripts/check-notebook-rules.mjs --before
 - 公式API: https://firebase.google.com/docs/reference/rules/rest/v1/projects.releases/get 、https://firebase.google.com/docs/reference/rules/rest/v1/projects.rulesets/get 。本番API実行は未実施。現在のコネクタからは実行できないため、既存の認証済み環境での照合結果が必要。追加権限で回避しない。
 
 - 2026-12-18 再同期時：固定した比較元のRules blobが最新mainおよび #540の候補headのRules blobとそれぞれ完全一致することを確認した。これはGit上の一致であり本番Rulesの一致とは区別する。
+
+- 既存の main 限定手動workflow「Firebase production (manual)」に読み取り専用の `notebook_rules_check` 入力を追加する（候補）。`before` / `after` のときは project_number を空欄、deploy/hosting_only を両方falseとする。混在入力や別projectは認証前に拒否する。既存WIFサービスアカウント・権限・公開ステップを維持し、gcloudの既存認証による短命トークンを標準入力で照合ツールへ渡す。Rules読み取りに失敗した場合は権限を増やさず停止。通常の公開経路は `none`（既定）を使用する。実際のworkflowからのAPI読取は未確認。
