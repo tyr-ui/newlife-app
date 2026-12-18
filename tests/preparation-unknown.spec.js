@@ -182,3 +182,22 @@ test('入居日未確定でも相対期限を表示し、入居日確定後は�
  await expect(card.getByText(/期限未確定/)).toHaveCount(0);
  await expect(page.getByRole('article')).toHaveCount(4);
 });
+
+test('玄関収納は通常一覧に残り、搬入経路の関連候補には混ざらない',async({page})=>{
+  for(const width of [320,390]){
+    await page.setViewportSize({width,height:700});
+    await page.goto('/tests/preparation-unknown-fixture.html?entry-route');
+    const storage=page.getByRole('heading',{name:'玄関収納の有効寸法',exact:true});
+    const shelf=page.getByRole('heading',{name:'棚の開口幅',exact:true});
+    await expect(storage).toBeVisible();
+    await expect(shelf).toBeVisible();
+    await page.getByRole('button',{name:'重複・関連候補を確認（1組・2件）'}).click();
+    await expect(storage).toHaveCount(0);
+    await expect(shelf).toHaveCount(0);
+    await expect(page.getByRole('heading',{name:'玄関の開口幅',exact:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'玄関・廊下の採寸',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'重複候補の表示を解除'}).click();
+    await expect(storage).toBeVisible();
+    await expect(shelf).toBeVisible();
+  }
+});

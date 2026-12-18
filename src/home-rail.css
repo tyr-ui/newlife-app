@@ -1,0 +1,10 @@
+.home-rail-custom .daily-rail-line{flex-wrap:wrap;gap:4px}
+.home-rail-custom .daily-rail-line p{flex:1;min-width:0;overflow-wrap:anywhere}
+.home-rail-custom .home-rail-edit{min-height:44px;padding:0 6px;font-size:.78rem;white-space:nowrap}
+.home-rail-panel{margin-top:6px;font-size:.85rem}
+.home-rail-panel ol{padding:0;list-style:none}
+.home-rail-panel li,.home-rail-add{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0}
+.home-rail-panel li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.home-rail-panel li>div{display:flex;flex-wrap:wrap;gap:4px}
+.home-rail-panel button,.home-rail-panel select{min-height:44px}
+.home-rail-panel select{flex:1;min-width:0;max-width:100%}

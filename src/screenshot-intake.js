@@ -181,7 +181,7 @@ export function parseRetailProduct(raw){
   const cut=tail.findIndex(s=>/^(?:数量を選択|受取方法|お届け先|送料(?:について)?|商品説明|仕様・サイズ)(?:$|\s|[:：])/.test(s));
   const priceArea=cut<0?tail:tail.slice(0,cut);
   const prices=[...new Set(priceArea.flatMap((s,j)=>{
-   if(recurringPaymentContext(priceArea,j)||feeAmountContext(priceArea,j)||adjustmentAmountContext(priceArea,j)||referencePriceContext(priceArea,j)||nonExactPriceContext(s,priceArea[j-1]))return [];
+   if(orderTotalAmountContext(priceArea,j)||recurringPaymentContext(priceArea,j)||feeAmountContext(priceArea,j)||adjustmentAmountContext(priceArea,j)||referencePriceContext(priceArea,j)||nonExactPriceContext(s,priceArea[j-1]))return [];
    const before=normalizeAmountLine(priceArea[j-1]??'');
    const beforeLabel=normalizeAmountLine(priceArea[j-2]??'');
    // A standalone sale/gross label may introduce the next complete value.
@@ -203,7 +203,7 @@ export function parseRetailProduct(raw){
   // next to an explicit pt token in the identified store's product price area.
   // Conflicting amounts are never resolved by guessing.
   const uncertain=store==='ニトリ'?priceArea.flatMap((s,j)=>{
-   if(recurringPaymentContext(priceArea,j)||feeAmountContext(priceArea,j)||adjustmentAmountContext(priceArea,j)||referencePriceContext(priceArea,j)||nonExactPriceContext(s,priceArea[j-1])||j>0&&nonProductLabel.test(priceArea[j-1]))return [];
+   if(orderTotalAmountContext(priceArea,j)||recurringPaymentContext(priceArea,j)||feeAmountContext(priceArea,j)||adjustmentAmountContext(priceArea,j)||referencePriceContext(priceArea,j)||nonExactPriceContext(s,priceArea[j-1])||j>0&&nonProductLabel.test(priceArea[j-1]))return [];
    const m=/^(\d{1,3}(?:,\d{3})+)\s*[。.] +(?:[a-zA-Z]{1,12}\s+)?(\d{1,6})\s*pt(?:\s*[〇○◯ⓘ①])?\s*$/i.exec(s);
    if(!m)return [];
    const price=Number(m[1].replaceAll(',','')),points=Number(m[2]);
@@ -355,7 +355,7 @@ export function parseScreenshot(kind,raw) {
   const amountPattern=/^(?:(税込)\s*)?(¥\s*)?(\d+|\d{1,3}(?:,\d{3})+)\s*(円)?(?:\s*\(?税込\)?)?$/;
   const amountLines=lines.map(normalizeAmountLine);
   const priceCandidates=[...new Set(amountLines.flatMap((line,i)=>{
-    if(recurringPaymentContext(amountLines,i)||feeAmountContext(amountLines,i)||adjustmentAmountContext(amountLines,i)||referencePriceContext(amountLines,i)||/送料|ポイント|割引|値引|クーポン|税抜|税別|本体価格|月々|分割|通常価格|参考価格/.test(line))return [];
+    if(orderTotalAmountContext(amountLines,i)||recurringPaymentContext(amountLines,i)||feeAmountContext(amountLines,i)||adjustmentAmountContext(amountLines,i)||referencePriceContext(amountLines,i)||/送料|ポイント|割引|値引|クーポン|税抜|税別|本体価格|月々|分割|通常価格|参考価格/.test(line))return [];
     const previous=amountLines[i-1]??'';
     if(netPriceLabel.test(previous)&&!grossPriceLine.test(line))return [];
     if(nonProductLabel.test(previous)&&!priceField.test(line)&&!priceOnly.test(line)&&!grossPriceLine.test(line))return [];
@@ -421,7 +421,22 @@ const spacedHintLabels=new RegExp(hintLabelWords.sort((a,b)=>b.length-a.length).
 // Money hints deliberately do not depend on successful product classification.
 // They are never a product price until explicitly chosen by the user.
 // Basket totals are not a product price, even with a neighboring price caption.
-export const orderTotalHeading=line=>/^お?支払(?:い)?(?:総額|合計)(?:\(税込\))?:?$/.test(compactPayment(line));
+const orderTotalLabel='(?:今回の)?(?:お?支払(?:い)?(?:総額|合計(?:金?額)?|金?額)|ご?請求(?:総額|金?額))(?:\\(税込(?:価格)?\\))?';
+const basketHeading=new RegExp('^'+orderTotalLabel+':?$');
+const basketInline=new RegExp('^'+orderTotalLabel+'(?::|¥|[0-9])');
+export const orderTotalHeading=line=>basketHeading.test(compactPayment(line));
+// OCR can omit the currency mark or misread the grouping separator. Only
+// suppress an entire monetary line in this explicit heading + tax-detail context.
+const orderMoneyToken='(?:¥)?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,3}(?:\\.[0-9]{3})+)円?';
+const orderTaxDetail=new RegExp('^(?:うち|内)消費税(?:額)?:?'+orderMoneyToken+'$');
+const orderTaxTotal=new RegExp('^'+orderMoneyToken+'(?:\\(税込\\))?$');
+export const orderTotalTaxBreakdown=(heading,detail,amount)=>orderTotalHeading(heading)
+  &&orderTaxDetail.test(compactPayment(detail))
+  &&orderTaxTotal.test(compactPayment(amount));
+const orderTotalAmountContext=(lines,i)=>basketInline.test(compactPayment(lines[i]))
+  ||orderTotalHeading(lines[i-1]??'')
+  ||orderTotalTaxBreakdown(lines[i-2]??'',lines[i-1]??'',lines[i])
+  ||(standalonePriceHeading.test(lines[i-1]??'')||feeTaxHeading.test(compactPayment(lines[i-1]??'')))&&orderTotalHeading(lines[i-2]??'');
 
 export function extractPriceHints(raw,{priceOnly=false}={}){
  if(typeof raw!=='string'||raw.length>20000)return [];
@@ -434,7 +449,7 @@ export function extractPriceHints(raw,{priceOnly=false}={}){
  const found=new Map();
  for(let i=0;i<lines.length;i++){
   const line=lines[i],prev=lines[i-1]??'';
-  if(orderTotalHeading(prev)||(standalonePriceHeading.test(prev)||feeTaxHeading.test(compactPayment(prev)))&&orderTotalHeading(lines[i-2]??''))continue;
+  if(orderTotalAmountContext(lines,i))continue;
   if(recurringPaymentContext(lines,i)||feeAmountContext(lines,i)||adjustmentAmountContext(lines,i)||referencePriceContext(lines,i)||nonExactPriceContext(line,prev)||excluded.test(line)||netPriceLabel.test(prev)&&!grossPriceLine.test(line)||excluded.test(prev)&&/^[^\d:：]+[:：]?\s*$/.test(prev)&&!label.test(line)&&!grossPriceLine.test(line))continue;
   // In digits-only mode, a trailing period after a complete grouped price
   // may be a misread currency glyph. Never infer it in general product text.
