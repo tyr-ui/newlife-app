@@ -432,7 +432,7 @@ test('連絡帳の本番候補パスを隔離Rulesで検証し、既存records�
  const fragment=await readFile('experiments/notebook-production.rules.fragment','utf8');
  const marker='    match /newlifeGroups/shared {';
  assert.equal(rules.split(marker).length,2);
- const productionFragment=fragment.replace('    // Candidate only: not included in firestore.rules or deployed.','    // Shared notebook: reuse the existing two-member authorization boundary.');
+ const productionFragment=fragment.replace('    // Test fixture only: firestore.rules is canonical; never deploy this fragment.','    // Shared notebook: reuse the existing two-member authorization boundary.');
  assert.equal(rules.split(productionFragment).length,2);
  const previousRules=rules.replace(productionFragment,'');
  assert.equal(previousRules.replace(marker,()=>productionFragment+marker),rules);

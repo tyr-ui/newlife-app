@@ -449,3 +449,7 @@ Museの指摘対応。削除確認に日付・金額・旧記録の内容と今�
 - 12/17 22時台：公開確認済みmain 883eccc4へ再同期。旧mainのRules・候補試験・index定義のblob一致を確認し候補3ファイルを保持。既存仕様追記を保持。本番直前Rules照合に加え、同梱公開経路では本番index/field設定・進行中操作・部分失敗の復旧経路確認が必要（#383）。本番読取・公開・復旧は未実施。既読・対応済リアクションや通常UIは別設計/別PR。同期は公開承認を意味しない。
 
 - 12/19：既存WIFのindexes mode（main f5e4b64c・run 50426049197）を実行し、複合0、明示除外5/5、未知除外0、TTL0、既定設定一致、管理操作0、全一覧RESTでmatch:trueを確認。公開段階はskipped。公開直前に同じ読取経路でRules beforeおよびindexesを再照合、公開後afterで候補Rules本文一致とindexes不変を確認する。旧Rules本文/復旧経路とHostingの旧version・部分失敗時対応は別条件、実復旧未検証。公開未実施。追加IAM・実データ操作なし。
+
+- 連絡帳の本番接続準備：隔離試験の購読・競合・権限確認・履歴取得・書込み処理を共通ストアへ抽出。本番入口は新生活ノート専用projectとFirebase Authの現在UIDを照合し、他project・未ログインを拒否。エミュレーターはDEVと専用projectの組合せのみ。本番と隔離バックアップのformatおよび来歴を区別し、相互受理しない。UI入口や本番への接続はまだ行わず、#540のRules公開と別途統合試験を前提とする。復元書込みは未提供。正式CI未確認。
+
+- #541 Museレビュー対応：連絡帳Rulesの正本はリポジトリ直下の `firestore.rules` のみ。`experiments/notebook-production.rules.fragment` は既存ルールとの差分・復旧検証用の固定テストfixtureであり、公開元にしない。Rules変更時は正本・fixtureの一致と旧版復旧試験を確認する。実際の本番Rules本文・公開手順は変更しない。

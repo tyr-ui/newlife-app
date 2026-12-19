@@ -74,3 +74,28 @@ test('連絡帳の候補環境以外のバックアップは来歴を一致さ�
  assert.throws(()=>stageNotebookRestore(raw,JSON.stringify(valid),JSON.stringify(valid),source),/別のグループまたは試験環境/);
  assert.deepEqual(validateNotebookBackup(JSON.stringify(valid),source),valid);
 });
+
+
+test('本番用アーカイブと隔離用アーカイブは同じデータでも相互に受理しない',async()=>{
+ const {LIVE_FORMAT,validateNotebookArchive}=await import('../src/notebook-archive.js');
+ const production={...source,projectId:'shinseikatsu-a8922'},emulator={...source,projectId:'demo-newlife'};
+ const trial=data([t('a',[m('a')])]);
+ const real={...trial,format:LIVE_FORMAT,source:production};
+ assert.deepEqual(validateNotebookArchive(JSON.stringify(real),production,LIVE_FORMAT),real);
+ assert.throws(()=>validateNotebookBackup(JSON.stringify(real),production));
+ assert.throws(()=>validateNotebookArchive(JSON.stringify(trial),source,LIVE_FORMAT));
+ assert.throws(()=>validateNotebookArchive(JSON.stringify(real),emulator,LIVE_FORMAT));
+ assert.throws(()=>validateNotebookArchive(JSON.stringify({...real,source:{...production,groupPath:'newlifeGroups/other'}}),{...production,groupPath:'newlifeGroups/other'},LIVE_FORMAT));
+ const fake={...real,source:emulator};assert.deepEqual(validateNotebookArchive(JSON.stringify(fake),emulator,LIVE_FORMAT),fake);
+ assert.throws(()=>validateNotebookBackup(JSON.stringify(fake),emulator));
+});
+
+test('本番・隔離のストア入口は別のFirebase projectを接続前に拒否',async()=>{
+ const {createLiveNotebook}=await import('../src/live-notebook-store.js');
+ const {createCandidateNotebook}=await import('../experiments/notebook-candidate.js');
+ const db=projectId=>({app:{options:{projectId}}});
+ for(const id of ['demo-newlife-notebook-candidate-ui','futarikakeibo-f281b','demo-newlife',''])assert.throws(()=>createLiveNotebook(db(id),'user'),/接続先/);
+ assert.throws(()=>createLiveNotebook(db('demo-newlife'),'user',{emulator:true}),/開発環境/);
+ assert.throws(()=>createLiveNotebook(db('shinseikatsu-a8922'),''),/ログイン/);
+ assert.throws(()=>createCandidateNotebook(db('shinseikatsu-a8922'),'user'),/隔離試験/);
+});
