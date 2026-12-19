@@ -442,8 +442,10 @@ Museの指摘対応。削除確認に日付・金額・旧記録の内容と今�
 
 
 ### 連絡帳の本番Rules追加（利用者承認済み・公開未実施）
-2026-12-16 利用者が権限変更を承認し、Cloud Shellの読取照合で既存本番Rulesと固定baseline 5add92e3の全文一致（match:true、SHA256 c8f0e4b73944e56d5cead7b849adfcba6eaaae9a10d0696bead373679c45e1dd）を確認した。既存2メンバー条件を再利用し、候補断片のみ追加する。既存match・認証・所属データ・インデックスは変更しない。候補テストを実際の追加後Rulesで実行し、旧Rulesへの復旧試験を継続。公開直前に読取再照合し、不一致なら停止。最新head CI・Museレビュー、先行Hosting公開確認後に統合する。問題時は保管した旧Rulesを再適用し投稿を削除しない。実UI入口は別PRで検証し、Rules確認前に利用可能と表示しない。
+2026-12-16 利用者が権限変更を承認し、既存main限定WIFの読み取り専用before mode（12/18 run 50291396387）で既存本番Rulesと固定baseline 5add92e3の全文一致（match:true、SHA256 c8f0e4b73944e56d5cead7b849adfcba6eaaae9a10d0696bead373679c45e1dd）を確認した。既存2メンバー条件を再利用し、候補断片のみ追加する。既存match・認証・所属データ・インデックスは変更しない。候補テストを実際の追加後Rulesで実行し、旧Rulesへの復旧試験を継続。公開直前に読取再照合し、不一致なら停止。最新head CI・Museレビュー、先行Hosting公開確認後に統合する。問題時は保管した旧Rulesを再適用し投稿を削除しない。実UI入口は別PRで検証し、Rules確認前に利用可能と表示しない。
 
 - 12/17 最新main 2e23650dへの同期：候補Rules blob 1faf7894、現行main Rules blob 089adeddは従来比較対象と同一。候補Rulesとテストの3ファイルは内容不変。再CIとexactレビュー・本番直前読取再照合・公開承認は別途必要。今回の同期は本番Rules・データ・UI接続を変更しない。
 
 - 12/17 22時台：公開確認済みmain 883eccc4へ再同期。旧mainのRules・候補試験・index定義のblob一致を確認し候補3ファイルを保持。既存仕様追記を保持。本番直前Rules照合に加え、同梱公開経路では本番index/field設定・進行中操作・部分失敗の復旧経路確認が必要（#383）。本番読取・公開・復旧は未実施。既読・対応済リアクションや通常UIは別設計/別PR。同期は公開承認を意味しない。
+
+- 12/19：既存WIFのindexes mode（main f5e4b64c・run 50426049197）を実行し、複合0、明示除外5/5、未知除外0、TTL0、既定設定一致、管理操作0、全一覧RESTでmatch:trueを確認。公開段階はskipped。公開直前に同じ読取経路でRules beforeおよびindexesを再照合、公開後afterで候補Rules本文一致とindexes不変を確認する。旧Rules本文/復旧経路とHostingの旧version・部分失敗時対応は別条件、実復旧未検証。公開未実施。追加IAM・実データ操作なし。
