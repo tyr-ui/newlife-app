@@ -110,3 +110,22 @@ test('複数画面の拒否後は閉じ方を案内し、確認ダイアログ�
  expect(main).toContain('setUpdateError(appUpdateFailure(error))');
  expect(main).toContain('updateAction.label');
 });
+
+test('旧資材保護の容量拒否では更新成功を返さず、未保存を保存して全画面を閉じる案内を出す',async()=>{
+ const f=activationFixture();const attempt=f.activate().catch(appUpdateFailure);await Promise.resolve();
+ f.reply('newlife-update-capacity');const failure=await attempt;
+ expect(failure.blocked).toBe(false);
+ expect(failure.message).toContain('入力を保存');
+ expect(failure.message).toContain('画面をすべて閉じて');
+ expect(appUpdateAction(failure).needsConfirmation).toBe(true);
+});
+
+test('現行HTML確認用のcleanupメッセージは可視時のみ、更新ネットワーク頻度は増やさない',async()=>{
+ const app=setup(true),messages=[];
+ app.workers.controller.postMessage=data=>messages.push(data.type);
+ await Promise.resolve();expect(messages).toEqual(['newlife-shell-ready-v1']);expect(app.checks()).toBe(1);
+ app.doc.visibilityState='hidden';app.doc.dispatchEvent(new Event('visibilitychange'));expect(messages).toHaveLength(1);
+ app.doc.visibilityState='visible';app.doc.dispatchEvent(new Event('visibilitychange'));
+ expect(messages).toEqual(['newlife-shell-ready-v1','newlife-shell-ready-v1']);expect(app.checks()).toBe(1);
+ app.stop();
+});

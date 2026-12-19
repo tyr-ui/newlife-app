@@ -15,7 +15,7 @@ test('実Service Worker: 別画面の入力を保護し、単一画面で新版�
   if(path==='/sw.js')body=generated.replace(/const cacheName = 'newlife-shell-[a-f0-9]{16}';/,"const cacheName = 'newlife-shell-"+version+"';").replace(/const shell = \[[^\n]*\];/,'const shell = '+JSON.stringify(['/','/activation.js','/asset-'+version+'.js'])+';');
   else if(path==='/activation.js')body=activation;
   else if(path==='/asset-'+version+'.js')body='window.loadedAsset='+JSON.stringify(version)+';';
-  else if(path==='/'){type='text/html';body='<!doctype html><html lang="ja"><body><p id="version">'+version+'</p><textarea id="draft"></textarea><script type="module">import {activateAppUpdate,appUpdateFailure,appUpdateAction} from "/activation.js";window.activate=()=>activateAppUpdate(navigator.serviceWorker,{timeout:5000});window.describeFailure=e=>({failure:appUpdateFailure(e),action:appUpdateAction(appUpdateFailure(e))});window.reg=await navigator.serviceWorker.register("/sw.js");</script><script src="/asset-'+version+'.js"></script></body></html>'}
+  else if(path==='/'){type='text/html';body='<!doctype html><html lang="ja"><body><p id="version">'+version+'</p><textarea id="draft"></textarea><script type="module">import {activateAppUpdate,appUpdateFailure,appUpdateAction} from "/activation.js";window.activate=()=>activateAppUpdate(navigator.serviceWorker,{timeout:5000});window.describeFailure=e=>({failure:appUpdateFailure(e),action:appUpdateAction(appUpdateFailure(e))});window.reg=await navigator.serviceWorker.register("/sw.js");window.readyShell=()=>navigator.serviceWorker.controller.postMessage({type:"newlife-shell-ready-v1"});</script><script src="/asset-'+version+'.js"></script></body></html>'}
   else{res.writeHead(404);res.end();return}
   res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'});res.end(body);
  });
@@ -39,7 +39,7 @@ test('実Service Worker: 別画面の入力を保護し、単一画面で新版�
   expect(success).toBe('ok');
   await a.reload();await a.waitForFunction(()=>window.loadedAsset==='v2'&&window.reg);
   await expect(a.locator('#version')).toHaveText('v2');
-  expect(await a.evaluate(()=>caches.keys())).toEqual(['newlife-shell-v2']);
+  await expect.poll(async()=>{await a.evaluate(()=>window.readyShell());return a.evaluate(()=>caches.keys())}).toEqual(['newlife-shell-v2']);
  }finally{
   await context?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
  }
