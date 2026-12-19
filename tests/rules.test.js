@@ -427,12 +427,16 @@ test('契約と保証の共有・競合・備品参照・旧画面編集・バ�
 });
 
 
-// Candidate authorization boundary only; the deployed firestore.rules stays unchanged.
+// Exercise the exact proposed production Rules and then the exact previous Rules.
 test('連絡帳の本番候補パスを隔離Rulesで検証し、既存records権限を維持する',async()=>{
  const fragment=await readFile('experiments/notebook-production.rules.fragment','utf8');
  const marker='    match /newlifeGroups/shared {';
  assert.equal(rules.split(marker).length,2);
- const candidate=rules.replace(marker,()=>fragment+marker);
+ const productionFragment=fragment.replace('    // Candidate only: not included in firestore.rules or deployed.','    // Shared notebook: reuse the existing two-member authorization boundary.');
+ assert.equal(rules.split(productionFragment).length,2);
+ const previousRules=rules.replace(productionFragment,'');
+ assert.equal(previousRules.replace(marker,()=>productionFragment+marker),rules);
+ const candidate=rules;
  const trial=await initializeTestEnvironment({projectId:'demo-newlife-notebook-candidate',firestore:{rules:candidate}});
  try{
   await trial.withSecurityRulesDisabled(async ctx=>{
@@ -503,12 +507,11 @@ test('連絡帳の本番候補パスを隔離Rulesで検証し、既存records�
   }
   await trial.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),groupPath),{memberUids:[uidA,uidB]}));
   await assertSucceeds(getDoc(message(a)));
-  // Current unmodified Rules still reject the candidate path.
-  await assertFails(getDoc(doc(user(uidA),groupPath+'/notebook/travel')));
+  // The exact proposed Rules are applied to this isolated project; rollback is verified below.
  }finally{await trial.cleanup()}
  // Reapply the previous Rules on the SAME isolated project. No document deletion.
  // The notebook is inaccessible while existing records remain usable and data stays intact.
- const rollback=await initializeTestEnvironment({projectId:'demo-newlife-notebook-candidate',firestore:{rules}});
+ const rollback=await initializeTestEnvironment({projectId:'demo-newlife-notebook-candidate',firestore:{rules:previousRules}});
  try{
   const db=rollback.authenticatedContext(uidA,google).firestore();
   await assertFails(getDoc(doc(db,groupPath+'/notebook/travel')));
