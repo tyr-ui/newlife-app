@@ -54,3 +54,8 @@ gcloud auth print-access-token | node scripts/check-notebook-rules.mjs --before
 - 2026-12-18 再同期時：固定した比較元のRules blobが最新mainおよび #540の候補headのRules blobとそれぞれ完全一致することを確認した。これはGit上の一致であり本番Rulesの一致とは区別する。
 
 - 既存の main 限定手動workflow「Firebase production (manual)」に読み取り専用の `notebook_rules_check` 入力を追加する（候補）。`before` / `after` のときは project_number を空欄、deploy/hosting_only を両方falseとする。混在入力や別projectは認証前に拒否する。既存WIFサービスアカウント・権限・公開ステップを維持し、gcloudの既存認証による短命トークンを標準入力で照合ツールへ渡す。Rules読み取りに失敗した場合は権限を増やさず停止。通常の公開経路は `none`（既定）を使用する。実際のworkflowからのAPI読取は未確認。
+
+## 連絡帳公開前のFirestoreインデックス読み取り専用照合
+- `notebook_rules_check=indexes` は既存main限定WIFで、deploy/hosting_only=false・project_number空欄のときだけ実行する。追加IAMなし。固定`shinseikatsu-a8922/(default)` の管理APIへのGETのみで、ドキュメント取得・変更・デプロイを行わない。
+- 全ページの複合・明示除外・TTL・管理操作とデータベース既定index設定を照合。複合0、recordsの5つの明示空除外のみ、TTL0、進行中操作0、既定昇順/降順/配列のcollection scopeのみを要求。未知の結果・権限不足・不完全取得・状態不一致は停止し、件数と一致可否だけを出力。公式REST仕様：https://docs.cloud.google.com/firestore/docs/reference/rest/v1/projects.databases.collectionGroups.fields/list 、https://docs.cloud.google.com/firestore/docs/reference/rest/v1/projects.databases.collectionGroups.indexes/list 、https://docs.cloud.google.com/firestore/docs/reference/rest/v1/projects.databases.operations/list 。
+- `node --test scripts/check-notebook-indexes.test.mjs scripts/check-notebook-rules.test.mjs` で架空レスポンスと入力ガードを検証する。実行時の権限・デフォルト設定の実際の応答形式は実地照合まで未検証。match:trueはその瞬間の定義と確認済み状態の一致であり、CLIのno-op保証、将来の競合防止、復旧経路の確定、Rules公開承認の代替ではない。#383の公開直前/事後照合・復旧条件を維持。

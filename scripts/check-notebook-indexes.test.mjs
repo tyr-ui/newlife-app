@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {checkIndexes} from './check-notebook-indexes.mjs';
+
+const config=JSON.parse(readFileSync(new URL('../firestore.indexes.json',import.meta.url),'utf8'));
+const root='projects/shinseikatsu-a8922/databases/(default)';
+const prefix=root+'/collectionGroups/';
+const override=name=>({name:prefix+'records/fields/'+name,indexConfig:{usesAncestorConfig:false,indexes:[]}});
+const defaults={name:prefix+'__default__/fields/*',indexConfig:{indexes:['ASCENDING','DESCENDING','CONTAINS'].map(mode=>({queryScope:'COLLECTION',state:'READY',fields:[{fieldPath:'*',...(mode==='CONTAINS'?{arrayConfig:mode}:{order:mode})}]}))}};
+const rows=config.fieldOverrides.map(f=>override(f.fieldPath));
+const reply=(body,status=200)=>({ok:status===200,status,json:async()=>body});
+function mock(changes={}){
+ const requests=[];
+ const source={indexes:{},fields:{fields:rows},ttl:{},defaults,operations:{},...changes};
+ return {requests,fetcher:async(url,init)=>{
+  const u=new URL(url);
+  assert.equal(u.origin,'https://firestore.googleapis.com');
+  assert.equal(init.method,'GET');
+  assert.equal(init.redirect,'error');
+  assert.equal(init.headers.Authorization,'Bearer mock-token');
+  assert.ok(!url.includes('mock-token'));
+  assert.ok(u.pathname.startsWith('/v1/'+root+'/'));
+  assert.ok(!u.pathname.includes('/documents'));
+  requests.push({url,init});
+  const key=u.pathname.endsWith('/indexes')?'indexes':u.pathname.endsWith('/operations')?'operations':u.pathname.endsWith('/fields/*')?'defaults':u.searchParams.get('filter')==='ttlConfig:*'?'ttl':'fields';
+  const response=source[key];
+  return typeof response==='function'?response(u):reply(response);
+ }};
+}
+const run=async changes=>{const m=mock(changes);return checkIndexes({token:'mock-token',config,fetcher:m.fetcher})};
+
+test('exact empty five exclusions, standard database defaults, no TTL/composites/jobs',async()=>{
+ const m=mock();
+ const r=await checkIndexes({token:'mock-token',config,fetcher:m.fetcher});
+ assert.equal(r.match,true);
+ assert.equal(r.emptyExplicitCount,5);
+ assert.equal(m.requests.length,5);
+ const urls=m.requests.map(r=>new URL(r.url));
+ assert.equal(urls.filter(u=>u.pathname.endsWith('/collectionGroups/-/indexes')).length,1);
+ assert.equal(urls.filter(u=>u.pathname.endsWith('/collectionGroups/-/fields')&&u.searchParams.get('filter')==='indexConfig.usesAncestorConfig:false').length,1);
+ assert.equal(urls.filter(u=>u.pathname.endsWith('/collectionGroups/-/fields')&&u.searchParams.get('filter')==='ttlConfig:*').length,1);
+ assert.equal(urls.filter(u=>u.pathname.endsWith('/collectionGroups/__default__/fields/*')).length,1);
+ assert.equal(urls.filter(u=>u.pathname.endsWith('/operations')).length,1);
+ assert.equal((await run({fields:{fields:[...rows,defaults]}})).match,true);
+});
+test('protobuf omitted empty repeated indexes and false flags are equivalent',async()=>{
+ const noFalse=rows.map(f=>({name:f.name,indexConfig:{}}));
+ assert.equal((await run({fields:{fields:noFalse}})).match,true);
+});
+test('pagination is exhaustive across all field and operation pages',async()=>{
+ const m=mock({fields:u=>u.searchParams.has('pageToken')?reply({fields:rows.slice(2)}):reply({fields:rows.slice(0,2),nextPageToken:'second'}),operations:u=>u.searchParams.has('pageToken')?reply({operations:[{name:root+'/operations/example'}]}):reply({operations:[{name:root+'/operations/completed',done:true}],nextPageToken:'second'})});
+ const r=await checkIndexes({token:'mock-token',config,fetcher:m.fetcher});
+ assert.equal(r.expectedOverrideCount,5);
+ assert.equal(r.pendingOperationCount,1);
+ assert.equal(r.match,false);
+ assert.equal(m.requests.length,7);
+});
+test('blocks duplicate, extra, missing, inherited, reverting, nonempty, TTL and composite definitions',async()=>{
+ const bad=[
+  {fields:{fields:[...rows,rows[0]]}},
+  {fields:{fields:[...rows,override('foreign')]}},
+  {fields:{fields:rows.slice(1)}},
+  {fields:{fields:[{...rows[0],indexConfig:{usesAncestorConfig:true}},...rows.slice(1)]}},
+  {fields:{fields:[{...rows[0],indexConfig:{reverting:true}},...rows.slice(1)]}},
+  {fields:{fields:[{...rows[0],indexConfig:{indexes:[{queryScope:'COLLECTION'}]}},...rows.slice(1)]}},
+  {ttl:{fields:[{name:rows[0].name,ttlConfig:{state:'ACTIVE'}}]}},
+  {indexes:{indexes:[{name:prefix+'records/indexes/example'}]}},
+  {defaults:{...defaults,indexConfig:{indexes:[]}}},
+  {operations:{operations:[{name:'projects/other/databases/(default)/operations/x',done:true}]}}
+ ];
+ for(const changes of bad)assert.equal((await run(changes)).match,false);
+});
+test('authorization/pagination/invalid definitions fail closed without logging tokens or raw response',async()=>{
+ await assert.rejects(()=>run({indexes:()=>reply({error:'sensitive fake error'},403)}),/HTTP 403/);
+ await assert.rejects(()=>run({fields:()=>reply({fields:[],nextPageToken:'repeat'})}),/ページ継続/);
+ await assert.rejects(()=>run({fields:{fields:'not-list'}}),/形式/);
+ await assert.rejects(()=>run({fields:{unknown:'not-list'}}),/未知/);
+ const m=mock();
+ await assert.rejects(()=>checkIndexes({token:'mock-token',config:{...config,indexes:[{}]},fetcher:m.fetcher}),/定義/);
+ await assert.rejects(()=>checkIndexes({token:'bad token',config,fetcher:m.fetcher}),/認証/);
+ assert.equal(m.requests.length,0);
+});
