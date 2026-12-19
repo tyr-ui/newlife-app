@@ -81,3 +81,29 @@ test('authorization/pagination/invalid definitions fail closed without logging t
  await assert.rejects(()=>checkIndexes({token:'bad token',config,fetcher:m.fetcher}),/認証/);
  assert.equal(m.requests.length,0);
 });
+
+test('uses explicitly listed database defaults without a redundant wildcard GET',async()=>{
+ const m=mock({fields:{fields:[...rows,defaults]},defaults:()=>reply({error:'do not call'},400)});
+ assert.equal((await checkIndexes({token:'mock-token',config,fetcher:m.fetcher})).match,true);
+ assert.equal(m.requests.length,4);
+ assert.ok(m.requests.every(r=>!new URL(r.url).pathname.endsWith('/fields/*')));
+ assert.equal((await run({fields:{fields:[...rows,defaults,defaults]}})).match,false);
+ assert.equal((await run({fields:{fields:[...rows,{...defaults,indexConfig:{indexes:[]}}]}})).match,false);
+});
+test('reports every failed stage and never prints response body or thrown transport text',async()=>{
+ const m=mock({indexes:()=>reply({error:'secret body'},400),ttl:()=>reply({error:'secret body'},403),
+  operations:()=>{throw Error('secret transport')},defaults:()=>reply({error:'secret default'},404)});
+ await assert.rejects(()=>checkIndexes({token:'mock-token',config,fetcher:m.fetcher}),e=>{
+  assert.match(e.message,/composite: .*HTTP 400/);
+  assert.match(e.message,/overrides: read-ok/);
+  assert.match(e.message,/ttl: .*HTTP 403/);
+  assert.match(e.message,/operations: .*接続できません/);
+  assert.match(e.message,/defaults: .*HTTP 404/);
+  assert.doesNotMatch(e.message,/secret|mock-token|https:/);
+  return true;
+ });
+ assert.equal(m.requests.length,5);
+});
+test('default missing from overrides still requires successful dedicated GET',async()=>{
+ await assert.rejects(()=>run({defaults:()=>reply({error:'secret'},400)}),/defaults: .*HTTP 400/);
+});
