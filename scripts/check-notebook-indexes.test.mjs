@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {checkIndexes} from './check-notebook-indexes.mjs';
+import {checkIndexes,gcloudList} from './check-notebook-indexes.mjs';
 
 const config=JSON.parse(readFileSync(new URL('../firestore.indexes.json',import.meta.url),'utf8'));
 const root='projects/shinseikatsu-a8922/databases/(default)';
@@ -80,4 +80,75 @@ test('authorization/pagination/invalid definitions fail closed without logging t
  await assert.rejects(()=>checkIndexes({token:'mock-token',config:{...config,indexes:[{}]},fetcher:m.fetcher}),/定義/);
  await assert.rejects(()=>checkIndexes({token:'bad token',config,fetcher:m.fetcher}),/認証/);
  assert.equal(m.requests.length,0);
+});
+
+test('uses explicitly listed database defaults without a redundant wildcard GET',async()=>{
+ const m=mock({fields:{fields:[...rows,defaults]},defaults:()=>reply({error:'do not call'},400)});
+ assert.equal((await checkIndexes({token:'mock-token',config,fetcher:m.fetcher})).match,true);
+ assert.equal(m.requests.length,4);
+ assert.ok(m.requests.every(r=>!new URL(r.url).pathname.endsWith('/fields/*')));
+ assert.equal((await run({fields:{fields:[...rows,defaults,defaults]}})).match,false);
+ assert.equal((await run({fields:{fields:[...rows,{...defaults,indexConfig:{indexes:[]}}]}})).match,false);
+});
+test('reports every failed stage and never prints response body or thrown transport text',async()=>{
+ const m=mock({indexes:()=>reply({error:'secret body'},400),ttl:()=>reply({error:'secret body'},403),
+  operations:()=>{throw Error('secret transport')},defaults:()=>reply({error:'secret default'},404)});
+ await assert.rejects(()=>checkIndexes({token:'mock-token',config,fetcher:m.fetcher}),e=>{
+  assert.match(e.message,/composite: .*HTTP 400/);
+  assert.match(e.message,/overrides: read-ok/);
+  assert.match(e.message,/ttl: .*HTTP 403/);
+  assert.match(e.message,/operations: .*接続できません/);
+  assert.match(e.message,/defaults: .*HTTP 404/);
+  assert.doesNotMatch(e.message,/secret|mock-token|https:/);
+  return true;
+ });
+ assert.equal(m.requests.length,5);
+});
+test('default missing from overrides still requires successful dedicated GET',async()=>{
+ await assert.rejects(()=>run({defaults:()=>reply({error:'secret'},400)}),/defaults: .*HTTP 400/);
+});
+
+test('collection-wide GET uses default page size and keeps exhaustive paging',async()=>{
+ const m=mock({fields:u=>u.searchParams.has('pageToken')?reply({fields:rows.slice(2)}):reply({fields:rows.slice(0,2),nextPageToken:'continue'})});
+ assert.equal((await checkIndexes({token:'mock-token',config,fetcher:m.fetcher})).match,true);
+ const urls=m.requests.map(r=>new URL(r.url));
+ assert.ok(urls.filter(u=>u.pathname.includes('/collectionGroups/-/')).every(u=>!u.searchParams.has('pageSize')));
+ assert.ok(urls.some(u=>u.searchParams.get('pageToken')==='continue'));
+});
+test('three collection list HTTP 400 responses may use complete fixed read-only CLI results',async()=>{
+ const m=mock({indexes:()=>reply({},400),fields:()=>reply({},400),ttl:()=>reply({},400)});
+ const calls=[];
+ const result=await checkIndexes({token:'mock-token',config,fetcher:m.fetcher,cliList:async stage=>{calls.push(stage);return stage==='overrides'?[...rows,defaults]:[]}});
+ assert.equal(result.match,true);
+ assert.deepEqual([...calls].sort(),['composite','overrides','ttl']);
+ assert.deepEqual(result.collectionListSources,{composite:'gcloud',overrides:'gcloud',ttl:'gcloud',operations:'rest'});
+ const mismatch=await checkIndexes({token:'mock-token',config,fetcher:m.fetcher,
+  cliList:async stage=>stage==='overrides'?rows:stage==='ttl'?[{name:rows[0].name,ttlConfig:{state:'ACTIVE'}}]:[]});
+ assert.equal(mismatch.match,false);
+});
+test('permission denial, invalid data and incomplete CLI output never pass',async()=>{
+ let calls=0;
+ for(const status of [401,403,404,500]){
+  const m=mock({indexes:()=>reply({},status)});
+  await assert.rejects(()=>checkIndexes({token:'mock-token',config,fetcher:m.fetcher,cliList:async()=>{calls++;return []}}),new RegExp('HTTP '+status));
+ }
+ assert.equal(calls,0);
+ const m=mock({fields:()=>reply({},400)});
+ for(const rows of [{},Array(10001).fill({}),[null]]){
+  await assert.rejects(()=>checkIndexes({token:'mock-token',config,fetcher:m.fetcher,cliList:async()=>rows}),/不完全または不正/);
+ }
+ await assert.rejects(()=>checkIndexes({token:'mock-token',config,fetcher:m.fetcher,cliList:async()=>{throw Error('secret')}}),e=>/gcloud一覧も失敗/.test(e.message)&&!e.message.includes('secret'));
+});
+test('CLI uses only three fixed commands and project, never prints raw CLI output on failure',async()=>{
+ const commands=[];
+ for(const stage of ['composite','overrides','ttl'])assert.deepEqual(await gcloudList(stage,async (command,args,options)=>{
+  commands.push(args.slice(0,4));
+  assert.equal(command,'gcloud');assert.equal(options.shell,false);
+  assert.deepEqual(args.slice(4),['--project=shinseikatsu-a8922','--database=(default)','--limit=10001','--format=json','--quiet']);
+  return {stdout:'[]'};
+ }),[]);
+ assert.deepEqual(commands,[['firestore','indexes','composite','list'],['firestore','indexes','fields','list'],['firestore','fields','ttls','list']]);
+ await assert.rejects(()=>gcloudList('delete',async()=>{throw Error('wrong')}),/許可されていない/);
+ await assert.rejects(()=>gcloudList('ttl',async()=>{throw Error('secret')}),e=>!e.message.includes('secret'));
+ await assert.rejects(()=>gcloudList('ttl',async()=>({stdout:'secret malformed'})),e=>!e.message.includes('secret'));
 });
