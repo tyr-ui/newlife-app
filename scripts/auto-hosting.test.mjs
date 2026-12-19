@@ -229,3 +229,6 @@ import './check-notebook-rules.test.mjs';
 
 // Keep the metadata-only check under the same existing CI gate.
 import './check-notebook-indexes.test.mjs';
+
+// Inert Rules transition proposal; synthetic inputs only.
+import './notebook-rules-transition-plan.test.mjs';
