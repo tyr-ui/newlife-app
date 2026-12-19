@@ -4,6 +4,7 @@ import {validatePurposeCatalog,supportsPurpose} from './shared-purpose-catalog.j
 import { useEffect, useId, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
 import {linkedFixedCostId} from './list-organize.js';
+import {isPlainGuideMemo} from './memo-entry.js';
 import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget, isWishlistItem, taskProgressPatch, shiftCalendarDay } from './model.js';
 import { ItemThumbnail } from './item-thumbnail.jsx';
 import { OfferEditor } from './offers.jsx';
@@ -94,19 +95,22 @@ function Field({ name, field, initial, value, set, required, stores, plainCandid
     value={value} required={required} list={categoryField&&categories.length?'editor-category-options':undefined} onChange={(event) => set(event.target.value)} /></label>;
 }
 
+const memoFields={title:'題名',detail:{...tables.guides.fields.detail,label:'本文'},url:'URL（任意）',topic:'分類（任意）'};
+
 const purchaseGroups = [
   { key: 'basic', label: '基本情報・購入状況', keys: [] },
   { key: 'product', label: '商品・店舗・購入候補', keys: ['product','manufacturer','store','url','offers','candidates'] },
   { key: 'delivery', label: '購入時期・配送・担当', keys: ['phase','delivery','buyer','owner','check'] },
 ];
 
-export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, live=false, remove, noteSettings={}, relativeDeadlineCount=0, focusMoveDate=false, purposeEnabled=false, contractEnabled=false, contractItems=[], contractStartOpen=false, initialReadOnly=false }) {
+export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, live=false, remove, noteSettings={}, relativeDeadlineCount=0, focusMoveDate=false, purposeEnabled=false, contractEnabled=false, contractItems=[], contractStartOpen=false, initialReadOnly=false, memoOnly=false }) {
   const [reading,setReading]=useState(Boolean(row&&kind==='measurements'&&initialReadOnly));
   const measurementTitleRef=useRef(null),measurementReadRef=useRef(null),focusMeasurementEdit=useRef(false);
   useEffect(()=>{if(!reading&&focusMeasurementEdit.current){focusMeasurementEdit.current=false;const field=measurementTitleRef.current;field?.focus({preventScroll:true});field?.scrollIntoView({block:'center'});}},[reading]);
-  const baseFields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : tables[kind].fields;
-  const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (['items','tasks','measurements','guides'].includes(kind)?draft:undefined) ?? {};
+  const plainMemo=kind==='guides'&&!feedback&&memoOnly&&(!row||isPlainGuideMemo(initial));
+  const baseFields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : plainMemo ? memoFields : tables[kind].fields;
+  const titleField = kind === 'meta' ? 'title' : tables[kind].title;
   const classifiable=live&&!feedback&&canClassifyTodo({kind,data:initial});
   const initialClass=classifiable?todoClassification({kind,data:initial}):'';
   const [classification,setClassification]=useState(initialClass);
@@ -119,7 +123,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const initialPurpose=typeof initial.purposeId==='string'?initial.purposeId:'';
   const [purpose,setPurpose]=useState(initialPurpose);
   const purposeChanged=purposeEditable&&purpose!==initialPurpose;
-  const contractEditable=contractEnabled&&live&&!feedback&&kind==='guides';
+  const contractEditable=contractEnabled&&live&&!feedback&&kind==='guides'&&!plainMemo;
   const [originalContract]=useState(()=>readContractInfo(initial));
   const [contract,setContract]=useState(originalContract.value);
   const contractChanged=contractEditable&&!originalContract.invalid&&JSON.stringify(contract)!==JSON.stringify(originalContract.value);
@@ -238,7 +242,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     // Viewing an existing item should not make another member's draft stale.
     if(row&&!dirty){requestClose();return;}
     if(handoffPending&&!window.confirm('家計簿連携用の未コピー入力があります。品目を保存して連携用の入力を破棄しますか？'))return;
-    const next = { ...(classifiable?classifyTodo({kind,data:initial},classification):initial), ...(feedback ? {to:feedbackMarker} : {}) };
+    const next = { ...(classifiable?classifyTodo({kind,data:initial},classification):initial), ...(feedback ? {to:feedbackMarker} : {}), ...(plainMemo&&!row?{costBasis:'集計対象外'}:{}) };
     try {
       for (const [key, field] of Object.entries(fields)) {
         if (lockedGuideField(key)||row && !Object.hasOwn(changed, key)) continue;
@@ -303,7 +307,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     }, row?.revision ?? 0);
   };
   return (
-    <Modal title={reading?'採寸結果':feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : row ? '項目を編集' : kind==='items'&&initial.wishCandidate===true?'ほしい物に追加':`${tables[kind].label}に追加`} close={requestClose} busy={busy||handoffCopying||thumbnailPending} initialFocusRef={focusMoveDate?moveDateRef:kind==='measurements'?(reading?measurementReadRef:measurementTitleRef):undefined}>
+    <Modal title={reading?'採寸結果':feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : plainMemo ? (row?'メモを編集':'メモを追加') : row ? '項目を編集' : kind==='items'&&initial.wishCandidate===true?'ほしい物に追加':`${tables[kind].label}に追加`} close={requestClose} busy={busy||handoffCopying||thumbnailPending} initialFocusRef={focusMoveDate?moveDateRef:kind==='measurements'?(reading?measurementReadRef:measurementTitleRef):undefined}>
       {reading?<section className="measurement-read" aria-label="採寸の閲覧">
         <p ref={measurementReadRef} tabIndex={-1} className="muted">閲覧中・内容は変更されません。</p>
         {stale&&<p role="alert">別の端末で更新されました。閉じて最新の記録を開き直してください。</p>}
@@ -375,7 +379,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
           ) : Object.entries(fields).filter(([key])=>!lockedGuideField(key)&&!(kind==='tasks'&&initial.dailyTask===true&&key==='dueOffsetDays')).map(([key,field])=>key==='dueOffsetDays'?<div key={key}>{renderField(key,field)}<p className="muted" aria-live="polite">{relativeHelp}</p></div>:key==='moveInConfirmed'?<div key={key}>{renderField(key,field)}{relativeDeadlineCount>0&&<p className="muted" aria-live="polite">未完了の相対期限 {relativeDeadlineCount}件は、{!validDay(values.moveInDate)?'入居日を入力・確定して保存するまで要対応の期限集計に含まれません。':values.moveInConfirmed?'この設定を保存すると要対応の期限集計の対象になります。':'入居日を確定して保存するまで要対応の期限集計に含まれません。'}</p>}</div>:renderField(key,field))}
         </fieldset>
         {categories.length>0&&<datalist id="editor-category-options">{categories.map(name=><option key={name} value={name}/>)}</datalist>}
-        {kind==='guides'&&!linkedGuide&&<p className="muted">生活費は契約額・実際の固定費、仮試算は見込みとして区分を選んでください。月額・年額を区別します。集計区分を指定しない旧データは自動集計しません。</p>}
+        {kind==='guides'&&!linkedGuide&&!plainMemo&&<p className="muted">生活費は契約額・実際の固定費、仮試算は見込みとして区分を選んでください。月額・年額を区別します。集計区分を指定しない旧データは自動集計しません。</p>}
         {kind==='items'&&<p className="muted">仮予算・実額は数量分の合計を入力してください。今回の購入対象で実額を保存すると予算集計に反映されます。空欄は未入力、明示した0円は実額0円です。購入状況や完了チェックだけでは実額になりません。</p>}
         {kind==='items'&&<DimensionCheck rows={measurements}/>}
         {!reviewDemo&&kind==='items'&&row&&<PurchaseHandoff item={initial} dirty={stale||Object.keys(changed).length>0} onPending={setHandoffPending} onCopying={setHandoffCopying}/>}

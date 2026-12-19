@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNotebookReviewStore,notebookReviewEnabled,notebookReviewCounts} from '../src/notebook-review-store.js';
+const enabled=s=>notebookReviewEnabled(new URLSearchParams(s));
+test('連絡帳デモは明示opt-inかつ標準画面だけ',()=>{
+ for(const s of ['demo=1&notebook=1','demo=1&ui=live&notebook=1','demo=1&notebook=1&theme=dark&empty=1'])assert.equal(enabled(s),true,s);
+ for(const s of ['','notebook=1','demo=1','demo=0&notebook=1','demo=1&notebook=0','demo=1&ui=legacy&notebook=1','demo=1&concept=portal&notebook=1','demo=1&notebook=1&living-layout=custom'])assert.equal(enabled(s),false,s);
+});
+test('自分宛の未読・未対応だけを数え、状態の解除は別々・0件で空',()=>{
+ const store=createNotebookReviewStore(),events=[];
+ const unsubscribe=store.subscribeAttention(rows=>events.push(notebookReviewCounts(rows)));
+ const topic='review-travel';
+ assert.deepEqual(events[0],{unread:1,unhandled:2});
+ for(const id of ['review-other-address','review-general','review-read','missing'])assert.equal(store.acknowledge(topic,id,'unread'),false);
+ assert.equal(store.acknowledge(topic,'review-message','body'),false);
+ assert.equal(store.acknowledge(topic,'review-message','unread'),true);
+ assert.deepEqual(events.at(-1),{unread:0,unhandled:2});
+ assert.equal(store.acknowledge(topic,'review-message','unread'),false);
+ assert.equal(store.acknowledge(topic,'review-message','unhandled'),true);
+ assert.equal(store.acknowledge(topic,'review-pending','unhandled'),true);
+ assert.deepEqual(events.at(-1),{unread:0,unhandled:0});
+ assert.deepEqual(store.getAttention(),[]);
+ unsubscribe();
+ assert.equal(events.length,4);
+ assert.deepEqual(notebookReviewCounts(createNotebookReviewStore().getAttention()),{unread:1,unhandled:2});
+ assert.deepEqual(createNotebookReviewStore({empty:true}).getAttention(),[]);
+});
+test('架空の投稿と変更は同じメモリ内だけで購読され、相手の投稿は編集不可',async()=>{
+ const store=createNotebookReviewStore(),other=createNotebookReviewStore(),topic='review-travel';
+ let mine=[],separate=[];
+ const stop=store.subscribeMessages(topic,rows=>mine=rows);
+ const stopOther=other.subscribeMessages(topic,rows=>separate=rows);
+ await store.send(topic,'local-post','架空の返信');
+ assert.equal(mine.find(row=>row.id==='local-post').body,'架空の返信');
+ assert.equal(separate.some(row=>row.id==='local-post'),false);
+ await assert.rejects(store.changeMessage(topic,'review-message',0,'edit','変更'));
+ assert.equal(await store.changeMessage(topic,'local-post',0,'edit','更新'),1);
+ assert.equal(mine.find(row=>row.id==='local-post').body,'更新');
+ assert.equal(await store.changeMessage(topic,'local-post',1,'delete'),2);
+ assert.equal(mine.find(row=>row.id==='local-post').body,'');
+ assert.equal(await store.changeMessage(topic,'local-post',2,'restore'),3);
+ assert.equal(mine.find(row=>row.id==='local-post').body,'更新');
+ assert.deepEqual(notebookReviewCounts(store.getAttention()),{unread:1,unhandled:2});
+ stop();stopOther();
+});
