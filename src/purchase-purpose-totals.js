@@ -23,3 +23,14 @@ export function purchasePurposeTotals(rows,purposes,primary=new Map()){
  const summarize=items=>({count:items.length,...budget(items),missingEstimate:missingEstimateCount(items)});
  return {total:summarize(all),groups:[...groups.values(),unclassified].map(({id,name,items})=>({id,name,...summarize(items)})),unknownAssignments};
 }
+
+// Display the action needed first, without changing the accounting totals or
+// catalog's stored order. A missing/zero (or incompatible signed) denominator
+// cannot establish a meaningful amount percentage.
+export function purchasePurposeDisplay(totals){
+ const unclassified=totals.groups.find(g=>g.id===null);
+ const knownTotal=totals.total.actual+totals.total.pending;
+ const knownUnclassified=unclassified.actual+unclassified.pending;
+ const unclassifiedShare=Number.isFinite(knownTotal)&&Number.isFinite(knownUnclassified)&&knownTotal>0&&knownUnclassified>=0&&knownUnclassified<=knownTotal?knownUnclassified/knownTotal:null;
+ return {groups:[unclassified,...totals.groups.filter(g=>g.id!==null)],unclassifiedShare};
+}
