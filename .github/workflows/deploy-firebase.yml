@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
       notebook_rules_check:
-        description: 'Read-only exact Firestore Rules comparison; requires deploy and hosting_only unchecked'
+        description: 'Read-only notebook Rules or index comparison; requires deploy and hosting_only unchecked'
         required: true
         type: choice
         default: none
@@ -25,6 +25,7 @@ on:
           - none
           - before
           - after
+          - indexes
 permissions:
   contents: read
 concurrency:
@@ -52,9 +53,9 @@ jobs:
           set -euo pipefail
           case "$RULES_READBACK" in
             none) ;;
-            before|after)
+            before|after|indexes)
               if [[ "$DEPLOY" != 'false' || "$HOSTING_ONLY" != 'false' || -n "$PROJECT_OVERRIDE" || "$FIREBASE_PROJECT_NUMBER" != '648692031563' ]]; then
-                echo 'Rules readback requires the configured project and no deployment.'
+                echo 'Readback requires the configured project and no deployment.'
                 exit 1
               fi
               ;;
@@ -90,6 +91,13 @@ jobs:
           set -euo pipefail
           command -v gcloud >/dev/null || { echo 'gcloud unavailable; readback stopped.'; exit 1; }
           gcloud auth print-access-token --quiet | node scripts/check-notebook-rules.mjs "--${RULES_READBACK}"
+      - name: Read back notebook index configuration without changing production
+        if: inputs.notebook_rules_check == 'indexes'
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v gcloud >/dev/null || { echo 'gcloud unavailable; readback stopped.'; exit 1; }
+          gcloud auth print-access-token --quiet | node scripts/check-notebook-indexes.mjs
       - name: Refuse publishing an outdated main commit
         if: inputs.deploy == true && inputs.notebook_rules_check == 'none'
         env:
