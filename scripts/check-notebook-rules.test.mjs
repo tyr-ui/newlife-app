@@ -39,9 +39,13 @@ test('manual readback dispatch rejects any attempt to deploy or override the ded
  const run=overrides=>spawnSync('bash',['-c',script],{encoding:'utf8',env:{...process.env,RULES_READBACK:'before',DEPLOY:'false',HOSTING_ONLY:'false',PROJECT_OVERRIDE:'',FIREBASE_PROJECT_NUMBER:'648692031563',...overrides}}).status;
  assert.equal(run({}),0);
  assert.equal(run({RULES_READBACK:'after'}),0);
+ assert.equal(run({RULES_READBACK:'indexes'}),0);
+ for(const overrides of [{DEPLOY:'true'},{HOSTING_ONLY:'true'},{PROJECT_OVERRIDE:'123'},{FIREBASE_PROJECT_NUMBER:'123'}])assert.notEqual(run({RULES_READBACK:'indexes',...overrides}),0);
  assert.equal(run({RULES_READBACK:'none',DEPLOY:'true'}),0);
  for(const overrides of [{DEPLOY:'true'},{HOSTING_ONLY:'true'},{PROJECT_OVERRIDE:'123'},{FIREBASE_PROJECT_NUMBER:'123'},{RULES_READBACK:'unknown'}])assert.notEqual(run(overrides),0,JSON.stringify(overrides));
  assert.match(workflow,/if: inputs\.notebook_rules_check == 'before' \|\| inputs\.notebook_rules_check == 'after'/);
+ assert.match(workflow,/if: inputs\.notebook_rules_check == 'indexes'/);
+ assert.match(workflow,/gcloud auth print-access-token --quiet \| node scripts\/check-notebook-indexes\.mjs/);
  assert.equal((workflow.match(/if: inputs\.deploy == true && inputs\.notebook_rules_check == 'none'/g)??[]).length,2);
  assert.match(workflow,/gcloud auth print-access-token --quiet \| node scripts\/check-notebook-rules\.mjs/);
 });

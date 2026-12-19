@@ -226,3 +226,6 @@ test('env, test-config, auth-adjacent and suffixed schema/migration names are pr
 
 // Run the independent, network-free production Rules readback safety tests in the existing CI command.
 import './check-notebook-rules.test.mjs';
+
+// Keep the metadata-only check under the same existing CI gate.
+import './check-notebook-indexes.test.mjs';
