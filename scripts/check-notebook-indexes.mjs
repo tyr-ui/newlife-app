@@ -13,6 +13,8 @@ const origin='https://firestore.googleapis.com/v1/';
 const isRecord=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const explicit=config=>isRecord(config)&&(config.usesAncestorConfig===false||config.usesAncestorConfig===undefined)&&(config.reverting===false||config.reverting===undefined);
 const list=value=>value===undefined?[]:Array.isArray(value)?value:null;
+// Only locally constructed diagnostic text may reach the logs.
+class ReadbackError extends Error {}
 const relative=name=>{
  if(typeof name!=='string')return null;
  for(const p of [project,number]){
@@ -55,11 +57,14 @@ export async function checkIndexes({token,config,fetcher=fetch}){
   const url=new URL(origin+path);
   for(const [key,value] of Object.entries(params))url.searchParams.set(key,value);
   let response;
-  try{response=await fetcher(url.href,{method:'GET',headers:{Authorization:'Bearer '+token,Accept:'application/json'},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)})}catch{throw Error('Firestore管理APIに接続できません')}
-  if(!response.ok)throw Error('Firestore管理API読み取り失敗 (HTTP '+response.status+')');
+  try{response=await fetcher(url.href,{method:'GET',headers:{Authorization:'Bearer '+token,Accept:'application/json'},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)})}catch{throw new ReadbackError('Firestore管理APIに接続できません')}
+  if(!response.ok){
+   const status=Number.isInteger(response.status)&&response.status>=100&&response.status<=599?response.status:'unknown';
+   throw new ReadbackError('Firestore管理API読み取り失敗 (HTTP '+status+')');
+  }
   let body;
-  try{body=await response.json()}catch{throw Error('Firestore管理APIの応答形式が不正です')}
-  if(!isRecord(body))throw Error('Firestore管理APIの応答形式が不正です');
+  try{body=await response.json()}catch{throw new ReadbackError('Firestore管理APIの応答形式が不正です')}
+  if(!isRecord(body))throw new ReadbackError('Firestore管理APIの応答形式が不正です');
   return body;
  }
  async function getAll(path,key,params={}){
@@ -67,23 +72,38 @@ export async function checkIndexes({token,config,fetcher=fetch}){
   let pageToken='';
   for(let i=0;i<100;i++){
    const body=await get(path,{...params,pageSize:'100',...(pageToken?{pageToken}:{})});
-   if(Object.keys(body).some(k=>k!==key&&k!=='nextPageToken'))throw Error('一覧応答に未知の項目があります');
+   if(Object.keys(body).some(k=>k!==key&&k!=='nextPageToken'))throw new ReadbackError('一覧応答に未知の項目があります');
    const rows=list(body[key]);
-   if(!rows||rows.some(v=>!isRecord(v)))throw Error('一覧応答の形式が不正です');
+   if(!rows||rows.some(v=>!isRecord(v)))throw new ReadbackError('一覧応答の形式が不正です');
    result.push(...rows);
    if(body.nextPageToken===undefined||body.nextPageToken==='')return result;
-   if(typeof body.nextPageToken!=='string'||seen.has(body.nextPageToken))throw Error('一覧のページ継続が不正です');
+   if(typeof body.nextPageToken!=='string'||seen.has(body.nextPageToken))throw new ReadbackError('一覧のページ継続が不正です');
    seen.add(body.nextPageToken);pageToken=body.nextPageToken;
   }
-  throw Error('一覧の確認上限に達しました');
+  throw new ReadbackError('一覧の確認上限に達しました');
  }
- const [indexes,fields,ttls,defaults,operations]=await Promise.all([
+ // Identify every failed read in this run without printing response bodies or URLs.
+ const names=['composite','overrides','ttl','operations'];
+ const reads=await Promise.allSettled([
   getAll(prefix+'-/indexes','indexes'),
   getAll(prefix+'-/fields','fields',{filter:'indexConfig.usesAncestorConfig:false'}),
   getAll(prefix+'-/fields','fields',{filter:'ttlConfig:*'}),
-  get(prefix+defaultField),
   getAll(root+'/operations','operations')
  ]);
+ // The documented database-wide override list includes the special default field.
+ // When it contains that field, the same complete list is sufficient evidence;
+ // otherwise require the dedicated GET, never infer defaults from absence.
+ const defaultsInList=reads[1].status==='fulfilled'?
+  reads[1].value.filter(f=>relative(f.name)===defaultField):[];
+ names.push('defaults');
+ reads.push(defaultsInList.length?
+  {status:'fulfilled',value:defaultsInList[0]}:
+  (await Promise.allSettled([get(prefix+defaultField)]))[0]);
+ const failures=reads.map((r,i)=>r.status==='rejected'?
+  names[i]+': '+(r.reason instanceof ReadbackError?r.reason.message:'予期しない読取エラー'):
+  names[i]+': read-ok');
+ if(reads.some(r=>r.status==='rejected'))throw Error(failures.join('; '));
+ const [indexes,fields,ttls,operations,defaults]=reads.map(r=>r.value);
  const known=fields.filter(f=>expectedFields.includes(relative(f.name)));
  const empty=known.filter(f=>explicit(f.indexConfig)&&list(f.indexConfig.indexes)?.length===0&&f.ttlConfig===undefined);
  const fieldNames=known.map(f=>relative(f.name));
