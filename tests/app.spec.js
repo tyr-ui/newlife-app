@@ -906,7 +906,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(legacyHomeSettings).toBeVisible();
     await expect(page.getByText('ホームの表示・並び順を変更',{exact:true})).toHaveCount(0);
     await legacyHomeSettings.click();
-    await expect(page.locator('.portal-settings')).toContainText('標準ホームにはタイルを表示しません。');
+    await expect(page.locator('.portal-settings')).toContainText('この設定は前のホームだけに適用されます。');
+    await expect(page.locator('.portal-settings')).toContainText('標準ホームと「暮らし」の表示・並び順は変わりません。');
+    await expect(page.locator('.portal-settings')).toContainText('「暮らし」の表示は暮らし画面の「表示・並び順を編集」から変更します。');
     await expect(page.locator('.portal-settings')).toContainText('並び順の先頭から最大5件表示');
     await expect(page.locator('.portal-settings')).not.toContainText('上限はありません');
     expect(await page.evaluate(uid=>localStorage.getItem('newlife-portal-layout-v1:'+uid),firstUid)).toBe(legacyHomePrefs);
@@ -1047,6 +1049,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await grouped.getByRole('button',{name:/^保険・契約/}).click();
     const contracts=page.getByRole('dialog',{name:'保険・契約・保証',exact:true});
     await expect(contracts).toBeVisible();
+    await expect(contracts).toContainText('期限・更新日はここで管理し、金額・支払いは家計簿の固定費で管理します。');
+    await expect(contracts).toContainText('既存の契約・設備メモは参照用です。');
     await expect(contracts.getByRole('article')).toHaveCount(0);
     await expect(contracts.getByRole('button',{name:'既存の契約・設備メモを見る ›',exact:true})).toBeVisible();
     await contracts.getByRole('button',{name:'保険・契約・保証を追加 ›',exact:true}).click();
@@ -1944,6 +1948,10 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(livingCosts.getByText('￥1,029',{exact:true})).toBeVisible();
     // Editing from the home breakdown has already opened the fixed-cost list.
     const purpose=partner.getByRole('group',{name:'用途',exact:true});
+    const placement=partner.getByRole('region',{name:'生活情報の使い分け'});
+    await expect(placement).toContainText('契約・保証の期限は「保険・契約・保証」');
+    await expect(placement).toContainText('継続する固定費の金額は家計簿');
+    await expect(placement).toContainText('ここは参照メモと入居準備の費用見積もりです。');
     const costMode=purpose.getByRole('button',{name:/^固定費・見積もり \d+件$/});
     const memoMode=purpose.getByRole('button',{name:/^生活メモ \d+件$/});
     await expect(costMode).toHaveAttribute('aria-pressed','true');
