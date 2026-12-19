@@ -331,6 +331,99 @@ test('入居後モード専用保存の2人競合・メタ変更・undo・権限
 });
 
 
+// Compose the comparison's shared confirmation boundary with the existing
+// emulator-only SDK transaction. No real device, date, UID or record is used.
+test('入居提案から専用保存までの確認境界は採寸・未完了・予算・バックアップを変更しない（試験用Rulesのみ）',async()=>{
+ const {postMoveUiState,beginPostMoveConfirmation,confirmPostMoveWrite}=await import('../src/post-move-ui-state.js');
+ const {readTrialPostMove,saveTrialPostMove,reconcileTrialPostMove}=await import('../experiments/post-move-storage-transaction.js');
+ const {remainingMoveInBudget}=await import('../src/post-move-mode.js');
+ const {createBackup}=await import('../src/model.js');
+ const marker='    match /newlifeGroups/shared {';
+ const fragment=await readFile('experiments/post-move-storage.rules.fragment','utf8');
+ assert.equal(rules.split(marker).length,2);
+ const trial=await initializeTestEnvironment({projectId:'demo-newlife-post-move-ui',firestore:{rules:rules.replace(marker,()=>fragment+marker)}});
+ try{
+  await trial.clearFirestore();
+  await trial.withSecurityRulesDisabled(async c=>setDoc(doc(c.firestore(),groupPath),{memberUids:[uidA,uidB]}));
+  const db=uid=>trial.authenticatedContext(uid,google).firestore();
+  const a=db(uidA),b=db(uidB),alice=createStore(a,uidA),bob=createStore(b,uidB),isCurrent=()=>true;
+  const read=db=>readTrialPostMove(db,isCurrent);
+  const meta={kind:'meta',data:{settings:{title:'架空ノート',moveInDate:'2028-02-29',moveInConfirmed:false,timezone:'Asia/Tokyo'},extras:{}}};
+  const records=[
+   meta,
+   {kind:'measurements',data:{id:'sample-measurement',title:'架空採寸',answer:'80',unit:'cm',checked:true,notes:'確認済みの寸法'}},
+   {kind:'tasks',data:{id:'sample-pending',title:'架空手続き',status:'未着手',completed:false}},
+   {kind:'tasks',data:{id:'sample-complete',title:'架空の完了手続き',status:'完了',completed:true}},
+   {kind:'items',data:{id:'sample-budget',name:'架空購入予定',qty:1,status:'検討中',purchasePlanned:true,estimatedPrice:1000}},
+   {kind:'items',data:{id:'sample-actual',name:'架空購入済',qty:1,status:'購入済み',purchasePlanned:true,actualPrice:500}},
+   {kind:'items',data:{id:'sample-trash',name:'架空ゴミ箱',status:'検討中'},deleted:true},
+  ];
+  await alice.save(records.map(record=>({record,revision:0})));
+  const context=async (store,db,uid,today)=>({
+   uid,today,metaVerified:true,canWrite:true,metaRow:(await store.readAll()).find(row=>row.key==='meta'),
+   observation:{state:'verified',value:await read(db)},
+  });
+  const aContext=today=>context(alice,a,uidA,today);
+  const bContext=today=>context(bob,b,uidB,today);
+  const setMeta=async(store,change)=>{
+   const row=(await store.readAll()).find(r=>r.key==='meta');
+   await store.save([{record:{...row,data:{...row.data,settings:{...row.data.settings,...change}}},revision:row.revision}]);
+  };
+  const save=(db,confirmed,today)=>saveTrialPostMove(db,{...confirmed.request,isCurrent,todayForTimezone:()=>today});
+  const unconfirmed=await aContext('2028-03-01');
+  assert.equal(postMoveUiState(unconfirmed).transition.eligible,false);
+  assert.throws(()=>beginPostMoveConfirmation(unconfirmed,'daily'),/翌日/);
+  assert.equal(await read(a),null);
+  await setMeta(alice,{moveInConfirmed:true});
+  for(const today of ['2028-02-28','2028-02-29']){
+   const tooEarly=await aContext(today);
+   assert.equal(postMoveUiState(tooEarly).transition.showProposal,false);
+   assert.throws(()=>beginPostMoveConfirmation(tooEarly,'daily'),/翌日/);
+  }
+  assert.equal(await read(a),null);
+  const first=await aContext('2028-03-01'),pending=beginPostMoveConfirmation(first,'daily');
+  assert.equal(postMoveUiState(first).transition.showProposal,true);
+  const request=confirmPostMoveWrite(first,pending);
+  // Opening and confirming locally do not persist. A settings update between
+  // local confirmation and the actual server transaction must still reject.
+  assert.equal(await read(b),null);
+  await setMeta(bob,{title:'架空の追記'});
+  const fresh=await aContext('2028-03-01');
+  assert.throws(()=>confirmPostMoveWrite(fresh,pending),/最新/);
+  await assert.rejects(save(a,request,'2028-03-01'),/最新/);
+  assert.equal(await read(a),null);
+  const baseline=await alice.readAll();
+  const baselineBudget=remainingMoveInBudget(baseline),baselineBackup=createBackup(baseline);
+  const confirmed=confirmPostMoveWrite(fresh,beginPostMoveConfirmation(fresh,'daily'));
+  await assertSucceeds(save(a,confirmed,'2028-03-01'));
+  const observed=await bContext('2028-03-01');
+  assert.equal(postMoveUiState(observed).mode,'daily');
+  assert.equal(observed.observation.value.updatedBy,uidA);
+  assert.equal(observed.observation.value.switchedForDate,'2028-02-29');
+  const reconciled=await reconcileTrialPostMove(b,{isCurrent,...confirmed.request,planned:confirmed.planned,before:confirmed.before});
+  assert.equal(reconciled.state,'matching-observed');
+  assert.deepEqual(await bob.readAll(),baseline);
+  assert.deepEqual(remainingMoveInBudget(await bob.readAll()),baselineBudget);
+  assert.deepEqual(createBackup(await bob.readAll()),baselineBackup);
+  const undo={actor:uidA,revision:observed.observation.value.revision,metaRevision:observed.metaRow.revision,beforeMode:'preparing'};
+  assert.throws(()=>beginPostMoveConfirmation(observed,'preparing',undo),/最新/);
+  const daily=await aContext('2028-03-01');
+  await assertSucceeds(save(a,confirmPostMoveWrite(daily,beginPostMoveConfirmation(daily,'preparing',undo)),'2028-03-01'));
+  assert.equal(postMoveUiState(await bContext('2028-03-01')).mode,'preparing');
+  assert.deepEqual(await alice.readAll(),baseline);
+  assert.deepEqual(createBackup(await alice.readAll()),baselineBackup);
+  // The fragment permits only the single document, never collection listing,
+  // sibling preferences or a member authenticated with another provider.
+  await assertFails(getDocs(collection(a,groupPath+'/preferences')));
+  await assertFails(getDoc(doc(a,groupPath+'/preferences/other')));
+  const passwordDb=trial.authenticatedContext(uidA,{firebase:{sign_in_provider:'password'}}).firestore();
+  await assertFails(read(passwordDb));
+  // Production Rules remain unchanged.
+  await assertFails(getDoc(doc(user(uidA),groupPath+'/preferences/postMove')));
+ }finally{await trial.cleanup()}
+});
+
+
 // Test the proposed purpose fields through the unchanged production Rules and
 // existing transaction store, rather than a separate experimental collection.
 test('共用目的分類は2人で共有・競合拒否・旧編集・予算とバックアップを維持する',async()=>{

@@ -103,6 +103,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('alert')).toContainText('初期データ v1');
     const seed=legacyFixture();
     Object.assign(seed.items[0],{status:'未検討',completed:false});
+    const measurementForReading='架空の採寸（閲覧保護の確認）';
+    // Make just one synthetic seed record identifiable across both member screens.
+    seed.measurements[0].title=measurementForReading;
     await upload(JSON.stringify(seed));
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('74 件');
@@ -1071,7 +1074,43 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(grouped.getByRole('button',{name:/^保険・契約/})).toBeFocused();
     const housing=grouped.getByRole('button',{name:/^住まい/});
     await housing.click();
-    await page.getByRole('dialog',{name:'住まい',exact:true}).getByRole('button',{name:/引っ越し準備の完了項目を見る/}).click();
+    const housingDialog=page.getByRole('dialog',{name:'住まい',exact:true});
+    const measurementViewer=page.getByRole('dialog',{name:'採寸結果',exact:true});
+    const measurementTitle=page.getByRole('button',{name:measurementForReading,exact:true});
+    const openMeasurement=async()=>{
+      await housingDialog.getByRole('button',{name:/^採寸結果を見る/}).click();
+      await page.getByRole('searchbox').fill(measurementForReading);
+      await expect(measurementTitle).toHaveCount(1);
+      await measurementTitle.click();
+      await expect(measurementViewer).toBeVisible();
+    };
+    await openMeasurement();
+    await expect(measurementViewer.getByText('100 cm',{exact:true})).toBeVisible();
+    await expect(measurementViewer.getByRole('button',{name:'編集する',exact:true})).toBeEnabled();
+    // Use the real app and other signed-in emulator member; no demo or mock write.
+    await choose(partner,'採寸');
+    const previousPartnerMeasurementStatus=await partner.getByLabel('状態',{exact:true}).inputValue();
+    const previousPartnerMeasurementSearch=await partner.getByRole('searchbox').inputValue();
+    await partner.getByLabel('状態',{exact:true}).selectOption('done');
+    await partner.getByRole('searchbox').fill(measurementForReading);
+    await partner.getByRole('button',{name:measurementForReading+'を編集',exact:true}).click();
+    await expect(partnerDialog.getByLabel('採寸結果',{exact:true})).toHaveValue('100');
+    await partnerDialog.getByLabel('採寸結果',{exact:true}).fill('103');
+    await partnerDialog.getByRole('button',{name:'保存',exact:true}).click();
+    await expect(partnerDialog).toHaveCount(0);
+    await partner.getByLabel('状態',{exact:true}).selectOption(previousPartnerMeasurementStatus);
+    await partner.getByRole('searchbox').fill(previousPartnerMeasurementSearch);
+    await expect(measurementViewer.getByRole('alert')).toContainText('別の端末で更新されました');
+    await expect(measurementViewer.getByRole('button',{name:'編集する',exact:true})).toBeDisabled();
+    await expect(measurementViewer.getByText('100 cm',{exact:true})).toBeVisible();
+    await measurementViewer.getByRole('button',{name:'閉じる',exact:true}).click();
+    await expect(measurementTitle).toBeFocused();
+    await measurementTitle.click();
+    await expect(measurementViewer.getByText('103 cm',{exact:true})).toBeVisible();
+    await expect(measurementViewer.getByRole('button',{name:'編集する',exact:true})).toBeEnabled();
+    await measurementViewer.getByRole('button',{name:'閉じる',exact:true}).click();
+    await page.getByRole('button',{name:/住まいに戻る/}).click();
+    await housingDialog.getByRole('button',{name:/引っ越し準備の完了項目を見る/}).click();
     const completedPreparation=page.getByRole('region',{name:'引っ越し準備チェックリスト'});
     await expect(completedPreparation).toBeVisible();
     await expect(completedPreparation.getByRole('button',{name:'完了・確認済み',exact:true})).toHaveAttribute('aria-pressed','true');
@@ -1093,11 +1132,20 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(grouped.getByRole('button',{name:/^ライフイベント/})).toHaveCount(0);
     await grouped.getByRole('button',{name:/すべての機能を見る/}).click();
     await expect(grouped.getByRole('button',{name:/^ライフイベント/})).toBeVisible();
-    await settings(page);
-    // Device-local display mode is usable even without Firestore write access.
+    await housing.click();
+    await openMeasurement();
+    // Reuse the existing offline cycle: the actual app receives the browser's
+    // offline event. The standard demo passes online=true and cannot test this.
     await context.setOffline(true);
     try{
       await expect(page.getByText('オフライン',{exact:true})).toBeVisible();
+      await expect(measurementViewer.getByRole('status')).toContainText('現在は閲覧のみ可能です');
+      await expect(measurementViewer.getByRole('button',{name:'編集する',exact:true})).toBeDisabled();
+      await expect(measurementViewer.getByText('103 cm',{exact:true})).toBeVisible();
+      await measurementViewer.getByRole('button',{name:'閉じる',exact:true}).click();
+      await expect(measurementTitle).toBeFocused();
+      await settings(page);
+      // Device-local display mode is usable even without Firestore write access.
       const restore=livingMode.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true});
       await expect(restore).toBeEnabled();
       // Capture only the settings card in this synthetic emulator test (no account header or records).
@@ -1114,6 +1162,12 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     expect(await partner.evaluate(uid=>localStorage.getItem('newlife-living-grouped-v1:'+uid),secondUid)).toBeNull();
     await groupedSwitch.click();await choose(page,'暮らし');
     await expect(grouped.getByRole('button',{name:/^ライフイベント/})).toHaveCount(0);
+    if(!await housing.count())await grouped.getByRole('button',{name:/すべての機能を見る/}).click();
+    await housing.click();
+    await openMeasurement();
+    await expect(measurementViewer.getByText('103 cm',{exact:true})).toBeVisible();
+    await expect(measurementViewer.getByRole('button',{name:'編集する',exact:true})).toBeEnabled();
+    await measurementViewer.getByRole('button',{name:'閉じる',exact:true}).click();
     await settings(page);await livingMode.getByRole('button',{name:'従来の暮らしの構成に戻す',exact:true}).click();await choose(page,'暮らし');
     // The normal daily-home choice shares only spacing; the comparison flag remains isolated.
     await expect(page.locator('main.compact-screens-live')).toBeVisible();
