@@ -64,10 +64,12 @@ test('新版の記録は画像・購入品・ToDo・メモを先出しし、他�
  await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live');
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'記録',exact:true}).click();
  const dialog=page.getByRole('dialog');
- for(const label of ['画像からまとめて登録','購入品を登録','ToDoを登録','契約・設備メモを登録'])await expect(dialog.getByRole('button',{name:label,exact:true})).toBeVisible();
+ for(const label of ['画像からまとめて登録','購入品を登録','ToDoを登録','メモを登録'])await expect(dialog.getByRole('button',{name:label,exact:true})).toBeVisible();
  await expect(dialog.getByRole('button',{name:'採寸を登録',exact:true})).not.toBeVisible();
+ await expect(dialog.getByRole('button',{name:'契約・設備メモを登録',exact:true})).not.toBeVisible();
  await dialog.getByText('その他の記録',{exact:true}).click();
  await expect(dialog.getByRole('button',{name:'採寸を登録',exact:true})).toBeVisible();
+ await expect(dialog.getByRole('button',{name:'契約・設備メモを登録',exact:true})).toBeVisible();
  await dialog.getByRole('button',{name:'採寸を登録',exact:true}).click();
  await expect(page.getByRole('dialog').getByLabel('採寸箇所',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -155,7 +157,7 @@ test('ホームから表示設定を直接変え、非表示機能も開ける�
  await nav.getByRole('button',{name:'メモ',exact:true}).click();
  await expect(page.getByRole('region',{name:'すべての機能'})).toHaveCount(0);
  await page.getByRole('button',{name:'＋ メモを追加',exact:true}).click();
- const dialog=page.getByRole('dialog');await dialog.getByLabel('項目名',{exact:true}).fill('架空の参考メモ');
+ const dialog=page.getByRole('dialog');await dialog.getByLabel('題名',{exact:true}).fill('架空の参考メモ');
  await dialog.getByRole('button',{name:'保存',exact:true}).click();
  await expect(page.getByRole('region',{name:'メモ・リンク'}).getByRole('button',{name:/架空の参考メモ/})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
