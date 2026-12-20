@@ -10,14 +10,19 @@ const hash=text=>createHash('sha256').update(text,'utf8').digest('hex');
 const projects=[project,projectNumber];
 const releaseNames=projects.flatMap(p=>['cloud.firestore','cloud.firestore/(default)'].map(n=>'projects/'+p+'/releases/'+n));
 const validRuleset=name=>typeof name==='string'&&projects.some(p=>name.startsWith('projects/'+p+'/rulesets/')&&/^[a-zA-Z0-9_-]+$/.test(name.slice(('projects/'+p+'/rulesets/').length)));
-export async function verifyRules({token,expected,fetcher=fetch}){
+const requiredRecoveryPermissions=Object.freeze(['firebaserules.releases.get','firebaserules.releases.update','firebaserules.rulesets.get','firebaserules.rulesets.create']);
+export async function verifyRules({token,expected,fetcher=fetch,strict=false}){
  if(typeof token!=='string'||!token.trim()||/\s/.test(token)||typeof expected!=='string'||!expected.length)throw Error('認証または比較元が不正です');
  async function get(path,optional=false){
   let response;
   try{response=await fetcher(origin+path,{method:'GET',headers:{Authorization:'Bearer '+token,Accept:'application/json'},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)})}catch{throw Error('Rules APIへの接続に失敗しました')}
   if(optional&&response.status===404)return null;
   if(!response.ok)throw Error('Rules APIの読み取りに失敗しました (HTTP '+response.status+')');
-  try{return await response.json()}catch{throw Error('Rules APIの応答形式が不正です')}
+  try{
+   const value=await response.json();
+   if(strict&&(!value||typeof value!=='object'||Array.isArray(value)))throw Error('invalid object');
+   return value;
+  }catch{throw Error('Rules APIの応答形式が不正です')}
  }
  async function resolveRelease(){
   const prefix='projects/'+project+'/releases/';
@@ -25,17 +30,43 @@ export async function verifyRules({token,expected,fetcher=fetch}){
   const releases=results.filter(Boolean);
   if(!releases.length||releases.some(v=>!releaseNames.includes(v.name)||!validRuleset(v.rulesetName)))throw Error('既定Firestoreの公開Rulesを特定できません');
   if(new Set(releases.map(v=>v.rulesetName.split('/').at(-1))).size!==1)throw Error('既定Firestoreの公開Rulesが一意ではありません');
-  return releases[0].rulesetName;
+  if(strict){
+   // One existing target only; a successful GET of both aliases is insufficient
+   // evidence for choosing the exact release resource to update.
+   const i=results.findIndex(Boolean),r=releases[0];
+   const suffix=['cloud.firestore','cloud.firestore/(default)'][i];
+   if(releases.length!==1||!projects.some(p=>r.name==='projects/'+p+'/releases/'+suffix)||typeof r.updateTime!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/.test(r.updateTime)||!Number.isFinite(Date.parse(r.updateTime)))throw Error('復旧照合用の公開対象または更新時刻を一意に特定できません');
+   return {name:r.rulesetName,suffix,releaseName:r.name,updateTime:r.updateTime};
+  }
+  return {name:releases[0].rulesetName};
  }
- const name=await resolveRelease();
+ const first=await resolveRelease(),name=first.name;
  const ruleset=await get(name);
  if(!validRuleset(ruleset?.name)||ruleset.name.split('/').at(-1)!==name.split('/').at(-1))throw Error('Rulesetの応答が一致しません');
  const files=ruleset.source?.files;
  if(!Array.isArray(files)||files.length!==1||files[0].name!=='firestore.rules'||typeof files[0].content!=='string')throw Error('公開Rulesのファイル構成が一致しません');
  const actual=files[0].content;
- if((await resolveRelease()).split('/').at(-1)!==name.split('/').at(-1))throw Error('照合中に公開Rulesが変化しました');
+ const last=await resolveRelease();
+ if(last.name.split('/').at(-1)!==name.split('/').at(-1)||(strict&&(first.name!==last.name||first.releaseName!==last.releaseName||first.updateTime!==last.updateTime)))throw Error('照合中に公開Rulesが変化しました');
  // No whitespace normalization: a mismatch is a blocker, not automatic approval.
- return {match:actual===expected,expectedSha256:hash(expected),deployedSha256:hash(actual),rulesetId:name.split('/').at(-1)};
+ return {match:actual===expected,expectedSha256:hash(expected),deployedSha256:hash(actual),rulesetId:name.split('/').at(-1),...(strict?{releaseTarget:first.suffix,releaseUpdateTime:first.updateTime}:{})};
+}
+// Resource Manager testIamPermissions is a query of the caller's current
+// permissions, not setIamPolicy. No permissions are granted and no Rules
+// create/update/test is performed. Even a full match cannot authorize writes.
+export async function verifyRecovery({token,expected,fetcher=fetch}){
+ const rules=await verifyRules({token,expected,fetcher,strict:true});
+ if(!rules.match)return {...rules,permissionsChecked:false,permissionMatch:false,writeAuthorized:false};
+ let response;
+ try{response=await fetcher('https://cloudresourcemanager.googleapis.com/v3/projects/'+projectNumber+':testIamPermissions',{method:'POST',headers:{Authorization:'Bearer '+token,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({permissions:requiredRecoveryPermissions}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)})}catch{throw Error('権限照会への接続に失敗しました')}
+ if(!response.ok)throw Error('権限照会に失敗しました (HTTP '+response.status+')');
+ let result;
+ try{result=await response.json()}catch{throw Error('権限照会の応答形式が不正です')}
+ if(!result||typeof result!=='object'||Array.isArray(result)||Object.keys(result).some(k=>k!=='permissions'))throw Error('権限照会の応答形式が不正です');
+ const returned=Object.hasOwn(result,'permissions')?result.permissions:[];
+ if(!Array.isArray(returned)||new Set(returned).size!==returned.length||returned.some(p=>!requiredRecoveryPermissions.includes(p)))throw Error('権限照会の応答形式が不正です');
+ const permissions=Object.fromEntries(requiredRecoveryPermissions.map(p=>[p,returned.includes(p)]));
+ return {...rules,permissionsChecked:true,permissionMatch:returned.length===requiredRecoveryPermissions.length,permissions,writeAuthorized:false};
 }
 // gcloud may not write until several seconds after this process starts.
 // Async stream iteration waits on a nonblocking pipe instead of failing with EAGAIN.
@@ -55,12 +86,12 @@ function readExpected(ref){
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
  try{
   const mode=process.argv[2];
-  if(process.argv.length!==3||!['--before','--after'].includes(mode)||process.stdin.isTTY)throw Error('Use an authenticated access token via stdin and --before or --after');
-  const expected=readExpected(mode==='--before'?baseline:candidate);
+  if(process.argv.length!==3||!['--before','--after','--recovery'].includes(mode)||process.stdin.isTTY)throw Error('Use an authenticated access token via stdin and --before, --after or --recovery');
+  const expected=readExpected(mode==='--after'?candidate:baseline);
   const token=await readToken();
-  const result=await verifyRules({token,expected});
+  const result=await (mode==='--recovery'?verifyRecovery:verifyRules)({token,expected});
   console.log(JSON.stringify({mode,project,...result}));
-  if(!result.match)process.exitCode=2;
+  if(!result.match||(mode==='--recovery'&&!result.permissionMatch))process.exitCode=2;
  }catch(error){console.error(error.message);process.exitCode=1}
 }
 
