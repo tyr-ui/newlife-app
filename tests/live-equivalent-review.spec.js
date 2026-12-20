@@ -157,7 +157,7 @@ test('ホームから表示設定を直接変え、非表示機能も開ける�
  await nav.getByRole('button',{name:'メモ',exact:true}).click();
  await expect(page.getByRole('region',{name:'すべての機能'})).toHaveCount(0);
  await page.getByRole('button',{name:'＋ メモを追加',exact:true}).click();
- const dialog=page.getByRole('dialog');await dialog.getByLabel('項目名',{exact:true}).fill('架空の参考メモ');
+ const dialog=page.getByRole('dialog');await dialog.getByLabel('題名',{exact:true}).fill('架空の参考メモ');
  await dialog.getByRole('button',{name:'保存',exact:true}).click();
  await expect(page.getByRole('region',{name:'メモ・リンク'}).getByRole('button',{name:/架空の参考メモ/})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
