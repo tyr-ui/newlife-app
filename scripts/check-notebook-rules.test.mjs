@@ -28,7 +28,7 @@ test('different project, ambiguous release, changed release, denied access and e
 });
 
 const requested=['firebaserules.releases.get','firebaserules.releases.update','firebaserules.rulesets.get','firebaserules.rulesets.create'];
-function recoveryFixture({dual=false,changed=false,noTime=false,badTime=false,aliasMismatch=false,content=source,returned={permissions:requested},status=200}={}){
+function recoveryFixture({dual=false,changed=false,noTime=false,badTime=false,aliasMismatch=false,canonicalAlias=false,aliasTimeMismatch=false,aliasMissingTime=false,aliasDisappears=false,aliasChanges=false,aliasRulesetMismatch=false,aliasSwapped=false,content=source,returned={permissions:requested},status=200}={}){
  const calls=[];let rounds=0;
  const updateTime='2026-12-19T01:02:03.123456Z';
  const reply=(status,body)=>({status,ok:status>=200&&status<300,json:async()=>body});
@@ -43,7 +43,7 @@ function recoveryFixture({dual=false,changed=false,noTime=false,badTime=false,al
   assert.equal(options.method,'GET');assert.ok(url.startsWith('https://firebaserules.googleapis.com/v1/'));
   const path=url.split('/v1/')[1];
   if(path===release){rounds++;return reply(200,{name:aliasMismatch?release+'/(default)':release,rulesetName:name,...(noTime?{}:{updateTime:badTime?'invalid':changed&&rounds>1?'2026-12-19T01:02:04Z':updateTime})})}
-  if(path===release+'/(default)')return dual?reply(200,{name:path,rulesetName:name,updateTime}):reply(404,{});
+  if(path===release+'/(default)')return dual&&!(aliasDisappears&&rounds>1)?reply(200,{name:canonicalAlias||aliasSwapped||aliasChanges&&rounds>1?release:path,rulesetName:aliasRulesetMismatch?project+'/rulesets/other':name,...(aliasMissingTime?{}:{updateTime:aliasTimeMismatch?'2026-12-19T01:02:05Z':updateTime})}):reply(404,{});
   assert.equal(path,name);return reply(200,{name,source:{files:[{name:'firestore.rules',content}]}});
  }};
 }
@@ -56,7 +56,7 @@ test('recovery evidence checks only fixed immutable Rules and existing permissio
  assert.ok(!JSON.stringify(r).includes('mock-token'));assert.ok(!JSON.stringify(r).includes(source));
 });
 test('recovery refuses ambiguous targets, missing/changing timestamps and unexpected permission responses',async()=>{
- for(const opts of [{dual:true},{changed:true},{noTime:true},{returned:{permissions:['unexpected']}},{returned:{permissions:null}},{returned:{permissions:[requested[0],requested[0]]}},{returned:{unexpected:true}},{status:403}]){
+ for(const opts of [{dual:true,aliasTimeMismatch:true},{dual:true,aliasMissingTime:true},{dual:true,aliasDisappears:true},{dual:true,aliasChanges:true},{dual:true,aliasRulesetMismatch:true},{dual:true,aliasMismatch:true,aliasSwapped:true},{changed:true},{noTime:true},{returned:{permissions:['unexpected']}},{returned:{permissions:null}},{returned:{permissions:[requested[0],requested[0]]}},{returned:{unexpected:true}},{status:403}]){
   const f=recoveryFixture(opts);await assert.rejects(()=>verifyRecovery({token:'mock-token',expected:source,fetcher:f.fetcher}));
   if(opts.dual||opts.changed||opts.noTime)assert.ok(f.calls.every(([,m])=>m==='GET'));
  }
@@ -114,9 +114,19 @@ test('readback token input is bounded and trims only surrounding whitespace',asy
 });
 
 test('recovery diagnostics identify ambiguity without exposing response values or querying IAM',async()=>{
- for(const [opts,reason] of [[{dual:true},/2つの公開名/],[{aliasMismatch:true},/応答名/],[{noTime:true},/未提供/],[{badTime:true},/形式が不正/]]){
+ for(const [opts,reason] of [[{dual:true,aliasTimeMismatch:true},/別名で更新時刻/],[{aliasMismatch:true},/応答名/],[{noTime:true},/未提供/],[{badTime:true},/形式が不正/]]){
   const f=recoveryFixture(opts);
   await assert.rejects(()=>verifyRecovery({token:'mock-token',expected:source,fetcher:f.fetcher}),reason);
   assert.ok(f.calls.every(([,method])=>method==='GET'));
+ }
+});
+
+test('documented default database aliases are matching evidence only when both stable timestamps and rulesets agree',async()=>{
+ for(const opts of [{dual:true},{dual:true,canonicalAlias:true},{dual:true,aliasMismatch:true}]){
+  const f=recoveryFixture(opts),r=await verifyRecovery({token:'mock-token',expected:source,fetcher:f.fetcher});
+  assert.equal(r.match,true);assert.equal(r.releaseAliasCount,2);assert.equal(r.releaseTarget,'cloud.firestore');
+  assert.equal(r.permissionMatch,true);assert.equal(r.writeAuthorized,false);assert.equal(f.calls.length,6);
+  assert.ok(!Object.hasOwn(r,'snapshot'));assert.ok(!JSON.stringify(r).includes(source));
+  assert.deepEqual(f.calls.filter(([,m])=>m!=='GET'),[['https://cloudresourcemanager.googleapis.com/v3/projects/648692031563:testIamPermissions','POST']]);
  }
 });
