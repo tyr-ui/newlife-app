@@ -35,7 +35,10 @@ export async function verifyRules({token,expected,fetcher=fetch,strict=false}){
    // evidence for choosing the exact release resource to update.
    const i=results.findIndex(Boolean),r=releases[0];
    const suffix=['cloud.firestore','cloud.firestore/(default)'][i];
-   if(releases.length!==1||!projects.some(p=>r.name==='projects/'+p+'/releases/'+suffix)||typeof r.updateTime!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/.test(r.updateTime)||!Number.isFinite(Date.parse(r.updateTime)))throw Error('復旧照合用の公開対象または更新時刻を一意に特定できません');
+   if(releases.length!==1)throw Error('復旧照合停止: 既定Firestoreの2つの公開名がともに存在します');
+   if(!projects.some(p=>r.name==='projects/'+p+'/releases/'+suffix))throw Error('復旧照合停止: 問い合わせの公開名と応答名が一致しません');
+   if(typeof r.updateTime!=='string')throw Error('復旧照合停止: 公開Rulesの更新時刻が未提供です');
+   if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/.test(r.updateTime)||!Number.isFinite(Date.parse(r.updateTime)))throw Error('復旧照合停止: 公開Rulesの更新時刻形式が不正です');
    return {name:r.rulesetName,suffix,releaseName:r.name,updateTime:r.updateTime};
   }
   return {name:releases[0].rulesetName};

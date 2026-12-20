@@ -87,7 +87,7 @@ function Field({ name, field, initial, value, set, required, stores, plainCandid
     </fieldset>;
   }
   if (type === 'textarea' || type === 'json') {
-    return <label>{type === 'json' && plainCandidates ? '候補リスト（1行に1件）' : label}<textarea rows={type === 'json' ? 2 : 3} value={value} onChange={(event) => set(event.target.value)} /></label>;
+    return <label>{type === 'json' && plainCandidates ? '候補リスト（1行に1件）' : label}<textarea aria-label={type === 'json' && plainCandidates ? '候補リスト（1行に1件）' : label} rows={type === 'json' ? 2 : 3} value={value} onChange={(event) => set(event.target.value)} /></label>;
   }
   const inputType = type === 'date' && initial && !validDay(initial) ? 'text' : type === 'date' || type === 'number' ? type : 'text';
   return <label>{label}<input ref={inputRef} aria-invalid={invalid||undefined} aria-describedby={describedBy} type={inputType} min={value === initial && initial < min ? initial : min} max={value === initial && initial > max ? initial : max} step={type === 'number' ? 1 : undefined}
