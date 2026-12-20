@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {readHomeMode,writeHomeMode,readLiveTheme,writeLiveTheme} from '../src/home-mode-preference.js';
+import {readHomeMode,writeHomeMode,readLiveTheme,writeLiveTheme,resolveLiveTheme,readSystemDark,watchSystemTheme} from '../src/home-mode-preference.js';
 
 function memoryStorage(){
  const values=new Map();
@@ -35,11 +35,12 @@ test('未知の設定・利用者なし・ストレージ障害では新版を�
 
 test('通常版の配色は本人・端末単位で保存しホームモードとは独立する',()=>{
  const device=memoryStorage();
- assert.equal(readLiveTheme('a',device),'light');
+ assert.equal(readLiveTheme('a',device),'system');
+ assert.equal(device.getItem('newlife-live-theme-v1:a'),null);
  assert.equal(writeHomeMode('a','portal',device),true);
  assert.equal(writeLiveTheme('a','dark',device),true);
  assert.equal(readLiveTheme('a',device),'dark');
- assert.equal(readLiveTheme('b',device),'light');
+ assert.equal(readLiveTheme('b',device),'system');
  assert.equal(readHomeMode('a',device),'portal');
  assert.equal(writeLiveTheme('a','unknown',device),false);
  assert.equal(writeLiveTheme('a','light',device),true);
@@ -90,4 +91,37 @@ test('未設定の新既定は書き込まず、部分設定・空文字・不�
  writeDailyHome('a',false,d);assert.equal(readDailyHome('a',d),false);
  writeHomeMode('a','split',d);assert.equal(readHomeMode('a',d),'split');assert.equal(readDailyHome('a',d),false);
  for(const raw of ['', 'null','unknown']){d.setItem('newlife-home-mode-v1:a',raw);d.setItem('newlife-daily-home-v1:a',raw);assert.equal(readHomeMode('a',d),'legacy');assert.equal(readDailyHome('a',d),false)}
+});
+
+test('配色のシステム追随・手動上書き・解除・不正値を区別する',()=>{
+ const device=memoryStorage();
+ assert.equal(resolveLiveTheme(readLiveTheme('a',device),true),'dark');
+ assert.equal(resolveLiveTheme(readLiveTheme('a',device),false),'light');
+ assert.equal(writeLiveTheme('a','light',device),true);
+ assert.equal(resolveLiveTheme(readLiveTheme('a',device),true),'light');
+ assert.equal(writeLiveTheme('a','dark',device),true);
+ assert.equal(resolveLiveTheme(readLiveTheme('a',device),false),'dark');
+ assert.equal(writeLiveTheme('a','system',device),true);
+ assert.equal(resolveLiveTheme(readLiveTheme('a',device),false),'light');
+ assert.equal(resolveLiveTheme(readLiveTheme('a',device),true),'dark');
+ device.setItem('newlife-live-theme-v1:a','unknown');
+ assert.equal(readLiveTheme('a',device),'light');
+ assert.equal(readLiveTheme('',device),'light');
+ const blocked={getItem(){throw Error('blocked')},setItem(){throw Error('blocked')}};
+ assert.equal(readLiveTheme('a',blocked),'light');
+ assert.equal(writeLiveTheme('a','system',blocked),false);
+});
+test('端末の配色変更を購読し、現行・旧Safariのlistenerを解除する',()=>{
+ for(const modern of [true,false]){
+  let listener=null;
+  const media={matches:false,...(modern?{
+   addEventListener:(event,cb)=>{assert.equal(event,'change');listener=cb},
+   removeEventListener:(event,cb)=>{assert.equal(event,'change');assert.equal(cb,listener);listener=null}
+  }:{addListener:cb=>{listener=cb},removeListener:cb=>{assert.equal(cb,listener);listener=null}})};
+  const matchMedia=query=>{assert.equal(query,'(prefers-color-scheme: dark)');return media};
+  const values=[];assert.equal(readSystemDark(matchMedia),false);
+  const close=watchSystemTheme(value=>values.push(value),matchMedia);
+  media.matches=true;listener();assert.deepEqual(values,[false,true]);close();assert.equal(listener,null);
+ }
+ const unsupported=()=>{throw Error('unsupported')};assert.equal(readSystemDark(unsupported),false);watchSystemTheme(()=>assert.fail('unavailable'),unsupported)();
 });
