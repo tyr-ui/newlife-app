@@ -28,7 +28,7 @@ test('different project, ambiguous release, changed release, denied access and e
 });
 
 const requested=['firebaserules.releases.get','firebaserules.releases.update','firebaserules.rulesets.get','firebaserules.rulesets.create'];
-function recoveryFixture({dual=false,changed=false,noTime=false,content=source,returned={permissions:requested},status=200}={}){
+function recoveryFixture({dual=false,changed=false,noTime=false,badTime=false,aliasMismatch=false,content=source,returned={permissions:requested},status=200}={}){
  const calls=[];let rounds=0;
  const updateTime='2026-12-19T01:02:03.123456Z';
  const reply=(status,body)=>({status,ok:status>=200&&status<300,json:async()=>body});
@@ -42,7 +42,7 @@ function recoveryFixture({dual=false,changed=false,noTime=false,content=source,r
   }
   assert.equal(options.method,'GET');assert.ok(url.startsWith('https://firebaserules.googleapis.com/v1/'));
   const path=url.split('/v1/')[1];
-  if(path===release){rounds++;return reply(200,{name:release,rulesetName:name,...(noTime?{}:{updateTime:changed&&rounds>1?'2026-12-19T01:02:04Z':updateTime})})}
+  if(path===release){rounds++;return reply(200,{name:aliasMismatch?release+'/(default)':release,rulesetName:name,...(noTime?{}:{updateTime:badTime?'invalid':changed&&rounds>1?'2026-12-19T01:02:04Z':updateTime})})}
   if(path===release+'/(default)')return dual?reply(200,{name:path,rulesetName:name,updateTime}):reply(404,{});
   assert.equal(path,name);return reply(200,{name,source:{files:[{name:'firestore.rules',content}]}});
  }};
@@ -111,4 +111,12 @@ test('readback waits for a delayed token piped from another command',()=>{
 test('readback token input is bounded and trims only surrounding whitespace',async()=>{
  assert.equal(await readToken(Readable.from([' mock-','token\n'])),'mock-token');
  await assert.rejects(()=>readToken(Readable.from(['x'.repeat(16385)])),/認証入力が長すぎます/);
+});
+
+test('recovery diagnostics identify ambiguity without exposing response values or querying IAM',async()=>{
+ for(const [opts,reason] of [[{dual:true},/2つの公開名/],[{aliasMismatch:true},/応答名/],[{noTime:true},/未提供/],[{badTime:true},/形式が不正/]]){
+  const f=recoveryFixture(opts);
+  await assert.rejects(()=>verifyRecovery({token:'mock-token',expected:source,fetcher:f.fetcher}),reason);
+  assert.ok(f.calls.every(([,method])=>method==='GET'));
+ }
 });
