@@ -2140,7 +2140,16 @@ test('本番ビルドのService Workerは公開アプリシェルだけをキャ
   });
   expect(keys).toContain('/');
   expect(keys).toContain('/manifest.webmanifest');
-  expect(keys.every((path) => /^\/$|^\/assets\/[\w.-]+\.(js|css)$|^\/manifest\.webmanifest$|^\/icon-\d+\.png$/.test(path))).toBe(true);
+  // Exactly one worker-internal retention record is allowed; it is not a public shell resource.
+  const retentionPath='/__newlife-retained-shells-v1';
+  expect(keys.filter(path=>path===retentionPath)).toHaveLength(1);
+  const retained=await page.evaluate(async path=>{
+    const name=(await caches.keys()).find(key=>key.startsWith('newlife-shell-'));
+    const response=await (await caches.open(name)).match(path);
+    return response?.json();
+  },retentionPath);
+  expect(retained).toEqual([]);
+  expect(keys.filter(path=>path!==retentionPath).every((path) => /^\/$|^\/assets\/[\w.-]+\.(js|css)$|^\/manifest\.webmanifest$|^\/icon-\d+\.png$/.test(path))).toBe(true);
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await expect(page.getByText('新しいバージョンを利用できます。',{exact:true})).toHaveCount(0);
   await context.setOffline(true);
@@ -2148,7 +2157,7 @@ test('本番ビルドのService Workerは公開アプリシェルだけをキャ
   await expect(page.getByRole('heading', { name: '新生活ノート' })).toBeVisible();
   const bypass = await page.evaluate(async () => {
     const results = await Promise.allSettled([
-      fetch('/__/auth/handler'), fetch('/?private-data=test'), fetch('/private-data.json'),
+      fetch('/__/auth/handler'), fetch('/?private-data=test'), fetch('/private-data.json'), fetch('/__newlife-retained-shells-v1'),
     ]);
     return results.every((result) => result.status === 'rejected');
   });
