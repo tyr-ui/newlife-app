@@ -76,6 +76,21 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     // Fresh signed-in devices use the standard without writing opt-in flags.
     for(const [member,uid] of [[page,firstUid],[partner,secondUid]]){
       await expect(member.locator('.daily-home-live')).toBeVisible();
+      if(member===page){
+        await page.emulateMedia({colorScheme:'dark'});
+        await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
+        await settings(page);
+        await page.getByRole('button',{name:'ライトモードにする',exact:true}).click();
+        await expect(page.locator('html')).not.toHaveAttribute('data-review-theme','dark');
+        await page.emulateMedia({colorScheme:'light'});
+        await page.emulateMedia({colorScheme:'dark'});
+        await expect(page.locator('html')).not.toHaveAttribute('data-review-theme','dark');
+        await page.getByRole('button',{name:'端末の設定に合わせる',exact:true}).click();
+        await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
+        await page.emulateMedia({colorScheme:'light'});
+        await expect(page.locator('html')).not.toHaveAttribute('data-review-theme','dark');
+        await choose(page,'ホーム');
+      }
       const nav=member.getByRole('navigation',{name:'主な画面'});
       expect(await nav.getByRole('button').allTextContents()).toHaveLength(4);
       for(const [index,label] of ['ホーム','暮らし','ToDo','記録'].entries())await expect(nav.getByRole('button').nth(index)).toHaveAccessibleName(label);
@@ -2132,6 +2147,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
 
 test('本番ビルドのService Workerは公開アプリシェルだけをキャッシュする', async ({ page, context }) => {
   await page.goto('http://localhost:4174/');
+  // ready can resolve while activate's waitUntil is still pending. Inspect only
+  // after claim and activation, when the retention metadata must be persisted.
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state==='activated')).toBe(true);
   const keys = await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
     const names = await caches.keys();
@@ -2140,15 +2158,23 @@ test('本番ビルドのService Workerは公開アプリシェルだけをキャ
   });
   expect(keys).toContain('/');
   expect(keys).toContain('/manifest.webmanifest');
-  expect(keys.every((path) => /^\/$|^\/assets\/[\w.-]+\.(js|css)$|^\/manifest\.webmanifest$|^\/icon-\d+\.png$/.test(path))).toBe(true);
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  // Exactly one worker-internal retention record is allowed; it is not a public shell resource.
+  const retentionPath='/__newlife-retained-shells-v1';
+  expect(keys.filter(path=>path===retentionPath)).toHaveLength(1);
+  const retained=await page.evaluate(async path=>{
+    const name=(await caches.keys()).find(key=>key.startsWith('newlife-shell-'));
+    const response=await (await caches.open(name)).match(path);
+    return response?.json();
+  },retentionPath);
+  expect(retained).toEqual([]);
+  expect(keys.filter(path=>path!==retentionPath).every((path) => /^\/$|^\/assets\/[\w.-]+\.(js|css)$|^\/manifest\.webmanifest$|^\/icon-\d+\.png$/.test(path))).toBe(true);
   await expect(page.getByText('新しいバージョンを利用できます。',{exact:true})).toHaveCount(0);
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('heading', { name: '新生活ノート' })).toBeVisible();
   const bypass = await page.evaluate(async () => {
     const results = await Promise.allSettled([
-      fetch('/__/auth/handler'), fetch('/?private-data=test'), fetch('/private-data.json'),
+      fetch('/__/auth/handler'), fetch('/?private-data=test'), fetch('/private-data.json'), fetch('/__newlife-retained-shells-v1'),
     ]);
     return results.every((result) => result.status === 'rejected');
   });
