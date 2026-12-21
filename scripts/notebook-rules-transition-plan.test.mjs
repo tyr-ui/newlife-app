@@ -107,3 +107,19 @@ test('ambiguous response, postcondition mismatch or drift returns observation on
   [{after:undefined},'unknown-needs-review']
  ]){const result=planner.inspectOutcome({...base,...overrides});assert.equal(result.state,state);noWrites(result)}
 });
+
+// Mirrors the observed read-only recovery shape without using production IDs or content.
+test('two successful GET aliases with the same canonical name cannot authorize publish or restore',()=>{
+ const dual=(rid,body,at=time)=>{
+  const reads=()=>[legacy,modern].map(suffix=>({suffix,status:200,value:release(rid,legacy,at)}));
+  return {releases:reads(),ruleset:set(rid,body),releasesAfter:reads()};
+ };
+ const old=dual(oldId,baseline),current=dual(nextId,candidate,later);
+ assert.throws(()=>start({before:old}),/Release resolution ambiguous/);
+ assert.throws(()=>start({request:{...request,mode:'restore'},before:current}),/Release resolution ambiguous/);
+ const initial=start();
+ assert.throws(()=>patch(initial,{beforePatch:old}),/Release resolution ambiguous/);
+ const prepared=patch(initial);
+ const result=planner.inspectOutcome({prepared,sources,after:current,index,patch:{status:200,value:release(nextId,legacy,later)}});
+ assert.equal(result.state,'unknown-needs-review');noWrites(result);
+});
