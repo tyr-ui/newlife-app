@@ -124,6 +124,7 @@ test('portalの生活メモは簡易フォーム、見積もりは従来の金�
  await dialog.getByLabel('本文',{exact:true}).fill('説明書を確認する');
  await dialog.getByRole('button',{name:'保存',exact:true}).click();
  await expect(dialog).toHaveCount(0);
+ await expect(page.locator('article.record').filter({has:page.getByRole('button',{name:'架空の参照メモ',exact:true})}).locator('.record-summary')).toHaveText('説明書を確認する');
  await page.getByRole('button',{name:'架空の参照メモを編集',exact:true}).click();
  dialog=page.getByRole('dialog',{name:'メモを編集',exact:true});
  await expect(dialog.getByLabel('本文',{exact:true})).toHaveValue('説明書を確認する');
