@@ -173,7 +173,7 @@ function Row({ row, meta, edit, inspect=edit, change, enabled, onDelete, detaile
     measurements: [data.answer!==''&&data.answer!=null ? `${data.answer} ${data.unit ?? ''}`.trim() : '採寸結果：未入力', data.carryIn, data.impact],
     delivery: [deadline(kind, data, meta), data.location, data.condition],
     questions: [data.current, data.answer], contacts: [data.phone, data.hours],
-    network: [data.provider, data.answer], guides: linkedFixedCostId(data)?['家計簿で管理中・金額は共用固定費画面で確認',data.detail]:[data.costBasis, data.detail, Number.isSafeInteger(data.amount)&&data.amount>=0 ? yen(data.amount) : ''],
+    network: [data.provider, data.answer], guides: linkedFixedCostId(data)?['家計簿で管理中・金額は共用固定費画面で確認',data.detail]:[listMatchesStatus('guides',data,'guide-memo')?'':data.costBasis, data.detail, Number.isSafeInteger(data.amount)&&data.amount>=0 ? yen(data.amount) : ''],
   }[kind].filter(Boolean);
   // Compact purchase rows use the same underlying actions and data, not a second status model.
   if(compactPurchase){
