@@ -133,6 +133,18 @@ test('portalの生活メモは簡易フォーム、見積もりは従来の金�
  await purpose.getByRole('button',{name:/^固定費・見積もり \d+件$/}).click();
  await page.getByRole('button',{name:'＋ 固定費の見積もりに追加',exact:true}).click();
  await expect(page.getByRole('dialog').getByLabel('固定費の集計区分')).toBeVisible();
+ const full=page.getByRole('dialog');
+ await full.getByLabel('項目名',{exact:true}).fill('架空の金額付き参照資料');
+ await full.getByLabel('分類',{exact:true}).fill('設備');
+ await full.getByLabel('詳細',{exact:true}).fill('費用は参照用');
+ await full.getByLabel('金額（円）',{exact:true}).fill('2500');
+ await full.getByLabel('固定費の集計区分',{exact:true}).selectOption('集計対象外');
+ await full.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(full).toHaveCount(0);
+ await purpose.getByRole('button',{name:/^生活メモ \d+件$/}).click();
+ const summary=page.locator('article.record').filter({has:page.getByRole('button',{name:'架空の金額付き参照資料',exact:true})}).locator('.record-summary');
+ await expect(summary).toContainText('集計対象外');
+ await expect(summary).toContainText('2,500');
 });
 
 test('標準・portalデモはOS配色を追随し、明示URLはOSより優先する',async({page})=>{
