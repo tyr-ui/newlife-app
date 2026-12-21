@@ -95,3 +95,48 @@ test('標準購入一覧の既存複数選択から目的だけを一括変更�
  await expect(purpose.getByRole('group',{name:'未分類の購入予算'})).toContainText('66.1%');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
+
+// The purpose filter is independent of product category and purchase state.
+test('目的で購入品を絞り込み、一括で未分類へ戻しても総額を保つ',async({page,baseURL})=>{
+ await page.setViewportSize({width:320,height:700});
+ const external=[];
+ await page.route('**/*',route=>{if(new URL(route.request().url()).origin===new URL(baseURL).origin)return route.continue();external.push(route.request().url());return route.abort()});
+ await page.goto('/?demo=1&theme=dark');
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+ await page.getByRole('region',{name:'暮らしのメニュー'}).getByRole('button',{name:'購入・備品',exact:true}).click();
+ const details=page.locator('.purchase-advanced-filters');
+ await details.locator('summary').click();
+ const filter=page.getByLabel('購入品の大分類で絞り込む');
+ await filter.selectOption('demo-move');
+ await page.getByRole('button',{name:'複数選択・分類変更',exact:true}).click();
+ await expect(page.getByRole('checkbox',{name:'架空の冷蔵庫を選択',exact:true})).toBeVisible();
+ await expect(page.getByRole('checkbox',{name:'架空のダイニングテーブルを選択',exact:true})).toBeVisible();
+ const selected=page.getByRole('region',{name:'分類の一括変更'});
+ await page.getByRole('checkbox',{name:'架空の冷蔵庫を選択',exact:true}).check();
+ await selected.getByLabel('移動先の大分類（目的）').selectOption('unclassified');
+ page.once('dialog',dialog=>dialog.accept());
+ await selected.getByRole('button',{name:'選択した1件の目的を変更',exact:true}).click();
+ await expect(selected).toHaveCount(0);
+ await expect(page.getByText('1件の目的の大分類を「未分類」に変更しました。')).toBeVisible();
+ await page.getByRole('button',{name:'複数選択・分類変更',exact:true}).click();
+ await expect(page.getByRole('checkbox',{name:'架空の冷蔵庫を選択',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('checkbox',{name:'架空のダイニングテーブルを選択',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'選択モードを終了',exact:true}).click();
+ await filter.selectOption('unclassified');
+ await page.getByRole('group',{name:'商品分類の絞り込み'}).getByRole('button',{name:/^家電/}).click();
+ await page.getByRole('button',{name:'複数選択・分類変更',exact:true}).click();
+ await expect(page.getByRole('checkbox',{name:'架空の冷蔵庫を選択',exact:true})).toBeVisible();
+ await expect(page.getByRole('checkbox',{name:'架空のダイニングテーブルを選択',exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'選択モードを終了',exact:true}).click();
+ await page.getByRole('button',{name:'絞り込みを解除',exact:true}).click();
+ await expect(filter).toHaveValue('');
+ await page.getByRole('region',{name:'購入予算の概要'}).getByRole('button',{name:/内訳を見る/}).click();
+ await expect(page.getByRole('region',{name:'買い物予算'}).locator('.concept-total')).toContainText('444,800');
+ const purpose=page.getByRole('region',{name:'共有の目的別購入予算'});
+ await expect(purpose.getByRole('group',{name:'引っ越しの購入予算'})).toContainText('81,800');
+ await expect(purpose.getByRole('group',{name:'未分類の購入予算'})).toContainText('362,000');
+ await expect(purpose.getByRole('group',{name:'結婚の購入予算'})).toContainText('1,000');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ expect(external).toEqual([]);
+});
