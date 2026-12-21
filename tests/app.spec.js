@@ -2132,6 +2132,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
 
 test('本番ビルドのService Workerは公開アプリシェルだけをキャッシュする', async ({ page, context }) => {
   await page.goto('http://localhost:4174/');
+  // ready can resolve while activate's waitUntil is still pending. Inspect only
+  // after claim and activation, when the retention metadata must be persisted.
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state==='activated')).toBe(true);
   const keys = await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
     const names = await caches.keys();
@@ -2150,7 +2153,6 @@ test('本番ビルドのService Workerは公開アプリシェルだけをキャ
   },retentionPath);
   expect(retained).toEqual([]);
   expect(keys.filter(path=>path!==retentionPath).every((path) => /^\/$|^\/assets\/[\w.-]+\.(js|css)$|^\/manifest\.webmanifest$|^\/icon-\d+\.png$/.test(path))).toBe(true);
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await expect(page.getByText('新しいバージョンを利用できます。',{exact:true})).toHaveCount(0);
   await context.setOffline(true);
   await page.reload();
