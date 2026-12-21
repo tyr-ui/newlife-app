@@ -73,3 +73,26 @@ export function readSharedPurchaseTotals(rows,catalog){
  try{return {totals:purchasePurposeTotals(rows,catalog,explicitPurposeAssignments(rows)),invalid:false}}
  catch{return {totals:null,invalid:true}}
 }
+
+// All selected purchases are revision guards, including those already in
+// the target purpose. Save the returned batch once using the existing
+// transaction; no category, price, purchase state or other field is edited.
+export function planPurchasePurposeBatch(rows,selected,purposeId,catalog){
+ const ids=new Set(validatePurposeCatalog(catalog).map(p=>p.id));
+ if(!Array.isArray(rows)||!Array.isArray(selected)||!selected.length||(purposeId!==null&&!ids.has(purposeId)))throw invalid();
+ const byKey=new Map(),seen=new Set();
+ for(const row of rows){
+  if(!row||typeof row.key!=='string'||byKey.has(row.key))throw invalid();
+  byKey.set(row.key,row);
+ }
+ let changedCount=0;
+ const changes=selected.map(s=>{
+  const row=byKey.get(s?.key);
+  if(!row||row.kind!=='items'||row.revision!==s.revision||seen.has(s.key))throw Error('選択後に項目が更新されました。選択し直してください。');
+  seen.add(s.key);
+  const planned=planPurposeAssignment(row,purposeId,catalog);
+  if(purposeId===null?Object.hasOwn(row.data,'purposeId'):row.data.purposeId!==purposeId)changedCount++;
+  return planned;
+ });
+ return {changes,changedCount};
+}

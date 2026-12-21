@@ -26,6 +26,9 @@ for(const [width,theme] of [[320,'dark'],[390,'light']]){
   await expect(marriage).toContainText('1件');
   await expect(marriage).toContainText('1,000');
   await expect(unclassified).toBeVisible();
+  await expect(purpose.getByRole('group').first()).toHaveAccessibleName('未分類の購入予算');
+  await expect(unclassified).toContainText('66.1%');
+  await expect(unclassified).toContainText('23件');
   await purpose.getByText('購入品の大分類を確認・編集',{exact:true}).click();
   const item=purpose.getByRole('button',{name:/架空のダイニングテーブル/});
   await item.click();
@@ -62,3 +65,33 @@ for(const [width,theme] of [[320,'dark'],[390,'light']]){
   await expect(total).toHaveText(original);
  });
 }
+
+test('標準購入一覧の既存複数選択から目的だけを一括変更できる',async({page})=>{
+ await page.setViewportSize({width:320,height:844});
+ await page.goto('/?demo=1&theme=dark');
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+ await page.getByRole('region',{name:'暮らしのメニュー'}).getByRole('button',{name:'購入・備品',exact:true}).click();
+ await page.getByRole('button',{name:'複数選択・分類変更',exact:true}).click();
+ await page.getByRole('group',{name:'商品分類の絞り込み'}).getByRole('button',{name:/^家電/}).click();
+ await page.getByRole('checkbox',{name:'架空の冷蔵庫を選択',exact:true}).check();
+ await page.getByRole('checkbox',{name:'架空の照明を選択',exact:true}).check();
+ const selection=page.getByRole('region',{name:'分類の一括変更'});
+ await selection.getByLabel('移動先の大分類（目的）').selectOption('demo-marriage');
+ const apply=selection.getByRole('button',{name:'選択した2件の目的を変更',exact:true});
+ page.once('dialog',dialog=>dialog.dismiss());
+ await apply.click();await expect(selection).toBeVisible();
+ page.once('dialog',dialog=>dialog.accept());
+ await apply.click();
+ await expect(selection).toHaveCount(0);
+ await expect(page.getByRole('status').filter({hasText:'2件の目的の大分類を「結婚」に変更しました。'})).toBeVisible();
+ await page.getByRole('region',{name:'購入予算の概要'}).getByRole('button',{name:/内訳を見る/}).click();
+ const standard=page.getByRole('region',{name:'買い物予算'}),purpose=page.getByRole('region',{name:'共有の目的別購入予算'});
+ await expect(standard.locator('.concept-total')).toContainText('444,800');
+ await expect(purpose.getByRole('group',{name:'引っ越しの購入予算'})).toContainText('81,800');
+ await expect(purpose.getByRole('group',{name:'結婚の購入予算'})).toContainText('3件');
+ await expect(purpose.getByRole('group',{name:'結婚の購入予算'})).toContainText('69,000');
+ await expect(purpose.getByRole('group',{name:'未分類の購入予算'})).toContainText('22件');
+ await expect(purpose.getByRole('group',{name:'未分類の購入予算'})).toContainText('66.1%');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
