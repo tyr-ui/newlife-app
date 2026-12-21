@@ -24,11 +24,32 @@ export function writeHomeMode(uid,mode,storage){
 
 export function readLiveTheme(uid,storage){
  if(!validUid(uid))return 'light';
- try{return (storage??globalThis.localStorage).getItem(themeKey(uid))==='dark'?'dark':'light'}catch{return 'light'}
+ try{const raw=(storage??globalThis.localStorage).getItem(themeKey(uid));return raw===null||raw==='system'?'system':raw==='dark'?'dark':'light'}catch{return 'light'}
 }
 export function writeLiveTheme(uid,theme,storage){
- if(!validUid(uid)||!['light','dark'].includes(theme))return false;
+ if(!validUid(uid)||!['light','dark','system'].includes(theme))return false;
  try{const target=storage??globalThis.localStorage;target.setItem(themeKey(uid),theme);return target.getItem(themeKey(uid))===theme}catch{return false}
+}
+
+// Only an explicit manual selection overrides the local OS setting.
+export const resolveLiveTheme=(preference,systemDark)=>preference==='dark'||preference==='system'&&systemDark?'dark':'light';
+const systemQuery='(prefers-color-scheme: dark)';
+export function readSystemDark(matchMedia=globalThis.matchMedia?.bind(globalThis)){
+ try{return Boolean(matchMedia?.(systemQuery)?.matches)}catch{return false}
+}
+export function watchSystemTheme(onChange,matchMedia=globalThis.matchMedia?.bind(globalThis)){
+ let media;
+ try{media=matchMedia?.(systemQuery)}catch{}
+ if(!media)return ()=>{};
+ const update=()=>onChange(Boolean(media.matches));
+ if(typeof media.addEventListener==='function'&&typeof media.removeEventListener==='function'){
+  media.addEventListener('change',update);update();return ()=>media.removeEventListener('change',update);
+ }
+ // Older Safari exposes MediaQueryList.addListener instead.
+ if(typeof media.addListener==='function'&&typeof media.removeListener==='function'){
+  media.addListener(update);update();return ()=>media.removeListener(update);
+ }
+ update();return ()=>{};
 }
 
 // Independent preference inside split mode; only a missing key defaults to daily.
