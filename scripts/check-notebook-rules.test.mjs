@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {verifyRules,readToken} from './check-notebook-rules.mjs';
+import {verifyRules,verifyRecovery,readToken} from './check-notebook-rules.mjs';
 const project='projects/shinseikatsu-a8922',release=project+'/releases/cloud.firestore',name=project+'/rulesets/reviewed-1',source='rules_version = \'2\';\n';
 function fixture({content=source,conflict=false,changed=false,foreign=false,multi=false,denied=false}={}){
  let rounds=0;const calls=[];
@@ -27,6 +27,50 @@ test('different project, ambiguous release, changed release, denied access and e
  for(const options of [{foreign:true},{conflict:true},{changed:true},{denied:true},{multi:true}])await assert.rejects(()=>verifyRules({token:'mock-token',expected:source,fetcher:fixture(options).fetcher}));
 });
 
+const requested=['firebaserules.releases.get','firebaserules.releases.update','firebaserules.rulesets.get','firebaserules.rulesets.create'];
+function recoveryFixture({dual=false,changed=false,noTime=false,badTime=false,aliasMismatch=false,canonicalAlias=false,aliasTimeMismatch=false,aliasMissingTime=false,aliasDisappears=false,aliasChanges=false,aliasRulesetMismatch=false,aliasSwapped=false,content=source,returned={permissions:requested},status=200}={}){
+ const calls=[];let rounds=0;
+ const updateTime='2026-12-19T01:02:03.123456Z';
+ const reply=(status,body)=>({status,ok:status>=200&&status<300,json:async()=>body});
+ return {calls,fetcher:async(url,options)=>{
+  calls.push([url,options.method]);
+  assert.equal(options.headers.Authorization,'Bearer mock-token');
+  assert.equal(options.redirect,'error');
+  if(url==='https://cloudresourcemanager.googleapis.com/v3/projects/648692031563:testIamPermissions'){
+   assert.equal(options.method,'POST');assert.deepEqual(JSON.parse(options.body),{permissions:requested});
+   return reply(status,returned);
+  }
+  assert.equal(options.method,'GET');assert.ok(url.startsWith('https://firebaserules.googleapis.com/v1/'));
+  const path=url.split('/v1/')[1];
+  if(path===release){rounds++;return reply(200,{name:aliasMismatch?release+'/(default)':release,rulesetName:name,...(noTime?{}:{updateTime:badTime?'invalid':changed&&rounds>1?'2026-12-19T01:02:04Z':updateTime})})}
+  if(path===release+'/(default)')return dual&&!(aliasDisappears&&rounds>1)?reply(200,{name:canonicalAlias||aliasSwapped||aliasChanges&&rounds>1?release:path,rulesetName:aliasRulesetMismatch?project+'/rulesets/other':name,...(aliasMissingTime?{}:{updateTime:aliasTimeMismatch?'2026-12-19T01:02:05Z':updateTime})}):reply(404,{});
+  assert.equal(path,name);return reply(200,{name,source:{files:[{name:'firestore.rules',content}]}});
+ }};
+}
+test('recovery evidence checks only fixed immutable Rules and existing permissions, never allows a write',async()=>{
+ const f=recoveryFixture();const r=await verifyRecovery({token:'mock-token',expected:source,fetcher:f.fetcher});
+ assert.equal(r.match,true);assert.equal(r.permissionMatch,true);assert.equal(r.writeAuthorized,false);assert.equal(r.releaseTarget,'cloud.firestore');
+ assert.deepEqual(Object.keys(r.permissions),requested);
+ assert.equal(f.calls.filter(([,m])=>m==='POST').length,1);
+ assert.equal(f.calls.length,6);
+ assert.ok(!JSON.stringify(r).includes('mock-token'));assert.ok(!JSON.stringify(r).includes(source));
+});
+test('recovery refuses ambiguous targets, missing/changing timestamps and unexpected permission responses',async()=>{
+ for(const opts of [{dual:true,aliasTimeMismatch:true},{dual:true,aliasMissingTime:true},{dual:true,aliasDisappears:true},{dual:true,aliasChanges:true},{dual:true,aliasRulesetMismatch:true},{dual:true,aliasMismatch:true,aliasSwapped:true},{changed:true},{noTime:true},{returned:{permissions:['unexpected']}},{returned:{permissions:null}},{returned:{permissions:[requested[0],requested[0]]}},{returned:{unexpected:true}},{status:403}]){
+  const f=recoveryFixture(opts);await assert.rejects(()=>verifyRecovery({token:'mock-token',expected:source,fetcher:f.fetcher}));
+  if(opts.dual||opts.changed||opts.noTime)assert.ok(f.calls.every(([,m])=>m==='GET'));
+ }
+});
+test('missing permission is evidence of an incomplete gate; Rules mismatch skips IAM probe',async()=>{
+ for(const returned of [{permissions:requested.slice(0,3)},{}]){
+  const f=recoveryFixture({returned}),r=await verifyRecovery({token:'mock-token',expected:source,fetcher:f.fetcher});
+  assert.equal(r.permissionsChecked,true);assert.equal(r.permissionMatch,false);assert.equal(r.writeAuthorized,false);
+ }
+ const f=recoveryFixture({content:source+'\n'}),r=await verifyRecovery({token:'mock-token',expected:source,fetcher:f.fetcher});
+ assert.equal(r.match,false);assert.equal(r.permissionsChecked,false);assert.equal(r.writeAuthorized,false);
+ assert.ok(f.calls.every(([,m])=>m==='GET'));
+});
+
 import {readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 const workflow=readFileSync(new URL('../.github/workflows/deploy-firebase.yml',import.meta.url),'utf8');
@@ -40,11 +84,15 @@ test('manual readback dispatch rejects any attempt to deploy or override the ded
  assert.equal(run({}),0);
  assert.equal(run({RULES_READBACK:'after'}),0);
  assert.equal(run({RULES_READBACK:'indexes'}),0);
+ assert.equal(run({RULES_READBACK:'recovery'}),0);
  for(const overrides of [{DEPLOY:'true'},{HOSTING_ONLY:'true'},{PROJECT_OVERRIDE:'123'},{FIREBASE_PROJECT_NUMBER:'123'}])assert.notEqual(run({RULES_READBACK:'indexes',...overrides}),0);
+ for(const overrides of [{DEPLOY:'true'},{HOSTING_ONLY:'true'},{PROJECT_OVERRIDE:'123'},{FIREBASE_PROJECT_NUMBER:'123'}])assert.notEqual(run({RULES_READBACK:'recovery',...overrides}),0);
  assert.equal(run({RULES_READBACK:'none',DEPLOY:'true'}),0);
  for(const overrides of [{DEPLOY:'true'},{HOSTING_ONLY:'true'},{PROJECT_OVERRIDE:'123'},{FIREBASE_PROJECT_NUMBER:'123'},{RULES_READBACK:'unknown'}])assert.notEqual(run(overrides),0,JSON.stringify(overrides));
  assert.match(workflow,/if: inputs\.notebook_rules_check == 'before' \|\| inputs\.notebook_rules_check == 'after'/);
  assert.match(workflow,/if: inputs\.notebook_rules_check == 'indexes'/);
+ assert.match(workflow,/if: inputs\.notebook_rules_check == 'recovery'/);
+ assert.match(workflow,/gcloud auth print-access-token --quiet \| node scripts\/check-notebook-rules\.mjs --recovery/);
  assert.match(workflow,/gcloud auth print-access-token --quiet \| node scripts\/check-notebook-indexes\.mjs/);
  assert.equal((workflow.match(/if: inputs\.deploy == true && inputs\.notebook_rules_check == 'none'/g)??[]).length,2);
  assert.match(workflow,/gcloud auth print-access-token --quiet \| node scripts\/check-notebook-rules\.mjs/);
@@ -63,4 +111,22 @@ test('readback waits for a delayed token piped from another command',()=>{
 test('readback token input is bounded and trims only surrounding whitespace',async()=>{
  assert.equal(await readToken(Readable.from([' mock-','token\n'])),'mock-token');
  await assert.rejects(()=>readToken(Readable.from(['x'.repeat(16385)])),/認証入力が長すぎます/);
+});
+
+test('recovery diagnostics identify ambiguity without exposing response values or querying IAM',async()=>{
+ for(const [opts,reason] of [[{dual:true,aliasTimeMismatch:true},/別名で更新時刻/],[{aliasMismatch:true},/応答名/],[{noTime:true},/未提供/],[{badTime:true},/形式が不正/]]){
+  const f=recoveryFixture(opts);
+  await assert.rejects(()=>verifyRecovery({token:'mock-token',expected:source,fetcher:f.fetcher}),reason);
+  assert.ok(f.calls.every(([,method])=>method==='GET'));
+ }
+});
+
+test('documented default database aliases are matching evidence only when both stable timestamps and rulesets agree',async()=>{
+ for(const opts of [{dual:true},{dual:true,canonicalAlias:true},{dual:true,aliasMismatch:true}]){
+  const f=recoveryFixture(opts),r=await verifyRecovery({token:'mock-token',expected:source,fetcher:f.fetcher});
+  assert.equal(r.match,true);assert.equal(r.releaseAliasCount,2);assert.equal(r.releaseTarget,'cloud.firestore');
+  assert.equal(r.permissionMatch,true);assert.equal(r.writeAuthorized,false);assert.equal(f.calls.length,6);
+  assert.ok(!Object.hasOwn(r,'snapshot'));assert.ok(!JSON.stringify(r).includes(source));
+  assert.deepEqual(f.calls.filter(([,m])=>m!=='GET'),[['https://cloudresourcemanager.googleapis.com/v3/projects/648692031563:testIamPermissions','POST']]);
+ }
 });

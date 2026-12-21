@@ -17,6 +17,9 @@ export function watchAppUpdates(serviceWorkers,onAvailable,documentRef=document)
   if(stopped||!registration||documentRef.visibilityState!=='visible')return;
   // A suspended tab can miss the waiting transition. Only throttle network checks.
   detect();
+  // Best-effort cache cleanup signal; the worker verifies that this document
+  // was served its current HTML before acting. Never block an update check.
+  try { serviceWorkers.controller?.postMessage?.({type:'newlife-shell-ready-v1'}); } catch {}
   if(Date.now()-lastCheck<15*60*1000)return;
   lastCheck=Date.now();
   void registration.update().catch(()=>{});
@@ -57,6 +60,7 @@ export async function activateAppUpdate(serviceWorkers,{timeout=15000,createChan
   channel.port1.onmessage=event=>{
    if(event.data?.type==='newlife-update-accepted'){accepted=true;changed();}
    else if(event.data?.type==='newlife-update-blocked')finish(Object.assign(Error('別の新生活ノートの画面が開いています。'),{code:'other-clients'}));
+   else if(event.data?.type==='newlife-update-capacity')finish(Error('旧版を使用中の画面を保護するため、更新を保留しました。入力を保存し、新生活ノートの画面をすべて閉じてから開き直してください。'));
    else if(event.data?.type==='newlife-update-failed')finish(Error('更新を開始できませんでした。再試行してください。'));
   };
   timer=setTimeout(()=>finish(Error('更新の切替を確認できませんでした。保存済みの状態で再試行してください。')),timeout);
