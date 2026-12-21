@@ -76,6 +76,21 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     // Fresh signed-in devices use the standard without writing opt-in flags.
     for(const [member,uid] of [[page,firstUid],[partner,secondUid]]){
       await expect(member.locator('.daily-home-live')).toBeVisible();
+      if(member===page){
+        await page.emulateMedia({colorScheme:'dark'});
+        await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
+        await settings(page);
+        await page.getByRole('button',{name:'ライトモードにする',exact:true}).click();
+        await expect(page.locator('html')).not.toHaveAttribute('data-review-theme','dark');
+        await page.emulateMedia({colorScheme:'light'});
+        await page.emulateMedia({colorScheme:'dark'});
+        await expect(page.locator('html')).not.toHaveAttribute('data-review-theme','dark');
+        await page.getByRole('button',{name:'端末の設定に合わせる',exact:true}).click();
+        await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
+        await page.emulateMedia({colorScheme:'light'});
+        await expect(page.locator('html')).not.toHaveAttribute('data-review-theme','dark');
+        await choose(page,'ホーム');
+      }
       const nav=member.getByRole('navigation',{name:'主な画面'});
       expect(await nav.getByRole('button').allTextContents()).toHaveLength(4);
       for(const [index,label] of ['ホーム','暮らし','ToDo','記録'].entries())await expect(nav.getByRole('button').nth(index)).toHaveAccessibleName(label);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {purchasePurposeTotals} from '../src/purchase-purpose-totals.js';
+import {purchasePurposeTotals,purchasePurposeDisplay} from '../src/purchase-purpose-totals.js';
 import {budget,recordKey,missingEstimateCount} from '../src/model.js';
 const item=(id,data={},deleted=false)=>({kind:'items',key:recordKey('items',id),data:{id,name:id,purchasePlanned:true,status:'検討中',...data},deleted});
 const purposes=[{id:'move',name:'引っ越し'},{id:'wedding',name:'結婚'},{id:'daily',name:'日常'}];
@@ -28,4 +28,18 @@ test('重複IDと不整合参照を拒否し、家計簿などの非品目を集
  assert.throws(()=>purchasePurposeTotals([{...item('a'),key:'wrong'}],purposes));
  assert.throws(()=>purchasePurposeTotals([], [...purposes,purposes[0]]));
  assert.equal(purchasePurposeTotals([{kind:'guides',data:{actualPrice:900}}],purposes).total.count,0);
+});
+
+test('未分類を表示の先頭に置き、判明額の割合のみ算出する（総額は変更しない）',()=>{
+ const rows=[item('a',{estimatedPrice:1000}),item('b',{actualPrice:1000}),item('c',{estimatedPrice:500}),item('d'),item('wish',{purchasePlanned:false,estimatedPrice:9000})];
+ const result=purchasePurposeTotals(rows,purposes,new Map([['items~a','move'],['items~b','daily']]));
+ const before=structuredClone(result),display=purchasePurposeDisplay(result);
+ assert.equal(display.groups[0].id,null);assert.equal(display.groups[0].count,2);
+ assert.equal(display.groups[0].missingEstimate,1);assert.equal(display.unclassifiedShare,.2);
+ assert.deepEqual(display.groups.slice(1).map(g=>g.id),['move','wedding','daily']);
+ assert.deepEqual(result,before);
+ assert.equal(purchasePurposeDisplay(purchasePurposeTotals(rows,[])).unclassifiedShare,1);
+ assert.equal(purchasePurposeDisplay(purchasePurposeTotals([item('zero',{estimatedPrice:0}),item('blank')],purposes)).unclassifiedShare,null);
+ assert.equal(purchasePurposeDisplay(purchasePurposeTotals([],purposes)).unclassifiedShare,null);
+ assert.equal(purchasePurposeDisplay(purchasePurposeTotals([item('credit',{actualPrice:-500}),item('debit',{estimatedPrice:1000})],purposes,new Map([['items~credit','move']]))).unclassifiedShare,null);
 });
