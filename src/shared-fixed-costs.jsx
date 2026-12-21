@@ -1,5 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {boundedLedgerRead} from './shared-fixed-cost-timeout.js';
+import {sameSharedFixedCostRecord} from '../experiments/shared-fixed-cost-edit.js';
 import {previewSharedFixedCostMigration,planSharedFixedCostLink,planSharedFixedCostUnlink} from '../experiments/shared-fixed-cost-migration.js';
 const autoRefreshInterval=60_000;
 const checkedTime=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
@@ -97,7 +98,7 @@ export function SharedFixedCosts({connect,rows,email,enabled=true,saveLinks,read
     setDraft(null);setUncertain(null);setNotice('最新データに同じ内容が登録されていることを確認しました。再登録は不要です。');return;
    }
    const old=uncertain.old;
-   if(!old&&!fresh||old&&fresh&&fresh.updatedAt?.isEqual?.(old.updatedAt)){
+   if(!old&&!fresh||sameSharedFixedCostRecord(old,fresh)){
     setUncertain(null);setNotice('保存前の状態を確認しました。保持した入力で再試行できます。');return;
    }
    setError('最新の固定費は入力内容と異なります。入力は保持しています。現在の登録内容を確認し、取消後に開き直してください。');

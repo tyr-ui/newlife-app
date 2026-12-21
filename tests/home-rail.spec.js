@@ -78,3 +78,37 @@ test('天気地域の切替で編集中の路線を失わず、保存後も両�
  await expect(rail).not.toContainText('山手線');
  await expect(picker).toHaveCount(0);
 });
+
+test('公式運行情報の専用ページとトップ掲載先を区別し、都営の運行情報URLを維持する',async({page,baseURL})=>{
+ const routes=['東武東上線','小田急小田原線','銀座線','京成本線','浅草線','日暮里・舎人ライナー'];
+ const expected=[
+  ['東武鉄道','https://www.tobu.co.jp/service_status/'],
+  ['小田急電鉄','https://traininfo.odakyu-rt.jp/train_status'],
+  ['東京メトロ（トップ）','https://www.tokyometro.jp/'],
+  ['京成電鉄（トップ）','https://www.keisei.co.jp/'],
+  ['都営地下鉄','https://www.kotsu.metro.tokyo.jp/subway/schedule/'],
+  ['日暮里・舎人ライナー','https://www.kotsu.metro.tokyo.jp/nippori_toneri/schedule/']
+ ];
+ expect(railOfficialSources(routes).map(({name,url})=>[name,url])).toEqual(expected);
+ const outside=[];
+ await page.route('**/*',r=>{if(new URL(r.request().url()).origin===new URL(baseURL).origin)return r.continue();outside.push(r.request().url());return r.abort()});
+ await page.addInitScript(({key,lines})=>localStorage.setItem(key,JSON.stringify(lines)),{key:RAIL_KEY,lines:routes});
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/tests/dot-weather-midnight.html?weather-fixture=1');
+ const rail=page.getByRole('region',{name:'運行情報'});
+ await expect(rail).toContainText('未取得・準備中');
+ await rail.getByRole('button',{name:/^公式運行情報を確認：/}).click();
+ const links=rail.getByRole('list',{name:'登録路線の公式運行情報'}).getByRole('link');
+ await expect(links).toHaveCount(expected.length);
+ for(let i=0;i<expected.length;i++){
+  await expect(links.nth(i)).toContainText(expected[i][0]);
+  await expect(links.nth(i)).toHaveAttribute('href',expected[i][1]);
+  await expect(links.nth(i)).toHaveAttribute('target','_blank');
+  await expect(links.nth(i)).toHaveAttribute('rel','noopener noreferrer');
+ }
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:568});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
+ expect(outside.every(url=>url.startsWith('https://api.open-meteo.com/'))).toBe(true);
+});
