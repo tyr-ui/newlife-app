@@ -120,12 +120,14 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
   const requestedConcept=livePortal?'portal':demo?new URLSearchParams(location.search).get('concept'):null;
   const portal=requestedConcept==='portal';
   const concept=requestedConcept==='plan'||portal;
-  // Review URL and live device preference are independent.
-  const [darkReview,setDarkReview]=useState(()=>demo&&new URLSearchParams(location.search).get('theme')==='dark');
+  // Review URL and live device preference are independent. An explicit review theme
+  // remains pinned, while an unpinned demo reflects the device just like a fresh live device.
+  const [reviewTheme,setReviewTheme]=useState(()=>{const theme=new URLSearchParams(location.search).get('theme');return theme===null||theme==='system'?'system':theme==='dark'?'dark':'light'});
   const [liveTheme,setLiveTheme]=useState(()=>demo?'light':readLiveTheme(user.uid));
   const [themeNotice,setThemeNotice]=useState('');
-  const [systemDark,setSystemDark]=useState(()=>!demo&&readSystemDark());
-  useEffect(()=>demo?undefined:watchSystemTheme(setSystemDark),[demo]);
+  const [systemDark,setSystemDark]=useState(readSystemDark);
+  useEffect(()=>watchSystemTheme(setSystemDark),[]);
+  const darkReview=resolveLiveTheme(reviewTheme,systemDark)==='dark';
   const darkTheme=demo?darkReview:livePortal&&resolveLiveTheme(liveTheme,systemDark)==='dark';
   const saveTheme=next=>{if(!livePortal||demo||busy||writing.current)return;if(!writeLiveTheme(user.uid,next)){setThemeNotice('端末に保存できませんでした。');return;}setLiveTheme(next);setThemeNotice('この端末の配色を保存しました。');};
   const changeTheme=()=>{if(!livePortal||busy||writing.current)return;if(demo){toggleReviewTheme();return;}saveTheme(darkTheme?'light':'dark');};
@@ -134,7 +136,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     const next=!darkReview,url=new URL(location.href);
     url.searchParams.set('theme',next?'dark':'light');
     history.replaceState(history.state,'',url);
-    setDarkReview(next);
+    setReviewTheme(next?'dark':'light');
   };
   useLayoutEffect(()=>{
     if(!darkTheme)return;
@@ -459,7 +461,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
           : kind === 'feedback' ? <Feedback rows={visible.filter(row=>row.kind==='questions' && row.data.to===feedbackMarker)} enabled={canWrite && !busy} actor={uid}
             edit={row=>edit('questions',row,true)} add={()=>edit('questions',undefined,true)} change={(row,patch)=>save({...row,data:{...row.data,...patch}},row.revision)}/>
           : <List key={kind} sharedCatalog={sharedPurposeEnabled?purposeCatalog:null} headingRef={kind==='contacts'?contactHeading:undefined} dismissReceipt={()=>setSavedItem(null)} landedItem={savedItem?.landed&&kind==='items'?savedItem:null} demo={demo} live={livePortal} sharedCosts={!demo&&sharedCostsEnabled&&kind==='guides'?<SharedFixedCosts leaveGuard={ledgerLeaveGuard} connect={options=>connectSharedFixedCosts({...options,idToken:firebase.takeLedgerCredential(uid)})} beginRedirect={()=>firebase.beginLedgerRedirect(uid)} resumeRedirect={ledgerResume} onResume={onLedgerResume} email={user.email} rows={listRows} enabled={canWrite&&!busy} readOnly={sharedCostsReadOnly} saveLinks={sharedCostsReadOnly?undefined:saveBatch}/>:null} saveBatch={saveBatch} saveCategoryLayout={next=>save({kind:'meta',data:{settings:{...meta?.data.settings,[categoryLayoutKey]:next[categoryLayoutKey]},extras:meta?.data.extras??{}}},meta?.revision??0)} purchaseReview={!demo&&kind==='items'&&listViews.items?.status!=='wishlist'?<PurchaseReview rows={view.rows} enabled={canWrite&&!busy} busy={busy} saveBatch={saveBatch}/>:null} view={listViews[kind]??{}} patchView={patch=>patchList(kind,patch)} kind={kind} rows={listRows} meta={settings} enabled={canWrite && !busy}
-            inspect={(row,trigger)=>viewRecord(kind,row,undefined,trigger)} edit={(row,trigger) => kind==='measurements'?viewRecord(kind,row,'edit-measurement',trigger):edit(kind,row)} add={(draft) => edit(kind, undefined, false,livePortal&&kind==='items'&&listViews.items?.status==='wishlist'?wishlistDraft(draft):draft,{memoOnly:livePortal&&kind==='guides'&&listViews.guides?.status==='guide-memo'})}
+            inspect={(row,trigger)=>viewRecord(kind,row,concept&&kind==='guides'?listViews.guides?.status:undefined,trigger)} edit={(row,trigger) => kind==='measurements'?viewRecord(kind,row,'edit-measurement',trigger):concept&&kind==='guides'?viewRecord(kind,row,listViews.guides?.status,trigger):edit(kind,row)} add={(draft) => edit(kind, undefined, false,livePortal&&kind==='items'&&listViews.items?.status==='wishlist'?wishlistDraft(draft):draft,{memoOnly:concept&&kind==='guides'&&listViews.guides?.status==='guide-memo'})}
             onDelete={(row) => { setError(''); setDeleteRow(row); }}
             change={(row, patch) => savePurchaseChange(row,{ ...row, data: { ...row.data, ...patch } }, row.revision)} />}
     </main>

@@ -107,3 +107,56 @@ test('確認済みの住まいの記録は暮らしの現在地を維持する',
  await page.getByRole('button',{name:'‹ 暮らしに戻る',exact:true}).click();
  await expect(page.getByRole('searchbox',{name:'暮らしの項目を検索'})).toBeVisible();
 });
+
+
+test('portalの生活メモは簡易フォーム、見積もりは従来の金額フォームを維持する',async({page})=>{
+ await page.goto('/?demo=1&concept=portal');
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+ await page.getByRole('button',{name:'契約・設備メモ',exact:false}).filter({hasNotText:'追加'}).click();
+ const purpose=page.getByRole('group',{name:'用途',exact:true});
+ await expect(purpose.getByRole('button',{name:/^生活メモ \d+件$/})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'＋ 生活メモに追加',exact:true}).click();
+ let dialog=page.getByRole('dialog',{name:'メモを追加',exact:true});
+ await expect(dialog.getByLabel('固定費の集計区分')).toHaveCount(0);
+ await expect(dialog.getByLabel(/金額/)).toHaveCount(0);
+ await dialog.getByLabel('題名',{exact:true}).fill('架空の参照メモ');
+ await dialog.getByLabel('本文',{exact:true}).fill('説明書を確認する');
+ await dialog.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ await page.getByRole('button',{name:'架空の参照メモを編集',exact:true}).click();
+ dialog=page.getByRole('dialog',{name:'メモを編集',exact:true});
+ await expect(dialog.getByLabel('本文',{exact:true})).toHaveValue('説明書を確認する');
+ await expect(dialog.getByLabel('固定費の集計区分')).toHaveCount(0);
+ await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+ await purpose.getByRole('button',{name:/^固定費・見積もり \d+件$/}).click();
+ await page.getByRole('button',{name:'＋ 固定費の見積もりに追加',exact:true}).click();
+ await expect(page.getByRole('dialog').getByLabel('固定費の集計区分')).toBeVisible();
+});
+
+test('標準・portalデモはOS配色を追随し、明示URLはOSより優先する',async({page})=>{
+ for(const url of ['/?demo=1','/?demo=1&concept=portal']){
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.goto(url);
+  const html=page.locator('html');
+  await expect(html).toHaveAttribute('data-review-theme','dark');
+  await page.emulateMedia({colorScheme:'light'});
+  await expect(html).not.toHaveAttribute('data-review-theme','dark');
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.goto(url+'&theme=light');
+  await expect(html).not.toHaveAttribute('data-review-theme','dark');
+  await page.emulateMedia({colorScheme:'light'});
+  await page.goto(url+'&theme=dark');
+  await expect(html).toHaveAttribute('data-review-theme','dark');
+ }
+});
+
+test('目的別購入予算の公開標準デモ導線を確認する',async({page})=>{
+ await page.goto('/?demo=1');
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true}).click();
+ await page.getByRole('region',{name:'暮らしのメニュー'}).getByRole('button',{name:'購入・備品',exact:true}).click();
+ await page.getByRole('region',{name:'購入予算の概要'}).getByRole('button',{name:'購入予算の内訳を見る ›',exact:true}).click();
+ const budget=page.getByRole('region',{name:'共有の目的別購入予算'});
+ await expect(budget).toBeVisible();
+ await expect(budget.getByRole('group',{name:'未分類の購入予算',exact:true})).toBeVisible();
+});
