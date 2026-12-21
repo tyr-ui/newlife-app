@@ -301,7 +301,11 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
     // An explicit home shortcut must show its promised set, not a hidden old search.
     if(next==='preparation'&&['all-open','all-done','due-soon','due-overdue'].includes(filter))patchList('preparation',{kind:'',status:filter==='all-done'?'done':'open',search:'',stage:'',area:'',assignee:'',deadline:filter==='due-overdue'?'overdue':filter==='due-soon'?'soon':'',duplicates:false,page:0});
     if(concept&&next==='actions'&&['all','overdue','today','upcoming','soon','unset','completed','due-now','future'].includes(filter)){patchList('actions',{period:filter,kind:'',category:'',purpose:''});if(screen==='home')setActionLanding(n=>n+1);}
-    if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter,purposeFilter:'',page:0,layout:'flat'});
+    if(next==='items'&&typeof filter==='string'&&filter.startsWith('purpose:')){
+      const id=filter.slice('purpose:'.length);
+      if(!sharedPurposeEnabled||!purposeCatalog?.length||!(id==='unclassified'||purposeCatalog.some(p=>p.id===id)))return false;
+      patchList('items',{search:'',group:'',status:'',purposeFilter:id,page:0,layout:'flat'});
+    }else if(next==='items'&&filter)patchList('items',{search:'',group:'',status:filter,purposeFilter:'',page:0,layout:'flat'});
     if(concept&&next==='network'&&['open','done'].includes(filter))patchList('network',{search:'',group:'',status:filter,page:0});
     if(next==='measurements'&&filter==='housing-all')patchList(next,{search:'',group:'',status:'',layout:'flat',page:0});
     if(target!==screen){housingMeasurementOrigin.current=next==='measurements'&&filter==='housing-all';setReopenHousing(next==='other'&&filter==='housing-return');}
