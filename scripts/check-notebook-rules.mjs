@@ -31,15 +31,23 @@ export async function verifyRules({token,expected,fetcher=fetch,strict=false}){
   if(!releases.length||releases.some(v=>!releaseNames.includes(v.name)||!validRuleset(v.rulesetName)))throw Error('既定Firestoreの公開Rulesを特定できません');
   if(new Set(releases.map(v=>v.rulesetName.split('/').at(-1))).size!==1)throw Error('既定Firestoreの公開Rulesが一意ではありません');
   if(strict){
-   // One existing target only; a successful GET of both aliases is insufficient
-   // evidence for choosing the exact release resource to update.
-   const i=results.findIndex(Boolean),r=releases[0];
-   const suffix=['cloud.firestore','cloud.firestore/(default)'][i];
-   if(releases.length!==1)throw Error('復旧照合停止: 既定Firestoreの2つの公開名がともに存在します');
-   if(!projects.some(p=>r.name==='projects/'+p+'/releases/'+suffix))throw Error('復旧照合停止: 問い合わせの公開名と応答名が一致しません');
-   if(typeof r.updateTime!=='string')throw Error('復旧照合停止: 公開Rulesの更新時刻が未提供です');
-   if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/.test(r.updateTime)||!Number.isFinite(Date.parse(r.updateTime)))throw Error('復旧照合停止: 公開Rulesの更新時刻形式が不正です');
-   return {name:r.rulesetName,suffix,releaseName:r.name,updateTime:r.updateTime};
+   // Firebase documents the two release paths as aliases of the default database:
+   // https://firebase.google.com/docs/rules/manage-deploy
+   // Accept dual responses only as stable, matching evidence; never authorize a write.
+   const suffixes=['cloud.firestore','cloud.firestore/(default)'];
+   const observed=results.flatMap((r,i)=>r?[{r,i,suffix:r.name.split('/releases/')[1]}]:[]);
+   if(observed.length===1&&observed[0].suffix!==suffixes[observed[0].i])throw Error('復旧照合停止: 問い合わせの公開名と応答名が一致しません');
+   if(observed.length===2&&observed[0].suffix!==observed[1].suffix&&observed.some(({suffix,i})=>suffix!==suffixes[i]))throw Error('復旧照合停止: 問い合わせの公開名と応答名が一致しません');
+   for(const {r} of observed){
+    if(typeof r.updateTime!=='string')throw Error('復旧照合停止: 公開Rulesの更新時刻が未提供です');
+    if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/.test(r.updateTime)||!Number.isFinite(Date.parse(r.updateTime)))throw Error('復旧照合停止: 公開Rulesの更新時刻形式が不正です');
+   }
+   if(observed.length===2&&observed[0].r.updateTime!==observed[1].r.updateTime)throw Error('復旧照合停止: 既定Firestoreの別名で更新時刻が一致しません');
+   const {r,i}=observed[0];
+   // Compare the complete minimal readback evidence across both GET rounds,
+   // including alias availability, raw response names, ruleset and timestamps.
+   const snapshot=JSON.stringify(results.map(v=>v?[v.name,v.rulesetName,v.updateTime]:null));
+   return {name:r.rulesetName,suffix:suffixes[i],releaseName:r.name,updateTime:r.updateTime,aliasCount:observed.length,snapshot};
   }
   return {name:releases[0].rulesetName};
  }
@@ -50,9 +58,9 @@ export async function verifyRules({token,expected,fetcher=fetch,strict=false}){
  if(!Array.isArray(files)||files.length!==1||files[0].name!=='firestore.rules'||typeof files[0].content!=='string')throw Error('公開Rulesのファイル構成が一致しません');
  const actual=files[0].content;
  const last=await resolveRelease();
- if(last.name.split('/').at(-1)!==name.split('/').at(-1)||(strict&&(first.name!==last.name||first.releaseName!==last.releaseName||first.updateTime!==last.updateTime)))throw Error('照合中に公開Rulesが変化しました');
+ if(last.name.split('/').at(-1)!==name.split('/').at(-1)||(strict&&(first.name!==last.name||first.releaseName!==last.releaseName||first.updateTime!==last.updateTime||first.snapshot!==last.snapshot)))throw Error('照合中に公開Rulesが変化しました');
  // No whitespace normalization: a mismatch is a blocker, not automatic approval.
- return {match:actual===expected,expectedSha256:hash(expected),deployedSha256:hash(actual),rulesetId:name.split('/').at(-1),...(strict?{releaseTarget:first.suffix,releaseUpdateTime:first.updateTime}:{})};
+ return {match:actual===expected,expectedSha256:hash(expected),deployedSha256:hash(actual),rulesetId:name.split('/').at(-1),...(strict?{releaseTarget:first.suffix,releaseUpdateTime:first.updateTime,releaseAliasCount:first.aliasCount}:{})};
 }
 // Resource Manager testIamPermissions is a query of the caller's current
 // permissions, not setIamPolicy. No permissions are granted and no Rules
