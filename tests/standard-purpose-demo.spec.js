@@ -270,6 +270,10 @@ test('目的別ToDoの直接追加と詳細追加は選択した目的を引き�
  await purpose.selectOption('');
  await expect(purpose).toHaveValue('');
  await editor.getByRole('button',{name:'閉じる',exact:true}).click();
+ const closeConfirm=editor.getByRole('region',{name:'未保存の変更の確認'});
+ await expect(closeConfirm).toBeVisible();
+ await closeConfirm.getByRole('button',{name:'破棄して閉じる',exact:true}).click();
+ await expect(editor).toHaveCount(0);
  await choose('unclassified');
  await expect(form).not.toContainText('追加先：結婚');
  await form.getByRole('textbox').fill('架空の未分類予定');
