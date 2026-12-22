@@ -1,5 +1,5 @@
 import {BulkTrashConfirm} from './bulk-trash-confirm.jsx';
-import {planPurchasePurposeBatch} from './shared-purpose-catalog.js';
+import {planPurchasePurposeBatch,readSharedPurchaseTotals} from './shared-purpose-catalog.js';
 import {WishlistCards} from './wishlist-cards.jsx';
 import {ItemPhoto} from './item-thumbnail.jsx';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
@@ -251,6 +251,8 @@ function StandardList({ kind, rows, meta, edit, inspect=edit, add, change, enabl
   const requestedPurpose=view.purposeFilter??'';
   const purposeFilter=canFilterPurpose&&(requestedPurpose==='unclassified'||purposeNames.has(requestedPurpose))?requestedPurpose:'';
   const purposeLabel=purposeFilter==='unclassified'?'未分類':purposeNames.get(purposeFilter);
+  const purposeBudget=useMemo(()=>purposeFilter?readSharedPurchaseTotals(rows,sharedCatalog):null,[purposeFilter,rows,sharedCatalog]);
+  const purposeSubtotal=purposeBudget?.totals?.groups.find(g=>g.id===(purposeFilter==='unclassified'?null:purposeFilter));
   const matchesPurpose=data=>!purposeFilter||(purposeFilter==='unclassified'?!purposeNames.has(data.purposeId):data.purposeId===purposeFilter);
   const [trashConfirm,setTrashConfirm]=useState(false);
   const moveLock=useRef(false);
@@ -388,6 +390,7 @@ function StandardList({ kind, rows, meta, edit, inspect=edit, add, change, enabl
   const bulkControls=saveBatch&&<div className="row bulk-controls"><button type="button" className="button secondary" aria-pressed={selecting} disabled={!enabled||moving} onClick={()=>{if(categoryView)scrollAfterCategoryAction.current=true;setSelecting(!selecting);setSelected([]);setDestination('');setPurposeDestination('');setMoveError('');setMoveNotice('')}}>{selecting?'選択モードを終了':kind==='items'?'複数選択・分類変更':'複数選択・削除'}</button></div>;
   return <section>
     <div className="section-title list-title"><h2 ref={headingRef} tabIndex={headingRef?-1:undefined}>{fixedPage?'固定費':wishlistPage?'ほしい物':live&&kind==='network'?(status==='done'?'確認済みの住まいの記録':'住まいの確認'):table.label}</h2><span className="muted">{filtered.length} / {rows.length} 件</span><button className="button primary" onClick={()=>add(addDraft)} disabled={!enabled}>＋ {kind==='guides'?guideAddLabel:wishlistPage?'ほしい物':live&&kind==='network'?'住まいの記録':table.label}に追加</button></div>
+    {live&&purposeLabel&&<section className="data-card" aria-label="選択した目的の購入予算"><h3>{purposeLabel}の購入予算</h3>{purposeSubtotal?<><p>支出見込み <strong>{yen(purposeSubtotal.actual+purposeSubtotal.pending)}</strong> ／ 購入対象 {purposeSubtotal.count}件</p><p className="muted">実額 {yen(purposeSubtotal.actual)} ／ 残りの仮予算 {yen(purposeSubtotal.pending)}{purposeSubtotal.missingEstimate>0?' ／ 金額未入力 '+purposeSubtotal.missingEstimate+'件を除く':''}</p><p className="muted">この目的の全購入対象（商品分類・状態・検索による絞り込み前）。</p></>:<p role="status">目的別予算を確認できません。全体の購入予算をご確認ください。</p>}</section>}
     {live&&kind==='items'&&<div className="list-counts" role="group" aria-label="買い物の管理画面"><button type="button" className="button secondary" onClick={()=>patchView({status:'wishlist',group:'',search:'',purposeFilter:'',page:0,layout:'flat'})}>ほしい物を開く（{rows.filter(r=>!r.deleted&&listMatchesStatus('items',r.data,'wishlist')).length}件）</button></div>}
     {fixedPage&&<><LivingCostSummary rows={rows} edit={edit} compact/><>{sharedCosts}</></>}
     {!fixedPage&&listHelp[kind]&&<p className="muted">{listHelp[kind]}</p>}
