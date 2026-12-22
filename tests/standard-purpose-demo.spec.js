@@ -140,3 +140,37 @@ test('目的で購入品を絞り込み、一括で未分類へ戻しても総�
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  expect(external).toEqual([]);
 });
+
+test('目的別購入予算から古い絞り込みを解除して目的別一覧に直接移動できる',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.goto('/?demo=1&theme=dark');
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+ await page.getByRole('region',{name:'暮らしのメニュー'}).getByRole('button',{name:'購入・備品',exact:true}).click();
+ const search=page.getByRole('searchbox',{name:'項目を検索'});
+ const status=page.getByRole('group',{name:'購入状態の絞り込み'});
+ await page.getByRole('group',{name:'商品分類の絞り込み'}).getByRole('button',{name:/^家電/}).click();
+ await status.getByRole('button',{name:'検討中',exact:true}).click();
+ await search.fill('存在しない品目');
+ const budget=()=>page.getByRole('region',{name:'購入予算の概要'}).getByRole('button',{name:/内訳を見る/}).click();
+ await budget();
+ const purpose=page.getByRole('region',{name:'共有の目的別購入予算'});
+ await purpose.getByRole('button',{name:'結婚の購入品一覧を見る',exact:true}).click();
+ await expect(search).toHaveValue('');
+ await expect(status.getByRole('button',{name:'全状態',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByRole('group',{name:'商品分類の絞り込み'}).getByRole('button',{name:/^全分類/})).toHaveAttribute('aria-pressed','true');
+ const advanced=page.locator('.purchase-advanced-filters');
+ await expect(advanced.locator('summary')).toContainText('目的：結婚');
+ await advanced.locator('summary').click();
+ const filter=page.getByLabel('購入品の大分類で絞り込む');
+ await expect(filter).toHaveValue('demo-marriage');
+ await expect(page.locator('.list-title')).toContainText(/1\s*\/\s*30\s*件/);
+ await expect(page.getByRole('button',{name:'複数選択・分類変更',exact:true})).toBeVisible();
+ await budget();
+ await purpose.getByRole('button',{name:'未分類の購入品一覧を見る',exact:true}).click();
+ await expect(advanced.locator('summary')).toContainText('目的：未分類');
+ await advanced.locator('summary').click();
+ await expect(filter).toHaveValue('unclassified');
+ await expect(page.getByRole('button',{name:'絞り込みを解除',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
