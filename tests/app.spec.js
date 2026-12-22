@@ -1067,9 +1067,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(contracts).toContainText('期限・更新日はここで管理し、金額・支払いは家計簿の固定費で管理します。');
     await expect(contracts).toContainText('既存の契約・設備メモは参照用です。');
     await expect(contracts.getByRole('article')).toHaveCount(0);
-    await expect(contracts.getByRole('button',{name:'既存の契約・設備メモを見る ›',exact:true})).toBeVisible();
+    await expect(contracts.getByRole('button',{name:'生活メモ（契約・設備）を見る ›',exact:true})).toBeVisible();
     await contracts.getByRole('button',{name:'保険・契約・保証を追加 ›',exact:true}).click();
-    const contractEditor=page.getByRole('dialog',{name:'生活情報に追加',exact:true});
+    const contractEditor=page.getByRole('dialog',{name:'保険・契約・保証を追加',exact:true});
     await contractEditor.getByLabel('項目名',{exact:true}).fill('架空の通信契約テスト');
     await expect(contractEditor.getByLabel('契約の種類')).toBeVisible();
     await expect(contractEditor.getByLabel('契約の種類')).toHaveValue('');

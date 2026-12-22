@@ -278,3 +278,11 @@ body:has(.daily-home-review) .header{padding-inline:max(8px,env(safe-area-inset-
 
 .portal-setting .portal-cap-note{display:block;font-size:.75rem;line-height:1.4;color:inherit;overflow-wrap:anywhere}
 .portal-setting label>span{min-width:0}
+
+/* Home shortcuts mirror the living-directory entry names; no counts here. */
+.daily-home-review .home-shortcuts{gap:6px}
+.home-shortcut-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.home-shortcut-tile{display:grid;align-content:center;gap:2px;min-height:56px;min-width:0;padding:6px 4px;border:1px solid var(--portal-border);border-radius:9px;background:transparent;color:inherit;text-align:center;overflow-wrap:anywhere}
+.home-shortcut-tile strong{font-size:.85rem;line-height:1.3}
+.home-shortcut-tile small{font-size:.72rem;line-height:1.25;color:var(--daily-muted,inherit)}
+.home-shortcut-tile:focus-visible{outline:2px solid var(--daily-accent,currentColor);outline-offset:2px}

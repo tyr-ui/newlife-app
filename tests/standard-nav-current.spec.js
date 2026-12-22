@@ -43,10 +43,10 @@ for(const [width,theme] of [[320,'dark'],[390,'light']]){
   await record.focus();
   await expect(record).toBeFocused();
   const colors=await record.evaluate(el=>{
-   const nav=el.closest('nav'),style=getComputedStyle(el),icon=getComputedStyle(el.querySelector('span')),bg=getComputedStyle(nav).backgroundColor;
+   const nav=el.closest('nav'),style=getComputedStyle(el),icon=getComputedStyle(el.querySelector('span')),bg=getComputedStyle(nav).backgroundColor,badgeBackground=icon.backgroundColor;
    const luminance=c=>{const v=c.match(/[\d.]+/g).slice(0,3).map(Number).map(x=>{const a=x/255;return a<=.04045?a/12.92:((a+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]};
    const ratio=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
-   return {foreground:style.color,icon:icon.color,background:bg,outline:style.outlineColor,outlineWidth:parseFloat(style.outlineWidth),outlineStyle:style.outlineStyle,focusVisible:el.matches(':focus-visible'),textRatio:ratio(style.color,bg),iconRatio:ratio(icon.color,bg),focusRatio:ratio(style.outlineColor,bg)};
+   return {foreground:style.color,icon:icon.color,badgeBackground,background:bg,outline:style.outlineColor,outlineWidth:parseFloat(style.outlineWidth),outlineStyle:style.outlineStyle,focusVisible:el.matches(':focus-visible'),textRatio:ratio(style.color,bg),iconRatio:ratio(icon.color,badgeBackground),focusRatio:ratio(style.outlineColor,bg)};
   });
   console.log('STANDARD_NAV_CONTRAST',width,theme,colors);
   expect(colors.textRatio).toBeGreaterThanOrEqual(4.5);
