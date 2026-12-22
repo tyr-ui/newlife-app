@@ -245,3 +245,40 @@ test('目的別購入一覧の追加は選択中の有効な目的を初期入�
  await expect(editor).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
+
+
+test('目的別ToDoの直接追加と詳細追加は選択した目的を引き継ぐ',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.goto('/?demo=1&theme=dark');
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+ const filter=page.getByLabel('大分類で絞り込む',{exact:true});
+ const choose=async id=>{if(!await filter.isVisible())await page.locator('.compact-filter-details summary').click();await filter.selectOption(id)};
+ await choose('demo-marriage');
+ const form=page.getByRole('form',{name:'ToDoの直接追加'});
+ await expect(form).toContainText('追加先：結婚');
+ await form.getByRole('textbox').fill('架空の結婚写真を予約');
+ await form.getByRole('button',{name:'追加',exact:true}).click();
+ await expect(page.getByRole('region',{name:'ToDoの追加結果'})).toContainText('架空の結婚写真を予約');
+ await choose('demo-marriage');
+ await expect(page.locator('.todo-state-row .concept-line').filter({hasText:'架空の結婚写真を予約'})).toBeVisible();
+ await page.locator('.concept-add summary').click();
+ await page.getByRole('button',{name:'自由なToDo（詳細入力）を追加',exact:true}).click();
+ const editor=page.getByRole('dialog');
+ const purpose=editor.getByLabel('大分類（目的）',{exact:true});
+ await expect(purpose).toHaveValue('demo-marriage');
+ await purpose.selectOption('');
+ await expect(purpose).toHaveValue('');
+ await editor.getByRole('button',{name:'閉じる',exact:true}).click();
+ const closeConfirm=editor.getByRole('region',{name:'未保存の変更の確認'});
+ await expect(closeConfirm).toBeVisible();
+ await closeConfirm.getByRole('button',{name:'破棄して閉じる',exact:true}).click();
+ await expect(editor).toHaveCount(0);
+ await choose('unclassified');
+ await expect(form).not.toContainText('追加先：結婚');
+ await form.getByRole('textbox').fill('架空の未分類予定');
+ await form.getByRole('button',{name:'追加',exact:true}).click();
+ await choose('unclassified');
+ await expect(page.locator('.todo-state-row .concept-line').filter({hasText:'架空の未分類予定'})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
