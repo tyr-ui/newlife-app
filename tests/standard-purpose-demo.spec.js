@@ -174,3 +174,36 @@ test('目的別購入予算から古い絞り込みを解除して目的別一�
  await expect(page.getByRole('button',{name:'絞り込みを解除',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
+
+test('ライフイベントは既存目的を選んで未完了ToDo・購入品へ直接移動できる',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.goto('/?demo=1&theme=dark');
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ const openLife=async()=>{
+  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+  await page.getByRole('region',{name:'暮らしのメニュー'}).getByRole('button',{name:'ライフイベント',exact:true}).click();
+ };
+ await nav.getByRole('button',{name:'ToDo',exact:true}).click();
+ await page.getByRole('button',{name:'今日・7日以内',exact:true}).click();
+ await openLife();
+ const dialog=page.getByRole('dialog',{name:'ライフイベント（準備中）'});
+ const purpose=dialog.getByLabel('ライフイベントの目的');
+ const todo=dialog.getByRole('button',{name:'この目的の未完了ToDoを見る ›',exact:true});
+ const items=dialog.getByRole('button',{name:'この目的の購入品を見る ›',exact:true});
+ await expect(todo).toBeDisabled();
+ await expect(items).toBeDisabled();
+ await purpose.selectOption('demo-move');
+ await todo.click();
+ await expect(dialog).toHaveCount(0);
+ await expect(page.getByText('絞り込み中：引っ越し',{exact:true})).toBeVisible();
+ await expect(page.locator('.todo-state-row .concept-line').filter({hasText:'架空の電気契約'})).toBeVisible();
+ await expect(page.locator('.todo-state-row .concept-line').filter({hasText:'架空の手続き（期限超過）'})).toHaveCount(0);
+ await openLife();
+ await expect(purpose).toHaveValue('');
+ await purpose.selectOption('demo-marriage');
+ await items.click();
+ await expect(dialog).toHaveCount(0);
+ await expect(page.locator('.purchase-advanced-filters summary')).toContainText('目的：結婚');
+ await expect(page.locator('.list-title')).toContainText(/1\s*\/\s*30\s*件/);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
