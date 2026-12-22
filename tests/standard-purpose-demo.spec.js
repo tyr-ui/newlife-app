@@ -207,3 +207,41 @@ test('ライフイベントは既存目的を選んで未完了ToDo・購入品�
  await expect(page.locator('.list-title')).toContainText(/1\s*\/\s*30\s*件/);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
+
+test('目的別購入一覧の追加は選択中の有効な目的を初期入力し、変更もできる',async({page})=>{
+ await page.setViewportSize({width:320,height:700});
+ await page.goto('/?demo=1&theme=dark');
+ const nav=page.getByRole('navigation',{name:'主な画面'});
+ await nav.getByRole('button',{name:'暮らし',exact:true}).click();
+ await page.getByRole('region',{name:'暮らしのメニュー'}).getByRole('button',{name:'購入・備品',exact:true}).click();
+ const advanced=page.locator('.purchase-advanced-filters');
+ await page.getByRole('region',{name:'購入予算の概要'}).getByRole('button',{name:/内訳を見る/}).click();
+ await page.getByRole('region',{name:'共有の目的別購入予算'}).getByRole('button',{name:'結婚の購入品一覧を見る',exact:true}).click();
+ const filter=page.getByLabel('購入品の大分類で絞り込む');
+ const add=page.locator('.list-title').getByRole('button',{name:/買い物に追加/});
+ const editor=page.getByRole('dialog',{name:'買い物に追加'});
+ const purpose=editor.getByLabel('大分類（目的）',{exact:true});
+ await add.click();
+ await expect(purpose).toHaveValue('demo-marriage');
+ await purpose.selectOption('');
+ await expect(purpose).toHaveValue('');
+ await purpose.selectOption('demo-marriage');
+ await editor.getByRole('button',{name:'閉じる',exact:true}).click();
+ await expect(editor).toHaveCount(0);
+ await expect(advanced.locator('summary')).toContainText('目的：結婚');
+ await add.click();
+ await expect(purpose).toHaveValue('demo-marriage');
+ await editor.getByLabel('商品名',{exact:true}).fill('架空の結婚用購入品');
+ await editor.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(editor).toHaveCount(0);
+ await expect(page.locator('.list-title')).toContainText(/2\s*\/\s*31\s*件/);
+ await expect(page.locator('.record-list')).toContainText('架空の結婚用購入品');
+ // An unclassified view must not create a synthetic purpose id.
+ if(!await filter.isVisible())await advanced.locator('summary').click();
+ await filter.selectOption('unclassified');
+ await add.click();
+ await expect(purpose).toHaveValue('');
+ await editor.getByRole('button',{name:'閉じる',exact:true}).click();
+ await expect(editor).toHaveCount(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
