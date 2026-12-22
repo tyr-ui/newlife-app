@@ -1528,9 +1528,24 @@ test('双方向固定費は月払い・年払いを同じ正本で扱い、周�
  const a=sharedFixedCostStore(api),b=sharedFixedCostStore({...api,auth:{app,currentUser:{uid:'b'}}});
  assert.throws(()=>sharedFixedCostStore({...api,annualEnabled:undefined}));
  const first=await a.load();assert.equal(first.monthly,1000);assert.equal(first.annualTotal,12000);assert.equal(calls.length,4);
+ // Same timestamp but different contents/audit info must not overwrite or move.
+ const storedMonthly=records.get('fixedCosts/fee');
+ for(const patch of [{amount:2000},{updatedBy:'other'},{createdAt:stamp()},{active:false}]){
+  const changed={...storedMonthly,...patch};records.set('fixedCosts/fee',changed);
+  await assert.rejects(a.save('fee',annual,first.rows[0]),/他の端末/);
+  assert.equal(records.get('fixedCosts/fee'),changed);assert.equal(records.has('annualFixedCosts/fee'),false);
+ }
+ records.set('fixedCosts/fee',storedMonthly);
  fail=true;await assert.rejects(a.save('fee',annual,first.rows[0]),/test-write-failed/);assert.ok(records.has('fixedCosts/fee'));assert.equal(records.size,1);
  fail=false;await a.save('fee',annual,first.rows[0]);assert.equal(records.size,1);assert.ok(records.has('annualFixedCosts/fee'));
  const second=await b.load();assert.equal(second.monthly,0);assert.equal(second.annualFees,12000);assert.equal(second.monthlyAverage,1000);
+ const storedAnnual=records.get('annualFixedCosts/fee');
+ for(const patch of [{paymentMonth:7},{day:26},{createdBy:'other'}]){
+  const changed={...storedAnnual,...patch};records.set('annualFixedCosts/fee',changed);
+  await assert.rejects(b.save('fee',value,second.rows[0]),/他の端末/);
+  assert.equal(records.get('annualFixedCosts/fee'),changed);assert.equal(records.has('fixedCosts/fee'),false);
+ }
+ records.set('annualFixedCosts/fee',storedAnnual);
  await assert.rejects(b.save('fee',value,first.rows[0]));
  await b.save('fee',{...annual,amount:24000},second.rows[0]);assert.equal((await a.load()).monthlyAverage,2000);
  await a.save('fee',value,(await a.load()).rows[0]);assert.equal(records.size,1);assert.ok(records.has('fixedCosts/fee'));

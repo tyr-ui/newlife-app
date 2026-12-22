@@ -223,3 +223,9 @@ test('env, test-config, auth-adjacent and suffixed schema/migration names are pr
   for(const path of ['.env','.env.local','nested/.env.production','test-config.json','config/test-config.js','test-config/fixture.js','src/oauth.js','src/session.js','src/token.js','src/credential.js','src/login.js','src/user-schema.js','src/data-migration.js','src/app-schema/v2.js','playwright.config.js','playwright.config.ts','vitest.config.js','vitest.unit.config.ts','jest.config.cjs','nested/jest.config.js','tsconfig.json','tsconfig.app.json','src/auth_service.js','src/user_schema.js','src/login_page.js','src/data_migration.js'])assert.equal(isProtectedHostingPath(path),true,path)
   for(const path of ['src/author.js','src/tokenizer.js','src/environment.js','.envrc','src/logins.js','src/fixture.js','src/style.css'])assert.equal(isProtectedHostingPath(path),false,path)
 })
+
+// Run the independent, network-free production Rules readback safety tests in the existing CI command.
+import './check-notebook-rules.test.mjs';
+
+// Keep the metadata-only check under the same existing CI gate.
+import './check-notebook-indexes.test.mjs';

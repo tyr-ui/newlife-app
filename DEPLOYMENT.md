@@ -30,10 +30,37 @@ OIDCは対象リポジトリの数値ID、所有者数値ID、main、特定ワ�
 ## レビュー済み機能変更のHosting限定公開
 CSS限定の自動公開条件は維持する。非CSS差分がある場合に限り、`hosting-approved-release` が指すコミットのGit treeとmainの実行コミットのGit treeが完全一致する場合に、既存CI成功後のHosting限定公開を許可する。承認基準ブランチの存在・祖先関係・lockfileを引き続き要求し、公開直前にmain、基準、承認refとtreeを再確認する。レビュー済みPRの最新headでCIが成功し、基準からの累積差分をレビューした後にのみ承認refを設定する。squash統合でもtreeが一致すれば有効、無関係な差分が混入すれば停止。Rules/インデックスの変更が必要なリリース、権限・認証・課金変更はこの経路で公開しない。承認refは自動更新しない。既存の専用WIFとHostingのみの権限を維持する。公開成功のログを確認してから基準を公開済みSHAに進め、承認refを削除または次のレビュー済みtreeへ変更する。パス判定やtree一致は内容の安全性を証明しない。GitHub main/refの更新権限を信頼する設計。停止は基準refの削除。CI・初回機能公開・実機は検証後に記録する。
 
-## Hosting自動公開の保護範囲拡充（#562、未採用）
-状態：候補。2026-12-18に現main `e955671c` へ再同期した（対象3ファイルはmain側で未変更のため差分はそのまま適用可能）。採用はCI成功・独立レビュー・ユーザー確認を経たマージ後で、それまでは現行の保護範囲が正。
+## Hosting自動公開の保護範囲拡充（#562）
+状態：2026-12-18に独立レビューとCI成功を確認し、main `868ddffb` へ統合。公開済み基準 `fbfe7289` からのHosting限定公開・main CIの確認は別工程。
 
 - exact tree承認があっても、既存保護パスに加え全`.github`配下、`scripts`配下、既知の保存/スキーマ/接続モジュール、認証・権限・移行関連名（`auth`/`oauth`/`session`/`token`/`credential`/`login`等で始まる要素、`*-schema`/`*-migration`名を含む）、`.env*`、`test-config*`、依存設定（npmrc・shrinkwrap・Git属性/サブモジュール・Yarn/pnpm/Bun設定とlockfile、別階層の`package.json`/`package-lock.json`）、Firebase・Rules・Vite設定名の変更は自動公開不可とする。ルート`package.json`/`package-lock.json`の既存exact blob例外、CSS限定・基準祖先・exact tree確認は変更しない。
 - 名称/パス判定は最低限の機械判定であり、未知のコードの安全性を保証しない。ゲートは現行checkoutから動くため、判定自体を削除する変更をこの自己検査だけで防げるとは主張しない。workflow/ゲート変更の独立承認と、累積差分のレビューを必須とする。
 - 検証：架空gitで、承認tree一致でも保護対象の変更・追加・削除・改名を拒否し、通常UI/CSSの既存経路と承認後の混入停止が維持されることを否定試験で確認する。実際のref・Workflow・権限・公開設定・Rules・本番データは変更しない。
 - 未採用の別案：承認履歴の分岐対策として、旧承認refと独立レビュー済みheadを親に持ち、そのheadのtreeを正確に保持する承認記録commitをfast-forwardで設定する案がある。架空git回帰では検証済みだが、承認者の本人性・レビュー証跡・同時更新の管理が別途必要なため、実際のref更新手順への採用は保留する。
+
+## 連絡帳の本番Rules照合（読み取り専用、候補）
+- #540公開の前に、現行本番の既定Firestore Rulesと追加前の固定コミット 5add92e3094c3fd399857244ac2dc9a33a376c4c を照合する。公開後は候補6b11632f05fda1a4cde674c8999bb603e8da68b6と照合する（Rules本文が変更された場合は候補固定値を再レビューする）。
+- Firebase Rules REST APIのreleases.get / rulesets.getだけを使用し、対象projectを固定。既定releaseの旧形式/明示形式が両方あれば一致を要求する。取得前後のrelease確認、単一firestore.rulesファイル、UTF-8全文一致を要求。空白や改行を勝手に正規化しない。結果は一致可否・SHA256・Ruleset IDのみ、アクセストークンや本文は出さない。
+- 認証済みで既存の読み取り権限があるCloud Shell等、対象リポジトリと固定コミットが取得済みの環境から実行する。シェルのxtraceは無効のまま。認証の追加・IAM変更・課金・データ変更を行わない。
+
+```sh
+node --test scripts/check-notebook-rules.test.mjs
+gcloud auth print-access-token | node scripts/check-notebook-rules.mjs --before
+```
+
+- match:true（終了0）かつ取得時点の一致を確認した場合だけ、別途レビュー・正式CI・既存の公開手続きへ進む。不一致（終了2）・権限/通信/形式の失敗（終了1）は停止。公開直前に再照合し、公開後は --after で確認する。照合と公開の間の競合を完全には排除しない。旧Rules本文とRuleset IDは管理者が保管し、必要なら旧Rulesを再適用、投稿は削除しない。照合ツール自体は公開しない。
+- 公式API: https://firebase.google.com/docs/reference/rules/rest/v1/projects.releases/get 、https://firebase.google.com/docs/reference/rules/rest/v1/projects.rulesets/get 。本番API実行は未実施。現在のコネクタからは実行できないため、既存の認証済み環境での照合結果が必要。追加権限で回避しない。
+
+- 2026-12-18 再同期時：固定した比較元のRules blobが最新mainおよび #540の候補headのRules blobとそれぞれ完全一致することを確認した。これはGit上の一致であり本番Rulesの一致とは区別する。
+
+- 既存の main 限定手動workflow「Firebase production (manual)」に読み取り専用の `notebook_rules_check` 入力を追加する（候補）。`before` / `after` のときは project_number を空欄、deploy/hosting_only を両方falseとする。混在入力や別projectは認証前に拒否する。既存WIFサービスアカウント・権限・公開ステップを維持し、gcloudの既存認証による短命トークンを標準入力で照合ツールへ渡す。Rules読み取りに失敗した場合は権限を増やさず停止。通常の公開経路は `none`（既定）を使用する。実際のworkflowからのAPI読取は未確認。
+
+## 連絡帳公開前のFirestoreインデックス読み取り専用照合
+- `notebook_rules_check=indexes` は既存main限定WIFで、deploy/hosting_only=false・project_number空欄のときだけ実行する。追加IAMなし。固定`shinseikatsu-a8922/(default)` の管理APIへのGETのみで、ドキュメント取得・変更・デプロイを行わない。
+- 全ページの複合・明示除外・TTL・管理操作とデータベース既定index設定を照合。複合0、recordsの5つの明示空除外のみ、TTL0、進行中操作0、既定昇順/降順/配列のcollection scopeのみを要求。一覧に明示されたDB全体の既定フィールドを再利用し、一覧にない場合だけ専用GETで取得（欠落を既定値と推定しない）。未知の結果・権限不足・不完全取得・状態不一致は停止し、件数・一致可否または固定段階名とHTTPステータス等の安全な診断のみを出力。応答本文やトークンはログ出力しない。collectionGroups/- の一覧のみ既定pageSizeで取得。HTTP 400の場合に限り同じ既存WIFのgcloudによる全DB読み取り専用一覧（indexes composite list / indexes fields list / fields ttls list）を代替として使用。固定project・database・JSON形式・設定件数上限10001に達しない完全応答のみを受理し、同一条件で照合する。401/403その他の失敗は代替せず停止。gcloud標準エラーや生の一覧は出力しない。代替利用の有無は件数とともに出力。既定フィールドの一覧仕様：https://docs.cloud.google.com/sdk/gcloud/reference/firestore/indexes/fields/list 。公式REST仕様：https://docs.cloud.google.com/firestore/docs/reference/rest/v1/projects.databases.collectionGroups.fields/list 、https://docs.cloud.google.com/firestore/docs/reference/rest/v1/projects.databases.collectionGroups.indexes/list 、https://docs.cloud.google.com/firestore/docs/reference/rest/v1/projects.databases.operations/list 。
+- `node --test scripts/check-notebook-indexes.test.mjs scripts/check-notebook-rules.test.mjs` で架空レスポンスと入力ガードを検証する。実行時の権限・デフォルト設定の実際の応答形式は実地照合まで未検証。match:trueはその瞬間の定義と確認済み状態の一致であり、CLIのno-op保証、将来の競合防止、復旧経路の確定、Rules公開承認の代替ではない。#383の公開直前/事後照合・復旧条件を維持。
+
+## 連絡帳の復旧証拠の読み取り専用照合（#383、#585の補助）
+- `notebook_rules_check=recovery` は既存main限定WIFで、deploy/hosting_only=false・project_number空欄のときのみ行う。プロジェクトを固定し、公開中の旧Rules本文と不変Ruleset IDを照合し、2種類の既定release名の片方だけが存在すること、更新時刻を含む再GETの一致を要求する。旧Rules本文やcredentialはログに出さない。既に存在するRulesetのGET以外にRules APIへの操作なし。
+- Resource Managerの [projects.testIamPermissions](https://docs.cloud.google.com/resource-manager/reference/rest/v3/projects/testIamPermissions) に固定4権限（release get/update、ruleset get/create）を照会する。HTTP POSTだが権限の読み取り照会であり、IAM付与、Policy書換え、Ruleset作成、release更新は一切行わない。既存OAuthスコープが不足、API未有効、拒否、未知応答、部分一致なら停止し、自動有効化や権限追加をしない。本文不一致時は権限照会も行わない。
+- 成功は一時点の旧版・既存権限の証拠に限る。個別release更新の成功、並行変更の原子的防止、復旧実行成功を保証しない。出力のwriteAuthorizedは常にfalse。実行器追加・#540本番公開は別判断であり、本modeの成功で#383の残ゲートを外さない。インデックスの直前/事後照合も別途維持。

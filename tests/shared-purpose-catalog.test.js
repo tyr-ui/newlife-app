@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readPurposeCatalog,planPurposeCatalog,planPurposeAssignment,explicitPurposeAssignments,sharedPurposeActions,readSharedPurposeActions,readSharedPurchaseTotals} from '../src/shared-purpose-catalog.js';
+import {readPurposeCatalog,planPurposeCatalog,planPurposeAssignment,explicitPurposeAssignments,sharedPurposeActions,readSharedPurposeActions,readSharedPurchaseTotals,planPurchasePurposeBatch} from '../src/shared-purpose-catalog.js';
 import {purchasePurposeTotals} from '../src/purchase-purpose-totals.js';
 import {pack,unpack,createBackup,parseImport,recordKey} from '../src/model.js';
 import {dailyActionCounts,actionEntries} from '../src/todo-period.js';
@@ -73,4 +73,29 @@ test('目的分類の不整合時も既存ToDoを保持し、曖昧な購入内�
  }
  assert.equal(readSharedPurchaseTotals([item],catalog).totals.total.pending,1200);
  assert.equal(readSharedPurposeActions([first,second],catalog).available,true);
+});
+
+test('購入の一括目的変更は選択したrevisionを全件保持し、金額・商品分類・既存値・他レコードに影響しない',()=>{
+ const a=row('items','a',{name:'架空品A',category:'家具',estimatedPrice:1200,purchasePlanned:true,notes:'keep'},2);
+ const b=row('items','b',{name:'架空品B',category:'家電',actualPrice:500,purchasePlanned:true,purposeId:'wedding'},3);
+ const c=row('items','c',{name:'架空品C',category:'家電',estimatedPrice:900,purchasePlanned:false},4);
+ const task=row('tasks','d',{title:'架空手続き',completed:false,purposeId:'move'},5);
+ const rows=[a,b,c,task],selected=[{key:a.key,revision:2},{key:b.key,revision:3}];
+ const prior=structuredClone(rows),before=purchasePurposeTotals(rows,catalog,explicitPurposeAssignments(rows));
+ const plan=planPurchasePurposeBatch(rows,selected,'wedding',catalog);
+ assert.equal(plan.changedCount,1);assert.equal(plan.changes.length,2); // no-op revision guard too
+ assert.deepEqual(plan.changes.map(p=>p.revision),[2,3]);
+ assert.deepEqual(plan.changes[0].record.data,{...a.data,purposeId:'wedding'});
+ assert.deepEqual(plan.changes[1].record.data,b.data);
+ const changed=[stored(plan.changes[0]),stored(plan.changes[1]),c,task];
+ const result=purchasePurposeTotals(changed,catalog,explicitPurposeAssignments(changed));
+ assert.deepEqual(result.total,before.total);assert.equal(result.groups.find(g=>g.id==='wedding').count,2);
+ assert.deepEqual(rows,prior);
+ const cleared=planPurchasePurposeBatch(changed,changed.slice(0,2).map(r=>({key:r.key,revision:r.revision})),null,catalog);
+ assert.equal(cleared.changedCount,2);assert.ok(cleared.changes.every(p=>!Object.hasOwn(p.record.data,'purposeId')));
+ assert.equal(cleared.changes[0].record.data.category,'家具');
+ for(const [rs,sel,dest] of [[rows,[...selected,selected[0]],'move'],[rows,[{key:a.key,revision:1}], 'move'],
+  [rows,[{key:'items~missing',revision:1}], 'move'],[rows,[{key:task.key,revision:5}], 'move'],[[{...a,deleted:true},b],selected,'move'],[rows,selected,'missing'],[rows,[],'move'],[[...rows,a],selected,'move']]){
+  assert.throws(()=>planPurchasePurposeBatch(rs,sel,dest,catalog));
+ }
 });

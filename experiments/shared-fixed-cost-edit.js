@@ -21,10 +21,17 @@ function readRecord(id,data,cycle,annualEnabled){
  validate(id,value,annualEnabled);
  return {id,...value,createdBy:data.createdBy,createdAt:data.createdAt,updatedBy:data.updatedBy,updatedAt:data.updatedAt};
 }
+// Match the ledger recurring-store guard: a version timestamp alone is not
+// enough when stored content or audit metadata differs from the loaded record.
+export function sameSharedFixedCostRecord(before,after){
+ return Boolean(before&&after&&before.id===after.id&&
+  ['createdAt','updatedAt'].every(k=>typeof before[k]?.isEqual==='function'&&typeof after[k]?.isEqual==='function'&&before[k].isEqual(after[k]))&&
+  [...fields,...cycleFields,'createdBy','updatedBy'].every(k=>before[k]===after[k]));
+}
 function sameRows(a,b){
  if(a.length!==b.length)return false;
  const old=new Map(a.map(r=>[r.id,r]));
- return b.every(r=>{const before=old.get(r.id);return before&&before.createdAt.isEqual(r.createdAt)&&before.updatedAt.isEqual(r.updatedAt)&&[...fields,...cycleFields,'createdBy','updatedBy'].every(k=>before[k]===r[k])});
+ return b.every(r=>sameSharedFixedCostRecord(old.get(r.id),r));
 }
 function summarize(rows){
  const monthly=rows.reduce((sum,r)=>sum+(r.active&&cycleOf(r)==='monthly'?r.amount:0),0);
@@ -77,7 +84,7 @@ export function sharedFixedCostStore({db,auth,collection,doc,getDocsFromServer,r
    const sourceIndex=cycles.indexOf(source),snap=snapshots[sourceIndex];
    if(snapshots.some((s,i)=>i!==sourceIndex&&s.exists()))throw duplicate();
    const fresh=snap.exists()?readRecord(id,snap.data(),source,annualEnabled):null;
-   if(old?!fresh||!fresh.updatedAt.isEqual(old.updatedAt):fresh!==null)throw Error('他の端末で変更されました。開き直してください。');
+   if(old?!sameSharedFixedCostRecord(old,fresh):fresh!==null)throw Error('他の端末で変更されました。開き直してください。');
    const stamp=serverTimestamp(),moving=source!==target;
    tx.set(refs[target],{...value,createdBy:!moving&&fresh?fresh.createdBy:uid,createdAt:!moving&&fresh?fresh.createdAt:stamp,updatedBy:uid,updatedAt:stamp});
    if(moving)tx.delete(refs[source]);
