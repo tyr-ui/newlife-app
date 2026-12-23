@@ -1342,10 +1342,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(dialog.getByLabel('家計簿用の実際の支払日')).toHaveValue('');
     await expect(dialog.getByLabel('家計簿用の店舗名')).toHaveValue('架空店舗');
     await dialog.getByLabel('家計簿用の実際の支払日').fill('2026-12-03');
-    let handoffPrompt='';
-    page.once('dialog',p=>{handoffPrompt=p.message();return p.dismiss()});
     await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
-    expect(handoffPrompt).toContain('未保存の入力');
+    await expect(dialog.getByRole('region',{name:'未保存の変更の確認'})).toContainText('未コピー入力');
+    await dialog.getByRole('button',{name:'編集に戻る',exact:true}).click();
     await expect(dialog.getByLabel('家計簿用の実際の支払日')).toHaveValue('2026-12-03');
     page.once('dialog',p=>p.dismiss());
     await dialog.getByRole('button',{name:'保存',exact:true}).click();
