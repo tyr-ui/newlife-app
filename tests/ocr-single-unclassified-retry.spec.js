@@ -127,8 +127,8 @@ test('個別OCRは配置再試行・候補反映・折りたたみ・編集終�
   await expect(retry).toBeHidden();
   await dialog.getByText('スクリーンショットから読み取る',{exact:true}).click();
   await expect(retry).toBeVisible();
-  page.once('dialog',d=>d.accept());
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await dialog.getByRole('button',{name:'破棄して閉じる',exact:true}).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole('button',{name:/買い物に追加$/}).click();
   await dialog.getByText('スクリーンショットから読み取る',{exact:true}).click();
