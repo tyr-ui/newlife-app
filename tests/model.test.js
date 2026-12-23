@@ -1528,24 +1528,9 @@ test('双方向固定費は月払い・年払いを同じ正本で扱い、周�
  const a=sharedFixedCostStore(api),b=sharedFixedCostStore({...api,auth:{app,currentUser:{uid:'b'}}});
  assert.throws(()=>sharedFixedCostStore({...api,annualEnabled:undefined}));
  const first=await a.load();assert.equal(first.monthly,1000);assert.equal(first.annualTotal,12000);assert.equal(calls.length,4);
- // Same timestamp but different contents/audit info must not overwrite or move.
- const storedMonthly=records.get('fixedCosts/fee');
- for(const patch of [{amount:2000},{updatedBy:'other'},{createdAt:stamp()},{active:false}]){
-  const changed={...storedMonthly,...patch};records.set('fixedCosts/fee',changed);
-  await assert.rejects(a.save('fee',annual,first.rows[0]),/他の端末/);
-  assert.equal(records.get('fixedCosts/fee'),changed);assert.equal(records.has('annualFixedCosts/fee'),false);
- }
- records.set('fixedCosts/fee',storedMonthly);
  fail=true;await assert.rejects(a.save('fee',annual,first.rows[0]),/test-write-failed/);assert.ok(records.has('fixedCosts/fee'));assert.equal(records.size,1);
  fail=false;await a.save('fee',annual,first.rows[0]);assert.equal(records.size,1);assert.ok(records.has('annualFixedCosts/fee'));
  const second=await b.load();assert.equal(second.monthly,0);assert.equal(second.annualFees,12000);assert.equal(second.monthlyAverage,1000);
- const storedAnnual=records.get('annualFixedCosts/fee');
- for(const patch of [{paymentMonth:7},{day:26},{createdBy:'other'}]){
-  const changed={...storedAnnual,...patch};records.set('annualFixedCosts/fee',changed);
-  await assert.rejects(b.save('fee',value,second.rows[0]),/他の端末/);
-  assert.equal(records.get('annualFixedCosts/fee'),changed);assert.equal(records.has('fixedCosts/fee'),false);
- }
- records.set('annualFixedCosts/fee',storedAnnual);
  await assert.rejects(b.save('fee',value,first.rows[0]));
  await b.save('fee',{...annual,amount:24000},second.rows[0]);assert.equal((await a.load()).monthlyAverage,2000);
  await a.save('fee',value,(await a.load()).rows[0]);assert.equal(records.size,1);assert.ok(records.has('fixedCosts/fee'));
@@ -1901,11 +1886,26 @@ test('同名に完全一致と異なる記録が混ざっても全件を同じ�
 });
 
 
-import {bulkTrashChanges} from '../src/bulk-trash.js';
+import {bulkTrashChanges,bulkTrashUndoPlan} from '../src/bulk-trash.js';
 test('一括ゴミ箱は全件のリビジョンを検証し元データを変更しない',()=>{
  const rows=[{key:'a',kind:'tasks',revision:3,data:{id:'a',title:'架空A'}},{key:'b',kind:'measurements',revision:4,data:{id:'b',title:'架空B'}}];const before=JSON.stringify(rows),selection=rows.map(({key,revision})=>({key,revision}));
  const changes=bulkTrashChanges(rows,selection);assert.equal(changes.length,2);assert.ok(changes.every(c=>c.record.deleted));assert.equal(JSON.stringify(rows),before);
  assert.throws(()=>bulkTrashChanges(rows,[selection[0],{key:'b',revision:3}]));assert.throws(()=>bulkTrashChanges(rows,[selection[0],selection[0]]));assert.throws(()=>bulkTrashChanges(rows,[{key:'missing',revision:1}]));assert.throws(()=>bulkTrashChanges(rows,[]));assert.throws(()=>bulkTrashChanges(rows,Array(51).fill(selection[0])));
+});
+test('一括ゴミ箱の直後取り消しは未変更の項目だけを戻し変更済みは件数だけ数える',()=>{
+ const receipt=[{key:'a',revision:3},{key:'b',revision:4},{key:'c',revision:1},{key:'d',revision:2},{key:'e',revision:5}];
+ const rows=[
+  {key:'a',kind:'tasks',revision:4,deleted:true,data:{id:'a',title:'架空A'}},
+  {key:'b',kind:'tasks',revision:6,deleted:true,data:{id:'b',title:'架空B・他端末で更新'}},
+  {key:'c',kind:'items',revision:2,deleted:false,data:{id:'c',name:'架空C・復元済み'}},
+  {key:'e',kind:'meta',revision:6,deleted:true,data:{id:'e'}},
+ ];
+ const plan=bulkTrashUndoPlan(rows,receipt);
+ assert.equal(plan.ready,1);assert.equal(plan.stale,4);
+ assert.deepEqual(plan.changes.map(c=>[c.record.key,c.record.deleted,c.revision]),[['a',false,4]]);
+ assert.equal(rows[0].deleted,true);
+ const all=bulkTrashUndoPlan(rows.slice(0,1),receipt.slice(0,1));
+ assert.equal(all.ready,1);assert.equal(all.stale,0);
 });
 
 

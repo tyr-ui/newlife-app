@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
 import {linkedFixedCostId} from './list-organize.js';
 import {isPlainGuideMemo} from './memo-entry.js';
-import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget, isWishlistItem, taskProgressPatch, shiftCalendarDay } from './model.js';
+import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget, isWishlistItem, taskProgressPatch, shiftCalendarDay, todayIn } from './model.js';
 import { ItemThumbnail } from './item-thumbnail.jsx';
 import { OfferEditor } from './offers.jsx';
 import { DimensionCheck } from './dimensions.jsx';
@@ -14,6 +14,8 @@ import { ScreenshotIntake } from './screenshot-intake.jsx';
 import { intakePatch } from './screenshot-intake.js';
 import { feedbackMarker, validateOffers } from './offers.js';
 import {canClassifyTodo,todoClassification,todoClassifications,classifyTodo} from './todo-classification.js';
+import {normalizeSearch} from './list-search.js';
+import {telHref} from './contact-actions.js';
 
 // Only warn while an unsaved draft exists; do not persist private input.
 export function useUnsavedClose(dirty, close, onDirty) {
@@ -62,15 +64,16 @@ export function CategorySelect({label,value,set,categories}){
   {custom&&<label>新しい分類名<input maxLength={80} value={value} onChange={e=>set(e.target.value)} required/></label>}</>;
 }
 function Field({ name, field, initial, value, set, required, stores, plainCandidates, categories, categoryField, categoryDropdown, adoptBudget, reviewTarget, inputRef, invalid, describedBy }) {
+  const urlNoticeId = useId();
   const { label, type, options, min, max } = fieldSpec(field);
   if (categoryDropdown) return <CategorySelect label={label} value={value} set={set} categories={categories}/>;
   if (type === 'offers') return <OfferEditor value={value} set={set} adoptBudget={adoptBudget} reviewTarget={reviewTarget}/>;
   if (type === 'checkbox') {
-    return <label className="check-field"><input type="checkbox" checked={value === true} onChange={(event) => set(event.target.checked)} />{label}</label>;
+    return <label className="check-field"><input type="checkbox" aria-describedby={describedBy} checked={value === true} onChange={(event) => set(event.target.checked)} />{label}</label>;
   }
   if (type === 'choice') {
     const choices = value && !options.includes(value) ? [value, ...options] : options;
-    return <label>{label}<select aria-label={label} value={value} onChange={(event) => set(event.target.value)}>
+    return <label>{label}<select aria-label={label} aria-describedby={describedBy} value={value} onChange={(event) => set(event.target.value)}>
       <option value="">未設定</option>
       {choices.map((choice) => <option key={choice}>{choice}</option>)}
     </select></label>;
@@ -90,9 +93,14 @@ function Field({ name, field, initial, value, set, required, stores, plainCandid
     return <label>{type === 'json' && plainCandidates ? '候補リスト（1行に1件）' : label}<textarea aria-label={type === 'json' && plainCandidates ? '候補リスト（1行に1件）' : label} rows={type === 'json' ? 2 : 3} value={value} onChange={(event) => set(event.target.value)} /></label>;
   }
   const inputType = type === 'date' && initial && !validDay(initial) ? 'text' : type === 'date' || type === 'number' ? type : 'text';
-  return <label>{label}<input ref={inputRef} aria-invalid={invalid||undefined} aria-describedby={describedBy} type={inputType} min={value === initial && initial < min ? initial : min} max={value === initial && initial > max ? initial : max} step={type === 'number' ? 1 : undefined}
+  const href = name === 'url' ? safeUrl(value) : '';
+  // A URL without http(s):// only failed at save time with a message at the
+  // foot of the form; the partner-facing link simply never appears. Warn
+  // under the field while typing so the fix is obvious before saving.
+  const invalidUrl = name === 'url' && String(value ?? '').trim() !== '' && !href;
+  return <><label>{label}<input ref={inputRef} name={name} aria-invalid={invalid||undefined} aria-describedby={invalidUrl ? urlNoticeId : describedBy} type={inputType} min={value === initial && initial < min ? initial : min} max={value === initial && initial > max ? initial : max} step={type === 'number' ? 1 : undefined}
     inputMode={name === 'url' ? 'url' : name === 'phone' ? 'tel' : undefined}
-    value={value} required={required} list={categoryField&&categories.length?'editor-category-options':undefined} onChange={(event) => set(event.target.value)} /></label>;
+    value={value} required={required} list={categoryField&&categories.length?'editor-category-options':undefined} onChange={(event) => set(event.target.value)} /></label>{href&&<p className="muted"><a href={href} target="_blank" rel="noopener noreferrer">リンクを開く ↗</a></p>}{invalidUrl&&<p className="notice" id={urlNoticeId} role="status">このURLはリンクとして開けません。http:// または https:// から始まるURLに直すと、一覧から開けるようになります。</p>}</>;
 }
 
 const memoFields={title:'題名',detail:{...tables.guides.fields.detail,label:'本文'},url:'URL（任意）',topic:'分類（任意）'};
@@ -103,11 +111,11 @@ const purchaseGroups = [
   { key: 'delivery', label: '購入時期・配送・担当', keys: ['phase','delivery','buyer','owner','check'] },
 ];
 
-export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, live=false, remove, noteSettings={}, relativeDeadlineCount=0, focusMoveDate=false, purposeEnabled=false, contractEnabled=false, contractItems=[], contractStartOpen=false, initialReadOnly=false, memoOnly=false }) {
+export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, live=false, remove, noteSettings={}, relativeDeadlineCount=0, relativeDeadlineOffsets=[], focusMoveDate=false, purposeEnabled=false, contractEnabled=false, contractItems=[], contractStartOpen=false, initialReadOnly=false, memoOnly=false, onDuplicate, existingTitles=[] }) {
   const [reading,setReading]=useState(Boolean(row&&kind==='measurements'&&initialReadOnly));
   const measurementTitleRef=useRef(null),measurementReadRef=useRef(null),focusMeasurementEdit=useRef(false);
   useEffect(()=>{if(!reading&&focusMeasurementEdit.current){focusMeasurementEdit.current=false;const field=measurementTitleRef.current;field?.focus({preventScroll:true});field?.scrollIntoView({block:'center'});}},[reading]);
-  const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (['items','tasks','measurements','guides'].includes(kind)?draft:undefined) ?? {};
+  const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? draft ?? {};
   const plainMemo=kind==='guides'&&!feedback&&memoOnly&&(!row||isPlainGuideMemo(initial));
   const baseFields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : plainMemo ? memoFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;
@@ -155,11 +163,230 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const relativeDate=Number.isInteger(relativeOffset)&&Math.abs(relativeOffset)<=36500?shiftCalendarDay(noteSettings.moveInDate,relativeOffset):'';
   const fixedDate=kind==='delivery'?values.date:values.due;
   const relativeHelp=validDay(fixedDate)?'固定の期限 '+fixedDate.replaceAll('-','/')+' を優先します。':relativeOffset===null?'相対日数を入力すると入居日から期限を計算します。':!Number.isInteger(relativeOffset)||Math.abs(relativeOffset)>36500?'相対日数は範囲内の整数で入力してください。':relativeDate?(noteSettings.moveInConfirmed?'計算した期限：':'予定：')+relativeDate.replaceAll('-','/')+(noteSettings.moveInConfirmed?'':'（入居日未確定）'):'入居日が未設定、または計算できない日付です。';
+  // A mistyped year/month silently becomes an overdue item on save; warn
+  // inline (without blocking legitimate past-due records) while editing.
+  const effectiveDue=validDay(fixedDate)?fixedDate:relativeDate;
+  const pastDue=kind==='tasks'&&validDay(effectiveDue)&&effectiveDue<todayIn(noteSettings.timezone)&&values.completed!==true&&values.status!=='完了';
+  // Mirror of the past-date warning: a due date more than five years out
+  // (a mistyped year) keeps the task out of every urgent count until then,
+  // so the partner reads it as not needed for a long time. Deliberate
+  // long-term renewals stay saveable.
+  const daysUntilDue=kind==='tasks'&&validDay(effectiveDue)?Math.round((Date.parse(effectiveDue+'T00:00:00Z')-Date.parse(todayIn(noteSettings.timezone)+'T00:00:00Z'))/86400000):NaN;
+  const farDue=Number.isFinite(daysUntilDue)&&daysUntilDue>1825&&values.completed!==true&&values.status!=='完了';
+  const pastDueId=useId();
+  const pastDueNotice=pastDue?<p className="notice" id={pastDueId} role="status">期限（{effectiveDue.replaceAll('-','/')}）が過去の日付です。保存すると期限超過として表示されます。年・月の入力間違いでないか確認してください。意図した過去の期限なら、そのまま保存できます。</p>:farDue?<p className="notice" id={pastDueId} role="status">期限（{effectiveDue.replaceAll('-','/')}）は約{Math.round(daysUntilDue/365)}年先です。保存するとその日まで要対応の件数に入らず、共有相手には当面やらなくてよい用事に見えます。年・月の入力間違いでないか確認してください。長期の更新期限など意図した日付なら、そのまま保存できます。</p>:null;
+  // A phone value that cannot become a tel: link (typo, kana, too few
+  // digits) otherwise saves silently and the partner only finds plain text
+  // where a call button was expected. Extensions/short codes are also
+  // plain text by design, so warn without blocking the save.
+  const phoneText=kind==='contacts'?String(values.phone??'').trim():'';
+  const phoneNotice=phoneText&&!telHref(phoneText);
+  const phoneNoticeId=useId();
+  // A carry-in verdict or a checked mark with no measured value leaves no
+  // basis in the record; the partner reads it as a settled judgement.
+  const measureNotice=kind==='measurements'&&!String(values.answer??'').trim()&&(['搬入可','要調整'].includes(values.carryIn)||values.checked===true);
+  const measureNoticeId=useId();
+  // Changing/confirming the move-in date shifts every relative deadline at
+  // once; some can silently land in the past and turn overdue on save.
+  const relativeOffsets=Array.isArray(relativeDeadlineOffsets)?relativeDeadlineOffsets.filter(Number.isInteger):[];
+  const relativeCount=relativeOffsets.length||relativeDeadlineCount;
+  const shiftedRelative=kind==='meta'&&validDay(values.moveInDate)?relativeOffsets.map(offset=>shiftCalendarDay(values.moveInDate,offset)).filter(validDay):[];
+  const pastRelative=shiftedRelative.filter(day=>day<todayIn(values.timezone||noteSettings.timezone)).sort();
+  const moveDateNoticeId=useId();
+  // Mirror of the past-shift warning: a move-in date years out (a mistyped
+  // year) pushes every relative deadline out with it, so nothing surfaces
+  // as urgent and the partner reads the whole move as far away. A genuinely
+  // distant move stays saveable.
+  const daysUntilMove=kind==='meta'&&validDay(values.moveInDate)?Math.round((Date.parse(values.moveInDate+'T00:00:00Z')-Date.parse(todayIn(values.timezone||noteSettings.timezone)+'T00:00:00Z'))/86400000):NaN;
+  const farMoveDate=Number.isFinite(daysUntilMove)&&daysUntilMove>730;
+  const farMoveDateId=useId();
+  // A zero quantity still counts its full estimate/actual in the purchase
+  // budget, so the partner sees money committed to an item of 0 pieces.
+  const qtyAmount=Number(values.actualPrice)>0?Number(values.actualPrice):Number(values.estimatedPrice);
+  const qtyNotice=kind==='items'&&values.qty!==''&&Number(values.qty)===0&&includesPurchase(values)&&qtyAmount>0;
+  const qtyNoticeId=useId();
+  // A question marked checked with no answer recorded leaves the open list
+  // as if settled; the partner cannot tell what was actually confirmed.
+  const questionNotice=kind==='questions'&&!feedback&&values.checked===true&&!String(values.answer??'').trim();
+  const questionNoticeId=useId();
+  // A skipped status overrides the purchase-planned flag in the budget, so
+  // a recorded actual amount silently drops out of the spending totals.
+  const skippedActual=kind==='items'&&values.status==='見送り'&&Number(values.actualPrice)>0?Number(values.actualPrice):0;
+  const skippedActualId=useId();
+  // A contact marked checked with neither phone nor URL leaves the partner
+  // a name and a check mark but no way to reach the contact.
+  const contactNotice=kind==='contacts'&&values.checked===true&&!String(values.phone??'').trim()&&!String(values.url??'').trim();
+  const contactNoticeId=useId();
+  // Mirror of the answered-question warning: a contact whose phone/URL is
+  // recorded but left unchecked stays in the unconfirmed count as if the
+  // contact details were not yet verified; the partner may re-check them.
+  const contactReadyNotice=kind==='contacts'&&values.checked!==true&&Boolean(telHref(phoneText)||safeUrl(String(values.url??'').trim()));
+  const contactReadyId=useId();
+  // A fixed-cost guide counts only when both amount and cost basis are set;
+  // either one alone saves silently and stays out of the monthly totals.
+  const costBasisSet=['月額固定費（確定）','月額固定費（見込み）','年額固定費（確定）','年額固定費（見込み）'].includes(values.costBasis);
+  const fixedCostNotice=kind==='guides'&&!plainMemo&&!linkedGuide&&((costBasisSet&&(values.amount===''||values.amount==null))||(!values.costBasis&&Number(values.amount)>0));
+  const fixedCostNoticeId=useId();
+  // An explicit 0 yen with a fixed-cost basis counts in the totals as a
+  // settled zero, unlike the empty-amount warning above; a mistyped or
+  // not-yet-decided amount then reads as a free contract to the partner.
+  const fixedCostZeroNotice=kind==='guides'&&!plainMemo&&!linkedGuide&&costBasisSet&&values.amount!==''&&values.amount!=null&&Number(values.amount)===0;
+  const fixedCostZeroId=useId();
+  // A purely numeric measurement with no unit reads as a bare number in the
+  // list; the partner cannot tell cm from mm at carry-in time. Answers that
+  // carry their own unit in text (幅80cmなど) need no warning.
+  const measureAnswerText=kind==='measurements'?String(values.answer??'').trim():'';
+  const unitNotice=Boolean(measureAnswerText&&/[0-9０-９]/.test(measureAnswerText)&&/^[0-9０-９.,\s×xX*\/-]+$/.test(measureAnswerText)&&!String(values.unit??'').trim());
+  const unitNoticeId=useId();
+  // Mirror of the missing-unit warning: an answer that already carries one
+  // unit (幅80cm) with a different unit in the unit field (mm) shows both
+  // in the list, so the partner cannot tell which dimension is right.
+  // Mixed-unit answers (幅80cm 奥行400mm) are legitimate, so only warn
+  // when the answer carries exactly one recognised unit.
+  const unitTokens=[['mm',/mm|㎜|ミリ/i],['cm',/cm|㎝|センチ/i],['m',/(?<![a-z])m(?![a-z])|メートル/i]];
+  const answerUnits=unitTokens.filter(([,pattern])=>pattern.test(measureAnswerText)).map(([unit])=>unit);
+  const fieldUnits=unitTokens.filter(([,pattern])=>pattern.test(String(values.unit??''))).map(([unit])=>unit);
+  const unitConflictNotice=kind==='measurements'&&answerUnits.length===1&&fieldUnits.length>0&&!fieldUnits.includes(answerUnits[0]);
+  const unitConflictId=useId();
+  // An actual amount recorded while still 'considering' counts in the
+  // budget as spent, yet the list still reads 検討中・未注文, so the
+  // partner cannot tell whether it was bought. Warn without blocking
+  // (a deposit or a quote mistakenly entered as actual stays possible).
+  const consideringActual=kind==='items'&&values.status==='検討中'&&includesPurchase(values)&&Number(values.actualPrice)>0?Number(values.actualPrice):0;
+  const consideringActualId=useId();
+  // An ordered/received item with a recorded actual amount but the
+  // purchase-planned flag off drops out of every budget total (and out of
+  // purchaseIssues) with only a generic muted note; a mistyped uncheck
+  // then hides money already spent from the partner. Owned legacy items
+  // are excluded: their past actuals are deliberately out of scope.
+  const unplannedActual=kind==='items'&&values.purchasePlanned!==true&&['注文済み','受取済み'].includes(values.status)&&Number(values.actualPrice)>0?Number(values.actualPrice):0;
+  const unplannedActualId=useId();
+  // An item marked owned but with status 見送り displays as skipped/unneeded
+  // (itemDisplayStatus checks skipped first) and stays out of the budget, so
+  // the partner reads an owned item as one that was given up on.
+  const ownedSkippedNotice=kind==='items'&&values.owned===true&&values.status==='見送り';
+  const ownedSkippedId=useId();
+  // An amount with cost basis 集計対象外 stays out of the monthly/yearly
+  // totals just like the one-sided cases above, but no warning fired; a
+  // mistyped basis then hides a real fixed cost from the partner.
+  const excludedAmount=kind==='guides'&&!plainMemo&&!linkedGuide&&values.costBasis==='集計対象外'&&Number(values.amount)>0?Number(values.amount):0;
+  const excludedAmountId=useId();
+  // An explicit 0 yen estimate counts as entered, so the item leaves the
+  // missing-amount count and reads as free; likewise a received item with
+  // an explicit 0 yen actual settles as spent-nothing and leaves the
+  // missing-actual count. Empty means not-yet-entered, so warn without
+  // blocking genuinely free items. An unrecorded legacy 0 actual is not
+  // settled, so only warn when the 0 will actually be recorded.
+  const zeroActualNotice=kind==='items'&&includesPurchase(values)&&['注文済み','受取済み'].includes(values.status)&&values.actualPrice!==''&&values.actualPrice!=null&&Number(values.actualPrice)===0&&(!row||initial.actualPriceRecorded===true||Number(initial.actualPrice)!==0);
+  const zeroActualId=useId();
+  const zeroEstimateNotice=kind==='items'&&includesPurchase(values)&&!zeroActualNotice&&values.estimatedPrice!==''&&values.estimatedPrice!=null&&Number(values.estimatedPrice)===0&&(values.actualPrice===''||values.actualPrice==null);
+  const zeroEstimateId=useId();
+  // A measurement marked checked while its carry-in verdict is still
+  // 要調整/確認待ち drops out of the unconfirmed count as if settled;
+  // the adjustment the verdict calls for can be forgotten. The empty-
+  // answer case already warns above, so only warn when a value exists.
+  const carryInPendingNotice=kind==='measurements'&&values.checked===true&&['要調整','確認待ち'].includes(values.carryIn)&&String(values.answer??'').trim()!=='';
+  const carryInPendingId=useId();
+  // A measurement marked checked with a value recorded but no carry-in
+  // verdict at all also drops out of the unconfirmed count; the empty-
+  // answer and pending-verdict warnings above do not cover the unset case,
+  // so at carry-in time the partner finds a settled record with no verdict.
+  const carryInUnsetNotice=kind==='measurements'&&values.checked===true&&!values.carryIn&&String(values.answer??'').trim()!=='';
+  const carryInUnsetId=useId();
+  // A question with an answer recorded but left unchecked stays in the
+  // open list and home counts as if unanswered; the partner may ask the
+  // same question again. Warn without blocking a provisional answer.
+  const questionAnsweredNotice=kind==='questions'&&!feedback&&values.checked!==true&&String(values.answer??'').trim()!=='';
+  const questionAnsweredId=useId();
+  // A measurement whose carry-in verdict is already 搬入可 but left
+  // unchecked stays in the unconfirmed count as if undecided; the partner
+  // may re-measure or hold the delivery. Mirror of the answered-question
+  // warning. 要調整/確認待ち unchecked is the correct pending state.
+  const carryInDecidedNotice=kind==='measurements'&&values.checked!==true&&values.carryIn==='搬入可'&&String(values.answer??'').trim()!=='';
+  const carryInDecidedId=useId();
+  // A new item defaults to purchase-planned, so recording an already-owned
+  // item with status 所有 alone still counts its estimate in the budget and
+  // the to-buy count; the partner reads it as something to buy again. An
+  // intentional replacement/additional purchase stays saveable.
+  const ownedPlannedNotice=kind==='items'&&values.status==='所有'&&values.purchasePlanned===true;
+  const ownedPlannedId=useId();
+  // The items 完了 checkbox is only the confirmation task (list label
+  // 確認作業); checking it while still 検討中/注文済み leaves the item in
+  // the to-buy/receiving counts, so a partner still sees it as not bought.
+  const completedPendingNotice=kind==='items'&&values.completed===true&&includesPurchase(values)&&['検討中','注文済み'].includes(values.status);
+  const completedPendingId=useId();
+  // The owned-status warning above does not cover the 所有している checkbox:
+  // checking it while status stays 検討中 and purchase-planned stays on
+  // (the new-item default) still counts the item in the to-buy count and
+  // budget, so the partner reads an owned item as one to buy. An intentional
+  // replacement purchase stays saveable.
+  const ownedCheckedPlannedNotice=kind==='items'&&values.owned===true&&values.status==='検討中'&&values.purchasePlanned===true;
+  const ownedCheckedPlannedId=useId();
+  // The unplanned-actual warning above needs a recorded amount over 0 yen;
+  // an ordered/received item with no actual yet and the purchase-planned
+  // flag off also drops out of the receiving/missing-actual counts
+  // (purchaseIssues requires includesPurchase), so a mistyped uncheck hides
+  // a pending delivery and its amount check from the partner. An intentional
+  // personal purchase stays saveable.
+  const unplannedOrderedNotice=kind==='items'&&values.purchasePlanned!==true&&['注文済み','受取済み'].includes(values.status)&&(values.actualPrice===''||values.actualPrice==null||Number(values.actualPrice)===0);
+  const unplannedOrderedId=useId();
+  // A mistyped timezone only failed at save time with a message at the foot
+  // of the settings form, blocking the whole save (move-in date included)
+  // without pointing at the field. Warn under the field while typing, like
+  // the URL fields; the save-time validation itself is unchanged.
+  // Checking ほしい物候補 on a purchase-planned (or owned/completed/
+  // actual-recorded) item only failed at save time with a message at the
+  // foot of the long form, without pointing at the checkbox. Warn under
+  // the flags while editing, like the timezone field; the save-time
+  // validation itself is unchanged. Promoting an existing wishlist item
+  // by checking purchase-planned is deliberate and already explained.
+  const wishCandidateNotice=kind==='items'&&values.wishCandidate===true&&initial.wishCandidate!==true&&(values.purchasePlanned===true||values.owned===true||values.completed===true||!['','未検討','検討中','比較中','寸法待ち'].includes(values.status??'')||(values.actualPrice!==''&&values.actualPrice!=null));
+  const wishCandidateNoticeId=useId();
+  // A skipped item's estimate drops out of the budget and to-buy count
+  // even with purchase-planned on (includesPurchase checks skipped
+  // first); only a recorded actual warned before, so a mistyped status
+  // silently hid the planned money from the partner.
+  const skippedEstimate=kind==='items'&&values.status==='見送り'&&values.purchasePlanned===true&&values.owned!==true&&!(Number(values.actualPrice)>0)&&Number(values.estimatedPrice)>0?Number(values.estimatedPrice):0;
+  const skippedEstimateId=useId();
+  // The unplanned warnings above cover ordered/received items; a
+  // considering item with the purchase-planned flag off (a mistyped
+  // uncheck of the new-item default) also drops its estimate/actual out
+  // of the budget and to-buy count while the list still reads 検討中.
+  // Wishlist candidates and owned items are deliberately out of scope.
+  const unplannedConsideringAmount=kind==='items'&&values.status==='検討中'&&values.purchasePlanned!==true&&values.owned!==true&&values.wishCandidate!==true?(Number(values.actualPrice)>0?Number(values.actualPrice):Number(values.estimatedPrice)>0?Number(values.estimatedPrice):0):0;
+  const unplannedConsideringId=useId();
+  // An ordered item with no delivery method recorded leaves the partner
+  // unable to tell how/when it arrives; the delivery field sits in a
+  // collapsed section, so warn beside the status in the basic section.
+  const orderedDeliveryNotice=kind==='items'&&values.status==='注文済み'&&!String(values.delivery??'').trim();
+  const orderedDeliveryId=useId();
+  // Mirror of the delivery-method warning: an ordered/received item with
+  // no buyer recorded leaves the partner unable to tell who ordered or
+  // paid, risking a duplicate order or an unsettled split; the buyer field
+  // sits in the same collapsed section, so warn beside the status.
+  const orderedBuyerNotice=kind==='items'&&['注文済み','受取済み'].includes(values.status)&&!String(values.buyer??'').trim();
+  const orderedBuyerId=useId();
+  // A task marked 対応中 with no assignee leaves both partners unsure who
+  // is handling it; each may assume the other has it. Warn without
+  // blocking a task either person may pick up.
+  const taskAssigneeNotice=kind==='tasks'&&values.status==='対応中'&&values.completed!==true&&!String(values.assignee??'').trim();
+  const taskAssigneeId=useId();
+  // An actual amount an order of magnitude away from the estimate (an
+  // extra or missing zero) silently swings the shared budget by that
+  // amount; no warning fired before. A genuine price change of that size
+  // stays saveable.
+  const estimateAmount=Number(values.estimatedPrice),actualAmount=Number(values.actualPrice);
+  const amountGapNotice=kind==='items'&&estimateAmount>0&&actualAmount>0&&(actualAmount>=estimateAmount*10||estimateAmount>=actualAmount*10);
+  const amountGapId=useId();
+  let timezoneNotice=false;
+  if(kind==='meta'&&values.timezone){try{new Intl.DateTimeFormat('ja',{timeZone:values.timezone}).format()}catch{timezoneNotice=true}}
+  const timezoneNoticeId=useId();
   const [id] = useState(() => row?.data.id ?? (kind === 'meta' ? null : crypto.randomUUID()));
   const [changed, setChanged] = useState({});
   const [validation, setValidation] = useState('');
+  const [invalidField,setInvalidField]=useState('');
   const missingTitleMessage = () => `${fieldSpec(fields[titleField]).label}を入力してください。`;
-  const moveDateRef=useRef(null),validationId=useId();
+  const moveDateRef=useRef(null),titleRef=useRef(null),validationId=useId();
   const moveDateError=kind==='meta'&&validation==='確定した入居日を入力してください。';
   useEffect(()=>{if(moveDateError){moveDateRef.current?.focus({preventScroll:true});moveDateRef.current?.scrollIntoView({block:'center'})}},[moveDateError]);
   const [trashConfirm,setTrashConfirm]=useState(false);
@@ -184,8 +411,9 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   // Keep ToDo's discard decision inside the editor: mobile browsers may suppress native confirm.
   const [closeConfirm,setCloseConfirm]=useState(false);
   const closeDecisionRef=useRef(null),lastEditFocus=useRef(null),saveErrorRef=useRef(null);
-  // PurchaseHandoff is items-only; its pending-input confirmation stays unchanged.
-  const inlineClose=live&&kind==='tasks'&&!feedback;
+  // Keep the discard decision inside the editor for every kind: mobile
+  // browsers may suppress native confirm, which would trap or drop input.
+  const inlineClose=true;
   const showCloseConfirm=inlineClose&&closeConfirm&&(dirty||handoffPending);
   const resumeEditing=()=>{
     setCloseConfirm(false);
@@ -198,6 +426,29 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   useEffect(()=>{
     if(showCloseConfirm){closeDecisionRef.current?.focus({preventScroll:true});closeDecisionRef.current?.scrollIntoView({block:'nearest'});}
   },[showCloseConfirm]);
+  // Validation and save errors render at the foot of a long form; bring the
+  // message (or the empty title field itself) into view instead of leaving
+  // the user staring at an unchanged screen.
+  const titleError=validation!==''&&validation===missingTitleMessage();
+  useEffect(()=>{
+    if(!validation||moveDateError)return;
+    // Offer validation already landed on the invalid candidate field;
+    // do not steal that focus to the message at the foot of the form.
+    if(document.activeElement?.getAttribute?.('aria-invalid')==='true')return;
+    const target=titleError?(titleRef.current??measurementTitleRef.current)
+      :invalidField?saveErrorRef.current?.closest('form')?.querySelector('input[name="'+invalidField+'"]')??saveErrorRef.current
+      :saveErrorRef.current;
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:'center'});
+  },[validation,titleError,moveDateError,invalidField]);
+  const previousError=useRef('');
+  useEffect(()=>{
+    if(error&&error!==previousError.current&&!busy){
+      saveErrorRef.current?.focus({preventScroll:true});
+      saveErrorRef.current?.scrollIntoView({block:'center'});
+    }
+    previousError.current=error;
+  },[error,busy]);
   useEffect(()=>{
     if(showCloseConfirm&&!busy&&(error||validation)){
       saveErrorRef.current?.focus({preventScroll:true});
@@ -207,10 +458,13 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const requestClose = useUnsavedClose(dirty||handoffPending, close,inlineClose?()=>{
     if(showCloseConfirm)resumeEditing();else setCloseConfirm(true);
   }:undefined);
+  const duplicateId=useId();
+  const duplicateCount=!feedback&&kind!=='meta'&&!plainMemo&&['items','tasks','contacts','measurements','questions','delivery','network','guides'].includes(kind)&&String(values[titleField]??'').trim()
+    ?existingTitles.filter(entry=>entry.id!==row?.data?.id&&normalizeSearch(entry.title)===normalizeSearch(values[titleField])).length:0;
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta'}
     reviewTarget={key==='offers'?offerHeading:undefined}
-    inputRef={kind==='meta'&&key==='moveInDate'?moveDateRef:kind==='measurements'&&key===titleField?measurementTitleRef:undefined} invalid={key==='moveInDate'&&moveDateError} describedBy={key==='moveInDate'&&moveDateError?validationId:undefined}
+    inputRef={kind==='meta'&&key==='moveInDate'?moveDateRef:key===titleField?(kind==='measurements'?measurementTitleRef:titleRef):undefined} invalid={key==='moveInDate'&&moveDateError||key===titleField&&titleError||key===invalidField} describedBy={key==='moveInDate'&&moveDateError||key===titleField&&titleError||key===invalidField?validationId:key===titleField&&duplicateCount>0?duplicateId:(pastDue||farDue)&&((validDay(fixedDate)&&key==='due')||(!validDay(fixedDate)&&key==='dueOffsetDays'))?pastDueId:phoneNotice&&key==='phone'?phoneNoticeId:measureNotice&&key==='carryIn'?measureNoticeId:pastRelative.length>0&&key==='moveInDate'?moveDateNoticeId:farMoveDate&&key==='moveInDate'?farMoveDateId:qtyNotice&&key==='qty'?qtyNoticeId:questionNotice&&key==='checked'?questionNoticeId:skippedActual>0&&key==='status'?skippedActualId:skippedEstimate>0&&key==='status'?skippedEstimateId:consideringActual>0&&key==='status'?consideringActualId:carryInPendingNotice&&key==='checked'?carryInPendingId:carryInUnsetNotice&&key==='checked'?carryInUnsetId:questionAnsweredNotice&&key==='checked'?questionAnsweredId:carryInDecidedNotice&&key==='checked'?carryInDecidedId:contactNotice&&key==='checked'?contactNoticeId:contactReadyNotice&&key==='checked'?contactReadyId:orderedDeliveryNotice&&key==='status'?orderedDeliveryId:orderedBuyerNotice&&key==='status'?orderedBuyerId:taskAssigneeNotice&&key==='assignee'?taskAssigneeId:fixedCostNotice&&key==='costBasis'?fixedCostNoticeId:fixedCostZeroNotice&&key==='costBasis'?fixedCostZeroId:unitNotice&&key==='unit'?unitNoticeId:unitConflictNotice&&key==='unit'?unitConflictId:unplannedActual>0&&key==='purchasePlanned'?unplannedActualId:unplannedOrderedNotice&&key==='purchasePlanned'?unplannedOrderedId:unplannedConsideringAmount>0&&key==='purchasePlanned'?unplannedConsideringId:timezoneNotice&&key==='timezone'?timezoneNoticeId:ownedSkippedNotice&&key==='status'?ownedSkippedId:excludedAmount>0&&key==='costBasis'?excludedAmountId:zeroEstimateNotice&&key==='estimatedPrice'?zeroEstimateId:zeroActualNotice&&key==='actualPrice'?zeroActualId:amountGapNotice&&key==='actualPrice'?amountGapId:ownedPlannedNotice&&key==='purchasePlanned'?ownedPlannedId:completedPendingNotice&&key==='completed'?completedPendingId:ownedCheckedPlannedNotice&&key==='owned'?ownedCheckedPlannedId:wishCandidateNotice&&key==='wishCandidate'?wishCandidateNoticeId:undefined}
     initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates} categories={categories} categoryField={!feedback&&kind!=='meta'&&key===tables[kind].group} categoryDropdown={kind==='items'&&key==='category'||kind==='tasks'&&key==='stage'}
     adoptBudget={kind==='items'&&key==='offers'&&canAdoptOfferBudget({...values,actualPrice:values.actualPrice===''?null:Number(values.actualPrice),actualPriceRecorded:changed.actualPrice?values.actualPrice!=='':initial.actualPriceRecorded})?({amount,complete})=>{
       const before=values.estimatedPrice;
@@ -219,7 +473,8 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
       setChanged(previous=>({...previous,estimatedPrice:true,purchasePlanned:true}));
     }:undefined}
     set={value => {
-      if(kind==='tasks'&&key===titleField&&validation===missingTitleMessage()&&value.trim())setValidation('');
+      if(key===titleField&&validation===missingTitleMessage()&&value.trim())setValidation('');
+      if(key===invalidField){setInvalidField('');setValidation('');}
       if(moveDateError&&['moveInDate','moveInConfirmed'].includes(key))setValidation('');
       if(kind==='tasks'&&['status','completed'].includes(key)){
         setValues(previous=>({...previous,...taskProgressPatch(previous,key,value)}));
@@ -231,10 +486,31 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     }} />;
   // Reveal a hidden invalid field before native constraint validation focuses it.
   const revealInvalid = event => {
+    // An empty title would otherwise show only the browser's native bubble,
+    // which mobile browsers may not render; use the inline message instead.
+    if(event.target===titleRef.current||event.target===measurementTitleRef.current){
+      event.preventDefault();
+      setValidation(missingTitleMessage());
+      return;
+    }
     const section = event.target.closest('details[data-purchase-group]');
-    if (!section || section.open) return;
-    section.open = true;
-    setExpanded(previous => ({...previous,[section.dataset.purchaseGroup]:true}));
+    if (section && !section.open) {
+      section.open = true;
+      setExpanded(previous => ({...previous,[section.dataset.purchaseGroup]:true}));
+    }
+    // Number/range and other native constraint failures would otherwise
+    // show only the browser bubble, which mobile browsers may not render
+    // and which leaves no persistent, labelled message in the form.
+    const target=event.target;
+    if(target instanceof HTMLInputElement){
+      event.preventDefault();
+      const label=target.getAttribute('aria-label')||target.labels?.[0]?.childNodes[0]?.textContent?.trim()||'入力欄';
+      const spec=target.name&&fields[target.name]?fieldSpec(fields[target.name]):null;
+      setInvalidField(target.name||'');
+      setValidation(target.validity.valueMissing?label+'を入力してください。'
+        :target.type==='number'?label+'は'+(spec?.min??target.min??0)+'〜'+Number(spec?.max??target.max??1000000000).toLocaleString('ja-JP')+'の整数で入力してください。'
+        :label+'の入力を確認してください。');
+    }
   };
   const submit = async (event) => {
     event.preventDefault();
@@ -307,7 +583,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     }, row?.revision ?? 0);
   };
   return (
-    <Modal title={reading?'採寸結果':feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : plainMemo ? (row?'メモを編集':'メモを追加') : row ? '項目を編集' : kind==='items'&&initial.wishCandidate===true?'ほしい物に追加':`${tables[kind].label}に追加`} close={requestClose} busy={busy||handoffCopying||thumbnailPending} initialFocusRef={focusMoveDate?moveDateRef:kind==='measurements'?(reading?measurementReadRef:measurementTitleRef):undefined}>
+    <Modal title={reading?'採寸結果':feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : plainMemo ? (row?'メモを編集':'メモを追加') : row ? '項目を編集' : kind==='guides'&&contractStartOpen?'保険・契約・保証を追加' : kind==='guides'&&initial.topic==='固定費'?'固定費の見積もりを追加' : kind==='guides'&&initial.costBasis==='集計対象外'?'生活メモを追加' : kind==='items'&&initial.wishCandidate===true?'ほしい物に追加':classifiable&&selectedClassLabel?`${selectedClassLabel}に追加`:`${tables[kind].label}に追加`} close={requestClose} busy={busy||handoffCopying||thumbnailPending} initialFocusRef={focusMoveDate?moveDateRef:kind==='measurements'?(reading?measurementReadRef:measurementTitleRef):undefined}>
       {reading?<section className="measurement-read" aria-label="採寸の閲覧">
         <p ref={measurementReadRef} tabIndex={-1} className="muted">閲覧中・内容は変更されません。</p>
         {stale&&<p role="alert">別の端末で更新されました。閉じて最新の記録を開き直してください。</p>}
@@ -352,18 +628,25 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
               <h3>{group.label}</h3>
               {renderField('name',fields.name)}
               <div className="purchase-field-pair">{['category','status'].map(key=>renderField(key,fields[key]))}</div>
-              {renderField('qty',fields.qty)}
+              {skippedActual>0&&<p className="notice" id={skippedActualId} role="status">購入状況が「見送り」のため、実額 {skippedActual.toLocaleString('ja-JP')}円は「今回の購入に含める」がオンでも購入予算・実額合計に計上されません。購入済みの記録なら購入状況を「受取済み」などへ変えてください。返金済みなど意図して対象外にする記録なら、そのまま保存できます。</p>}{skippedEstimate>0&&<p className="notice" id={skippedEstimateId} role="status">購入状況が「見送り」のため、仮予算 {skippedEstimate.toLocaleString('ja-JP')}円は「今回の購入に含める」がオンでも購入予算に計上されず、未購入の件数にも入りません。買う予定に戻すなら購入状況を「検討中」などへ変えてください。見送りの記録として意図している場合は、そのまま保存できます。</p>}
+              {consideringActual>0&&<p className="notice" id={consideringActualId} role="status">購入状況が「検討中」のまま実額 {consideringActual.toLocaleString('ja-JP')}円が入力されています。保存すると実額として購入予算に計上されますが、一覧では「検討中・未注文」と表示され、共有相手には買ったのか分かりません。購入・注文済みなら購入状況を変え、見積もりの金額なら仮予算へ移してください。意図した記録なら、そのまま保存できます。</p>}{ownedSkippedNotice&&<p className="notice" id={ownedSkippedId} role="status">「所有している」にチェックが入っていますが、購入状況が「見送り」のため、保存すると一覧では「見送り・不要」と表示され、所有していることが共有相手に伝わりません。所有品の記録なら購入状況を「所有」などへ変えてください。買い替えを見送った所有品など意図した記録なら、そのまま保存できます。</p>}
+              {orderedDeliveryNotice&&<p className="notice" id={orderedDeliveryId} role="status">購入状況が「注文済み」ですが、受取方法が未入力です。保存しても共有相手には配送か店舗受取か、いつ受け取るのかが伝わりません。「購入時期・配送・担当」を開いて受取方法を入力してください。受取方法がまだ決まっていない場合は、そのまま保存できます。</p>}{orderedBuyerNotice&&<p className="notice" id={orderedBuyerId} role="status">購入状況が「{values.status}」ですが、購入者が未入力です。保存しても共有相手には誰が注文・支払いをしたのかが伝わらず、二重注文や精算の行き違いにつながります。「購入時期・配送・担当」を開いて購入者を入力してください。共同購入など購入者を分けていない場合は、そのまま保存できます。</p>}<div>{renderField('qty',fields.qty)}{qtyNotice&&<p className="notice" id={qtyNoticeId} role="status">数量が0点ですが、購入対象のため金額（{Number(values.actualPrice)>0?'実額':'仮予算'} {qtyAmount.toLocaleString('ja-JP')}円）が購入予算に計上されます。数量の入力間違いでないか確認してください。不要な品目なら「今回の購入に含める」を外すか、購入状況を見送りにしてください。意図した記録なら、そのまま保存できます。</p>}</div>
               <div className="purchase-price-block">
                 <h4>予算・支払額</h4>
                 <div className="purchase-field-pair">{['estimatedPrice','actualPrice'].map(key=>renderField(key,fields[key]))}</div>
                 <p className="muted">数量分の合計。仮予算・実額ともに空欄は未入力、0円は0円として扱います。</p>
+                {zeroEstimateNotice&&<p className="notice" id={zeroEstimateId} role="status">仮予算が0円のため、保存すると金額未入力の件数から外れ、共有相手には無料の品目のように見えます。金額が決まっていないなら空欄に戻し、入力間違いでないか確認してください。実際に0円の品目なら、そのまま保存できます。</p>}
+                {zeroActualNotice&&<p className="notice" id={zeroActualId} role="status">購入状況が「{values.status}」で実額が0円のため、保存すると実額0円として確定し、金額未入力の件数から外れます。金額が決まっていないなら空欄に戻し、入力間違いでないか確認してください。無料でもらった品目など意図した記録なら、そのまま保存できます。</p>}
+                {amountGapNotice&&<p className="notice" id={amountGapId} role="status">実額 {actualAmount.toLocaleString('ja-JP')}円は仮予算 {estimateAmount.toLocaleString('ja-JP')}円と10倍以上離れています。保存すると購入予算・実額合計がその分大きく変わります。桁の入力間違いでないか確認してください。実際に大きく価格が変わった場合は、そのまま保存できます。</p>}
                 {values.offers.length>0&&<button type="button" className="button secondary" onClick={jumpToOffers}>購入候補の金額を確認する</button>}
                 {!values.purchasePlanned&&<p className="muted">現在は購入対象外のため、ホームの予算合計に含まれません。</p>}
+                {unplannedActual>0&&<p className="notice" id={unplannedActualId} role="status">購入状況が「{values.status}」で実額 {unplannedActual.toLocaleString('ja-JP')}円が入力されていますが、「今回の購入に含める」が外れているため、保存しても購入予算・実額合計に計上されません。今回の購入なら「今回の購入に含める」をオンにしてください。以前から所有していた品の記録など意図して対象外にする場合は、そのまま保存できます。</p>}
               </div>
               <div className="purchase-flags" role="group" aria-label="購入対象・確認状況">
                 {['purchasePlanned','wishCandidate','owned','completed'].map(key=>renderField(key,fields[key]))}
-                <p className="muted">所有していること、今回の購入対象、確認作業の完了は別の項目です。買い替え・買い足しの予定がない所有品は「今回の購入に含める」を外してください。</p>
-                {values.wishCandidate&&<p className="muted">ほしい物は購入予算の対象外です。購入計画へ移すには「今回の購入に含める」をオンにします。所有・完了・実額ありは候補から外れます。購入記録や実額のない所有品は「購入・所有品」に表示され、「買った物」の実額合計には入りません。</p>}
+                <p className="muted">所有していること、今回の購入対象、確認作業の完了は別の項目です。買い替え・買い足しの予定がない所有品は「今回の購入に含める」を外してください。</p>{ownedPlannedNotice&&<p className="notice" id={ownedPlannedId} role="status">購入状況が「所有」なのに「今回の購入に含める」がオンのため、保存すると購入予算と未購入の件数に入り、共有相手にはもう一度買う対象に見えます。所有品の記録なら「今回の購入に含める」を外してください。買い替え・買い足しの予定として意図している場合は、そのまま保存できます。</p>}{completedPendingNotice&&<p className="notice" id={completedPendingId} role="status">「完了」は確認作業の完了で、購入状況は「{values.status}」のままです。保存しても{values.status==='注文済み'?'受取待ち':'未購入'}の件数に残り、共有相手にはまだ買っていないように見えます。購入・受取が済んだなら購入状況を変えてください。確認作業だけ済んだ意図した記録なら、そのまま保存できます。</p>}{ownedCheckedPlannedNotice&&<p className="notice" id={ownedCheckedPlannedId} role="status">「所有している」にチェックが入っていますが、購入状況は「検討中」で「今回の購入に含める」がオンのため、保存すると購入予算と未購入の件数に入り、共有相手にはもう一度買う対象に見えます。所有品の記録なら「今回の購入に含める」を外すか購入状況を「所有」へ変えてください。買い替え・買い足しの予定として意図している場合は、そのまま保存できます。</p>}{unplannedOrderedNotice&&<p className="notice" id={unplannedOrderedId} role="status">購入状況が「{values.status}」で{values.actualPrice===''||values.actualPrice==null?'実額が未入力':'実額が0円'}ですが、「今回の購入に含める」が外れているため、保存しても{values.status==='注文済み'?'受取待ち・実額未入力':'実額未入力'}の件数に入りません。共有相手には{values.status==='注文済み'?'受け取りや金額確認':'金額確認'}が残っていることが伝わりません。今回の購入なら「今回の購入に含める」をオンにしてください。個人の購入など意図して対象外にする場合は、そのまま保存できます。</p>}
+                {unplannedConsideringAmount>0&&<p className="notice" id={unplannedConsideringId} role="status">購入状況が「検討中」ですが「今回の購入に含める」が外れているため、{Number(values.actualPrice)>0?'実額':'仮予算'} {unplannedConsideringAmount.toLocaleString('ja-JP')}円は購入予算{Number(values.actualPrice)>0?'・実額合計':''}に計上されず、未購入の件数にも入りません。一覧では「検討中」と表示されるため、共有相手には買う予定の金額が予算に入っているように見えます。今回の購入なら「今回の購入に含める」をオンにしてください。候補だけ残すなど意図して対象外にする場合は、そのまま保存できます。</p>}
+                {values.wishCandidate&&<p className="muted">ほしい物は購入予算の対象外です。購入計画へ移すには「今回の購入に含める」をオンにします。所有・完了・実額ありは候補から外れます。購入記録や実額のない所有品は「購入・所有品」に表示され、「買った物」の実額合計には入りません。</p>}{wishCandidateNotice&&<p className="notice" id={wishCandidateNoticeId} role="status">「ほしい物候補」にチェックが入っていますが、このままでは保存できません。ほしい物にするには「今回の購入に含める」を外し、未購入・未所有・未完了で実額未入力の状態にしてください。</p>}
               </div>
               {initial.wishCandidate===true&&<>{renderField('url',fields.url)}<ItemThumbnail value={values.thumbnail} onPending={setThumbnailPending} disabled={busy||!online} onChange={value=>{setValues(old=>({...old,thumbnail:value}));setChanged(old=>({...old,thumbnail:true}))}}/></>}
               {renderField('notes',fields.notes)}
@@ -376,7 +659,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
               <summary>{group.label}{group.key==='product'&&values.offers.length>0&&`（候補${values.offers.length}件）`}</summary>
               <div className="editor-fields">{group.keys.filter(key=>!(initial.wishCandidate===true&&key==='url')).map(key=>renderField(key,fields[key]))}{group.key==='product'&&initial.wishCandidate!==true&&<ItemThumbnail value={values.thumbnail} onPending={setThumbnailPending} disabled={busy||!online} onChange={value=>{setValues(old=>({...old,thumbnail:value}));setChanged(old=>({...old,thumbnail:true}))}}/>}</div>
             </details>
-          ) : Object.entries(fields).filter(([key])=>!lockedGuideField(key)&&!(kind==='tasks'&&initial.dailyTask===true&&key==='dueOffsetDays')).map(([key,field])=>key==='dueOffsetDays'?<div key={key}>{renderField(key,field)}<p className="muted" aria-live="polite">{relativeHelp}</p></div>:key==='moveInConfirmed'?<div key={key}>{renderField(key,field)}{relativeDeadlineCount>0&&<p className="muted" aria-live="polite">未完了の相対期限 {relativeDeadlineCount}件は、{!validDay(values.moveInDate)?'入居日を入力・確定して保存するまで要対応の期限集計に含まれません。':values.moveInConfirmed?'この設定を保存すると要対応の期限集計の対象になります。':'入居日を確定して保存するまで要対応の期限集計に含まれません。'}</p>}</div>:renderField(key,field))}
+          ) : Object.entries(fields).filter(([key])=>!lockedGuideField(key)&&!(kind==='tasks'&&initial.dailyTask===true&&key==='dueOffsetDays')).map(([key,field])=>key==='dueOffsetDays'?<div key={key}>{renderField(key,field)}<p className="muted" aria-live="polite">{relativeHelp}</p>{!validDay(fixedDate)&&pastDueNotice}</div>:key==='due'&&kind==='tasks'?<div key={key}>{renderField(key,field)}{validDay(fixedDate)&&pastDueNotice}</div>:key==='assignee'&&kind==='tasks'?<div key={key}>{renderField(key,field)}{taskAssigneeNotice&&<p className="notice" id={taskAssigneeId} role="status">状況が「対応中」ですが、担当が未入力です。保存しても共有相手にはどちらが対応しているのかが伝わらず、お互い相手がやっていると思い込むおそれがあります。担当を入力してください。どちらでも対応できる用事として意図している場合は、そのまま保存できます。</p>}</div>:key==='phone'&&kind==='contacts'?<div key={key}>{renderField(key,field)}{phoneNotice&&<p className="notice" id={phoneNoticeId} role="status">この電話番号は一覧で「電話する」ボタンにならず、文字として表示されます。数字の入力間違いでないか確認してください。内線・短縮番号など意図した表記なら、そのまま保存できます。</p>}</div>:key==='unit'&&kind==='measurements'?<div key={key}>{renderField(key,field)}{unitNotice&&<p className="notice" id={unitNoticeId} role="status">採寸結果が数字だけ（{measureAnswerText}）で単位が未入力です。保存すると一覧では数字だけが表示され、共有相手にはcmかmmか伝わりません。単位を入力するか、単位が分かる記録として意図している場合は、そのまま保存できます。</p>}{unitConflictNotice&&<p className="notice" id={unitConflictId} role="status">採寸結果（{measureAnswerText}）の単位は{answerUnits[0]}ですが、単位欄は「{String(values.unit).trim()}」です。保存すると一覧では両方が表示され、共有相手にはどちらが正しい寸法か伝わりません。単位欄を{answerUnits[0]}に直すか、意図した表記なら、そのまま保存できます。</p>}</div>:key==='carryIn'&&kind==='measurements'?<div key={key}>{renderField(key,field)}{measureNotice&&<p className="notice" id={measureNoticeId} role="status">採寸結果が未入力のまま{values.carryIn?`搬入判定「${values.carryIn}」`:''}{values.carryIn&&values.checked===true?'と':''}{values.checked===true?'確認済み':''}になっています。根拠の寸法が記録に残らないため、共有相手には判定だけが伝わります。採寸結果を入力するか、現地で確認した意図した判定なら、そのまま保存できます。</p>}</div>:key==='checked'&&kind==='measurements'?<div key={key}>{renderField(key,field)}{carryInPendingNotice&&<p className="notice" id={carryInPendingId} role="status">搬入判定が「{values.carryIn}」のまま確認済みになっています。保存すると未確認の件数から外れ、{values.carryIn==='要調整'?'調整が必要なこと':'判定が済んでいないこと'}が埋もれます。{values.carryIn==='要調整'?'調整が終わるまで確認済みを外すか、判定を「搬入可」へ変えてください。':'判定が決まるまで確認済みを外すか、判定を変えてください。'}意図した記録なら、そのまま保存できます。</p>}{carryInUnsetNotice&&<p className="notice" id={carryInUnsetId} role="status">搬入判定が未設定のまま確認済みになっています。保存すると未確認の件数から外れ、搬入できるかどうかが記録に残りません。判定を選ぶか、判定が不要な採寸として意図している場合は、そのまま保存できます。</p>}{carryInDecidedNotice&&<p className="notice" id={carryInDecidedId} role="status">搬入判定が「搬入可」になっていますが確認済みになっていません。保存すると未確認の件数に残り、共有相手にはまだ判定が済んでいないように見えます。確認が済んだ採寸なら確認済みにしてください。共有相手の確認待ちなど意図している場合は、そのまま保存できます。</p>}</div>:key==='checked'&&kind==='questions'&&!feedback?<div key={key}>{renderField(key,field)}{questionNotice&&<p className="notice" id={questionNoticeId} role="status">回答が未入力のまま確認済みになっています。保存すると未対応の一覧から消え、共有相手には何が確認できたのか伝わりません。回答を入力するか、口頭で確認済みなど意図した記録なら、そのまま保存できます。</p>}{questionAnsweredNotice&&<p className="notice" id={questionAnsweredId} role="status">回答を入力していますが確認済みになっていません。保存すると未対応の一覧と件数に残り、共有相手にはまだ答えが出ていないように見えます。確認が済んだ内容なら確認済みにしてください。回答が途中・最終確認待ちの場合は、そのまま保存できます。</p>}</div>:key==='checked'&&kind==='contacts'?<div key={key}>{renderField(key,field)}{contactNotice&&<p className="notice" id={contactNoticeId} role="status">電話番号もURLも未入力のまま確認済みになっています。保存すると一覧では「確認済み」とだけ表示され、共有相手はこの連絡先へ連絡できません。電話番号かURLを入力するか、窓口名だけの記録として意図している場合は、そのまま保存できます。</p>}{contactReadyNotice&&<p className="notice" id={contactReadyId} role="status">電話番号またはURLを入力していますが確認済みになっていません。保存すると未完了・未確認の件数に残り、共有相手には連絡先がまだ確認できていないように見えます。確認が済んだ連絡先なら確認済みにしてください。番号の最終確認待ちなどの場合は、そのまま保存できます。</p>}</div>:key==='costBasis'&&kind==='guides'?<div key={key}>{renderField(key,field)}{fixedCostNotice&&<p className="notice" id={fixedCostNoticeId} role="status">{costBasisSet?'集計区分を選んでいますが金額が未入力のため、この固定費は月額・年額の集計に入りません。金額を入力するか、金額が決まるまでの記録として意図している場合は、そのまま保存できます。':'金額を入力していますが集計区分が未設定のため、この固定費は月額・年額の集計に入りません。集計区分を選ぶか、集計対象外の記録として意図している場合は、そのまま保存できます。'}</p>}{fixedCostZeroNotice&&<p className="notice" id={fixedCostZeroId} role="status">金額が0円のまま集計区分を選んでいます。保存すると月額・年額の集計に0円として入り、共有相手には無料の契約のように見えます。金額が決まっていないなら空欄に戻し、入力間違いでないか確認してください。実際に0円の契約なら、そのまま保存できます。</p>}{excludedAmount>0&&<p className="notice" id={excludedAmountId} role="status">金額 {excludedAmount.toLocaleString('ja-JP')}円を入力していますが、集計区分が「集計対象外」のため、月額・年額の集計に入りません。固定費として数えるなら集計区分を月額・年額固定費へ変えてください。参考金額のメモとして意図している場合は、そのまま保存できます。</p>}</div>:key==='timezone'&&kind==='meta'?<div key={key}>{renderField(key,field)}{timezoneNotice&&<p className="notice" id={timezoneNoticeId} role="status">このタイムゾーンは認識できないため、このままでは保存できません。Asia/Tokyo のように入力してください。</p>}</div>:key==='moveInConfirmed'?<div key={key}>{renderField(key,field)}{relativeCount>0&&<p className="muted" aria-live="polite">未完了の相対期限 {relativeCount}件は、{!validDay(values.moveInDate)?'入居日を入力・確定して保存するまで要対応の期限集計に含まれません。':values.moveInConfirmed?'この設定を保存すると要対応の期限集計の対象になります。':'入居日を確定して保存するまで要対応の期限集計に含まれません。'}</p>}{pastRelative.length>0&&<p className="notice" id={moveDateNoticeId} role="status">{values.moveInConfirmed?'この設定を保存すると':'入居日を確定して保存すると'}、未完了の相対期限{relativeCount}件のうち{pastRelative.length}件は期限が過去（最古 {pastRelative[0].replaceAll('-','/')}）になり、期限超過として表示されます。入居日の入力間違いでないか確認してください。意図した日付なら、そのまま保存できます。</p>}{farMoveDate&&<p className="notice" id={farMoveDateId} role="status">入居日（{values.moveInDate.replaceAll('-','/')}）は約{Math.round(daysUntilMove/365)}年先です。保存すると相対期限もその分先になり、要対応の件数に入らないため、共有相手には引っ越し自体が当面先のことのように見えます。年・月の入力間違いでないか確認してください。意図した日付なら、そのまま保存できます。</p>}</div>:renderField(key,field))}
         </fieldset>
         {categories.length>0&&<datalist id="editor-category-options">{categories.map(name=><option key={name} value={name}/>)}</datalist>}
         {kind==='guides'&&!linkedGuide&&!plainMemo&&<p className="muted">生活費は契約額・実際の固定費、仮試算は見込みとして区分を選んでください。月額・年額を区別します。集計区分を指定しない旧データは自動集計しません。</p>}
@@ -384,11 +667,14 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {kind==='items'&&<DimensionCheck rows={measurements}/>}
         {!reviewDemo&&kind==='items'&&row&&<PurchaseHandoff item={initial} dirty={stale||Object.keys(changed).length>0} onPending={setHandoffPending} onCopying={setHandoffCopying}/>}
         {row?.updatedAt && <p className="muted">更新 {row.updatedAt.toDate().toLocaleString('ja-JP')}・{row.updatedBy === actor ? '自分' : '共有相手'}</p>}
-        {(validation || error) && <p id={validationId} className="alert" role="alert" ref={saveErrorRef} tabIndex={inlineClose?-1:undefined}>{validation || error}</p>}
+        {kind==='tasks'&&initial.dailyTask===true&&!validDay(fixedDate)&&pastDueNotice}
+        {duplicateCount>0&&<p id={duplicateId} className="notice" role="status">同じ名前の{classifiable&&selectedClassLabel?selectedClassLabel:tables[kind].label}が既に{duplicateCount}件あります。2人で別々に登録した二重登録でないか確認してください。別の記録として必要な場合は、そのまま保存できます。</p>}
+        {(validation || error) && <p id={validationId} className="alert" role="alert" ref={saveErrorRef} tabIndex={-1}>{validation || error}</p>}
         {!online && <p className="muted">通信が戻ると保存できます。</p>}
         {ocrPending&&<p className="muted" role="status">画像の読み取り中、または未反映の文字・金額の選択があります。取り込みを完了するか、未反映の内容を取り消してから保存してください。</p>}
-        {canTrash&&trashConfirm&&<section className="data-card" aria-label="編集項目のゴミ箱移動確認"><p>「{initial[titleField]||'無題'}」をゴミ箱へ移動します。{reviewDemo?'デモは再読み込みで初期化されます。':'設定のゴミ箱から復元できます。'}</p>{(dirty||handoffPending)&&<p className="alert">未保存の入力は反映せず、保存済みの内容をゴミ箱へ移動します。</p>}<div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>setTrashConfirm(false)}>キャンセル</button><button type="button" className="button text-danger" disabled={busy||!online||stale||ocrPending||thumbnailPending||handoffCopying} onClick={()=>void remove(row)}>ゴミ箱へ移動する</button></div></section>}
-        <div className="dialog-foot">{canTrash&&!trashConfirm&&<button type="button" className="button text-danger" disabled={busy||!online||stale||ocrPending||thumbnailPending||handoffCopying} onClick={()=>setTrashConfirm(true)}>ゴミ箱へ移動</button>}<button className="button primary" disabled={busy || !online || stale || ocrPending || thumbnailPending || handoffCopying||trashConfirm}>{busy ? '保存中…' : '保存'}</button></div>
+        {canTrash&&trashConfirm&&<section className="data-card" aria-label="編集項目のゴミ箱移動確認"><p>「{initial[titleField]||'無題'}」をゴミ箱へ移動します。{reviewDemo?'移動した直後はこの画面で取り消せます。それ以外は再読み込みで初期化されます。':'移動した直後はこの画面で取り消せます。それ以外は設定のゴミ箱から復元できます。'}</p>{(dirty||handoffPending)&&<p className="alert">未保存の入力は反映せず、保存済みの内容をゴミ箱へ移動します。</p>}<div className="record-actions"><button type="button" className="button secondary" disabled={busy} onClick={()=>setTrashConfirm(false)}>キャンセル</button><button type="button" className="button text-danger" disabled={busy||!online||stale||ocrPending||thumbnailPending||handoffCopying} onClick={()=>void remove(row)}>ゴミ箱へ移動する</button></div></section>}
+        {row&&kind!=='meta'&&!feedback&&onDuplicate&&<p className="muted">複製は保存済みの内容から新規作成の下書きを開きます。完了状態・日付・実額は引き継ぎません。{dirty?'未保存の変更があるため、先に保存するか破棄してください。':''}</p>}
+        <div className="dialog-foot">{row&&kind!=='meta'&&!feedback&&onDuplicate&&<button type="button" className="button secondary" disabled={busy||dirty||handoffPending||ocrPending||thumbnailPending||handoffCopying||trashConfirm} onClick={()=>onDuplicate(kind,row)}>複製して新規作成</button>}{canTrash&&!trashConfirm&&<button type="button" className="button text-danger" disabled={busy||!online||stale||ocrPending||thumbnailPending||handoffCopying} onClick={()=>setTrashConfirm(true)}>ゴミ箱へ移動</button>}<button className="button primary" disabled={busy || !online || stale || ocrPending || thumbnailPending || handoffCopying||trashConfirm}>{busy ? '保存中…' : '保存'}</button></div>
       </form>}
     </Modal>
   );

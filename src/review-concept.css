@@ -77,3 +77,8 @@
 @media(min-width:320px){
  .todo-standard-tools:not(:has(>details[open])){grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr))}
 }
+
+/* Deadline snooze under overdue/due-today rows; wrapper keeps row width. */
+.todo-line-wrap,.todo-snooze-row{display:grid;gap:6px;min-width:0}
+.todo-snooze-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.82rem}
+.todo-snooze-actions .button{flex:1 1 7rem;min-height:44px;min-width:0}
