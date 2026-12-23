@@ -35,14 +35,12 @@ test('引っ越し準備の追加候補は時期別に確認でき、勝手に�
   await prep.getByRole('button',{name:'追加する',exact:true}).click();
   await expect(draft.getByLabel('採寸箇所',{exact:true})).toBeVisible();
   await draft.getByLabel('採寸箇所',{exact:true}).fill('寝室の家具配置スペース');
-  let prompt='';
-  page.once('dialog',async d=>{prompt=d.message();await d.dismiss()});
   await draft.getByRole('button',{name:'閉じる',exact:true}).click();
-  expect(prompt).toContain('未保存の入力があります');
+  await expect(draft.getByText('未保存の入力があります。保存するか、破棄して閉じるかを選んでください。',{exact:true})).toBeVisible();
+  await draft.getByRole('button',{name:'編集に戻る',exact:true}).click();
   await expect(draft.getByLabel('採寸箇所',{exact:true})).toHaveValue('寝室の家具配置スペース');
-  page.once('dialog',async d=>{prompt=d.message();await d.accept()});
   await draft.getByRole('button',{name:'閉じる',exact:true}).click();
-  expect(prompt).toContain('破棄して閉じますか');
+  await draft.getByRole('button',{name:'破棄して閉じる',exact:true}).click();
   await expect(draft).toHaveCount(0);
   await expect(prep.getByText('未完了・未確認 0件 ／ 完了・確認済み 0件',{exact:true})).toBeVisible();
  }

@@ -7,6 +7,9 @@ export function LiveAIConsult({rows,meta,initialOpen=false}){
  const invalidate=()=>{setPreview('');setApproved(false);setNotice('')};
  const draft=buildLiveConsultation({purpose,scope:'live-selected',rows,selected,meta,includeNames,question});
  const current=Boolean(preview)&&preview===draft;
+ // Say why the preview is unavailable instead of leaving a dead disabled button:
+ // plan/budget need selected records; other purposes need records or a question.
+ const previewHint=draft?'':!purpose?'相談目的を選んでください。':['plan','budget'].includes(purpose)&&!selected.length?'この目的では、対象の記録を1件以上選んでください。':!selected.length&&!question.trim()?'相談したいことを入力するか、対象の記録を選んでください。':'';
  async function copy(){
   if(!current||!approved)return;
   try{await navigator.clipboard.writeText(preview);setNotice('コピーしました。外部AIへ貼り付けるかはご自身で判断してください。')}
@@ -21,7 +24,7 @@ export function LiveAIConsult({rows,meta,initialOpen=false}){
  <div className="portal-ai-list">{candidates.map(r=><label key={r.key}><input type="checkbox" checked={selected.includes(r.key)} disabled={!selected.includes(r.key)&&selected.length>=20} onChange={e=>{setSelected(old=>e.target.checked?[...old,r.key]:old.filter(k=>k!==r.key));invalidate()}}/>{liveConsultTypes[r.kind]}：{r.data[tables[r.kind].title]}</label>)}</div>
  {!candidates.length&&<p>選択できる記録がありません。</p>}
  <button type="button" className="button secondary" onClick={()=>{setSelected([]);invalidate()}}>選択を解除</button></details>
- <button type="button" className="button secondary" disabled={!draft} onClick={()=>{setPreview(draft);setApproved(false);setNotice('')}}>内容をプレビュー</button>
+ {previewHint&&<p className="concept-muted" id="ai-preview-hint" role="status">{previewHint}</p>}<button type="button" className="button secondary" disabled={!draft} aria-describedby={previewHint?'ai-preview-hint':undefined} onClick={()=>{setPreview(draft);setApproved(false);setNotice('')}}>内容をプレビュー</button>
  {current&&<><label>相談用テキスト<textarea aria-label="相談用テキスト" readOnly value={preview} rows={8}/></label><label><input type="checkbox" checked={approved} onChange={e=>{setApproved(e.target.checked);setNotice('')}}/>内容と外部共有の可否を確認した</label><button type="button" className="button secondary" disabled={!approved} onClick={copy}>相談用テキストをコピー</button></>}
  {notice&&<p role="status">{notice}</p>}
  </details><p className="concept-muted">例：献立・家計・旅行・契約・自由相談</p></section>;
