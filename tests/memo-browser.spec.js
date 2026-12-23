@@ -41,8 +41,8 @@ test('記録のメモは題名・本文と任意の参照情報だけを保存�
  // The old detailed entry is retained; exclusion of aggregation must not hide
  // the old amount field when editing an existing guide from memo browsing.
  await record.click();await choose.getByText('その他の記録',{exact:true}).click();
- await choose.getByRole('button',{name:'契約・設備メモを登録',exact:true}).click();
- const full=page.getByRole('dialog',{name:'生活情報に追加',exact:true});
+ await choose.getByRole('button',{name:'生活メモを登録（契約・設備）',exact:true}).click();
+ const full=page.getByRole('dialog',{name:/生活メモを追加/});
  await full.getByLabel('項目名',{exact:true}).fill('架空の旧設備資料');
  await full.getByLabel('分類',{exact:true}).fill('設備');
  await full.getByLabel('詳細',{exact:true}).fill('費用は参照用');

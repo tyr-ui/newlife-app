@@ -7,11 +7,11 @@ test('固定費の件数は生活情報全体ではなく固定費の範囲で�
  await page.getByRole('region',{name:'暮らしのメニュー'}).getByRole('button',{name:'固定費',exact:true}).click();
  const count=page.locator('.list-title .muted');
  await expect(page.getByRole('heading',{name:'固定費',exact:true})).toBeVisible();
- await expect(count).toHaveText('1 / 1 件');
+ await expect(count).toHaveText('固定費・見積もり全1件');
  const search=page.getByRole('searchbox',{name:'項目を検索'});
  await search.fill('一致しない架空の検索語987654');
- await expect(count).toHaveText('0 / 1 件');
+ await expect(count).toHaveText('固定費・見積もり全1件中0件表示');
  await search.clear();
- await expect(count).toHaveText('1 / 1 件');
+ await expect(count).toHaveText('固定費・見積もり全1件');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
