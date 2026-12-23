@@ -8,6 +8,7 @@ import { Home, List } from './lists.jsx';
 import { defaultStores, tables } from './schema.js';
 import { Floorplan, OtherNav, Settings } from './settings.jsx';
 import { createStore } from './store.js';
+import {subscribeInitialRows} from './initial-snapshot-retry.js';
 import { Feedback } from './feedback.jsx';
 import { feedbackMarker } from './offers.js';
 import {Chores} from './chores.jsx';
@@ -244,7 +245,7 @@ function Notebook({ user, logout, online, updateAvailable, ledgerResume, onLedge
         ...current, error: '共有ノートへの接続に時間がかかっています。通信を確認して再試行してください。',
       });
     }, 12000);
-    const unsubscribe = store.subscribeRows((rows, cached) => {
+    const unsubscribe = subscribeInitialRows(store.subscribeRows,(rows, cached) => {
       if (!active) return;
       if (!cached) window.clearTimeout(timeout);
       setView(current => cached && !current.ready ? current : { rows, cached, ready: true, error: '' });
