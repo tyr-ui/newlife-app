@@ -787,11 +787,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(dialog.getByRole('alert')).toContainText('別の編集が先に保存');
     await expect(dialog.getByRole('button', { name: '保存', exact: true })).toBeDisabled();
     await expect(dialog.getByRole('textbox', { name: 'メモ', exact: true })).toHaveValue('残しておく下書き');
-    page.once('dialog', prompt=>prompt.dismiss());
-    await dialog.getByRole('button', { name: '閉じる' }).click();
+    await dialog.getByRole('button', { name: '閉じる', exact: true }).click();
+    await dialog.getByRole('button', { name: '編集に戻る', exact: true }).click();
     await expect(dialog.getByRole('textbox', { name: 'メモ', exact: true })).toHaveValue('残しておく下書き');
-    page.once('dialog', prompt=>prompt.accept());
-    await dialog.getByRole('button', { name: '閉じる' }).click();
+    await dialog.getByRole('button', { name: '閉じる', exact: true }).click();
+    await dialog.getByRole('button', { name: '破棄して閉じる', exact: true }).click();
     await expect(dialog).toHaveCount(0);
 
     await page.getByRole('button', { name: '追加の照明を編集', exact: true }).click();

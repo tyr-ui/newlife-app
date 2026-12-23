@@ -319,6 +319,6 @@ export function createListSearchMatcher(){
       }
       entry={category,fields};fieldsByData.set(data,entry);
     }
-    return terms.every(term=>termVariants(term).some(wanted=>entry.fields.some(value=>value.includes(wanted))));
+    return terms.every(term=>termVariants(normalizeSearch(term)).some(wanted=>entry.fields.some(value=>value.includes(wanted))));
   };
 }

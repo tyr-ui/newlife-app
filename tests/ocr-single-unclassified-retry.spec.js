@@ -38,10 +38,9 @@ test('個別OCRは配置再試行・候補反映・折りたたみ・編集終�
   const pendingRetry=dialog.getByRole('button',{name:'同じ画像で再試行',exact:true});
   await expect(pendingRetry).toBeVisible();
   await expect(source).toHaveValue('');
-  let warned=false;
-  page.once('dialog',d=>{warned=true;return d.dismiss()});
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
-  expect(warned).toBe(true);
+  await expect(dialog.getByRole('region',{name:'未保存の変更の確認'})).toBeVisible();
+  await dialog.getByRole('button',{name:'編集に戻る',exact:true}).click();
   await expect(pendingRetry).toBeVisible();
   page.once('dialog',d=>d.dismiss());
   await pick();

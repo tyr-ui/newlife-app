@@ -432,6 +432,9 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const titleError=validation!==''&&validation===missingTitleMessage();
   useEffect(()=>{
     if(!validation||moveDateError)return;
+    // Offer validation already landed on the invalid candidate field;
+    // do not steal that focus to the message at the foot of the form.
+    if(document.activeElement?.getAttribute?.('aria-invalid')==='true')return;
     const target=titleError?(titleRef.current??measurementTitleRef.current)
       :invalidField?saveErrorRef.current?.closest('form')?.querySelector('input[name="'+invalidField+'"]')??saveErrorRef.current
       :saveErrorRef.current;
