@@ -164,7 +164,7 @@ test('目的別購入予算から古い絞り込みを解除して目的別一�
  await advanced.locator('summary').click();
  const filter=page.getByLabel('購入品の大分類で絞り込む');
  await expect(filter).toHaveValue('demo-marriage');
- await expect(page.locator('.list-title')).toContainText(/1\s*\/\s*30\s*件/);
+ await expect(page.locator('.list-title .muted')).toHaveText('全30件中1件表示');
  await expect(page.getByRole('button',{name:'複数選択・分類変更',exact:true})).toBeVisible();
  await budget();
  await purpose.getByRole('button',{name:'未分類の購入品一覧を見る',exact:true}).click();
@@ -204,7 +204,7 @@ test('ライフイベントは既存目的を選んで未完了ToDo・購入品�
  await items.click();
  await expect(dialog).toHaveCount(0);
  await expect(page.locator('.purchase-advanced-filters summary')).toContainText('目的：結婚');
- await expect(page.locator('.list-title')).toContainText(/1\s*\/\s*30\s*件/);
+ await expect(page.locator('.list-title .muted')).toHaveText('全30件中1件表示');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 
@@ -234,7 +234,7 @@ test('目的別購入一覧の追加は選択中の有効な目的を初期入�
  await editor.getByLabel('商品名',{exact:true}).fill('架空の結婚用購入品');
  await editor.getByRole('button',{name:'保存',exact:true}).click();
  await expect(editor).toHaveCount(0);
- await expect(page.locator('.list-title')).toContainText(/2\s*\/\s*31\s*件/);
+ await expect(page.locator('.list-title .muted')).toHaveText('全31件中2件表示');
  await expect(page.locator('.record-list')).toContainText('架空の結婚用購入品');
  // An unclassified view must not create a synthetic purpose id.
  if(!await filter.isVisible())await advanced.locator('summary').click();
@@ -280,5 +280,26 @@ test('目的別ToDoの直接追加と詳細追加は選択した目的を引き�
  await form.getByRole('button',{name:'追加',exact:true}).click();
  await choose('unclassified');
  await expect(page.locator('.todo-state-row .concept-line').filter({hasText:'架空の未分類予定'})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
+test('購入・備品の状態絞り込みはほしい物を含めず見出しと件数を保つ',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/?demo=1');
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true}).click();
+ await page.getByRole('region',{name:'暮らしのメニュー'}).getByRole('button',{name:'購入・備品',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'購入・備品',exact:true})).toBeVisible();
+ await expect(page.getByText('全28件中28件表示',{exact:true}).or(page.getByText('全28件',{exact:true}))).toBeVisible();
+ const chips=page.getByRole('group',{name:'購入状態の絞り込み'});
+ await chips.getByRole('button',{name:'検討中',exact:true}).click();
+ // Scope stays goods: heading/add label unchanged, wishlist items stay out.
+ await expect(page.getByRole('heading',{name:'購入・備品',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'＋ 購入・備品に追加',exact:true})).toBeVisible();
+ await expect(page.getByText(/全28件中\d+件表示/)).toBeVisible();
+ await expect(page.getByText('架空のデスクライト',{exact:true})).toHaveCount(0);
+ await expect(page.getByText('架空の電気ケトル',{exact:true})).toHaveCount(0);
+ await chips.getByRole('button',{name:'全状態',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'購入・備品',exact:true})).toBeVisible();
+ await expect(page.getByText('架空のデスクライト',{exact:true})).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

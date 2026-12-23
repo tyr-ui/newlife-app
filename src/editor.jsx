@@ -107,7 +107,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [reading,setReading]=useState(Boolean(row&&kind==='measurements'&&initialReadOnly));
   const measurementTitleRef=useRef(null),measurementReadRef=useRef(null),focusMeasurementEdit=useRef(false);
   useEffect(()=>{if(!reading&&focusMeasurementEdit.current){focusMeasurementEdit.current=false;const field=measurementTitleRef.current;field?.focus({preventScroll:true});field?.scrollIntoView({block:'center'});}},[reading]);
-  const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? (['items','tasks','measurements','guides'].includes(kind)?draft:undefined) ?? {};
+  const initial = kind === 'meta' ? row?.data.settings ?? {} : row?.data ?? draft ?? {};
   const plainMemo=kind==='guides'&&!feedback&&memoOnly&&(!row||isPlainGuideMemo(initial));
   const baseFields = feedback ? {title:'要望のタイトル',current:{label:'改善したい内容',type:'textarea'},answer:{label:'対応メモ',type:'textarea'},checked:{label:'対応済み',type:'checkbox'}} : kind === 'meta' ? metaFields : plainMemo ? memoFields : tables[kind].fields;
   const titleField = kind === 'meta' ? 'title' : tables[kind].title;

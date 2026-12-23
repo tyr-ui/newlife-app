@@ -674,7 +674,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       await expect(page.getByRole('searchbox')).toHaveValue('');
       await expect(page.getByLabel('分類',{exact:true})).toHaveValue('');
       await expect(page.getByLabel('状態',{exact:true})).toHaveValue(filter);
-      await expect(page.locator('.list-title .muted')).toHaveText(counts[0]+' / '+counts[2]+' 件');
+      await expect(page.locator('.list-title .muted')).toHaveText(counts[0]===counts[2]?'全'+counts[2]+'件':'全'+counts[2]+'件中'+counts[0]+'件表示');
     }
     await choose(page,'買い物');
     await page.getByRole('searchbox').fill('架空');
