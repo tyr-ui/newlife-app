@@ -427,7 +427,7 @@ test('入居提案から専用保存までの確認境界は採寸・未完了�
 // Test the proposed purpose fields through the unchanged production Rules and
 // existing transaction store, rather than a separate experimental collection.
 test('共用目的分類は2人で共有・競合拒否・旧編集・予算とバックアップを維持する',async()=>{
- const {planPurposeCatalog,planPurposeAssignment,readPurposeCatalog,explicitPurposeAssignments}=await import('../src/shared-purpose-catalog.js');
+ const {planPurposeCatalog,planPurposeAssignment,readPurposeCatalog,explicitPurposeAssignments,planPurchasePurposeBatch}=await import('../src/shared-purpose-catalog.js');
  const {purchasePurposeTotals}=await import('../src/purchase-purpose-totals.js');
  const {createBackup}=await import('../src/model.js');
  const alice=createStore(user(uidA),uidA),bob=createStore(user(uidB),uidB);
@@ -473,7 +473,27 @@ test('共用目的分類は2人で共有・競合拒否・旧編集・予算と�
  assert.deepEqual(restored.find(r=>r.kind==='meta').data.settings.purposeCatalog,current);
  assert.equal(restored.find(r=>r.kind==='items').data.purposeId,first.id);
  assert.equal(restored.find(r=>r.kind==='tasks').data.stage,'契約');
- for(const key of ['meta',itemRow.key,taskRow.key])await assertFails(getDoc(doc(user(uidOutsider),rowPath(key))));
+ // Purpose bulk assignment uses existing transaction and includes no-op rows
+ // as revision guards. A stale second device update must not partially move A.
+ const extra={kind:'items',data:{id:'purpose-acceptance-bulk',name:'架空の家電',category:'家電',actualPrice:700,purchasePlanned:true,purposeId:second.id,notes:'確認前'}};
+ await alice.save([{record:extra,revision:0}]);
+ const bulkRow=await read(bob,'items~purpose-acceptance-bulk');
+ const choose=rows=>rows.map(r=>({key:r.key,revision:r.revision}));
+ const bulk=[afterItem,bulkRow],planned=planPurchasePurposeBatch(bulk,choose(bulk),second.id,current);
+ assert.equal(planned.changedCount,1);assert.equal(planned.changes.length,2);
+ const beforeBulk=purchasePurposeTotals(bulk,current,explicitPurposeAssignments(bulk)).total;
+ await bob.save([{record:{...bulkRow,data:{...bulkRow.data,notes:'他端末の変更'}},revision:bulkRow.revision}]);
+ await assert.rejects(alice.save(planned.changes),EditConflict);
+ assert.deepEqual(await read(alice,afterItem.key),afterItem);
+ const newer=await read(alice,bulkRow.key),fresh=[afterItem,newer];
+ await alice.save(planPurchasePurposeBatch(fresh,choose(fresh),second.id,current).changes);
+ const moved=await read(bob,afterItem.key),kept=await read(bob,bulkRow.key);
+ assert.deepEqual(moved.data,{...afterItem.data,purposeId:second.id});
+ assert.deepEqual(kept,newer);
+ assert.deepEqual(purchasePurposeTotals([moved,kept],current,explicitPurposeAssignments([moved,kept])).total,beforeBulk);
+ await assert.rejects(createStore(user(uidOutsider),uidOutsider).save(planPurchasePurposeBatch([moved],choose([moved]),first.id,current).changes));
+ assert.deepEqual(await read(alice,moved.key),moved);
+ for(const key of ['meta',itemRow.key,taskRow.key,bulkRow.key])await assertFails(getDoc(doc(user(uidOutsider),rowPath(key))));
 });
 
 

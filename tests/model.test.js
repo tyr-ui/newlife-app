@@ -1887,11 +1887,26 @@ test('同名に完全一致と異なる記録が混ざっても全件を同じ�
 });
 
 
-import {bulkTrashChanges} from '../src/bulk-trash.js';
+import {bulkTrashChanges,bulkTrashUndoPlan} from '../src/bulk-trash.js';
 test('一括ゴミ箱は全件のリビジョンを検証し元データを変更しない',()=>{
  const rows=[{key:'a',kind:'tasks',revision:3,data:{id:'a',title:'架空A'}},{key:'b',kind:'measurements',revision:4,data:{id:'b',title:'架空B'}}];const before=JSON.stringify(rows),selection=rows.map(({key,revision})=>({key,revision}));
  const changes=bulkTrashChanges(rows,selection);assert.equal(changes.length,2);assert.ok(changes.every(c=>c.record.deleted));assert.equal(JSON.stringify(rows),before);
  assert.throws(()=>bulkTrashChanges(rows,[selection[0],{key:'b',revision:3}]));assert.throws(()=>bulkTrashChanges(rows,[selection[0],selection[0]]));assert.throws(()=>bulkTrashChanges(rows,[{key:'missing',revision:1}]));assert.throws(()=>bulkTrashChanges(rows,[]));assert.throws(()=>bulkTrashChanges(rows,Array(51).fill(selection[0])));
+});
+test('一括ゴミ箱の直後取り消しは未変更の項目だけを戻し変更済みは件数だけ数える',()=>{
+ const receipt=[{key:'a',revision:3},{key:'b',revision:4},{key:'c',revision:1},{key:'d',revision:2},{key:'e',revision:5}];
+ const rows=[
+  {key:'a',kind:'tasks',revision:4,deleted:true,data:{id:'a',title:'架空A'}},
+  {key:'b',kind:'tasks',revision:6,deleted:true,data:{id:'b',title:'架空B・他端末で更新'}},
+  {key:'c',kind:'items',revision:2,deleted:false,data:{id:'c',name:'架空C・復元済み'}},
+  {key:'e',kind:'meta',revision:6,deleted:true,data:{id:'e'}},
+ ];
+ const plan=bulkTrashUndoPlan(rows,receipt);
+ assert.equal(plan.ready,1);assert.equal(plan.stale,4);
+ assert.deepEqual(plan.changes.map(c=>[c.record.key,c.record.deleted,c.revision]),[['a',false,4]]);
+ assert.equal(rows[0].deleted,true);
+ const all=bulkTrashUndoPlan(rows.slice(0,1),receipt.slice(0,1));
+ assert.equal(all.ready,1);assert.equal(all.stale,0);
 });
 
 

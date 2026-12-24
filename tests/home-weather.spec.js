@@ -28,7 +28,7 @@ test('標準デモの天気・運行は外部取得なし、320/390で表示',as
  const requests=[];await page.route('https://api.open-meteo.com/**',route=>{requests.push(route.request().url());return route.abort()});
  for(const [width,height,theme] of [[320,568,'dark'],[390,844,'light']]){
   await page.setViewportSize({width,height});await page.goto('/?demo=1&theme='+theme);
-  const weather=page.getByRole('region',{name:'天気・服装'});await expect(weather).toContainText('未取得');await expect(weather).toContainText('デモ・取得なし');
+  const weather=page.getByRole('region',{name:'天気・服装'});await expect(weather.getByRole('status')).toHaveText('天気・服装 未取得 ／ デモ・取得なし');await expect(weather.locator('.home-weather-line')).toHaveCount(0);
   await expect(weather.getByRole('button',{name:'天気を更新'})).toHaveCount(0);
   await expect(weather.getByRole('link',{name:'Open-Meteo'})).toHaveCount(0);
   await expect(page.getByRole('region',{name:'運行情報'})).toContainText('未取得・準備中');
@@ -89,7 +89,8 @@ test('標準ホームの取得済み・古い・失敗と週間展開を320/390�
  await expect(weather.getByRole('link',{name:'CC BY 4.0'})).toBeVisible();
  expect(calls).toBe(2);
  await page.evaluate(()=>{localStorage.removeItem('newlife-tokyo-weather-v1');localStorage.removeItem('newlife-tokyo-weather-v1-attempt')});
- await page.reload();await expect(weather.getByRole('status')).toContainText('取得失敗・未取得');
+ await page.reload();await expect(weather.getByRole('status')).toContainText('天気・服装 取得失敗・未取得');
+ await expect(weather.locator('.home-weather-line')).toHaveCount(0);
  await expect(weather.getByRole('link',{name:'Open-Meteo'})).toHaveCount(0);
  await expect(weather.getByRole('link',{name:'CC BY 4.0'})).toHaveCount(0);
  expect(calls).toBe(3);

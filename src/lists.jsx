@@ -1,4 +1,5 @@
 import {BulkTrashConfirm} from './bulk-trash-confirm.jsx';
+import {planPurchasePurposeBatch,readSharedPurchaseTotals} from './shared-purpose-catalog.js';
 import {WishlistCards} from './wishlist-cards.jsx';
 import {ItemPhoto} from './item-thumbnail.jsx';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
@@ -12,6 +13,8 @@ import { itemComparisonUrl } from './comparison-links.js';
 import {categoryNameForList,categoryEntries,categoryKinds,linkedFixedCostId} from './list-organize.js';
 import {CategoryManager,LivingCostSummary,PurchaseCategoryCleanup} from './list-organize.jsx';
 import {createListSearchMatcher,normalizeSearch,searchTerms} from './list-search.js';
+import {isPlainGuideMemo} from './memo-entry.js';
+import {telHref} from './contact-actions.js';
 
 const amount = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 });
 export const yen = (value) => amount.format(value);
@@ -160,6 +163,7 @@ function Row({ row, meta, edit, inspect=edit, change, enabled, onDelete, detaile
   const table = tables[kind];
   const label = data[table.title] || '無題';
   const href = safeUrl(data.url);
+  const phoneHref = kind==='contacts' ? telHref(data.phone) : '';
   const issues = kind==='items' ? purchaseIssues(data) : [];
   const comparisonUrl = kind==='items' ? itemComparisonUrl(data) : '';
   const thumbnail=kind==='items'?data.thumbnail:'';
@@ -172,7 +176,7 @@ function Row({ row, meta, edit, inspect=edit, change, enabled, onDelete, detaile
     measurements: [data.answer!==''&&data.answer!=null ? `${data.answer} ${data.unit ?? ''}`.trim() : '採寸結果：未入力', data.carryIn, data.impact],
     delivery: [deadline(kind, data, meta), data.location, data.condition],
     questions: [data.current, data.answer], contacts: [data.phone, data.hours],
-    network: [data.provider, data.answer], guides: linkedFixedCostId(data)?['家計簿で管理中・金額は共用固定費画面で確認',data.detail]:[data.costBasis, data.detail, Number.isSafeInteger(data.amount)&&data.amount>=0 ? yen(data.amount) : ''],
+    network: [data.provider, data.answer], guides: linkedFixedCostId(data)?['家計簿で管理中・金額は共用固定費画面で確認',data.detail]:[isPlainGuideMemo(data)?'':data.costBasis, data.detail, Number.isSafeInteger(data.amount)&&data.amount>=0 ? yen(data.amount) : ''],
   }[kind].filter(Boolean);
   // Compact purchase rows use the same underlying actions and data, not a second status model.
   if(compactPurchase){
@@ -229,6 +233,7 @@ function Row({ row, meta, edit, inspect=edit, change, enabled, onDelete, detaile
       </button>}
       {kind === 'items' && <span className="tag">{ownedWithPendingPurchase(data)?'所有・追加購入予定':broadStatusLabels[itemDisplayStatus(data)]}</span>}
       {comparisonUrl&&<a className="button secondary" href={comparisonUrl} target="_blank" rel="noopener noreferrer">価格.comで比較</a>}
+      {phoneHref && <a className="button secondary" href={phoneHref} aria-label={label+'に電話する（'+data.phone+'）'}>電話する</a>}
       {href && <a className="button secondary" href={href} target="_blank" rel="noopener noreferrer">{kind==='items'?'登録済み商品ページ':'リンク'}</a>}
       <details className="record-more"><summary>詳細・操作</summary>{kind==='items'&&!detailed&&data.notes&&<p className="record-note">{data.notes}</p>}<button className="button text-danger" disabled={!enabled} onClick={() => onDelete(row)}>削除</button></details>
     </div>
@@ -240,14 +245,26 @@ export function List(props){
  if(props.live&&props.kind==='items'&&props.view?.status==='wishlist')return <WishlistCards {...props}/>;
  return <StandardList {...props}/>;
 }
-function StandardList({ kind, rows, meta, edit, inspect=edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout, saveBatch, sharedCosts, live=false, demo=false, landedItem=null, dismissReceipt, headingRef }) {
+function StandardList({ kind, rows, meta, edit, inspect=edit, add, change, enabled, onDelete, view, patchView, purchaseReview, saveCategoryLayout, saveBatch, sharedCosts, live=false, demo=false, landedItem=null, dismissReceipt, headingRef, sharedCatalog=null }) {
   const [selecting,setSelecting]=useState(false),[selected,setSelected]=useState([]),[destination,setDestination]=useState(''),[moveError,setMoveError]=useState(''),[moving,setMoving]=useState(false);
-  const [moveNotice,setMoveNotice]=useState('');
+  const [moveNotice,setMoveNotice]=useState(''),[purposeDestination,setPurposeDestination]=useState('');
+  const canFilterPurpose=kind==='items'&&Array.isArray(sharedCatalog)&&sharedCatalog.length>0;
+  const canAssignPurpose=canFilterPurpose;
+  const purposeNames=useMemo(()=>new Map((canFilterPurpose?sharedCatalog:[]).map(p=>[p.id,p.name])),[canFilterPurpose,sharedCatalog]);
+  const requestedPurpose=view.purposeFilter??'';
+  const purposeFilter=canFilterPurpose&&(requestedPurpose==='unclassified'||purposeNames.has(requestedPurpose))?requestedPurpose:'';
+  const purposeLabel=purposeFilter==='unclassified'?'未分類':purposeNames.get(purposeFilter);
+  const purposeBudget=useMemo(()=>purposeFilter?readSharedPurchaseTotals(rows,sharedCatalog):null,[purposeFilter,rows,sharedCatalog]);
+  const purposeSubtotal=purposeBudget?.totals?.groups.find(g=>g.id===(purposeFilter==='unclassified'?null:purposeFilter));
+  const matchesPurpose=data=>!purposeFilter||(purposeFilter==='unclassified'?!purposeNames.has(data.purposeId):data.purposeId===purposeFilter);
   const [trashConfirm,setTrashConfirm]=useState(false);
   const moveLock=useRef(false);
   // Explicit category navigation should reveal the new list, not retain the old scroll offset.
-  const scrollAfterCategoryAction=useRef(false);
+  const scrollAfterCategoryAction=useRef(false),pageStatusRef=useRef(null),focusAfterPage=useRef(false);
   useLayoutEffect(()=>{if(scrollAfterCategoryAction.current){scrollAfterCategoryAction.current=false;window.scrollTo(0,0)}});
+  // Page changes land on the range summary (like preparation), not on a lost focus at the page bottom.
+  useLayoutEffect(()=>{if(focusAfterPage.current){focusAfterPage.current=false;pageStatusRef.current?.focus({preventScroll:true});pageStatusRef.current?.scrollIntoView({block:'center'})}});
+  const movePage=next=>{focusAfterPage.current=true;patchView({page:next})};
   const [matchesSearch]=useState(createListSearchMatcher);
   const initialStatus=listDefaultStatus(kind);
   const resetFilterLabel=initialStatus!=='open'?'絞り込みを解除'
@@ -257,7 +274,11 @@ function StandardList({ kind, rows, meta, edit, inspect=edit, add, change, enabl
   const setSearch=search=>patchView({search,page:0});
   const setGroup=group=>patchView({group,page:0});
   const returnToCategories=()=>{if(moving)return;scrollAfterCategoryAction.current=true;patchView({group:'',layout:kind==='items'&&!search.trim()?'categories':'auto',page:0})};
-  const setStatus=status=>patchView({status,page:0,...(kind==='items'?{layout:'flat'}:{})});
+  // The goods entry is a scope (exclude wishlist), not just one status value:
+  // status chips filter inside it instead of silently widening to all items.
+  const purchaseGroupStatus=['plan-buy','plan-arranged','plan-skipped'].includes(status);
+  const goodsScope=live&&kind==='items'&&(status==='goods'||purchaseGroupStatus&&view.goodsScope===true);
+  const setStatus=next=>patchView({status:next===''&&goodsScope?'goods':next,page:0,...(kind==='items'?{layout:'flat',goodsScope:next==='goods'||next===''&&goodsScope?true:['plan-buy','plan-arranged','plan-skipped'].includes(next)?goodsScope:false}:{})});
   const setSort=sort=>patchView({sort,page:0});
   const table = tables[kind];
   const categoryOf=useMemo(()=>categoryNameForList(kind,meta),[kind,meta]);
@@ -268,14 +289,29 @@ function StandardList({ kind, rows, meta, edit, inspect=edit, add, change, enabl
   const query = normalizeSearch(search).trim();
   const guideCounts=useMemo(()=>kind==='guides'?{memo:rows.filter(({data})=>listMatchesStatus(kind,data,'guide-memo')).length,cost:rows.filter(({data})=>listMatchesStatus(kind,data,'guide-cost')).length}:null,[kind,rows]);
   const guideDraft=status==='guide-memo'?{costBasis:'集計対象外'}:status==='guide-cost'?{topic:'固定費'}:undefined;
+  // Only carry an explicitly selected, valid purpose into a new editable draft.
+  const itemDraft=kind==='items'?{
+    ...(group&&groups.includes(group)?{category:group==='未分類'?'':group}:{}),
+    ...(purposeFilter&&purposeNames.has(purposeFilter)?{purposeId:purposeFilter}:{}),
+  }:undefined;
+  const addDraft=kind==='guides'?guideDraft:itemDraft&&Object.keys(itemDraft).length?itemDraft:undefined;
   const fixedPage=live&&kind==='guides'&&status==='guide-cost';
   const wishlistPage=live&&kind==='items'&&status==='wishlist';
+  const memoPage=live&&kind==='guides'&&status==='guide-memo';
+  const goodsPage=goodsScope;
   const guideAddLabel=status==='guide-memo'?'生活メモ':status==='guide-cost'?'固定費の見積もり':'生活情報';
+  // Search with no match can become a new record without retyping the name.
+  // The editor accepts a draft for every kind, so contacts and questions
+  // carry the search text over too; retired kinds (delivery/network) do not.
+  const searchText=search.trim().slice(0,200);
+  const searchAddDraft=searchText&&['items','tasks','measurements','guides','contacts','questions'].includes(kind)&&!rows.some(row=>String(row.data[table.title]??'').trim()===searchText)?{...addDraft,[table.title]:searchText}:null;
+  const searchAddLabel=wishlistPage?'ほしい物':kind==='items'?'購入品':kind==='guides'?guideAddLabel:table.label;
+  const searchAddButton=searchAddDraft&&<button type="button" className="button secondary" disabled={!enabled||moving} onClick={()=>add(searchAddDraft)}>「{searchText.length>60?searchText.slice(0,60)+'…':searchText}」を{searchAddLabel}として追加</button>;
   // Changes to selection, page, or save state must not repeat filtering and sorting.
   const filtered=useMemo(()=>{
     const terms=searchTerms(query);
     const matching=rows.filter(({data})=>
-      (!group||group===categoryOf(data))&&listMatchesStatus(kind,data,status)&&
+      (!group||group===categoryOf(data))&&listMatchesStatus(kind,data,status)&&(!goodsScope||listMatchesStatus(kind,data,'goods'))&&matchesPurpose(data)&&
       (!terms.length||matchesSearch(data,categoryOf(data),terms)));
     return sort==='due'?sortByEffectiveDay(matching,kind,meta):matching.sort((a,b)=>{
       if(sort==='updated')return (b.updatedAt?.toMillis()??0)-(a.updatedAt?.toMillis()??0);
@@ -283,18 +319,18 @@ function StandardList({ kind, rows, meta, edit, inspect=edit, add, change, enabl
       if(sort==='group')return ja.compare(categoryOf(a.data),categoryOf(b.data));
       return ja.compare(a.data[table.title]??'',b.data[table.title]??'');
     });
-  },[rows,kind,meta,categoryOf,group,status,query,sort,matchesSearch,table.title]);
+  },[rows,kind,meta,categoryOf,group,status,goodsScope,query,sort,matchesSearch,table.title,purposeFilter,purposeNames]);
   // Count each category under the current search/status, ignoring only the selected category.
   const categoryChipCounts=useMemo(()=>{
     if(!live||kind!=='items')return null;
     const counts=new Map(),terms=searchTerms(query);let total=0;
     for(const {data} of rows){
       const name=categoryOf(data);
-      if(!listMatchesStatus(kind,data,status)||terms.length&&!matchesSearch(data,name,terms))continue;
+      if(!listMatchesStatus(kind,data,status)||goodsScope&&!listMatchesStatus(kind,data,'goods')||!matchesPurpose(data)||terms.length&&!matchesSearch(data,name,terms))continue;
       counts.set(name,(counts.get(name)||0)+1);total++;
     }
     return {counts,total};
-  },[live,kind,rows,categoryOf,status,query,matchesSearch]);
+  },[live,kind,rows,categoryOf,status,goodsScope,query,matchesSearch,purposeFilter,purposeNames]);
   const showEmpty=categoryKinds.includes(kind)&&entries.some(e=>e.count===0);
   const byGroup=useMemo(()=>{
     const counts=new Map();
@@ -305,11 +341,16 @@ function StandardList({ kind, rows, meta, edit, inspect=edit, add, change, enabl
   const explicitLayout=kind==='items'&&['categories','flat'].includes(layout);
   const canChooseLayout=!query&&!group&&(explicitLayout||((filtered.length>pageSize||showEmpty)&&!['buy','receive','amount'].includes(status)));
   const categoryView=canChooseLayout&&layout!=='flat'&&!selecting;
-  const hasFilters=Boolean(search||group||status!==initialStatus||(['tasks','delivery'].includes(kind)&&sort!=='due'));
-  const resetFilters=()=>patchView({search:'',group:'',status:initialStatus,page:0,...(['tasks','delivery'].includes(kind)?{sort:'due',layout:'flat'}:{})});
+  const hasFilters=Boolean(search||group||purposeFilter||status!==initialStatus||(['tasks','delivery'].includes(kind)&&sort!=='due'));
+  const resetFilters=()=>patchView({search:'',group:'',status:goodsScope?'goods':initialStatus,purposeFilter:'',page:0,...(['tasks','delivery'].includes(kind)?{sort:'due',layout:'flat'}:{})});
   const purchaseStatusName=({...purchaseGroupLabels,wishlist:'ほしい物',goods:'購入・所有品',consider:'検討・手配中',owned:'所有・購入済み',skipped:'見送り・不要',buy:'未注文',receive:'受取待ち',amount:'実額未入力'})[status]??'全状態';
   const emptyPurchase=kind==='items'&&filtered.length===0;
-  const emptyPurchaseNotice=emptyPurchase&&<section className="record" aria-label="買い物の検索結果"><p className="empty">{rows.length?'条件に一致する項目がありません。':'項目はまだありません。'}</p>{hasFilters&&<><p className="muted">検索：{search.trim()||'指定なし'} ／ 分類：{group||'全分類'} ／ 状態：{purchaseStatusName}</p><button type="button" className="button secondary" disabled={moving} onClick={resetFilters}>{resetFilterLabel}</button><p className="muted">並び順は保持します。</p></>}{!rows.length&&<button type="button" className="button secondary" disabled={!enabled} onClick={()=>add()}>最初の品目を追加</button>}</section>;
+  // Only a truly empty simple list, in every layout (standard/portal/legacy):
+  // retain controls when filters or saved categories exist, so a filtered or
+  // category-managed list never loses its way back. Items/guides keep their
+  // dedicated empty notices and usage controls.
+  const emptyList=['contacts','tasks','delivery','measurements','questions'].includes(kind)&&rows.length===0&&!hasFilters&&!showEmpty&&!selecting;
+  const emptyPurchaseNotice=emptyPurchase&&<section className="record" aria-label="買い物の検索結果"><p className="empty">{rows.length?'条件に一致する項目がありません。':'項目はまだありません。'}</p>{hasFilters&&<><p className="muted">検索：{search.trim()||'指定なし'} ／ 分類：{group||'全分類'} ／ 状態：{purchaseStatusName}{purposeLabel?' ／ 目的：'+purposeLabel:''}</p><button type="button" className="button secondary" disabled={moving} onClick={resetFilters}>{resetFilterLabel}</button><p className="muted">並び順は保持します。</p></>}{!rows.length&&<button type="button" className="button secondary" disabled={!enabled} onClick={()=>add(addDraft)}>最初の品目を追加</button>}{searchAddButton}</section>;
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
   const currentPage=Math.max(0,Math.min(page,pages-1));
   const pageRows=filtered.slice(currentPage*pageSize,(currentPage+1)*pageSize);
@@ -318,7 +359,7 @@ function StandardList({ kind, rows, meta, edit, inspect=edit, add, change, enabl
   useEffect(()=>{
     if(!landedItem){handledLanding.current=null;return;}
     if(handledLanding.current===landedItem.id)return;
-    if(kind!=='items'||search!==landedItem.name||group||status||layout!=='flat'||selecting){handledLanding.current=landedItem.id;return;}
+    if(kind!=='items'||search!==landedItem.name||group||status||purposeFilter||layout!=='flat'||selecting){handledLanding.current=landedItem.id;return;}
     const index=filtered.findIndex(row=>row.data.id===landedItem.id);
     if(index<0)return;
     const targetPage=Math.floor(index/pageSize);
@@ -327,8 +368,8 @@ function StandardList({ kind, rows, meta, edit, inspect=edit, add, change, enabl
     handledLanding.current=landedItem.id;
     savedTarget.current.focus({preventScroll:true});
     savedTarget.current.scrollIntoView({block:'center'});
-  },[landedItem,kind,search,group,status,layout,selecting,filtered,currentPage,patchView]);
-  useEffect(()=>{setSelected([]);setMoveError('')},[search,group,status,sort,page]);
+  },[landedItem,kind,search,group,status,purposeFilter,layout,selecting,filtered,currentPage,patchView]);
+  useEffect(()=>{setSelected([]);setMoveError('')},[search,group,status,sort,page,purposeFilter]);
   const selection=selected.filter(s=>pageRows.some(r=>r.key===s.key));
   const selectionStale=selected.some(s=>!pageRows.some(r=>r.key===s.key&&r.revision===s.revision));
   const toggleRow=(row,checked)=>setSelected(old=>checked?[...old.filter(s=>s.key!==row.key),{key:row.key,revision:row.revision}]:old.filter(s=>s.key!==row.key));
@@ -349,25 +390,50 @@ function StandardList({ kind, rows, meta, edit, inspect=edit, add, change, enabl
     try{
       await saveBatch(changes);
       setMoveNotice(changes.length+'件を「'+destination+'」に移動しました。');
-      setSelected([]);setSelecting(false);setDestination('');
+      setSelected([]);setSelecting(false);setDestination('');setPurposeDestination('');
     }catch(e){setMoveError(e.message)}finally{moveLock.current=false;setMoving(false)}
   }
-  const bulkControls=saveBatch&&<div className="row bulk-controls"><button type="button" className="button secondary" aria-pressed={selecting} disabled={!enabled||moving} onClick={()=>{if(categoryView)scrollAfterCategoryAction.current=true;setSelecting(!selecting);setSelected([]);setDestination('');setMoveError('');setMoveNotice('')}}>{selecting?'選択モードを終了':kind==='items'?'複数選択・分類変更':'複数選択・削除'}</button></div>;
+  async function movePurposeSelected(){
+    if(!canAssignPurpose||!enabled||moving||moveLock.current||!selection.length||!purposeDestination)return;
+    if(selectionStale){setMoveError('選択後に項目や表示位置が更新されました。選択し直してください。');return}
+    const purposeId=purposeDestination==='unclassified'?null:purposeDestination;
+    const label=purposeId===null?'未分類':sharedCatalog.find(p=>p.id===purposeId)?.name;
+    if(!label){setMoveError('目的の大分類が変更されました。選択し直してください。');return}
+    let plan;
+    try{plan=planPurchasePurposeBatch(pageRows,selection,purposeId,sharedCatalog)}
+    catch(e){setMoveError(e.message);return}
+    if(!plan.changedCount){setMoveNotice('選択した項目はすべて目的「'+label+'」にあります。');setMoveError('');return}
+    if(!window.confirm(plan.changedCount+'件の目的の大分類を「'+label+'」に変更しますか？ 商品分類・金額は変更しません。'))return;
+    moveLock.current=true;setMoving(true);setMoveError('');setMoveNotice('');
+    try{
+      await saveBatch(plan.changes);
+      setMoveNotice(plan.changedCount+'件の目的の大分類を「'+label+'」に変更しました。');
+      setSelected([]);setSelecting(false);setDestination('');setPurposeDestination('');
+    }catch(e){setMoveError(e.message)}finally{moveLock.current=false;setMoving(false)}
+  }
+  // Heading count: numerator is the filtered rows; the denominator is the
+  // unfiltered total for this list (guides memo/cost are scoped subsets).
+  const listTotal=kind==='guides'&&status==='guide-cost'?guideCounts.cost:kind==='guides'&&status==='guide-memo'?guideCounts.memo:goodsScope?rows.filter(({data})=>listMatchesStatus(kind,data,'goods')).length:rows.length;
+  const listTotalLabel=kind==='guides'&&status==='guide-cost'?'固定費・見積もり全':kind==='guides'&&status==='guide-memo'?'生活メモ全':'全';
+  const listCountLabel=filtered.length===listTotal?listTotalLabel+listTotal+'件':listTotalLabel+listTotal+'件中'+filtered.length+'件表示';
+  const bulkControls=saveBatch&&<div className="row bulk-controls"><button type="button" className="button secondary" aria-pressed={selecting} disabled={!enabled||moving} onClick={()=>{if(categoryView)scrollAfterCategoryAction.current=true;setSelecting(!selecting);setSelected([]);setDestination('');setPurposeDestination('');setMoveError('');setMoveNotice('')}}>{selecting?'選択モードを終了':kind==='items'?'複数選択・分類変更':'複数選択・削除'}</button></div>;
   return <section>
-    <div className="section-title list-title"><h2 ref={headingRef} tabIndex={headingRef?-1:undefined}>{fixedPage?'固定費':wishlistPage?'ほしい物':live&&kind==='network'?(status==='done'?'確認済みの住まいの記録':'住まいの確認'):table.label}</h2><span className="muted">{filtered.length} / {rows.length} 件</span><button className="button primary" onClick={()=>add(kind==='guides'?guideDraft:kind==='items'&&group&&groups.includes(group)?{category:group==='未分類'?'':group}:undefined)} disabled={!enabled}>＋ {kind==='guides'?guideAddLabel:wishlistPage?'ほしい物':live&&kind==='network'?'住まいの記録':table.label}に追加</button></div>
-    {live&&kind==='items'&&<div className="list-counts" role="group" aria-label="買い物の管理画面"><button type="button" className="button secondary" onClick={()=>patchView({status:'wishlist',group:'',search:'',page:0,layout:'flat'})}>ほしい物を開く（{rows.filter(r=>!r.deleted&&listMatchesStatus('items',r.data,'wishlist')).length}件）</button></div>}
+    <div className="section-title list-title"><h2 ref={headingRef} tabIndex={headingRef?-1:undefined}>{fixedPage?'固定費':memoPage?'生活メモ':wishlistPage?'ほしい物':goodsPage?'購入・備品':live&&kind==='network'?(status==='done'?'確認済みの住まいの記録':'住まいの確認'):table.label}</h2><span className="muted">{listCountLabel}</span><button className="button primary" onClick={()=>add(addDraft)} disabled={!enabled}>＋ {kind==='guides'?guideAddLabel:wishlistPage?'ほしい物':goodsPage?'購入・備品':live&&kind==='network'?'住まいの記録':table.label}に追加</button></div>
+    {live&&purposeLabel&&<section className="data-card" aria-label="選択した目的の購入予算"><h3>{purposeLabel}の購入予算</h3>{purposeSubtotal?<><p>支出見込み <strong>{yen(purposeSubtotal.actual+purposeSubtotal.pending)}</strong> ／ 購入対象 {purposeSubtotal.count}件</p><p className="muted">実額 {yen(purposeSubtotal.actual)} ／ 残りの仮予算 {yen(purposeSubtotal.pending)}{purposeSubtotal.missingEstimate>0?' ／ 金額未入力 '+purposeSubtotal.missingEstimate+'件を除く':''}</p><p className="muted">この目的の全購入対象（商品分類・状態・検索による絞り込み前）。</p></>:<p role="status">目的別予算を確認できません。全体の購入予算をご確認ください。</p>}</section>}
+    {live&&kind==='items'&&<div className="list-counts" role="group" aria-label="買い物の管理画面"><button type="button" className="button secondary" onClick={()=>patchView({status:'wishlist',goodsScope:false,group:'',search:'',purposeFilter:'',page:0,layout:'flat'})}>ほしい物を開く（{rows.filter(r=>!r.deleted&&listMatchesStatus('items',r.data,'wishlist')).length}件）</button></div>}
     {fixedPage&&<><LivingCostSummary rows={rows} edit={edit} compact/><>{sharedCosts}</></>}
-    {!fixedPage&&listHelp[kind]&&<p className="muted">{listHelp[kind]}</p>}
+    {emptyList?<p className="empty">{table.label}はまだありません。{enabled?'上の追加ボタンから登録できます。':''}</p>:!fixedPage&&listHelp[kind]&&<p className="muted">{listHelp[kind]}</p>}
     {kind==='items'&&status==='buy'&&<p className="muted">{unplacedOrderHelp}</p>}
-    {kind==='guides'&&!fixedPage&&<section className="data-card" aria-label="生活情報の使い分け"><h3>暮らしの参照・見積もり</h3><p className="muted">入居後も見返す情報と、入居準備の費用見積もりを分けて管理します。</p><div className="list-counts" role="group" aria-label="用途">{[['guide-memo','生活メモ',guideCounts.memo],['guide-cost','固定費・見積もり',guideCounts.cost],['','すべて',rows.length]].map(([key,label,count])=><button type="button" key={key} className="button secondary" aria-pressed={status===key} onClick={()=>patchView({status:key,group:'',search:'',page:0})}>{label} {count}件</button>)}</div><p className="muted">{status==='guide-memo'?'設備の使い方、契約・利用のメモなど、後で見返す情報。期限付きの作業はその他の準備チェックリストへ。':status==='guide-cost'?'入居前後の費用見積もりを確認します。継続的な固定費は家計簿で管理します。対応付け済みの費用は旧金額を集計しません。実際の支出計上とは別です。':'生活メモは参照用、固定費は見積もり用です。連絡先・採寸・期限付き手続きはその他へ。'}</p></section>}
-    {canComplete&&<div className="list-counts">{kind==='measurements'&&<button type="button" className="button secondary" aria-pressed={status===''} onClick={()=>setStatus('')}>すべて {rows.length}件</button>}<button type="button" className="button secondary" aria-pressed={status==='open'} onClick={()=>setStatus('open')}>未完了・未確認 {rows.length-doneCount}件</button><button type="button" className="button secondary" aria-pressed={status==='done'} onClick={()=>setStatus('done')}>完了・確認済み {doneCount}件</button></div>}
+    {kind==='guides'&&!fixedPage&&<section className="data-card" aria-label="生活情報の使い分け"><h3>暮らしの参照・見積もり</h3><p className="muted">置き場は3つに分けます。契約・保証の期限は「保険・契約・保証」、継続する固定費の金額は家計簿、ここは参照メモと入居準備の費用見積もりです。</p><div className="list-counts" role="group" aria-label="用途">{[['guide-memo','生活メモ',guideCounts.memo],['guide-cost','固定費・見積もり',guideCounts.cost],['','すべて',rows.length]].map(([key,label,count])=><button type="button" key={key} className="button secondary" aria-pressed={status===key} onClick={()=>patchView({status:key,group:'',search:'',page:0})}>{label} {count}件</button>)}</div><p className="muted">{status==='guide-memo'?'設備の使い方、契約・利用のメモなど、後で見返す情報。期限付きの作業はその他の準備チェックリストへ。「すべて」は固定費・見積もり'+guideCounts.cost+'件を含む合計です。':status==='guide-cost'?'入居前後の費用見積もりを確認します。継続的な固定費は家計簿で管理します。対応付け済みの費用は旧金額を集計しません。実際の支出計上とは別です。':'生活メモは参照用、固定費は見積もり用です。連絡先・採寸・期限付き手続きはその他へ。'}</p></section>}
+    {canComplete&&!emptyList&&<div className="list-counts">{kind==='measurements'&&<button type="button" className="button secondary" aria-pressed={status===''} onClick={()=>setStatus('')}>すべて {rows.length}件</button>}<button type="button" className="button secondary" aria-pressed={status==='open'} onClick={()=>setStatus('open')}>未完了・未確認 {rows.length-doneCount}件</button><button type="button" className="button secondary" aria-pressed={status==='done'} onClick={()=>setStatus('done')}>完了・確認済み {doneCount}件</button></div>}
     {kind==='items'&&group&&<div className="purchase-category-return" aria-label="現在の買い物分類"><button type="button" className="button secondary" disabled={moving} onClick={returnToCategories}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button><span title={group}>{group}</span></div>}
-    {live&&kind==='items'&&<div className="purchase-group-chips" role="group" aria-label="購入状態の絞り込み">{[['','全状態'],...Object.entries(purchaseGroupLabels)].map(([value,label])=><button type="button" key={value} className="button secondary" aria-pressed={status===value} disabled={moving} onClick={()=>setStatus(value)}>{label}</button>)}</div>}
-    {categoryChipCounts&&!categoryView&&<><p className="purchase-chip-help">商品分類（{query||status?'現在の絞り込みでの件数':'全件の件数'}・横にスクロールできます）</p><div className="purchase-group-chips purchase-category-chips" role="group" aria-label="商品分類の絞り込み">{[['','全分類',categoryChipCounts.total],...Array.from(new Set([...groups,...(group?[group]:[])])).map(name=>[name,name,categoryChipCounts.counts.get(name)||0])].map(([value,label,count])=><button type="button" key={value} className="button secondary" aria-pressed={group===value} disabled={moving} onClick={()=>patchView({group:value,page:0,layout:'flat'})}>{label} <span className="purchase-chip-count">{count}</span></button>)}</div></>}
-    <div className="list-controls" aria-label="一覧の表示条件">
+    {live&&kind==='items'&&<div className="purchase-group-chips" role="group" aria-label="購入状態の絞り込み">{[['','全状態'],...Object.entries(purchaseGroupLabels)].map(([value,label])=><button type="button" key={value} className="button secondary" aria-pressed={value===''?status===''||status==='goods':status===value} disabled={moving} onClick={()=>setStatus(value===''&&goodsScope?'goods':value)}>{label}</button>)}</div>}
+    {categoryChipCounts&&!categoryView&&<><p className="purchase-chip-help">商品分類（{query||status||purposeFilter?'現在の絞り込みでの件数':'全件の件数'}・横にスクロールできます）</p><div className="purchase-group-chips purchase-category-chips" role="group" aria-label="商品分類の絞り込み">{[['','全分類',categoryChipCounts.total],...Array.from(new Set([...groups,...(group?[group]:[])])).map(name=>[name,name,categoryChipCounts.counts.get(name)||0])].map(([value,label,count])=><button type="button" key={value} className="button secondary" aria-pressed={group===value} disabled={moving} onClick={()=>patchView({group:value,page:0,layout:'flat'})}>{label} <span className="purchase-chip-count">{count}</span></button>)}</div></>}
+    {!emptyList&&<div className="list-controls" aria-label="一覧の表示条件">
     <div className={"filters"+(live&&kind==='items'?" purchase-search-filters":"")}>
       <input type="search" aria-label="項目を検索" placeholder={group?`${group}内を検索`:"項目名・分類・メモなど"} value={search} disabled={moving} onChange={(event) => setSearch(event.target.value)} />
-      {live&&kind==='items'?<details className="purchase-advanced-filters"><summary>詳細な絞り込み・並び順 <span className="muted">（{purchaseStatusName}・{({updated:'更新順',title:'名前順',group:'分類順',amount:'金額順',due:'期限順'})[sort]??'更新順'}）</span></summary><div className="purchase-advanced-controls">
+      {live&&kind==='items'?<details className="purchase-advanced-filters"><summary>詳細な絞り込み・並び順 <span className="muted">（{purchaseStatusName}{purposeLabel?'・目的：'+purposeLabel:''}・{({updated:'更新順',title:'名前順',group:'分類順',amount:'金額順',due:'期限順'})[sort]??'更新順'}）</span></summary><div className="purchase-advanced-controls">
+      {canFilterPurpose&&<select aria-label="購入品の大分類で絞り込む" value={purposeFilter} disabled={moving} onChange={event=>patchView({purposeFilter:event.target.value,page:0,layout:'flat'})}><option value="">全目的</option><option value="unclassified">未分類（目的）</option>{sharedCatalog.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>}
       <select aria-label="分類" value={group} disabled={moving} onChange={(event) => setGroup(event.target.value)}>
         <option value="">全分類</option>
         {group&&!groups.includes(group)&&<option value={group}>{group}（該当なし）</option>}
@@ -408,25 +474,26 @@ function StandardList({ kind, rows, meta, edit, inspect=edit, add, change, enabl
     {hasFilters&&!emptyPurchase&&<button className="button secondary" disabled={moving} onClick={resetFilters}>{resetFilterLabel}</button>}
     {canChooseLayout&&<button type="button" className="button secondary" aria-pressed={layout==='flat'} disabled={moving} onClick={()=>patchView({layout:layout==='flat'?(kind==='items'?'categories':'auto'):'flat',page:0})}>{layout==='flat'?'分類一覧を表示':'全分類の項目を表示'}</button>}
     {kind!=='items'&&group&&<button className="button secondary" disabled={moving} onClick={returnToCategories}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button>}
-    </div>
+    </div>}
     {kind==='guides'&&!fixedPage&&status!=='guide-memo'&&<>{sharedCosts}<LivingCostSummary rows={rows} edit={edit}/></>}
-    {!categoryView&&bulkControls}
+    {!emptyList&&!categoryView&&bulkControls}
     {moveNotice&&<p role="status">{moveNotice}</p>}
     {selecting&&<section className="record" aria-label={kind==='items'?'分類の一括変更':'項目の一括整理'}>
-      <p className="muted">現在のページから選択します。選択した項目をまとめてゴミ箱へ移動できます。{kind==='items'?'分類変更もできます。':''}</p>
+      <p className="muted">現在のページから選択します。選択した項目をまとめてゴミ箱へ移動できます。{kind==='items'?'分類変更もできます。':''}{canAssignPurpose?' 目的の大分類は商品分類とは別に変更できます。':''}</p>
       <label className="check-field"><input type="checkbox" checked={pageRows.length>0&&selection.length===pageRows.length} disabled={!enabled||moving||!pageRows.length} onChange={e=>setSelected(e.target.checked?pageRows.map(r=>({key:r.key,revision:r.revision})):[])}/>表示中の項目をすべて選択</label>
       <p>{selected.length}件選択中</p>{selectionStale&&<p role="alert" className="alert">選択した項目の内容または表示位置が変わりました。選択し直してください。</p>}{selected.length>0&&<button type="button" className="button secondary" disabled={moving} onClick={()=>{setSelected([]);setMoveError('')}}>選択をすべて解除</button>}{kind==='items'&&<><label>移動先の分類<select aria-label="移動先の分類" value={destination} disabled={!enabled||moving} onChange={e=>{setDestination(e.target.value);setMoveNotice('');setMoveError('')}}><option value="">選択してください</option>{[...new Set([...groups,'未分類'])].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
       <button type="button" className="button primary" disabled={!enabled||moving||selectionStale||!selection.length||!destination} onClick={()=>void moveSelected()}>選択した{selected.length}件の分類を変更</button></>}
+      {canAssignPurpose&&<><label>移動先の大分類（目的）<select aria-label="移動先の大分類（目的）" value={purposeDestination} disabled={!enabled||moving} onChange={e=>{setPurposeDestination(e.target.value);setMoveNotice('');setMoveError('')}}><option value="">選択してください</option><option value="unclassified">未分類</option>{sharedCatalog.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><button type="button" className="button secondary" disabled={!enabled||moving||selectionStale||!selection.length||!purposeDestination} onClick={()=>void movePurposeSelected()}>選択した{selected.length}件の目的を変更</button></>}
       <button type="button" className="button text-danger" disabled={!enabled||moving||selectionStale||!selection.length} onClick={()=>setTrashConfirm(true)}>選択した{selection.length}件をゴミ箱へ</button>
       {moving&&<p role="status" className="muted">分類を変更中…</p>}
       {moveError&&<p role="alert" className="alert">{moveError}</p>}
     </section>}
     {emptyPurchaseNotice}
     {categoryView?<div className={`category-overview${kind==='items'?' purchase-category-overview':''}`} aria-label="分類一覧"><p className="muted">{kind==='items'?'分類を選ぶか、上の検索欄で探す。':'分類を選んで品目を表示します。検索は全分類から探せます（分類指定時はその分類内）。'}</p>{kind==='items'&&<p className="muted">分類一覧{status?'（絞り込み中：'+purchaseStatusName+'）':''}</p>}{byGroup.size===0&&!emptyPurchase&&<p className="empty">条件に一致する項目がありません。</p>}{[...byGroup].sort(([a],[b])=>ja.compare(a,b)).map(([name,count])=><button type="button" className="category-link" key={name} onClick={()=>{scrollAfterCategoryAction.current=true;setGroup(name)}}><strong>{name}</strong><span>{count}件 ›</span></button>)}</div>:filtered.length > 0 ? <>
-      {(!live||kind!=='items'||pages>1)&&<p className="muted" role="status">{currentPage*pageSize+1}〜{currentPage*pageSize+pageRows.length} / {filtered.length} 件</p>}
-      <div className="record-list">{pageRows.map(row=>selecting?<div key={row.key} className="record"><label className="check-field"><input type="checkbox" aria-label={(row.data[table.title]||'無題')+'を選択'} checked={selection.some(s=>s.key===row.key)} disabled={!enabled||moving} onChange={e=>toggleRow(row,e.target.checked)}/><strong>{row.data[table.title]||'無題'}</strong></label><p className="muted">{categoryOf(row.data)}</p></div>:<Row key={row.key} compactPurchase={live&&kind==='items'&&!detailed} savedReceipt={kind==='items'&&landedItem?.id===row.data.id?landedItem:null} dismissReceipt={dismissReceipt} targetRef={kind==='items'&&landedItem?.id===row.data.id?savedTarget:undefined} detailed={detailed} category={categoryOf(row.data)} row={row} meta={meta} edit={edit} inspect={inspect} change={change} enabled={enabled} onDelete={onDelete}/>)}</div>
-      {pages>1&&<div className="list-pagination"><button type="button" className="button secondary" disabled={moving||currentPage===0} onClick={()=>{patchView({page:currentPage-1});window.scrollTo(0,0)}}>前の20件</button><span>{currentPage+1} / {pages}</span><button type="button" className="button secondary" disabled={moving||currentPage+1===pages} onClick={()=>{patchView({page:currentPage+1});window.scrollTo(0,0)}}>次の20件</button></div>}
-    </> : !emptyPurchase&&<p className="empty">{rows.length ? '条件に一致する項目がありません。' : '項目はまだありません。'}</p>}
+      {(!live||kind!=='items'||pages>1)&&<p ref={pageStatusRef} tabIndex={-1} className="muted" role="status">{currentPage*pageSize+1}〜{currentPage*pageSize+pageRows.length} / {filtered.length} 件</p>}
+      <div className="record-list">{pageRows.map(row=>selecting?<div key={row.key} className="record"><label className="check-field"><input type="checkbox" aria-label={(row.data[table.title]||'無題')+'を選択'} checked={selection.some(s=>s.key===row.key)} disabled={!enabled||moving} onChange={e=>toggleRow(row,e.target.checked)}/><strong>{row.data[table.title]||'無題'}</strong></label><p className="muted">{categoryOf(row.data)}</p>{canAssignPurpose&&<p className="muted">目的：{sharedCatalog.find(p=>p.id===row.data.purposeId)?.name??'未分類'}</p>}</div>:<Row key={row.key} compactPurchase={live&&kind==='items'&&!detailed} savedReceipt={kind==='items'&&landedItem?.id===row.data.id?landedItem:null} dismissReceipt={dismissReceipt} targetRef={kind==='items'&&landedItem?.id===row.data.id?savedTarget:undefined} detailed={detailed} category={categoryOf(row.data)} row={row} meta={meta} edit={edit} inspect={inspect} change={change} enabled={enabled} onDelete={onDelete}/>)}</div>
+      {pages>1&&<div className="list-pagination"><button type="button" className="button secondary" disabled={moving||currentPage===0} onClick={()=>movePage(currentPage-1)}>前の20件</button><span>{currentPage+1} / {pages}</span><button type="button" className="button secondary" disabled={moving||currentPage+1===pages} onClick={()=>movePage(currentPage+1)}>次の20件</button></div>}
+    </> : !emptyPurchase&&!emptyList&&<div className="empty"><p>{rows.length ? '条件に一致する項目がありません。' : '項目はまだありません。'}</p>{searchAddButton}</div>}
     {categoryView&&kind==='items'&&<PurchaseCategoryCleanup rows={rows} meta={meta} enabled={enabled} save={saveCategoryLayout} afterSave={()=>patchView({group:'',page:0,layout:'categories'})}/>}
     {categoryView&&bulkControls}
     {trashConfirm&&<BulkTrashConfirm demo={demo} rows={pageRows} selected={selected} saveBatch={saveBatch} enabled={enabled} busy={moving} close={()=>setTrashConfirm(false)} done={n=>{setTrashConfirm(false);setSelected([]);setSelecting(false);setMoveNotice(n+'件をゴミ箱へ移動しました。')}}/>}

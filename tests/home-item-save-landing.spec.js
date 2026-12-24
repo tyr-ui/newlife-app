@@ -54,7 +54,7 @@ test('記録メニューはアイコンと短い名称で登録先を区別で�
   await page.setViewportSize({width,height:568});await page.goto('/?demo=1&ui=live&empty=1');
   await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'記録',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'何を記録しますか？'}),primary=dialog.getByRole('region',{name:'主な記録'});
-  for(const name of ['画像からまとめて登録','購入品を登録','ToDoを登録','契約・設備メモを登録']){const b=primary.getByRole('button',{name,exact:true});await expect(b).toBeVisible();await expect(b.locator('svg')).toHaveCount(1);const box=await b.boundingBox();expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);}
+  for(const name of ['画像からまとめて登録','購入品を登録','ToDoを登録','メモを登録']){const b=primary.getByRole('button',{name,exact:true});await expect(b).toBeVisible();await expect(b.locator('svg')).toHaveCount(1);const box=await b.boundingBox();expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);}
   await dialog.getByText('その他の記録',{exact:true}).click();await expect(dialog.getByRole('button',{name:'採寸を登録',exact:true})).toBeVisible();await expect(dialog.getByRole('button',{name:'連絡先を登録',exact:true})).toBeVisible();
   await page.evaluate(()=>document.documentElement.style.fontSize='125%');expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await page.evaluate(()=>document.documentElement.style.fontSize='');await primary.getByRole('button',{name:'ToDoを登録',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();await expect(page.getByRole('dialog',{name:'何を記録しますか？'})).toHaveCount(0);
