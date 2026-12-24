@@ -73,6 +73,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       await member.getByRole('button', { name: 'アクセスを再確認' }).click();
       await synced(member,member===page?'initial-first-member':'initial-second-member');
     }
+    // The emulator dev server intentionally disables weather/rail editing unless the
+    // fixture flag is present. Enable it only for this check and block live weather.
+    for(const member of [page,partner]){
+      await member.route('https://api.open-meteo.com/**',route=>route.fulfill({status:503,body:'fixture unavailable'}));
+      await member.goto('/?weather-fixture=1');
+      await synced(member,'rail-fixture-ready');
+    }
     // Verify the actual authenticated standard home, not only the isolated weather fixture.
     // The route list is device-local; changing one member's view must not change the other.
     const ownRail=page.getByRole('region',{name:'運行情報'}),peerRail=partner.getByRole('region',{name:'運行情報'});
@@ -99,6 +106,12 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('newlife-rail-lines-v1')))).toEqual(['京王新線']);
     // Restore the untouched fixture state for the existing downstream regression checks.
     await page.evaluate(()=>localStorage.removeItem('newlife-rail-lines-v1'));
+    for(const member of [page,partner]){
+      await member.goto('/');
+      await synced(member,'rail-fixture-restored');
+      await member.unroute('https://api.open-meteo.com/**');
+    }
+
     // Fresh signed-in devices use the standard without writing opt-in flags.
     for(const [member,uid] of [[page,firstUid],[partner,secondUid]]){
       await expect(member.locator('.daily-home-live')).toBeVisible();
