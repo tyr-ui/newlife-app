@@ -38,10 +38,9 @@ test('個別OCRは配置再試行・候補反映・折りたたみ・編集終�
   const pendingRetry=dialog.getByRole('button',{name:'同じ画像で再試行',exact:true});
   await expect(pendingRetry).toBeVisible();
   await expect(source).toHaveValue('');
-  let warned=false;
-  page.once('dialog',d=>{warned=true;return d.dismiss()});
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
-  expect(warned).toBe(true);
+  await expect(dialog.getByRole('region',{name:'未保存の変更の確認'})).toBeVisible();
+  await dialog.getByRole('button',{name:'編集に戻る',exact:true}).click();
   await expect(pendingRetry).toBeVisible();
   page.once('dialog',d=>d.dismiss());
   await pick();
@@ -128,8 +127,8 @@ test('個別OCRは配置再試行・候補反映・折りたたみ・編集終�
   await expect(retry).toBeHidden();
   await dialog.getByText('スクリーンショットから読み取る',{exact:true}).click();
   await expect(retry).toBeVisible();
-  page.once('dialog',d=>d.accept());
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await dialog.getByRole('button',{name:'破棄して閉じる',exact:true}).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole('button',{name:/買い物に追加$/}).click();
   await dialog.getByText('スクリーンショットから読み取る',{exact:true}).click();

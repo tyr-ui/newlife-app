@@ -330,3 +330,27 @@ test('共用固定費の年間合計は月払い12か月と有効な年払いの
  await expect(panel.getByRole('alert')).toBeVisible();
  await expect(value('年間合計（月払い×12＋年払い）')).toHaveCount(0);
 });
+
+test('保存結果不明：同じ更新時刻でも他端末の内容が違えば再保存を許可しない',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/tests/shared-fixed-costs-fixture.html?versionConflict');
+ const panel=page.getByRole('region',{name:'家計簿の共用固定費'});
+ await panel.getByRole('button',{name:'家計簿に接続'}).click();
+ await panel.getByRole('button',{name:/架空家賃.*編集/}).click();
+ await panel.getByLabel('金額（円）').fill('110000');
+ await page.evaluate(()=>window.fixedTest.fail());
+ page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'共用固定費を保存'}).click();
+ await expect(panel.getByRole('alert')).toContainText('保存結果を確認できませんでした');
+ await panel.getByRole('button',{name:'最新の固定費を取得'}).click();
+ await expect(panel.getByRole('button',{name:'共用固定費を保存'})).toBeEnabled();
+ await page.evaluate(()=>window.fixedTest.fail());
+ page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'共用固定費を保存'}).click();
+ await page.evaluate(()=>window.fixedTest.edit(120000));
+ await panel.getByRole('button',{name:'最新の固定費を取得'}).click();
+ await expect(panel.getByRole('alert')).toContainText('最新の固定費は入力内容と異なります');
+ await expect(panel.getByLabel('金額（円）')).toHaveValue('110000');
+ await expect(panel.getByRole('button',{name:'共用固定費を保存'})).toBeDisabled();
+ await expect(panel.getByRole('button',{name:'取消',exact:true})).toBeEnabled();
+ expect(await page.evaluate(()=>window.fixedTest.saveCount())).toBe(2);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
