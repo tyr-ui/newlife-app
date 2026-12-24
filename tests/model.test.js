@@ -1,4 +1,5 @@
 import './post-move-write-plan.test.js';
+import './post-move-ui-state.test.js';
 import './post-move-mode.test.js';
 import './todo-classification.test.js';
 import './cleanup-plan.test.js';
