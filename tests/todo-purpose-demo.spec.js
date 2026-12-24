@@ -122,7 +122,7 @@ test('比較デモのホーム内訳は追加・完了・取消の後も各入�
  await home();
  expect(await counts()).toEqual(before);
  await nav.getByRole('button',{name:'ToDo',exact:true}).click();
- await page.getByRole('button',{name:'家事・履歴',exact:true}).click();
+ await page.getByRole('button',{name:'家事（掃除・履歴）',exact:true}).click();
  const chore=page.locator('article.record').filter({has:page.getByRole('heading',{name:'架空の定期掃除',exact:true})});
  await chore.getByRole('button',{name:'今日の完了を記録',exact:true}).click();
  await expect(page.getByTestId('chore-action-notice')).toContainText('「架空の定期掃除」の完了を記録しました');
@@ -219,7 +219,7 @@ test('ホームの定期家事はToDoに加算せず今日の家事へ遷移し�
   await page.getByRole('button',{name:'‹ ホームに戻る',exact:true}).click();
   await expect(chores).toBeVisible();
   await nav.getByRole('button',{name:'ToDo',exact:true}).click();
-  await page.getByRole('button',{name:'家事・履歴',exact:true}).click();
+  await page.getByRole('button',{name:'家事（掃除・履歴）',exact:true}).click();
   await page.getByRole('button',{name:'‹ ToDoに戻る',exact:true}).click();
   await expect(page.getByRole('heading',{name:'ToDoリスト 5件'})).toBeVisible();
   await nav.getByRole('button',{name:'暮らし',exact:true}).click();

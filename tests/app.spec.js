@@ -76,6 +76,21 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     // Fresh signed-in devices use the standard without writing opt-in flags.
     for(const [member,uid] of [[page,firstUid],[partner,secondUid]]){
       await expect(member.locator('.daily-home-live')).toBeVisible();
+      if(member===page){
+        await page.emulateMedia({colorScheme:'dark'});
+        await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
+        await settings(page);
+        await page.getByRole('button',{name:'ライトモードにする',exact:true}).click();
+        await expect(page.locator('html')).not.toHaveAttribute('data-review-theme','dark');
+        await page.emulateMedia({colorScheme:'light'});
+        await page.emulateMedia({colorScheme:'dark'});
+        await expect(page.locator('html')).not.toHaveAttribute('data-review-theme','dark');
+        await page.getByRole('button',{name:'端末の設定に合わせる',exact:true}).click();
+        await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
+        await page.emulateMedia({colorScheme:'light'});
+        await expect(page.locator('html')).not.toHaveAttribute('data-review-theme','dark');
+        await choose(page,'ホーム');
+      }
       const nav=member.getByRole('navigation',{name:'主な画面'});
       expect(await nav.getByRole('button').allTextContents()).toHaveLength(4);
       for(const [index,label] of ['ホーム','暮らし','ToDo','記録'].entries())await expect(nav.getByRole('button').nth(index)).toHaveAccessibleName(label);
@@ -659,7 +674,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       await expect(page.getByRole('searchbox')).toHaveValue('');
       await expect(page.getByLabel('分類',{exact:true})).toHaveValue('');
       await expect(page.getByLabel('状態',{exact:true})).toHaveValue(filter);
-      await expect(page.locator('.list-title .muted')).toHaveText(counts[0]+' / '+counts[2]+' 件');
+      await expect(page.locator('.list-title .muted')).toHaveText(counts[0]===counts[2]?'全'+counts[2]+'件':'全'+counts[2]+'件中'+counts[0]+'件表示');
     }
     await choose(page,'買い物');
     await page.getByRole('searchbox').fill('架空');
@@ -772,11 +787,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(dialog.getByRole('alert')).toContainText('別の編集が先に保存');
     await expect(dialog.getByRole('button', { name: '保存', exact: true })).toBeDisabled();
     await expect(dialog.getByRole('textbox', { name: 'メモ', exact: true })).toHaveValue('残しておく下書き');
-    page.once('dialog', prompt=>prompt.dismiss());
-    await dialog.getByRole('button', { name: '閉じる' }).click();
+    await dialog.getByRole('button', { name: '閉じる', exact: true }).click();
+    await dialog.getByRole('button', { name: '編集に戻る', exact: true }).click();
     await expect(dialog.getByRole('textbox', { name: 'メモ', exact: true })).toHaveValue('残しておく下書き');
-    page.once('dialog', prompt=>prompt.accept());
-    await dialog.getByRole('button', { name: '閉じる' }).click();
+    await dialog.getByRole('button', { name: '閉じる', exact: true }).click();
+    await dialog.getByRole('button', { name: '破棄して閉じる', exact: true }).click();
     await expect(dialog).toHaveCount(0);
 
     await page.getByRole('button', { name: '追加の照明を編集', exact: true }).click();
@@ -906,7 +921,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(legacyHomeSettings).toBeVisible();
     await expect(page.getByText('ホームの表示・並び順を変更',{exact:true})).toHaveCount(0);
     await legacyHomeSettings.click();
-    await expect(page.locator('.portal-settings')).toContainText('標準ホームにはタイルを表示しません。');
+    await expect(page.locator('.portal-settings')).toContainText('この設定は前のホームだけに適用されます。');
+    await expect(page.locator('.portal-settings')).toContainText('標準ホームと「暮らし」の表示・並び順は変わりません。');
+    await expect(page.locator('.portal-settings')).toContainText('「暮らし」の表示は暮らし画面の「表示・並び順を編集」から変更します。');
     await expect(page.locator('.portal-settings')).toContainText('並び順の先頭から最大5件表示');
     await expect(page.locator('.portal-settings')).not.toContainText('上限はありません');
     expect(await page.evaluate(uid=>localStorage.getItem('newlife-portal-layout-v1:'+uid),firstUid)).toBe(legacyHomePrefs);
@@ -1047,10 +1064,12 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await grouped.getByRole('button',{name:/^保険・契約/}).click();
     const contracts=page.getByRole('dialog',{name:'保険・契約・保証',exact:true});
     await expect(contracts).toBeVisible();
+    await expect(contracts).toContainText('期限・更新日はここで管理し、金額・支払いは家計簿の固定費で管理します。');
+    await expect(contracts).toContainText('既存の契約・設備メモは参照用です。');
     await expect(contracts.getByRole('article')).toHaveCount(0);
-    await expect(contracts.getByRole('button',{name:'既存の契約・設備メモを見る ›',exact:true})).toBeVisible();
+    await expect(contracts.getByRole('button',{name:'生活メモ（契約・設備）を見る ›',exact:true})).toBeVisible();
     await contracts.getByRole('button',{name:'保険・契約・保証を追加 ›',exact:true}).click();
-    const contractEditor=page.getByRole('dialog',{name:'生活情報に追加',exact:true});
+    const contractEditor=page.getByRole('dialog',{name:'保険・契約・保証を追加',exact:true});
     await contractEditor.getByLabel('項目名',{exact:true}).fill('架空の通信契約テスト');
     await expect(contractEditor.getByLabel('契約の種類')).toBeVisible();
     await expect(contractEditor.getByLabel('契約の種類')).toHaveValue('');
@@ -1323,13 +1342,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(dialog.getByLabel('家計簿用の実際の支払日')).toHaveValue('');
     await expect(dialog.getByLabel('家計簿用の店舗名')).toHaveValue('架空店舗');
     await dialog.getByLabel('家計簿用の実際の支払日').fill('2026-12-03');
-    let handoffPrompt='';
-    page.once('dialog',p=>{handoffPrompt=p.message();return p.dismiss()});
     await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
-    expect(handoffPrompt).toContain('未保存の入力');
+    await expect(dialog.getByRole('region',{name:'未保存の変更の確認'})).toContainText('未コピー入力');
+    await dialog.getByRole('button',{name:'編集に戻る',exact:true}).click();
     await expect(dialog.getByLabel('家計簿用の実際の支払日')).toHaveValue('2026-12-03');
-    page.once('dialog',p=>p.dismiss());
     await dialog.getByRole('button',{name:'保存',exact:true}).click();
+    await expect(dialog.getByRole('region',{name:'未保存の変更の確認'})).toContainText('未コピー入力');
+    await dialog.getByRole('button',{name:'編集に戻る',exact:true}).click();
     await expect(dialog.getByLabel('家計簿用の実際の支払日')).toHaveValue('2026-12-03');
     await dialog.getByRole('button',{name:'連携用の入力を消去',exact:true}).click();
     await expect(dialog.getByLabel('家計簿用の実際の支払日')).toHaveValue('');
@@ -1944,6 +1963,10 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(livingCosts.getByText('￥1,029',{exact:true})).toBeVisible();
     // Editing from the home breakdown has already opened the fixed-cost list.
     const purpose=partner.getByRole('group',{name:'用途',exact:true});
+    const placement=partner.getByRole('region',{name:'生活情報の使い分け'});
+    await expect(placement).toContainText('契約・保証の期限は「保険・契約・保証」');
+    await expect(placement).toContainText('継続する固定費の金額は家計簿');
+    await expect(placement).toContainText('ここは参照メモと入居準備の費用見積もりです。');
     const costMode=purpose.getByRole('button',{name:/^固定費・見積もり \d+件$/});
     const memoMode=purpose.getByRole('button',{name:/^生活メモ \d+件$/});
     await expect(costMode).toHaveAttribute('aria-pressed','true');
@@ -2124,6 +2147,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
 
 test('本番ビルドのService Workerは公開アプリシェルだけをキャッシュする', async ({ page, context }) => {
   await page.goto('http://localhost:4174/');
+  // ready can resolve while activate's waitUntil is still pending. Inspect only
+  // after claim and activation, when the retention metadata must be persisted.
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state==='activated')).toBe(true);
   const keys = await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
     const names = await caches.keys();
@@ -2132,15 +2158,23 @@ test('本番ビルドのService Workerは公開アプリシェルだけをキャ
   });
   expect(keys).toContain('/');
   expect(keys).toContain('/manifest.webmanifest');
-  expect(keys.every((path) => /^\/$|^\/assets\/[\w.-]+\.(js|css)$|^\/manifest\.webmanifest$|^\/icon-\d+\.png$/.test(path))).toBe(true);
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  // Exactly one worker-internal retention record is allowed; it is not a public shell resource.
+  const retentionPath='/__newlife-retained-shells-v1';
+  expect(keys.filter(path=>path===retentionPath)).toHaveLength(1);
+  const retained=await page.evaluate(async path=>{
+    const name=(await caches.keys()).find(key=>key.startsWith('newlife-shell-'));
+    const response=await (await caches.open(name)).match(path);
+    return response?.json();
+  },retentionPath);
+  expect(retained).toEqual([]);
+  expect(keys.filter(path=>path!==retentionPath).every((path) => /^\/$|^\/assets\/[\w.-]+\.(js|css)$|^\/manifest\.webmanifest$|^\/icon-\d+\.png$/.test(path))).toBe(true);
   await expect(page.getByText('新しいバージョンを利用できます。',{exact:true})).toHaveCount(0);
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('heading', { name: '新生活ノート' })).toBeVisible();
   const bypass = await page.evaluate(async () => {
     const results = await Promise.allSettled([
-      fetch('/__/auth/handler'), fetch('/?private-data=test'), fetch('/private-data.json'),
+      fetch('/__/auth/handler'), fetch('/?private-data=test'), fetch('/private-data.json'), fetch('/__newlife-retained-shells-v1'),
     ]);
     return results.every((result) => result.status === 'rejected');
   });

@@ -97,6 +97,8 @@ test('ホームのカード比較案は旧版を保持し、主要入口とカ�
  for(const width of [320,390]){
   await page.setViewportSize({width,height:700});
   await page.goto('/?demo=1&concept=portal&events=1');
+  await expect(section.locator('.portal-tile').first()).toBeVisible();
+  await expect(page.locator('.concept-entry')).toBeVisible();
   const old=await measure();
   await page.goto('/?demo=1&concept=portal&events=1&home=cards');
   await expect(page.getByRole('heading',{name:'今日の暮らし'})).toBeVisible();
@@ -143,7 +145,7 @@ test('ホームのカード比較案は旧版を保持し、主要入口とカ�
   const add=page.getByRole('dialog',{name:'何を記録しますか？'});
   await expect(add.getByRole('region',{name:'画像から記録'}).getByRole('button',{name:'画像からまとめて登録'})).toBeVisible();
   await expect(add.getByRole('region',{name:'買い物・準備'}).getByRole('button',{name:'購入品を登録',exact:true})).toBeVisible();
-  await expect(add.getByRole('region',{name:'暮らしの情報'}).getByRole('button',{name:'家事・消耗品の管理を開く'})).toBeVisible();
+  await expect(add.getByRole('region',{name:'暮らしの情報'}).getByRole('button',{name:'家事（掃除・消耗品）を開く'})).toBeVisible();
   await add.getByRole('button',{name:'閉じる',exact:true}).click();
   await expect(nav.getByRole('button',{name:'ホーム',exact:true})).toHaveAttribute('aria-current','page');
   await nav.getByRole('button',{name:'記録する',exact:true}).click();
@@ -172,6 +174,9 @@ test('短縮ホームは記録入口をナビに集約しカテゴリ先頭を�
  for(const width of [320,390]){
   await page.setViewportSize({width,height:700});
   await page.goto('/?demo=1&concept=portal&events=1&home=cards');
+  await expect(page.locator('.portal-tile').first()).toBeVisible();
+  await expect(page.locator('.portal-ai')).toBeVisible();
+  await expect(page.locator('.concept-intro')).toBeVisible();
   const measure=()=>page.evaluate(()=>({tile:Math.round(document.querySelector('.portal-tile').getBoundingClientRect().top),firstRowBottom:Math.round(Math.max(...Array.from(document.querySelectorAll('.portal-tile')).filter(el=>Math.abs(el.getBoundingClientRect().top-document.querySelector('.portal-tile').getBoundingClientRect().top)<2).map(el=>el.getBoundingClientRect().bottom))),aiTop:Math.round(document.querySelector('.portal-ai').getBoundingClientRect().top),aiBottom:Math.round(document.querySelector('.portal-ai').getBoundingClientRect().bottom),introBottom:Math.round(document.querySelector('.concept-intro').getBoundingClientRect().bottom),nav:Math.round(document.querySelector('.bottom-nav').getBoundingClientRect().top),overflow:document.documentElement.scrollWidth>innerWidth}));
   const old=await measure();
   await page.goto('/?demo=1&concept=portal&events=1&home=cards&density=compact');

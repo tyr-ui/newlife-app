@@ -71,5 +71,6 @@ test('生成済みSW：新版の資材取得失敗時は旧版を維持する',a
   await page.reload();await controlled(page);await expect(page.locator('#version')).toHaveText('版 1');
   expect(await page.evaluate(()=>window.shellVersion)).toBe(1);
   expect(await cachesIn(page)).toContain('newlife-shell-fixture-1');
+  expect(await cachesIn(page)).not.toContain('newlife-shell-fixture-2');
  }finally{await context.close();await f.close()}
 });

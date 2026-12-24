@@ -10,7 +10,7 @@ test('家事の入口と戻りのフォーカスを保持し、完了で入口�
   await entry.click();await expect(heading).toBeFocused();
   await page.getByRole('button',{name:'‹ ホームに戻る',exact:true}).click();await expect(entry).toBeFocused();
   await nav.getByRole('button',{name:'ToDo',exact:true}).click();
-  const todo=page.getByRole('button',{name:'家事・履歴',exact:true});
+  const todo=page.getByRole('button',{name:'家事（掃除・履歴）',exact:true});
   await todo.click();await expect(heading).toBeFocused();
   await page.getByRole('button',{name:'‹ ToDoに戻る',exact:true}).click();await expect(todo).toBeFocused();
   await nav.getByRole('button',{name:'暮らし',exact:true}).click();

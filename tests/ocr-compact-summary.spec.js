@@ -38,8 +38,8 @@ test('個別OCRの確認に必須項目と読み取れた項目だけを表示�
   await expect(dialog.getByText('候補価格（円）：12000',{exact:true})).toBeVisible();
   await expect(dialog.getByText('送料（円）：0',{exact:true})).toBeVisible();
   await expect(dialog.getByText('商品名：架空の棚 XYZ-222',{exact:true})).toHaveCount(0);
-  page.once('dialog',p=>p.accept());
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await dialog.getByRole('button',{name:'破棄して閉じる',exact:true}).click();
   await page.setViewportSize({width:390,height:664});
   await page.getByRole('button',{name:'画像からまとめて登録',exact:true}).click();
   const bulk=page.getByRole('dialog',{name:'画像からまとめて登録'});
