@@ -27,7 +27,7 @@ export const tables = {
     fields: {
       title: '手続き名', stage: '分類', phase: '時期', assignee: '担当',
       status: choice('状況', ['未着手', '対応中', '完了']), due: date('固定の期限'),
-      dueOffsetDays: offset, contact: '窓口', detail: details('メモ'), completed: check('完了'),
+      dueOffsetDays: offset, contact: '窓口', url: '関連URL（任意）', detail: details('メモ'), completed: check('完了'),
     },
   },
   chores: { label: '定期家事', title: 'title', group: 'category', fields: {} },

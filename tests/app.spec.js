@@ -674,7 +674,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
       await expect(page.getByRole('searchbox')).toHaveValue('');
       await expect(page.getByLabel('分類',{exact:true})).toHaveValue('');
       await expect(page.getByLabel('状態',{exact:true})).toHaveValue(filter);
-      await expect(page.locator('.list-title .muted')).toHaveText(counts[0]+' / '+counts[2]+' 件');
+      await expect(page.locator('.list-title .muted')).toHaveText(counts[0]===counts[2]?'全'+counts[2]+'件':'全'+counts[2]+'件中'+counts[0]+'件表示');
     }
     await choose(page,'買い物');
     await page.getByRole('searchbox').fill('架空');
@@ -787,11 +787,11 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(dialog.getByRole('alert')).toContainText('別の編集が先に保存');
     await expect(dialog.getByRole('button', { name: '保存', exact: true })).toBeDisabled();
     await expect(dialog.getByRole('textbox', { name: 'メモ', exact: true })).toHaveValue('残しておく下書き');
-    page.once('dialog', prompt=>prompt.dismiss());
-    await dialog.getByRole('button', { name: '閉じる' }).click();
+    await dialog.getByRole('button', { name: '閉じる', exact: true }).click();
+    await dialog.getByRole('button', { name: '編集に戻る', exact: true }).click();
     await expect(dialog.getByRole('textbox', { name: 'メモ', exact: true })).toHaveValue('残しておく下書き');
-    page.once('dialog', prompt=>prompt.accept());
-    await dialog.getByRole('button', { name: '閉じる' }).click();
+    await dialog.getByRole('button', { name: '閉じる', exact: true }).click();
+    await dialog.getByRole('button', { name: '破棄して閉じる', exact: true }).click();
     await expect(dialog).toHaveCount(0);
 
     await page.getByRole('button', { name: '追加の照明を編集', exact: true }).click();
@@ -1067,9 +1067,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(contracts).toContainText('期限・更新日はここで管理し、金額・支払いは家計簿の固定費で管理します。');
     await expect(contracts).toContainText('既存の契約・設備メモは参照用です。');
     await expect(contracts.getByRole('article')).toHaveCount(0);
-    await expect(contracts.getByRole('button',{name:'既存の契約・設備メモを見る ›',exact:true})).toBeVisible();
+    await expect(contracts.getByRole('button',{name:'生活メモ（契約・設備）を見る ›',exact:true})).toBeVisible();
     await contracts.getByRole('button',{name:'保険・契約・保証を追加 ›',exact:true}).click();
-    const contractEditor=page.getByRole('dialog',{name:'生活情報に追加',exact:true});
+    const contractEditor=page.getByRole('dialog',{name:'保険・契約・保証を追加',exact:true});
     await contractEditor.getByLabel('項目名',{exact:true}).fill('架空の通信契約テスト');
     await expect(contractEditor.getByLabel('契約の種類')).toBeVisible();
     await expect(contractEditor.getByLabel('契約の種類')).toHaveValue('');
@@ -1342,13 +1342,13 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(dialog.getByLabel('家計簿用の実際の支払日')).toHaveValue('');
     await expect(dialog.getByLabel('家計簿用の店舗名')).toHaveValue('架空店舗');
     await dialog.getByLabel('家計簿用の実際の支払日').fill('2026-12-03');
-    let handoffPrompt='';
-    page.once('dialog',p=>{handoffPrompt=p.message();return p.dismiss()});
     await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
-    expect(handoffPrompt).toContain('未保存の入力');
+    await expect(dialog.getByRole('region',{name:'未保存の変更の確認'})).toContainText('未コピー入力');
+    await dialog.getByRole('button',{name:'編集に戻る',exact:true}).click();
     await expect(dialog.getByLabel('家計簿用の実際の支払日')).toHaveValue('2026-12-03');
-    page.once('dialog',p=>p.dismiss());
     await dialog.getByRole('button',{name:'保存',exact:true}).click();
+    await expect(dialog.getByRole('region',{name:'未保存の変更の確認'})).toContainText('未コピー入力');
+    await dialog.getByRole('button',{name:'編集に戻る',exact:true}).click();
     await expect(dialog.getByLabel('家計簿用の実際の支払日')).toHaveValue('2026-12-03');
     await dialog.getByRole('button',{name:'連携用の入力を消去',exact:true}).click();
     await expect(dialog.getByLabel('家計簿用の実際の支払日')).toHaveValue('');

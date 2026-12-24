@@ -8,6 +8,12 @@ import '../src/style.css';
 let data=[{id:'rent',name:'架空家賃',amount:100000,day:25,category:'housing',active:true}],fail=false,committedError=false,invalidated;
 if(new URLSearchParams(location.search).has('paymentDetails'))data.push({id:'annual',name:'架空年会費',amount:12000,day:31,category:'communication',active:false,cycle:'annual',paymentMonth:2});
 if(new URLSearchParams(location.search).has('annualTotals'))data.push({id:'annual-active',name:'架空保険年払い',amount:12012,day:10,category:'other',active:true,cycle:'annual',paymentMonth:6},{id:'annual-stopped',name:'架空停止済み年会費',amount:24000,day:15,category:'communication',active:false,cycle:'annual',paymentMonth:9});
+// In this fixture only, preserve one version across an external edit to test the
+// same-timestamp content conflict and keep other existing fixture paths unchanged.
+if(new URLSearchParams(location.search).has('versionConflict')){
+ const stamp={isEqual:other=>other===stamp};
+ data=data.map(r=>({...r,createdBy:'demo-a',updatedBy:'demo-a',createdAt:stamp,updatedAt:stamp}));
+}
 const report=()=>{const monthly=data.filter(r=>r.active&&r.cycle!=='annual').reduce((s,r)=>s+r.amount,0),annualFees=data.filter(r=>r.active&&r.cycle==='annual').reduce((s,r)=>s+r.amount,0);return {rows:data.map(r=>({...r})),monthly,annualFees,annualTotal:monthly*12+annualFees,monthlyAverage:Math.round((monthly*12+annualFees)/12)}};
 window.fixedTest={fail:()=>{fail=true},commitThenFail:()=>{committedError=true},invalidate:()=>invalidated?.(),edit:amount=>{data=[{...data[0],amount}]}};
 let connectCalls=0,redirectCalls=0,saveCalls=0,loadCalls=0,failLoad=false;

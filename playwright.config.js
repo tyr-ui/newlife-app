@@ -4,6 +4,7 @@ export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.js',
   timeout: 90_000,
+  reporter: process.env.CI ? [['list'], ['github']] : 'list',
   workers: 1,
   use: {
     ...devices['iPhone 13'],

@@ -83,8 +83,8 @@ test('個別OCRは未反映の文字を守り、改行された受付時間を�
   await expect(source).toHaveValue(range);
   await source.fill(range+'\n販売価格: 2,480円');
   await expect(dialog.getByText('候補価格（円）：2480',{exact:true})).toBeVisible();
-  page.once('dialog',p=>p.accept());
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
+  await dialog.getByRole('button',{name:'破棄して閉じる',exact:true}).click();
   await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'その他',exact:true}).click();
   await page.getByRole('navigation',{name:'その他の項目'}).getByRole('button',{name:'連絡先',exact:true}).click();
   await page.getByRole('button',{name:/連絡先に追加$/}).click();
