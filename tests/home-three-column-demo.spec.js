@@ -90,7 +90,7 @@ test('通常のホームは3列、端末設定から2列に戻せる',async({pag
   await page.evaluate(()=>document.documentElement.style.fontSize='125%');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await home.getByRole('button',{name:'すべての機能',exact:true}).click();
-  await expect(page.getByRole('region',{name:'すべての機能'}).locator('.portal-tile')).toHaveCount(17);
+  await expect(page.getByRole('region',{name:'すべての機能'}).locator('.portal-tile')).toHaveCount(18);
   await expect(page.getByRole('region',{name:'すべての機能'}).locator('.portal-grid-three-demo')).toHaveCount(0);
  }
 });
