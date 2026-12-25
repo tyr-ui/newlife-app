@@ -28,7 +28,7 @@ export function HomeRail({demo=false,enabled=true}){
  const summary=rail.state==='ready'&&Object.keys(rail.statuses).length?'自動取得済み':'未取得';
  return <section className="concept-card daily-rail home-rail-custom" aria-label="運行情報">
  <div className="daily-rail-line"><h2>運行情報</h2>{shown.length?<button className="button secondary home-rail-sources" type="button" aria-expanded={sourcesOpen} aria-label={'公式運行情報を確認：'+shown.join('・')} onClick={()=>setSourcesOpen(v=>!v)}>{shown.slice(0,2).join('・')+(shown.length>2?' 他'+(shown.length-2)+'路線':'')} <small>{summary} ／ 公式情報 {sourcesOpen?'⌃':'›'}</small></button>:<p>路線未設定 <small>未取得</small></p>}{editable&&<button className="button secondary home-rail-edit" type="button" aria-expanded={draft!==null} onClick={()=>{setDraft(draft===null?[...lines]:null);setChoice('');setError(false)}}>路線設定</button>}</div>
- {shown.length>0&&<ul className="home-rail-status-list" aria-label="登録路線の運行状況">{shown.map(line=>{
+ {autoShown.length>0&&<ul className="home-rail-status-list" aria-label="登録路線の運行状況">{autoShown.map(line=>{
   const status=rail.statuses[line];
   if(line in RAIL_AUTO_LINES){
    if(status)return <li key={line}><strong>{line}</strong> {status.status}{status.text&&status.text!==status.status?<small> {status.text}</small>:null}</li>;

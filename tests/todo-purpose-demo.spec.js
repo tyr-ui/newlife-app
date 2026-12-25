@@ -32,7 +32,7 @@ test('暮らしの統合機能一覧から非表示ナビの全入口を開け�
  await expect(page.getByText('下部タブに表示していない機能',{exact:true})).toHaveCount(0);
  const menu=page.getByRole('region',{name:'暮らしのメニュー'});
  for(const label of ['住まい','購入・備品','購入予算','固定費','家事・消耗品','連絡先','ToDo','記録'])await expect(menu.locator('.portal-tile').filter({hasText:label}).first()).toBeVisible();
- await menu.locator('.portal-tile').filter({hasText:'記録'}).click();
+ await menu.getByRole('button',{name:/^記録 /}).click();
  await expect(page.getByRole('dialog')).toBeVisible();
  await expect(page.getByRole('button',{name:'ToDoを登録',exact:true})).toBeVisible();
 });

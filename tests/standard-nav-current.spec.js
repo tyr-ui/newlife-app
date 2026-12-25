@@ -3,7 +3,7 @@ import {standardNavForScreen,retiredStandardDestination,normalizeLiveNav} from '
 import {tables} from '../src/schema.js';
 
 test('標準ナビの所属を全登録種別・独立画面で固定する',()=>{
- const expected={home:'home',menu:'other',items:'other',money:'other',guides:'other',contacts:'other',floorplan:'other',measurements:'other',preparation:'other',chores:'other',actions:'actions',tasks:'actions',questions:'actions',settings:null,feedback:null,delivery:null,network:null};
+ const expected={home:'home',menu:'other',items:'other',money:'other',guides:'other',contacts:'other',floorplan:'other',measurements:'other',preparation:'other',chores:'other',counters:'other',actions:'actions',tasks:'actions',questions:'actions',settings:null,feedback:null,delivery:null,network:null};
  for(const [screen,owner] of Object.entries(expected))expect(standardNavForScreen(screen),screen).toBe(owner);
  for(const screen of Object.keys(tables))expect(Object.hasOwn(expected,screen),screen).toBe(true);
  for(const screen of ['unknown','quick-add','__proto__','constructor'])expect(standardNavForScreen(screen)).toBeNull();

@@ -7,10 +7,10 @@ test('連絡帳比較は架空のカテゴリ・連絡・返信だけを操作�
   const nav=page.getByRole('navigation',{name:'主な画面'});
   await nav.getByRole('button',{name:'暮らし',exact:true}).click();
   const menu=page.getByRole('region',{name:'暮らしのメニュー'});
-  await expect(menu.locator('.portal-tile')).toHaveCount(14);
+  await expect(menu.locator('.portal-tile')).toHaveCount(15);
   await page.goto(base+'&communication=compare&theme='+theme);
   await nav.getByRole('button',{name:'暮らし',exact:true}).click();
-  await expect(menu.locator('.portal-tile')).toHaveCount(15);
+  await expect(menu.locator('.portal-tile')).toHaveCount(16);
   const tile=menu.locator('.portal-tile').filter({hasText:'連絡帳'});
   await tile.click();
   const dialog=page.getByRole('dialog',{name:'連絡帳（架空比較）'});
@@ -60,6 +60,6 @@ test('連絡帳比較は架空のカテゴリ・連絡・返信だけを操作�
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
   await page.goto(base+'&theme='+theme);
   await nav.getByRole('button',{name:'暮らし',exact:true}).click();
-  await expect(menu.locator('.portal-tile')).toHaveCount(14);
+  await expect(menu.locator('.portal-tile')).toHaveCount(15);
  }
 });

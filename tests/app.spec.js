@@ -374,7 +374,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(normalDirectory.getByRole('link',{name:/献立・食材/})).toHaveAttribute('href','https://meallife.web.app/');
     await expect(normalDirectory.getByRole('button',{name:'暮らしの表示をカスタマイズ',exact:true})).toHaveCount(0);
     await captureLiving('restored',normalDirectory);
-    await expect(page.getByRole('button',{name:/連絡帳/})).toHaveCount(0);
+    await expect(normalDirectory.getByRole('button',{name:/^連絡帳/})).toBeVisible();
     await expect(page.getByRole('group',{name:'暮らしの表示操作'})).toHaveCount(0);
     await settings(page);
     await page.getByRole('button',{name:'ライトモードにする',exact:true}).click();
