@@ -5,13 +5,24 @@ export const RAIL_GROUPS=Object.freeze({
  '都営地下鉄':Object.freeze(['浅草線','三田線','新宿線','大江戸線']),
  '私鉄・その他':Object.freeze(['京王線','京王新線','井の頭線','小田急小田原線','小田急多摩線','東急東横線','東急田園都市線','東急目黒線','東急大井町線','東急池上線','東急多摩川線','西武池袋線','西武新宿線','東武東上線','東武スカイツリーライン','京急本線','京成本線','成田スカイアクセス線','つくばエクスプレス','りんかい線','ゆりかもめ','日暮里・舎人ライナー','東京モノレール'])
 });
-export const RAIL_LIMIT=8, RAIL_KEY='newlife-rail-lines-v1';
+export const RAIL_LIMIT=8, RAIL_KEY='newlife-rail-lines-v2';
+export const RAIL_DEFAULT_LINES=Object.freeze(['京王新線','小田急小田原線','千代田線']);
 const known=new Set(Object.values(RAIL_GROUPS).flat());
 export function normalizeRailLines(value){
- if(!Array.isArray(value))return ['京王新線'];
+ if(!Array.isArray(value))return [...RAIL_DEFAULT_LINES];
  return [...new Set(value.filter(v=>typeof v==='string'&&known.has(v)))].slice(0,RAIL_LIMIT);
 }
-export function readRailLines(storage){try{return normalizeRailLines(JSON.parse(storage.getItem(RAIL_KEY)))}catch{return ['京王新線']}}
+export function readRailLines(storage){
+ try{
+  const saved=storage.getItem(RAIL_KEY);
+  if(saved!==null)return normalizeRailLines(JSON.parse(saved));
+  // v1の既定値（京王新線のみ）だった端末は、追加希望の3路線へ移行する。
+  // v1で明示的に選んだ他の組み合わせはそのまま引き継ぐ。
+  const legacy=JSON.parse(storage.getItem('newlife-rail-lines-v1'));
+  if(Array.isArray(legacy)&&legacy.length===1&&legacy[0]==='京王新線')return [...RAIL_DEFAULT_LINES];
+  return normalizeRailLines(legacy);
+ }catch{return [...RAIL_DEFAULT_LINES]}
+}
 export function storeRailLines(storage,lines){try{storage.setItem(RAIL_KEY,JSON.stringify(lines));return true}catch{return false}}
 
 // Fixed public information links; do not fetch, scrape or infer service status.
@@ -51,8 +62,15 @@ export function railOfficialSources(lines){
 // here are auto-fetched; every other line stays "未取得" with its official
 // link. A failed or missing response is never shown as normal operation.
 // Toei data: 東京都交通局・公共交通オープンデータ協議会, CC BY 4.0, via the
-// keyless ODPT public endpoint. Other operators need a registered ODPT key
-// (or are challenge-only), so they are not fetched from this public client.
+// keyless ODPT public endpoint. Keio/Odakyu/Tokyo Metro need a registered
+// ODPT key (Keio may be challenge-only) and Odakyu forbids republishing its
+// status page, so those three lines use the next-best source the user
+// approved: the public Bluesky posts of 運行状況Bot(関東), fetched from the
+// keyless Bluesky public API. The bot posts the list of disrupted lines
+// roughly every 10 minutes; a line absent from the freshest list is shown
+// as "遅延情報なし" (not "平常"), and a stale list is shown as 未取得.
+// If this source stops working, replace this provider; the official links
+// above stay as the fallback.
 export const RAIL_AUTO_LINES=Object.freeze({
  '浅草線':'odpt.Railway:Toei.Asakusa',
  '三田線':'odpt.Railway:Toei.Mita',
@@ -60,7 +78,52 @@ export const RAIL_AUTO_LINES=Object.freeze({
  '大江戸線':'odpt.Railway:Toei.Oedo',
  '日暮里・舎人ライナー':'odpt.Railway:Toei.NipporiToneri'
 });
-export const RAIL_AUTO_ATTRIBUTION='東京都交通局・公共交通オープンデータ協議会（CC BY 4.0）';
+// App line name -> name used in the bot's posts.
+export const RAIL_BOT_LINES=Object.freeze({
+ '京王新線':'京王新線',
+ '小田急小田原線':'小田急小田原線',
+ '千代田線':'東京メトロ千代田線'
+});
+export const RAIL_AUTO_LINE_NAMES=Object.freeze([...Object.keys(RAIL_AUTO_LINES),...Object.keys(RAIL_BOT_LINES)]);
+export const RAIL_AUTO_ATTRIBUTION='都営：東京都交通局・公共交通オープンデータ協議会（CC BY 4.0）／京王新線・小田急小田原線・千代田線：運行状況Bot(関東)のBluesky公開投稿（約10分ごとの異常路線一覧）';
+const BOT_STALE_MS=25*60*1000, BOT_CLUSTER_MS=3*60*1000;
+function cleanBotStatus(raw){
+ const afterArrow=raw.includes('➡️')?raw.split('➡️').pop():raw;
+ return afterArrow.replace(/[^\p{L}\p{N}・ー〜~()（）/／\s]/gu,'').trim();
+}
+export function parseBotFeed(feed,now=Date.now()){
+ const posts=(Array.isArray(feed)?feed:[])
+  .map(item=>({text:item?.post?.author?.did==='did:plc:f2nbethp4g7xfdthyv2wipjo'?item?.post?.record?.text:undefined,at:Date.parse(item?.post?.record?.createdAt)}))
+  .filter(post=>typeof post.text==='string'&&Number.isFinite(post.at))
+  .sort((a,b)=>b.at-a.at);
+ if(!posts.length)throw Error('rail fetch failed');
+ const newest=posts[0].at;
+ if(now-newest>BOT_STALE_MS)throw Error('rail fetch failed');
+ const found=new Map();
+ for(const post of posts){
+  if(newest-post.at>BOT_CLUSTER_MS)break;
+  for(const block of post.text.split(/\n\s*\n/)){
+   const rows=block.split('\n').map(row=>row.trim()).filter(Boolean);
+   if(!rows.length)continue;
+   let header=rows[0],rest=rows.slice(1);
+   if(!header.includes(':')&&rest[0]?.startsWith(':')){header+=rest[0];rest=rest.slice(1)}
+   const match=header.match(/^(.+?)\s*:\s*(.+)$/);
+   if(!match)continue;
+   const [,name,statusRaw]=match;
+   if(found.has(name))continue;
+   found.set(name,{status:cleanBotStatus(statusRaw),text:rest.join(' ').trim()});
+  }
+ }
+ if(!found.size)throw Error('rail fetch failed');
+ const result={};
+ for(const [line,botName] of Object.entries(RAIL_BOT_LINES)){
+  const hit=found.get(botName);
+  result[line]=hit&&hit.status
+   ?{status:hit.status,text:'',date:new Date(newest).toISOString(),valid:null}
+   :{status:'遅延情報なし',text:'最新の一覧に掲載なし',date:new Date(newest).toISOString(),valid:null};
+ }
+ return result;
+}
 const railProviders=[
  {id:'odpt-toei-public',lines:Object.keys(RAIL_AUTO_LINES),
   async fetchStatus(fetchFn){
@@ -77,6 +140,13 @@ const railProviders=[
     result[line]={status,text:row?.['odpt:trainInformationText']?.ja??'',date:row?.['dc:date']??null,valid:row?.['dct:valid']??null};
    }
    return result;
+  }},
+ {id:'bluesky-train-kanto-bot',lines:Object.keys(RAIL_BOT_LINES),
+  async fetchStatus(fetchFn){
+   const response=await fetchFn('https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=train-kanto.bsky.social&limit=50');
+   if(!response?.ok)throw Error('rail fetch failed');
+   const body=await response.json();
+   return parseBotFeed(body?.feed);
   }}
 ];
 // Returns {statuses, fetchedAt}; throws when every applicable provider fails.
