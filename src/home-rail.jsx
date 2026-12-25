@@ -25,16 +25,16 @@ export function HomeRail({demo=false,enabled=true}){
  function save(){if(!storeRailLines(storage(),draft)){setError(true);return}setLines(draft);if(!draft.length)setSourcesOpen(false);setDraft(null);setChoice('');setError(false)}
  function move(index,offset){setDraft(old=>{const next=[...old],target=index+offset;if(target<0||target>=next.length)return old;[next[index],next[target]]=[next[target],next[index]];return next})}
  const fetched=timeLabel(rail.fetchedAt);
- const summary=rail.state==='ready'&&Object.keys(rail.statuses).length?'自動取得済み':'未取得';
+ const summary=rail.state==='ready'&&Object.keys(rail.statuses).length?'自動取得済み':rail.state==='failed'?'取得失敗':demo?'未取得（デモ）':'未取得';
  return <section className="concept-card daily-rail home-rail-custom" aria-label="運行情報">
  <div className="daily-rail-line"><h2>運行情報</h2>{shown.length?<button className="button secondary home-rail-sources" type="button" aria-expanded={sourcesOpen} aria-label={'公式運行情報を確認：'+shown.join('・')} onClick={()=>setSourcesOpen(v=>!v)}>{shown.slice(0,2).join('・')+(shown.length>2?' 他'+(shown.length-2)+'路線':'')} <small>{summary} ／ 公式情報 {sourcesOpen?'⌃':'›'}</small></button>:<p>路線未設定 <small>未取得</small></p>}{editable&&<button className="button secondary home-rail-edit" type="button" aria-expanded={draft!==null} onClick={()=>{setDraft(draft===null?[...lines]:null);setChoice('');setError(false)}}>路線設定</button>}</div>
  {shown.length>0&&<ul className="home-rail-status-list" aria-label="登録路線の運行状況">{shown.map(line=>{
   const status=rail.statuses[line];
   if(RAIL_AUTO_LINE_NAMES.includes(line)){
    if(status)return <li key={line}><strong>{line}</strong> {status.status}{status.text&&status.text!==status.status?<small> {status.text}</small>:null}</li>;
-   return <li key={line}><strong>{line}</strong> {rail.state==='loading'?'取得中…':demo?'未取得（デモでは取得しません）':'未取得（取得できませんでした）'}</li>;
+   return <li key={line}><strong>{line}</strong> {rail.state==='loading'?'取得中…':'未取得'}</li>;
   }
-  return <li key={line}><strong>{line}</strong> 未取得<small>（自動取得対象外・公式情報で確認）</small></li>;
+  return <li key={line}><strong>{line}</strong> 未取得<small>（対象外）</small></li>;
  })}</ul>}
  {autoShown.length>0&&editable&&<p className="muted home-rail-meta"><small>{fetched?'取得日時 '+fetched:'未取得'}</small> <button type="button" className="button secondary home-rail-reload" disabled={rail.state==='loading'} onClick={()=>setReload(n=>n+1)}>運行情報を更新</button></p>}
  {sourcesOpen&&autoShown.length>0&&<p className="muted"><small>自動取得：{RAIL_AUTO_ATTRIBUTION}。遅延情報がない表示は平常の保証ではなく、正確性も保証されません。</small></p>}
