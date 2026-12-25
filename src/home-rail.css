@@ -14,3 +14,4 @@
 .home-rail-source-list{list-style:none;padding:0;margin:4px 0 0;display:grid;gap:4px}
 .home-rail-source-list a{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;min-height:44px;padding:4px 6px;color:inherit;overflow-wrap:anywhere}
 .home-rail-source-list a small{flex-basis:100%;font-size:.8rem}
+.home-rail-status-list{margin:2px 0;padding:0;list-style:none;font-size:.82rem;line-height:1.35}

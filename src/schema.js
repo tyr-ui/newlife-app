@@ -31,6 +31,7 @@ export const tables = {
     },
   },
   chores: { label: '定期家事', title: 'title', group: 'category', fields: {} },
+  counters: { label: '回数記録', title: 'title', group: 'category', fields: {} },
   measurements: {
     label: '採寸', title: 'title', group: 'area', completion: 'checked',
     fields: {

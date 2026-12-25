@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, setLogLevel, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, setLogLevel, updateDoc, where } from 'firebase/firestore';
 import { createStore, EditConflict } from '../src/store.js';
 import { parseImport } from '../src/model.js';
 import {parsePurchaseReview,purchaseReviewPreview,selectedPurchaseChanges} from '../src/purchase-review.js';
@@ -447,12 +447,16 @@ test('契約と保証の共有・競合・備品参照・旧画面編集・バ�
 });
 
 
-// Candidate authorization boundary only; the deployed firestore.rules stays unchanged.
+// Exercise the exact proposed production Rules and then the exact previous Rules.
 test('連絡帳の本番候補パスを隔離Rulesで検証し、既存records権限を維持する',async()=>{
  const fragment=await readFile('experiments/notebook-production.rules.fragment','utf8');
  const marker='    match /newlifeGroups/shared {';
  assert.equal(rules.split(marker).length,2);
- const candidate=rules.replace(marker,()=>fragment+marker);
+ const productionFragment=fragment.replace('    // Test fixture only: firestore.rules is canonical; never deploy this fragment.','    // Shared notebook: reuse the existing two-member authorization boundary.');
+ assert.equal(rules.split(productionFragment).length,2);
+ const previousRules=rules.replace(productionFragment,'');
+ assert.equal(previousRules.replace(marker,()=>productionFragment+marker),rules);
+ const candidate=rules;
  const trial=await initializeTestEnvironment({projectId:'demo-newlife-notebook-candidate',firestore:{rules:candidate}});
  try{
   await trial.withSecurityRulesDisabled(async ctx=>{
@@ -510,6 +514,20 @@ test('連絡帳の本番候補パスを隔離Rulesで検証し、既存records�
    await assertFails(setDoc(doc(db,'newlifeGroups/different/notebook/travel'),topicData(uidA)));
    await assertFails(setDoc(doc(db,groupPath),{memberUids:[uidA,uidOutsider]}));
   }
+  // Recipient acknowledgement: only the addressed member adds readAt/handledAt.
+  await assertSucceeds(setDoc(message(a,'addressed'),{...post(uidA,'架空の確認依頼'),recipient:uidB}));
+  await assertFails(setDoc(message(a,'self-addressed'),{...post(uidA),recipient:uidA}));
+  await assertFails(setDoc(message(a,'outsider-addressed'),{...post(uidA),recipient:uidOutsider}));
+  await assertFails(updateDoc(message(a,'addressed'),{readAt:serverTimestamp()}));
+  await assertFails(updateDoc(message(b,'addressed'),{body:'架空の改変'}));
+  await assertSucceeds(updateDoc(message(b,'addressed'),{readAt:serverTimestamp()}));
+  await assertFails(updateDoc(message(b,'addressed'),{readAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(message(b,'addressed'),{handledAt:serverTimestamp()}));
+  // Counters records use the shared records path with the new kind.
+  const counter={kind:'counters',json:'{"id":"c1","title":"運動","active":true,"days":[]}',deleted:false,revision:1,updatedBy:uidA,updatedAt:serverTimestamp()};
+  await assertSucceeds(setDoc(doc(a,rowPath('counters~c1')),counter));
+  await assertSucceeds(getDoc(doc(b,rowPath('counters~c1'))));
+  await assertFails(getDoc(doc(out,rowPath('counters~c1'))));
   // Revocation also applies to new reads/writes on the candidate path.
   await trial.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),groupPath),{memberUids:[uidA,uidOutsider]}));
   const revoked=member(uidB);
@@ -523,12 +541,11 @@ test('連絡帳の本番候補パスを隔離Rulesで検証し、既存records�
   }
   await trial.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),groupPath),{memberUids:[uidA,uidB]}));
   await assertSucceeds(getDoc(message(a)));
-  // Current unmodified Rules still reject the candidate path.
-  await assertFails(getDoc(doc(user(uidA),groupPath+'/notebook/travel')));
+  // The exact proposed Rules are applied to this isolated project; rollback is verified below.
  }finally{await trial.cleanup()}
  // Reapply the previous Rules on the SAME isolated project. No document deletion.
  // The notebook is inaccessible while existing records remain usable and data stays intact.
- const rollback=await initializeTestEnvironment({projectId:'demo-newlife-notebook-candidate',firestore:{rules}});
+ const rollback=await initializeTestEnvironment({projectId:'demo-newlife-notebook-candidate',firestore:{rules:previousRules}});
  try{
   const db=rollback.authenticatedContext(uidA,google).firestore();
   await assertFails(getDoc(doc(db,groupPath+'/notebook/travel')));

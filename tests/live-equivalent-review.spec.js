@@ -45,7 +45,7 @@ test('通常新版と同じUIを架空データで確認し本番に接続しな
   await page.getByRole('button',{name:'すべての機能',exact:true}).click();
   const all=page.getByRole('region',{name:'すべての機能'});
   await expect(all.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/?demo=1&balance=1');
-  await expect(all.locator('.portal-tile')).toHaveCount(17);
+  await expect(all.locator('.portal-tile')).toHaveCount(19);
   await page.getByRole('button',{name:'設定・バックアップ',exact:true}).click();
   await page.getByRole('button',{name:'ダークモードにする',exact:true}).click();
   await expect(page.locator('html')).toHaveAttribute('data-review-theme','dark');
@@ -262,7 +262,7 @@ test('ホームの短い名称と機能一覧の正式名称を使い分け、�
  const home=page.getByRole('region',{name:'生活カテゴリ'});await expect(home.locator('.portal-tile strong')).toHaveText(['住まい','家具・家電','家計 ↗','献立 ↗','家事','ToDo']);
  await expect(home.getByRole('link',{name:/家計・資産/})).toHaveAttribute('href','https://futarikakeibo-f281b.web.app/?demo=1&balance=1');
  await page.getByRole('button',{name:'すべての機能',exact:true}).click();const all=page.getByRole('region',{name:'すべての機能'});
- await expect(all.locator('.portal-tile')).toHaveCount(17);await expect(all.locator('.portal-tile strong').filter({hasText:'住まい・引っ越し'})).toBeVisible();await expect(all.locator('.portal-tile strong').filter({hasText:'家計・資産'})).toBeVisible();
+ await expect(all.locator('.portal-tile')).toHaveCount(19);await expect(all.locator('.portal-tile strong').filter({hasText:'住まい・引っ越し'})).toBeVisible();await expect(all.locator('.portal-tile strong').filter({hasText:'家計・資産'})).toBeVisible();
  await page.evaluate(()=>document.documentElement.style.fontSize='125%');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 

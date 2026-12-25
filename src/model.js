@@ -2,6 +2,7 @@ import { fieldSpec, metaFields, tables } from './schema.js';
 import { validateOffers } from './offers.js';
 import {categoryNameForList,costBasisOptions} from './list-organize.js';
 import {validateChore} from './chores.js';
+import {validateCounter} from './counters.js';
 
 const encoder = new TextEncoder();
 const tableNames = Object.keys(tables);
@@ -135,6 +136,8 @@ export function pack(record) {
     validateImage(data.value);
   } else if (kind === 'chores') {
     validateChore(data);
+  } else if (kind === 'counters') {
+    validateCounter(data);
   } else {
     validateFields(data, tables[kind].fields);
     if(kind==='items'&&data.thumbnail&&!safeThumbnail(data.thumbnail))throw Error('商品写真は256px以下・16 KiB以下のJPEGを選択してください。');
@@ -197,7 +200,7 @@ export function createBackup(records) {
   const data = { schemaVersion: 1 };
   const meta = Object.create(null);
   const trash = [];
-  for (const kind of tableNames) if(kind!=='chores'||records.some(r=>r.kind===kind&&!r.deleted)) data[kind] = [];
+  for (const kind of tableNames) if(!['chores','counters'].includes(kind)||records.some(r=>r.kind===kind&&!r.deleted)) data[kind] = [];
   for (const { kind, data: row, deleted } of records) {
     if (kind === 'meta') {
       for (const [key, value] of Object.entries(row.extras ?? {})) {

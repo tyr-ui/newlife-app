@@ -31,7 +31,7 @@ test('標準デモの天気・運行は外部取得なし、320/390で表示',as
   const weather=page.getByRole('region',{name:'天気・服装'});await expect(weather.getByRole('status')).toHaveText('天気・服装 未取得 ／ デモ・取得なし');await expect(weather.locator('.home-weather-line')).toHaveCount(0);
   await expect(weather.getByRole('button',{name:'天気を更新'})).toHaveCount(0);
   await expect(weather.getByRole('link',{name:'Open-Meteo'})).toHaveCount(0);
-  await expect(page.getByRole('region',{name:'運行情報'})).toContainText('未取得・準備中');
+  await expect(page.getByRole('region',{name:'運行情報'})).toContainText('未取得');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
  expect(requests).toEqual([]);
@@ -44,7 +44,7 @@ test('本番Hostingの実設定は天気ホストだけを追加許可',async()=
  const deploy=await readFile('scripts/deploy-production.mjs','utf8');
  expect(deploy).toContain("'--config','firebase.production.example.json','--only','hosting:newlife'");
  const csp=config.hosting.headers.flatMap(h=>h.headers).find(h=>h.key==='Content-Security-Policy').value;
- expect(csp.match(/connect-src ([^;]+)/)[1].split(' ').sort()).toEqual(["'self'",'https://*.googleapis.com','https://api.open-meteo.com'].sort());
+ expect(csp.match(/connect-src ([^;]+)/)[1].split(' ').sort()).toEqual(["'self'",'https://*.googleapis.com','https://api.open-meteo.com','https://api-public.odpt.org'].sort());
 });
 
 // Logged-in emulator only: route all weather requests to synthetic responses.

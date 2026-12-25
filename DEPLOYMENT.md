@@ -39,7 +39,7 @@ CSS限定の自動公開条件は維持する。非CSS差分がある場合に�
 - 未採用の別案：承認履歴の分岐対策として、旧承認refと独立レビュー済みheadを親に持ち、そのheadのtreeを正確に保持する承認記録commitをfast-forwardで設定する案がある。架空git回帰では検証済みだが、承認者の本人性・レビュー証跡・同時更新の管理が別途必要なため、実際のref更新手順への採用は保留する。
 
 ## 連絡帳の本番Rules照合（読み取り専用、候補）
-- #540公開の前に、現行本番の既定Firestore Rulesと追加前の固定コミット 5add92e3094c3fd399857244ac2dc9a33a376c4c を照合する。公開後は候補6b11632f05fda1a4cde674c8999bb603e8da68b6と照合する（Rules本文が変更された場合は候補固定値を再レビューする）。
+- #540公開の前に、現行本番の既定Firestore Rulesと追加前の固定コミット 5add92e3094c3fd399857244ac2dc9a33a376c4c を照合する。公開後は現行mainのfirestore.rules（HEAD）と照合する。
 - Firebase Rules REST APIのreleases.get / rulesets.getだけを使用し、対象projectを固定。既定releaseの旧形式/明示形式が両方あれば一致を要求する。取得前後のrelease確認、単一firestore.rulesファイル、UTF-8全文一致を要求。空白や改行を勝手に正規化しない。結果は一致可否・SHA256・Ruleset IDのみ、アクセストークンや本文は出さない。
 - 認証済みで既存の読み取り権限があるCloud Shell等、対象リポジトリと固定コミットが取得済みの環境から実行する。シェルのxtraceは無効のまま。認証の追加・IAM変更・課金・データ変更を行わない。
 
