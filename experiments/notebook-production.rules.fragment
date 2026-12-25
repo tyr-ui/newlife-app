@@ -1,4 +1,4 @@
-    // Candidate only: not included in firestore.rules or deployed.
+    // Test fixture only: firestore.rules is canonical; never deploy this fragment.
     match /newlifeGroups/shared/notebook/{topicId} {
       function hasText(value) {
         return value.matches('(?s).*[^\\x{0009}-\\x{000D}\\x{0020}\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}].*');
@@ -35,8 +35,12 @@
           && topicId.matches('^[a-zA-Z0-9_-]{1,100}$')
           && messageId.matches('^[a-zA-Z0-9_-]{1,100}$')
           && exists(/databases/$(database)/documents/newlifeGroups/shared/notebook/$(topicId))
-          && request.resource.data.keys().hasOnly(['body','author','createdAt'])
+          && request.resource.data.keys().hasOnly(['body','author','createdAt','recipient'])
           && request.resource.data.keys().hasAll(['body','author','createdAt'])
+          && (!('recipient' in request.resource.data)
+            || (request.resource.data.recipient is string
+              && request.resource.data.recipient != request.auth.uid
+              && request.resource.data.recipient in get(/databases/$(database)/documents/newlifeGroups/shared).data.memberUids))
           && request.resource.data.body is string
           && request.resource.data.body.size() > 0
           && request.resource.data.body.size() <= 4000
@@ -48,7 +52,7 @@
           && topicId.matches('^[a-zA-Z0-9_-]{1,100}$')
           && messageId.matches('^[a-zA-Z0-9_-]{1,100}$')
           && resource.data.author == request.auth.uid
-          && request.resource.data.keys().hasOnly(['body','author','createdAt','revision','updatedAt','deleted'])
+          && request.resource.data.keys().hasOnly(['body','author','createdAt','revision','updatedAt','deleted','recipient','readAt','handledAt'])
           && request.resource.data.keys().hasAll(['body','author','createdAt','revision','updatedAt','deleted'])
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body','revision','updatedAt','deleted'])
           && request.resource.data.body is string
@@ -64,5 +68,17 @@
               && request.resource.data.body == resource.data.body)
             || (!resource.data.get('deleted',false) && !request.resource.data.deleted
               && request.resource.data.body != resource.data.body));
+        // Recipient acknowledgement: only readAt/handledAt may be added, once each.
+        allow update: if canAccessRecords()
+          && topicId.matches('^[a-zA-Z0-9_-]{1,100}$')
+          && messageId.matches('^[a-zA-Z0-9_-]{1,100}$')
+          && resource.data.get('recipient','') == request.auth.uid
+          && !resource.data.get('deleted',false)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt','handledAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().size() >= 1
+          && (!('readAt' in request.resource.data.diff(resource.data).affectedKeys())
+            || (!('readAt' in resource.data) && request.resource.data.readAt == request.time))
+          && (!('handledAt' in request.resource.data.diff(resource.data).affectedKeys())
+            || (!('handledAt' in resource.data) && request.resource.data.handledAt == request.time));
       }
     }

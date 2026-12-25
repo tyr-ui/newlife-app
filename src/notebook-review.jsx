@@ -10,8 +10,8 @@ export function NotebookReview({store,attention,disabled,leaveGuard,onToDo}){
    {attention.map(row=><article key={row.topic+':'+row.id}>
     <p><strong>{row.theme}</strong> ／ {row.body}</p>
     <div className="record-actions">
-     {row.unread&&<button type="button" className="button secondary" disabled={disabled} onClick={()=>store.acknowledge(row.topic,row.id,'unread')}>既読にする</button>}
-     {row.unhandled&&<button type="button" className="button secondary" disabled={disabled} onClick={()=>store.acknowledge(row.topic,row.id,'unhandled')}>対応済みにする</button>}
+     {row.unread&&<button type="button" className="button secondary" disabled={disabled} onClick={()=>store.acknowledge(row.topic,row.id,'read')}>既読にする</button>}
+     {row.unhandled&&<button type="button" className="button secondary" disabled={disabled} onClick={()=>store.acknowledge(row.topic,row.id,'handled')}>対応済みにする</button>}
     </div>
    </article>)}
   </section>}

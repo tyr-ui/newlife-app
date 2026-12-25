@@ -11,13 +11,13 @@ test('自分宛の未読・未対応だけを数え、状態の解除は別々�
  const unsubscribe=store.subscribeAttention(rows=>events.push(notebookReviewCounts(rows)));
  const topic='review-travel';
  assert.deepEqual(events[0],{unread:1,unhandled:2});
- for(const id of ['review-other-address','review-general','review-read','missing'])assert.equal(store.acknowledge(topic,id,'unread'),false);
+ for(const id of ['review-other-address','review-general','review-read','missing'])assert.equal(store.acknowledge(topic,id,'read'),false);
  assert.equal(store.acknowledge(topic,'review-message','body'),false);
- assert.equal(store.acknowledge(topic,'review-message','unread'),true);
+ assert.equal(store.acknowledge(topic,'review-message','read'),true);
  assert.deepEqual(events.at(-1),{unread:0,unhandled:2});
- assert.equal(store.acknowledge(topic,'review-message','unread'),false);
- assert.equal(store.acknowledge(topic,'review-message','unhandled'),true);
- assert.equal(store.acknowledge(topic,'review-pending','unhandled'),true);
+ assert.equal(store.acknowledge(topic,'review-message','read'),false);
+ assert.equal(store.acknowledge(topic,'review-message','handled'),true);
+ assert.equal(store.acknowledge(topic,'review-pending','handled'),true);
  assert.deepEqual(events.at(-1),{unread:0,unhandled:0});
  assert.deepEqual(store.getAttention(),[]);
  unsubscribe();

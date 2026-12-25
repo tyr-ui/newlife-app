@@ -46,3 +46,48 @@ export function railOfficialSources(lines){
  }
  return [...grouped.values()];
 }
+
+// Automatic status providers, replaceable per operator. Only lines listed
+// here are auto-fetched; every other line stays "未取得" with its official
+// link. A failed or missing response is never shown as normal operation.
+// Toei data: 東京都交通局・公共交通オープンデータ協議会, CC BY 4.0, via the
+// keyless ODPT public endpoint. Other operators need a registered ODPT key
+// (or are challenge-only), so they are not fetched from this public client.
+export const RAIL_AUTO_LINES=Object.freeze({
+ '浅草線':'odpt.Railway:Toei.Asakusa',
+ '三田線':'odpt.Railway:Toei.Mita',
+ '新宿線':'odpt.Railway:Toei.Shinjuku',
+ '大江戸線':'odpt.Railway:Toei.Oedo',
+ '日暮里・舎人ライナー':'odpt.Railway:Toei.NipporiToneri'
+});
+export const RAIL_AUTO_ATTRIBUTION='東京都交通局・公共交通オープンデータ協議会（CC BY 4.0）';
+const railProviders=[
+ {id:'odpt-toei-public',lines:Object.keys(RAIL_AUTO_LINES),
+  async fetchStatus(fetchFn){
+   const response=await fetchFn('https://api-public.odpt.org/api/v4/odpt:TrainInformation?odpt:operator=odpt.Operator:Toei');
+   if(!response?.ok)throw Error('rail fetch failed');
+   const rows=await response.json();
+   if(!Array.isArray(rows))throw Error('rail fetch failed');
+   const byRailway=new Map(rows.map(row=>[row?.['odpt:railway'],row]));
+   const result={};
+   for(const [line,railway] of Object.entries(RAIL_AUTO_LINES)){
+    const row=byRailway.get(railway);
+    const status=row?.['odpt:trainInformationStatus']?.ja;
+    if(typeof status!=='string'||!status)continue;
+    result[line]={status,text:row?.['odpt:trainInformationText']?.ja??'',date:row?.['dc:date']??null,valid:row?.['dct:valid']??null};
+   }
+   return result;
+  }}
+];
+// Returns {statuses, fetchedAt}; throws when every applicable provider fails.
+export async function fetchRailStatuses(lines,fetchFn=globalThis.fetch){
+ const wanted=lines.filter(line=>railProviders.some(p=>p.lines.includes(line)));
+ if(!wanted.length)return {statuses:{},fetchedAt:null};
+ const statuses={};let failures=0;
+ for(const provider of railProviders){
+  if(!provider.lines.some(line=>wanted.includes(line)))continue;
+  try{Object.assign(statuses,await provider.fetchStatus(fetchFn))}catch{failures++}
+ }
+ if(failures&&!Object.keys(statuses).length)throw Error('rail fetch failed');
+ return {statuses,fetchedAt:new Date().toISOString()};
+}

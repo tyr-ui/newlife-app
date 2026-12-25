@@ -52,7 +52,7 @@ test('端末の路線追加・並び替え・削除・取消・再読込とデ�
  for(const width of [320,390]){await page.setViewportSize({width,height:844});await edit.click();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await edit.click()}
  await page.goto('/?demo=1');await expect(rail).toContainText('京王新線');await expect(edit).toHaveCount(0);
  expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),RAIL_KEY)).toEqual([]);
- expect(outside.every(url=>url.startsWith('https://api.open-meteo.com/'))).toBe(true);
+ expect(outside.every(url=>url.startsWith('https://api.open-meteo.com/')||url.startsWith('https://api-public.odpt.org/'))).toBe(true);
 });
 
 test('天気地域の切替で編集中の路線を失わず、保存後も両設定を独立保持する',async({page,baseURL})=>{
@@ -71,7 +71,7 @@ test('天気地域の切替で編集中の路線を失わず、保存後も両�
  await page.reload();
  await expect(picker).toHaveAttribute('data-selected-region','yokohama');
  await expect(rail).toContainText('京王新線・山手線');
- await expect(rail).toContainText('未取得・準備中');
+ await expect(rail).toContainText('未取得');
  for(const width of [320,390]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)}
  await page.goto('/?demo=1');
  await expect(rail).toContainText('京王新線');
@@ -96,7 +96,7 @@ test('公式運行情報の専用ページとトップ掲載先を区別し、�
  await page.setViewportSize({width:320,height:568});
  await page.goto('/tests/dot-weather-midnight.html?weather-fixture=1');
  const rail=page.getByRole('region',{name:'運行情報'});
- await expect(rail).toContainText('未取得・準備中');
+ await expect(rail).toContainText('未取得');
  await rail.getByRole('button',{name:/^公式運行情報を確認：/}).click();
  const links=rail.getByRole('list',{name:'登録路線の公式運行情報'}).getByRole('link');
  await expect(links).toHaveCount(expected.length);
@@ -110,5 +110,5 @@ test('公式運行情報の専用ページとトップ掲載先を区別し、�
   await page.setViewportSize({width,height:568});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
- expect(outside.every(url=>url.startsWith('https://api.open-meteo.com/'))).toBe(true);
+ expect(outside.every(url=>url.startsWith('https://api.open-meteo.com/')||url.startsWith('https://api-public.odpt.org/'))).toBe(true);
 });
