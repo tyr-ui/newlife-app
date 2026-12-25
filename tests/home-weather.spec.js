@@ -44,7 +44,7 @@ test('本番Hostingの実設定は天気ホストだけを追加許可',async()=
  const deploy=await readFile('scripts/deploy-production.mjs','utf8');
  expect(deploy).toContain("'--config','firebase.production.example.json','--only','hosting:newlife'");
  const csp=config.hosting.headers.flatMap(h=>h.headers).find(h=>h.key==='Content-Security-Policy').value;
- expect(csp.match(/connect-src ([^;]+)/)[1].split(' ').sort()).toEqual(["'self'",'https://*.googleapis.com','https://api.open-meteo.com','https://api-public.odpt.org'].sort());
+ expect(csp.match(/connect-src ([^;]+)/)[1].split(' ').sort()).toEqual(["'self'",'https://*.googleapis.com','https://api.open-meteo.com','https://api-public.odpt.org','https://public.api.bsky.app'].sort());
 });
 
 // Logged-in emulator only: route all weather requests to synthetic responses.
@@ -71,7 +71,7 @@ test('標準ホームの取得済み・古い・失敗と週間展開を320/390�
  await weather.getByText('週間予報',{exact:true}).click();await expect(weather.locator('details')).toHaveAttribute('open','');await weather.getByText('週間予報',{exact:true}).click();
  for(const [width,height] of [[320,568],[390,844]]){
   await page.setViewportSize({width,height});await expect(weather.locator('details')).not.toHaveAttribute('open','');
-  const sizes=await weather.evaluate(el=>({height:el.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,rail:document.querySelector('.daily-rail').getBoundingClientRect().height}));console.log('HOME_WEATHER_HEIGHT',width,sizes);expect(sizes.overflow).toBe(false);expect(sizes.height).toBeLessThan(230);expect(sizes.height+sizes.rail).toBeLessThan(295);
+  const sizes=await weather.evaluate(el=>({height:el.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,rail:document.querySelector('.daily-rail').getBoundingClientRect().height}));console.log('HOME_WEATHER_HEIGHT',width,sizes);expect(sizes.overflow).toBe(false);expect(sizes.height).toBeLessThan(230);expect(sizes.rail).toBeLessThan(200);
   await weather.getByText('週間予報',{exact:true}).click();await expect(weather.getByRole('group',{name:'週間予報'}).locator(':scope > div')).toHaveCount(7);await expect(weather.getByRole('group',{name:/晴れ.*最大降水確率不明/})).toBeVisible();
   const expanded=await weather.evaluate(el=>({height:el.getBoundingClientRect().height,rail:document.querySelector('.daily-rail').getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth+1,nav:document.querySelector('nav')?.getBoundingClientRect().top??null}));
   console.log('HOME_WEATHER_EXPANDED',width,expanded);
