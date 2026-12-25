@@ -11,7 +11,7 @@ test('連絡帳比較は架空のカテゴリ・連絡・返信だけを操作�
   await page.goto(base+'&communication=compare&theme='+theme);
   await nav.getByRole('button',{name:'暮らし',exact:true}).click();
   await expect(menu.locator('.portal-tile')).toHaveCount(16);
-  const tile=menu.locator('.portal-tile').filter({hasText:'連絡帳'});
+  const tile=menu.getByRole('button',{name:/カテゴリ別の事務連絡（架空）/});
   await tile.click();
   const dialog=page.getByRole('dialog',{name:'連絡帳（架空比較）'});
   await expect(dialog).toContainText('相手への送信、実データ保存、通知、既読、同期は行いません');
@@ -54,7 +54,7 @@ test('連絡帳比較は架空のカテゴリ・連絡・返信だけを操作�
   await expect(dialog.getByLabel('本文')).toBeFocused();
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
   await expect(tile).toBeFocused();
-  await menu.locator('.portal-tile').filter({hasText:'連絡帳'}).click();
+  await menu.getByRole('button',{name:/カテゴリ別の事務連絡（架空）/}).click();
   await expect(dialog.getByRole('button',{name:/^架空の引っ越し/})).toHaveCount(0);
   expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
