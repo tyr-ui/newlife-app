@@ -5,7 +5,8 @@ import {resolve} from 'node:path';
 const project='shinseikatsu-a8922',projectNumber='648692031563';
 const origin='https://firebaserules.googleapis.com/v1/';
 const baseline='5add92e3094c3fd399857244ac2dc9a33a376c4c';
-const candidate='6b11632f05fda1a4cde674c8999bb603e8da68b6';
+// After deployment the expected Rules are the current main checkout's firestore.rules.
+const candidate='HEAD';
 const hash=text=>createHash('sha256').update(text,'utf8').digest('hex');
 const projects=[project,projectNumber];
 const releaseNames=projects.flatMap(p=>['cloud.firestore','cloud.firestore/(default)'].map(n=>'projects/'+p+'/releases/'+n));
