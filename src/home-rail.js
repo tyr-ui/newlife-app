@@ -85,6 +85,11 @@ export const RAIL_BOT_LINES=Object.freeze({
  '小田急小田原線':'小田急小田原線',
  '千代田線':'東京メトロ千代田線'
 });
+// Quiet statuses collapse into one small line on the home card; anything
+// else (delay, suspension, planned cancellations) is shown prominently.
+export function isQuietRailStatus(status){
+ return typeof status==='string'&&/^(遅延情報なし|平常運転|平常|ほぼ平常)/.test(status);
+}
 export const RAIL_AUTO_LINE_NAMES=Object.freeze([...Object.keys(RAIL_AUTO_LINES),...Object.keys(RAIL_BOT_LINES)]);
 export const RAIL_AUTO_ATTRIBUTION='都営：東京都交通局・公共交通オープンデータ協議会（CC BY 4.0）／京王新線・小田急小田原線・千代田線：運行状況Bot(関東)のBluesky公開投稿（変化時に投稿される異常路線一覧）';
 // The bot posts when the disrupted-line list changes, not as a heartbeat:
@@ -148,7 +153,7 @@ const railProviders=[
    }
    return result;
   }},
- {id:'bluesky-train-kanto-bot',lines:Object.keys(RAIL_BOT_LINES),
+ {id:'bluesky-train-kanto-bot',lines:Object.keys(RAIL_BOT_LINES),retry:true,
   async fetchStatus(fetchFn){
    const response=await fetchFn('https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=train-kanto.bsky.social&limit=50');
    if(!response?.ok)throw Error('rail fetch failed');
@@ -163,7 +168,11 @@ export async function fetchRailStatuses(lines,fetchFn=globalThis.fetch){
  const statuses={};let failures=0;
  for(const provider of railProviders){
   if(!provider.lines.some(line=>wanted.includes(line)))continue;
-  try{Object.assign(statuses,await provider.fetchStatus(fetchFn))}catch{failures++}
+  try{Object.assign(statuses,await provider.fetchStatus(fetchFn))}
+  catch{
+   if(provider.retry){try{Object.assign(statuses,await provider.fetchStatus(fetchFn));continue}catch{}}
+   failures++;
+  }
  }
  if(failures&&!Object.keys(statuses).length)throw Error('rail fetch failed');
  // fetchedAt carries the oldest source timestamp so the UI can show 情報日時
