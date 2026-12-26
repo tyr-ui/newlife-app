@@ -49,6 +49,13 @@ test('運行情報は都営と京王新線・小田急・千代田線を自動�
   assert.ok(result.fetchedAt);
   await assert.rejects(() => fetchRailStatuses(['新宿線'], async () => ({ ok: false })));
   await assert.rejects(() => fetchRailStatuses(['京王新線'], async () => ({ ok: false })));
+  // Botは変化時にしか投稿しないため、数時間前の一覧も時点付きで受け入れる。
+  const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+  const aged = async () => ({ ok: true, json: async () => ({ feed: [{ post: { author: { did: 'did:plc:f2nbethp4g7xfdthyv2wipjo' }, record: { createdAt: twoHoursAgo, text: '京王新線 : 🕒ダイヤ乱れ\n架空の遅延案内' } } }] }) });
+  const agedResult = await fetchRailStatuses(['京王新線', '小田急小田原線'], aged);
+  assert.equal(agedResult.statuses['京王新線'].status, 'ダイヤ乱れ');
+  assert.equal(agedResult.statuses['小田急小田原線'].status, '遅延情報なし');
+  assert.equal(agedResult.fetchedAt, twoHoursAgo);
   const stale = async () => ({ ok: true, json: async () => ({ feed: [{ post: { author: { did: 'did:plc:f2nbethp4g7xfdthyv2wipjo' }, record: { createdAt: '2020-01-01T00:00:00Z', text: '京王新線 : 🕒ダイヤ乱れ\n古い情報' } } }] }) });
   await assert.rejects(() => fetchRailStatuses(['京王新線'], stale));
   const empty = await fetchRailStatuses(['山手線'], async () => { throw Error('must not fetch'); });

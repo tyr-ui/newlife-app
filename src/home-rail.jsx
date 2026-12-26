@@ -36,7 +36,7 @@ export function HomeRail({demo=false,enabled=true}){
   }
   return <li key={line}><strong>{line}</strong> 未取得<small>（対象外）</small></li>;
  })}</ul>}
- {autoShown.length>0&&editable&&<p className="muted home-rail-meta"><small>{fetched?'取得日時 '+fetched:'未取得'}</small> <button type="button" className="button secondary home-rail-reload" disabled={rail.state==='loading'} onClick={()=>setReload(n=>n+1)}>運行情報を更新</button></p>}
+ {autoShown.length>0&&editable&&<p className="muted home-rail-meta"><small>{fetched?'情報日時 '+fetched:'未取得'}</small> <button type="button" className="button secondary home-rail-reload" disabled={rail.state==='loading'} onClick={()=>setReload(n=>n+1)}>運行情報を更新</button></p>}
  {sourcesOpen&&autoShown.length>0&&<p className="muted"><small>自動取得：{RAIL_AUTO_ATTRIBUTION}。遅延情報がない表示は平常の保証ではなく、正確性も保証されません。</small></p>}
  {sourcesOpen&&sources.length>0&&<ul className="home-rail-source-list" aria-label="登録路線の公式運行情報">{sources.map(source=><li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.name} <span aria-hidden="true">↗</span><small>{source.lines.join('・')}</small></a></li>)}</ul>}
  {editable&&draft!==null&&<div className="home-rail-panel"><p>表示する路線（最大{RAIL_LIMIT}件）。都営地下鉄・日暮里・舎人ライナー・京王新線・小田急小田原線・千代田線は自動取得し、他の路線は公式運行情報へのリンクで確認します。</p>
