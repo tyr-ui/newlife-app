@@ -304,11 +304,9 @@ body:has(.daily-home-review) .header{padding-inline:max(8px,env(safe-area-inset-
  /* Three default rail lines plus the chore strip pushed the daily home past
     the bottom nav at 320x568; compact the secondary rows, keeping the task
     count buttons and shortcut tiles at least 44px tall. */
- .daily-home-review .home-rail-custom .daily-rail-line .home-rail-sources{min-height:36px;font-size:.8rem;line-height:1.25}
- .daily-home-review .home-rail-custom .home-rail-sources small{display:inline}
- .daily-home-review .home-rail-custom .home-rail-edit{min-height:36px}
- .daily-home-review .home-rail-status-list{line-height:1.25}
- .daily-home-review .home-rail-meta .home-rail-reload{min-height:28px}
+ .daily-home-review .home-rail-custom .home-rail-edit{min-height:32px}
+ .daily-home-review .home-rail-quiet,.daily-home-review .home-rail-unknown{font-size:.8rem;line-height:1.3}
+ .daily-home-review .home-rail-meta .home-rail-toggle{min-height:28px}
  .daily-home-review .daily-task-counts button{font-size:.75rem;line-height:1.2;padding:2px 1px}
  .daily-home-review .daily-chore-attention{min-height:40px}
  .daily-home-review .home-shortcuts .concept-heading{min-height:26px}

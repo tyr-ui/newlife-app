@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bumpCounter, counterCountOn, counterMonth, validateCounter } from '../src/counters.js';
 import { pack, unpack, createBackup, parseImport } from '../src/model.js';
-import { fetchRailStatuses } from '../src/home-rail.js';
+import { fetchRailStatuses, isQuietRailStatus } from '../src/home-rail.js';
 
 test('回数記録は日付別に加減でき、0回の日は消える', () => {
   let d = { id: 'c1', title: '運動', active: true, days: [] };
@@ -60,4 +60,13 @@ test('運行情報は都営と京王新線・小田急・千代田線を自動�
   await assert.rejects(() => fetchRailStatuses(['京王新線'], stale));
   const empty = await fetchRailStatuses(['山手線'], async () => { throw Error('must not fetch'); });
   assert.deepEqual(empty.statuses, {});
+});
+
+test('遅延なし・平常だけを静かな表示にし、乱れは目立たせる対象にする', () => {
+  assert.equal(isQuietRailStatus('遅延情報なし'), true);
+  assert.equal(isQuietRailStatus('平常運転'), true);
+  assert.equal(isQuietRailStatus('ダイヤ乱れ'), false);
+  assert.equal(isQuietRailStatus('運転見合わせ'), false);
+  assert.equal(isQuietRailStatus('その他'), false);
+  assert.equal(isQuietRailStatus(undefined), false);
 });

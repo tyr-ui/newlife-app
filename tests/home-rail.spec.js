@@ -33,8 +33,8 @@ test('端末の路線追加・並び替え・削除・取消・再読込とデ�
  await rail.getByRole('button',{name:'山手線を上へ'}).click();await rail.getByRole('button',{name:'山手線を上へ'}).click();await rail.getByRole('button',{name:'山手線を上へ'}).click();
  await expect(rail.getByRole('list',{name:'選択した路線'}).getByRole('listitem').first()).toContainText('山手線');
  await rail.getByRole('button',{name:'路線を保存'}).click();
- await expect(rail).toContainText('山手線・京王新線 他2路線');
- await page.reload();await expect(rail).toContainText('山手線・京王新線 他2路線');
+ await expect(rail).toContainText('山手線');await expect(rail).toContainText('京王新線');
+ await page.reload();await expect(rail).toContainText('山手線');await expect(rail).toContainText('千代田線');
  const sources=rail.getByRole('button',{name:/^公式運行情報を確認：/});
  await expect(sources).toHaveAttribute('aria-expanded','false');
  await sources.click();
@@ -46,7 +46,7 @@ test('端末の路線追加・並び替え・削除・取消・再読込とデ�
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await sources.click();await expect(official).toHaveCount(0);
  await edit.click();await rail.getByRole('button',{name:'山手線を削除'}).click();await rail.getByRole('button',{name:'取消'}).click();
- await expect(rail).toContainText('山手線・京王新線 他2路線');
+ await expect(rail).toContainText('山手線');
  await edit.click();await rail.getByRole('button',{name:'京王新線を削除'}).click();await rail.getByRole('button',{name:'小田急小田原線を削除'}).click();await rail.getByRole('button',{name:'千代田線を削除'}).click();await rail.getByRole('button',{name:'山手線を削除'}).click();await rail.getByRole('button',{name:'路線を保存'}).click();
  await page.reload();await expect(rail).toContainText('路線未設定');await expect(sources).toHaveCount(0);
  for(const width of [320,390]){await page.setViewportSize({width,height:844});await edit.click();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await edit.click()}
@@ -67,11 +67,11 @@ test('天気地域の切替で編集中の路線を失わず、保存後も両�
  await picker.click();await page.getByRole('button',{name:'横浜（神奈川県）'}).click();
  await expect(rail.getByRole('list',{name:'選択した路線'})).toContainText('山手線');
  await rail.getByRole('button',{name:'路線を保存'}).click();
- await expect(rail).toContainText('京王新線・小田急小田原線 他2路線');
+ await expect(rail).toContainText('山手線');await expect(rail).toContainText('京王新線');
  await page.reload();
  await expect(picker).toHaveAttribute('data-selected-region','yokohama');
- await expect(rail).toContainText('京王新線・小田急小田原線 他2路線');
- await expect(rail).toContainText('未取得');
+ await expect(rail).toContainText('京王新線');
+ await expect(rail).toContainText('取得できませんでした');
  for(const width of [320,390]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)}
  await page.goto('/?demo=1');
  await expect(rail).toContainText('京王新線');
@@ -96,7 +96,7 @@ test('公式運行情報の専用ページとトップ掲載先を区別し、�
  await page.setViewportSize({width:320,height:568});
  await page.goto('/tests/dot-weather-midnight.html?weather-fixture=1');
  const rail=page.getByRole('region',{name:'運行情報'});
- await expect(rail).toContainText('未取得');
+ await expect(rail).toContainText('取得できませんでした');
  await rail.getByRole('button',{name:/^公式運行情報を確認：/}).click();
  const links=rail.getByRole('list',{name:'登録路線の公式運行情報'}).getByRole('link');
  await expect(links).toHaveCount(expected.length);
