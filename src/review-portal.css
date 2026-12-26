@@ -301,4 +301,20 @@ body:has(.daily-home-review) .header{padding-inline:max(8px,env(safe-area-inset-
  .home-shortcut-grid{gap:4px}
  .home-shortcut-tile{min-height:44px;padding:3px 2px}
  .home-shortcut-tile small{display:none}
+ /* Three default rail lines plus the chore strip pushed the daily home past
+    the bottom nav at 320x568; compact the secondary rows, keeping the task
+    count buttons and shortcut tiles at least 44px tall. */
+ .daily-home-review .home-rail-custom .daily-rail-line .home-rail-sources{min-height:36px;font-size:.8rem;line-height:1.25}
+ .daily-home-review .home-rail-custom .home-rail-sources small{display:inline}
+ .daily-home-review .home-rail-custom .home-rail-edit{min-height:36px}
+ .daily-home-review .home-rail-status-list{line-height:1.25}
+ .daily-home-review .home-rail-meta .home-rail-reload{min-height:28px}
+ .daily-home-review .daily-task-counts button{font-size:.75rem;line-height:1.2;padding:2px 1px}
+ .daily-home-review .daily-chore-attention{min-height:40px}
+ .daily-home-review .home-shortcuts .concept-heading{min-height:26px}
+ .daily-home-review .home-shortcuts .concept-heading button{min-height:26px}
+ .daily-home-review .concept-move-date .move-date-edit{flex-basis:36px;width:36px;height:36px;min-height:36px}
+ body:has(.daily-home-review) .header-inner{min-height:44px}
+ .content:has(.daily-home-review){padding-top:2px}
+ .daily-home-review .home-weather-refresh{min-height:36px;min-width:36px}
 }

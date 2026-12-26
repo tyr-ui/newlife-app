@@ -29,21 +29,28 @@ test('回数記録は保存・バックアップ往復できる', () => {
   assert.equal('counters' in createBackup([]).data, false);
 });
 
-test('運行情報は都営だけ自動取得し、失敗・欠落を平常としない', async () => {
-  const ok = async () => ({
-    ok: true,
-    json: async () => [{
+test('運行情報は都営と京王新線・小田急・千代田線を自動取得し、失敗・欠落を平常としない', async () => {
+  const now = new Date().toISOString();
+  const ok = async (url) => String(url).includes('bsky')
+    ? { ok: true, json: async () => ({ feed: [{ post: { author: { did: 'did:plc:f2nbethp4g7xfdthyv2wipjo' }, record: { createdAt: now, text: '京王新線 : 🕒ダイヤ乱れ\n架空の遅延案内\n\n東京メトロ千代田線\n : 🚋平常運転➡️🛑運転見合わせ\n架空の見合わせ案内' } } }] }) }
+    : { ok: true, json: async () => [{
       'odpt:railway': 'odpt.Railway:Toei.Shinjuku',
       'odpt:trainInformationStatus': { ja: '遅延' },
       'odpt:trainInformationText': { ja: '架空の遅延案内' },
       'dc:date': '2026-12-25T13:00:00+09:00',
-    }],
-  });
-  const result = await fetchRailStatuses(['新宿線', '京王新線'], ok);
+    }] };
+  const result = await fetchRailStatuses(['新宿線', '京王新線', '小田急小田原線', '千代田線', '山手線'], ok);
   assert.equal(result.statuses['新宿線'].status, '遅延');
-  assert.equal(result.statuses['京王新線'], undefined);
+  assert.equal(result.statuses['京王新線'].status, 'ダイヤ乱れ');
+  assert.equal(result.statuses['千代田線'].status, '運転見合わせ');
+  // 最新一覧に無い路線は「遅延情報なし」で、平常とは表示しない。
+  assert.equal(result.statuses['小田急小田原線'].status, '遅延情報なし');
+  assert.equal(result.statuses['山手線'], undefined);
   assert.ok(result.fetchedAt);
   await assert.rejects(() => fetchRailStatuses(['新宿線'], async () => ({ ok: false })));
-  const empty = await fetchRailStatuses(['京王新線'], async () => { throw Error('must not fetch'); });
+  await assert.rejects(() => fetchRailStatuses(['京王新線'], async () => ({ ok: false })));
+  const stale = async () => ({ ok: true, json: async () => ({ feed: [{ post: { author: { did: 'did:plc:f2nbethp4g7xfdthyv2wipjo' }, record: { createdAt: '2020-01-01T00:00:00Z', text: '京王新線 : 🕒ダイヤ乱れ\n古い情報' } } }] }) });
+  await assert.rejects(() => fetchRailStatuses(['京王新線'], stale));
+  const empty = await fetchRailStatuses(['山手線'], async () => { throw Error('must not fetch'); });
   assert.deepEqual(empty.statuses, {});
 });

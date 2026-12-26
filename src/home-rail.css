@@ -14,4 +14,7 @@
 .home-rail-source-list{list-style:none;padding:0;margin:4px 0 0;display:grid;gap:4px}
 .home-rail-source-list a{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;min-height:44px;padding:4px 6px;color:inherit;overflow-wrap:anywhere}
 .home-rail-source-list a small{flex-basis:100%;font-size:.8rem}
-.home-rail-status-list{margin:2px 0;padding:0;list-style:none;font-size:.82rem;line-height:1.35}
+.home-rail-status-list{display:flex;flex-wrap:wrap;gap:2px 14px;margin:2px 0;padding:0;list-style:none;font-size:.82rem;line-height:1.35}
+.home-rail-status-list li{min-width:0;overflow-wrap:anywhere}
+.home-rail-meta{display:flex;align-items:center;gap:6px;margin:2px 0}
+.home-rail-meta .home-rail-reload{min-height:32px;padding:0 8px;font-size:.78rem}

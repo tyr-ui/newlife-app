@@ -88,24 +88,24 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await ownRail.getByRole('button',{name:'路線設定'}).click();
     await ownRail.getByRole('combobox',{name:'追加する路線'}).selectOption('山手線');
     await ownRail.getByRole('button',{name:'追加',exact:true}).click();
-    await ownRail.getByRole('button',{name:'山手線を上へ'}).click();
+    await ownRail.getByRole('button',{name:'山手線を上へ'}).click();await ownRail.getByRole('button',{name:'山手線を上へ'}).click();await ownRail.getByRole('button',{name:'山手線を上へ'}).click();
     await ownRail.getByRole('button',{name:'路線を保存'}).click();
-    await expect(ownRail).toContainText('山手線・京王新線');
+    await expect(ownRail).toContainText('山手線・京王新線 他2路線');
     await expect(peerRail).not.toContainText('山手線');
-    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('newlife-rail-lines-v1')))).toEqual(['山手線','京王新線']);
-    expect(await partner.evaluate(()=>localStorage.getItem('newlife-rail-lines-v1'))).toBeNull();
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('newlife-rail-lines-v2')))).toEqual(['山手線','京王新線','小田急小田原線','千代田線']);
+    expect(await partner.evaluate(()=>localStorage.getItem('newlife-rail-lines-v2'))).toBeNull();
     await ownRail.getByRole('button',{name:'路線設定'}).click();
     await ownRail.getByRole('button',{name:'山手線を削除'}).click();
     await ownRail.getByRole('button',{name:'取消'}).click();
-    await expect(ownRail).toContainText('山手線・京王新線');
+    await expect(ownRail).toContainText('山手線・京王新線 他2路線');
     await ownRail.getByRole('button',{name:'路線設定'}).click();
     await ownRail.getByRole('button',{name:'山手線を削除'}).click();
     await ownRail.getByRole('button',{name:'路線を保存'}).click();
     await expect(ownRail).toContainText('京王新線');
     await expect(ownRail).not.toContainText('山手線');
-    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('newlife-rail-lines-v1')))).toEqual(['京王新線']);
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('newlife-rail-lines-v2')))).toEqual(['京王新線','小田急小田原線','千代田線']);
     // Restore the untouched fixture state for the existing downstream regression checks.
-    await page.evaluate(()=>localStorage.removeItem('newlife-rail-lines-v1'));
+    await page.evaluate(()=>{localStorage.removeItem('newlife-rail-lines-v2');localStorage.removeItem('newlife-rail-lines-v1')});
     for(const member of [page,partner]){
       await member.goto('/');
       await synced(member,'rail-fixture-restored');
