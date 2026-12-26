@@ -67,8 +67,9 @@ export function railOfficialSources(lines){
 // status page, so those three lines use the next-best source the user
 // approved: the public Bluesky posts of 運行状況Bot(関東), fetched from the
 // keyless Bluesky public API. The bot posts the list of disrupted lines
-// roughly every 10 minutes; a line absent from the freshest list is shown
-// as "遅延情報なし" (not "平常"), and a stale list is shown as 未取得.
+// when the list changes (not on a fixed interval); a line absent from the freshest list is shown
+// as "遅延情報なし" (not "平常") with the list time, and a list older
+// than 12 hours is shown as 未取得.
 // If this source stops working, replace this provider; the official links
 // above stay as the fallback.
 export const RAIL_AUTO_LINES=Object.freeze({
@@ -85,8 +86,14 @@ export const RAIL_BOT_LINES=Object.freeze({
  '千代田線':'東京メトロ千代田線'
 });
 export const RAIL_AUTO_LINE_NAMES=Object.freeze([...Object.keys(RAIL_AUTO_LINES),...Object.keys(RAIL_BOT_LINES)]);
-export const RAIL_AUTO_ATTRIBUTION='都営：東京都交通局・公共交通オープンデータ協議会（CC BY 4.0）／京王新線・小田急小田原線・千代田線：運行状況Bot(関東)のBluesky公開投稿（約10分ごとの異常路線一覧）';
-const BOT_STALE_MS=25*60*1000, BOT_CLUSTER_MS=3*60*1000;
+export const RAIL_AUTO_ATTRIBUTION='都営：東京都交通局・公共交通オープンデータ協議会（CC BY 4.0）／京王新線・小田急小田原線・千代田線：運行状況Bot(関東)のBluesky公開投稿（変化時に投稿される異常路線一覧）';
+// The bot posts when the disrupted-line list changes, not as a heartbeat:
+// gaps of hours with no post are normal (observed 2026-12-26: last post
+// 09:50 JST, still current at 11:40). A 25-minute freshness cutoff therefore
+// discarded valid lists as 取得失敗. Accept lists up to 12 hours old and
+// surface the list time (status.date / 情報日時) instead of implying the
+// status is live; older than that the bot is treated as stopped (未取得).
+const BOT_STALE_MS=12*60*60*1000, BOT_CLUSTER_MS=3*60*1000;
 function cleanBotStatus(raw){
  const afterArrow=raw.includes('➡️')?raw.split('➡️').pop():raw;
  return afterArrow.replace(/[^\p{L}\p{N}・ー〜~()（）/／\s]/gu,'').trim();
@@ -159,5 +166,8 @@ export async function fetchRailStatuses(lines,fetchFn=globalThis.fetch){
   try{Object.assign(statuses,await provider.fetchStatus(fetchFn))}catch{failures++}
  }
  if(failures&&!Object.keys(statuses).length)throw Error('rail fetch failed');
- return {statuses,fetchedAt:new Date().toISOString()};
+ // fetchedAt carries the oldest source timestamp so the UI can show 情報日時
+ // (when the information is from), not the moment this device fetched it.
+ const dates=Object.values(statuses).map(v=>Date.parse(v?.date)).filter(Number.isFinite);
+ return {statuses,fetchedAt:dates.length?new Date(Math.min(...dates)).toISOString():new Date().toISOString()};
 }
