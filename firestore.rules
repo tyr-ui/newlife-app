@@ -143,7 +143,6 @@ service cloud.firestore {
             || (!('handledAt' in resource.data) && request.resource.data.handledAt == request.time));
       }
     }
-
     match /newlifeGroups/shared {
       allow get: if isSharedMember(resource.data);
       // Membership is set through the console by the project administrator.
