@@ -20,7 +20,7 @@ export function watchAppUpdates(serviceWorkers,onAvailable,documentRef=document)
   // Best-effort cache cleanup signal; the worker verifies that this document
   // was served its current HTML before acting. Never block an update check.
   try { serviceWorkers.controller?.postMessage?.({type:'newlife-shell-ready-v1'}); } catch {}
-  if(Date.now()-lastCheck<15*60*1000)return;
+  if(Date.now()-lastCheck<60*1000)return;
   lastCheck=Date.now();
   void registration.update().catch(()=>{});
  }
