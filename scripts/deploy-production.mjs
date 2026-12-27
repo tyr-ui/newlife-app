@@ -38,6 +38,10 @@ try {
     const build = spawnSync('npm', ['run', 'build'], { cwd: root, stdio: 'inherit', env: { ...env, ...ledgerEnv,
       VITE_FIREBASE_API_KEY: config.apiKey, VITE_FIREBASE_APP_ID: appId, VITE_FIREBASE_PROJECT_ID: project,
       VITE_FIREBASE_AUTH_DOMAIN: project + '.web.app',
+      // Web Push: sender id from the registered app; VAPID public key from
+      // the FIREBASE_VAPID_PUBLIC_KEY Actions variable (empty = push off).
+      VITE_FIREBASE_MESSAGING_SENDER_ID: config.messagingSenderId || '',
+      VITE_FIREBASE_VAPID_KEY: process.env.FIREBASE_VAPID_PUBLIC_KEY || '',
     }});
     if (build.error || build.status !== 0) throw new Error('Build failed');
     run(['target:apply','hosting','newlife',project]);

@@ -29,8 +29,10 @@ export function setupFirebase() {
     projectId: env.VITE_FIREBASE_PROJECT_ID,
     appId: env.VITE_FIREBASE_APP_ID,
     authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
+    // Optional: only Web Push needs these. Missing values disable push, not the app.
+    messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || undefined,
   };
-  if (Object.values(config).some((value) => !value) || config.projectId === 'futarikakeibo-f281b') {
+  if ([config.apiKey, config.projectId, config.appId, config.authDomain].some((value) => !value) || config.projectId === 'futarikakeibo-f281b') {
     return { issue: '新生活ノート専用のFirebase設定が必要です。READMEのセットアップをご確認ください。' };
   }
   if (!emulator && (location.protocol !== 'https:' || config.authDomain !== location.host)) {
@@ -50,7 +52,9 @@ export function setupFirebase() {
   const redirectAvailable = !emulator && usableStorage('sessionStorage');
   const ledgerIntent=redirectAvailable?ledgerRedirectIntent(window.sessionStorage):null;
   return {
-    db, redirectAvailable, localAvailable: usableStorage('localStorage'),
+    app, db, vapidKey: emulator ? '' : (env.VITE_FIREBASE_VAPID_KEY || ''),
+    messagingSenderId: emulator ? '' : (config.messagingSenderId || ''),
+    redirectAvailable, localAvailable: usableStorage('localStorage'),
     subscribeAuth: (callback) => onAuthStateChanged(auth, user=>{ledgerIntent?.discardUnless(user?.uid);callback(user)}),
     async redirectResult() {
       if(!redirectAvailable)return null;

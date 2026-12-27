@@ -144,5 +144,34 @@ self.addEventListener('fetch', (event) => {
     return fetch(event.request);
   })());
 });
+
+// Web Push (FCM) for ToDo due dates. iOS revokes permission if a push does
+// not show a notification, so always display one, even for unknown payloads.
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try { payload = event.data?.json() || {}; } catch { payload = {}; }
+  const notification = payload.notification || {};
+  const data = payload.data || {};
+  const title = notification.title || data.title || '新生活ノート';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: notification.body || data.body || '今日のToDoがあります。',
+    icon: notification.icon || '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: data.tag || notification.tag || 'newlife-todo',
+    data: { url: data.url || '/' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || '/', self.location.origin).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const existing = windows.find(client => new URL(client.url).origin === self.location.origin);
+    if (existing) { await existing.focus(); return; }
+    await self.clients.openWindow(target);
+  })());
+});
+
 `;
 }
