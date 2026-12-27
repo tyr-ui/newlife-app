@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bumpCounter, counterCountOn, counterMonth, validateCounter } from '../src/counters.js';
+import { bumpCounter, counterColor, counterColors, counterCountOn, counterMonth, counterPresets, toggleCounterDay, validateCounter } from '../src/counters.js';
 import { pack, unpack, createBackup, parseImport } from '../src/model.js';
 import { fetchRailStatuses, isQuietRailStatus } from '../src/home-rail.js';
 
@@ -69,4 +69,28 @@ test('遅延なし・平常だけを静かな表示にし、乱れは目立た�
   assert.equal(isQuietRailStatus('運転見合わせ'), false);
   assert.equal(isQuietRailStatus('その他'), false);
   assert.equal(isQuietRailStatus(undefined), false);
+});
+
+test('ワンタップ記録は色付き項目をカレンダーで入れる・消すことができ、旧データも残る', () => {
+  assert.equal(counterColors.length, 8);
+  assert.deepEqual(counterPresets, [
+    { title: '自分の予定', color: 'blue' },
+    { title: '相手', color: 'red' },
+    { title: '2人', color: 'orange' },
+  ]);
+  let d = { id: 'c2', title: '出張', color: 'blue', active: true, days: [] };
+  d = toggleCounterDay(d, '2027-01-14');
+  d = toggleCounterDay(d, '2027-01-15');
+  assert.deepEqual(d.days, [['2027-01-14', 1], ['2027-01-15', 1]]);
+  d = toggleCounterDay(d, '2027-01-14');
+  assert.deepEqual(d.days, [['2027-01-15', 1]]);
+  assert.equal(counterMonth(d, '2027-01').total, 1);
+  assert.throws(() => validateCounter({ ...d, color: 'rainbow' }));
+  // Legacy records without a colour keep every day and get a stable colour.
+  const legacy = { id: 'c3', title: '運動', active: true, days: [['2026-12-25', 3]] };
+  validateCounter(legacy);
+  assert.equal(counterColor(legacy).id, counterColor({ ...legacy }).id);
+  assert.equal(counterCountOn(toggleCounterDay(legacy, '2026-12-26'), '2026-12-25'), 3);
+  const packed = pack({ kind: 'counters', data: d });
+  assert.deepEqual(unpack(packed.key, { ...packed, revision: 1 }).data, d);
 });
