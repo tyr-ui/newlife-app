@@ -112,7 +112,7 @@ export function Counters({ rows, today, save, remove, enabled, busy }) {
 
   return <section aria-label="ワンタップ記録" className="counters">
     <h2>ワンタップ記録</h2>
-    <p className="muted">共用（2人とも見える）記録です。項目を選んで日付をタップすると入ります。もう一度タップで消えます。色は使い分けの目安です（例：自分の予定は青、相手は赤、2人は橙）。</p>
+    <p className="muted">項目を選んで日付をタップ。もう一度で消えます。</p>
     {notice && <p role="status" className="counter-notice">{notice}
       {undo && <button type="button" className="button secondary" disabled={!enabled || busy} onClick={undoLast}>取り消す</button>}
     </p>}
@@ -122,7 +122,7 @@ export function Counters({ rows, today, save, remove, enabled, busy }) {
       <button type="button" className="counter-chip add" disabled={!enabled || busy} onClick={() => openAdd()}>＋ 項目を追加</button>
     </div>
     {!active.length && <div className="counter-empty">
-      <p>項目がありません。まずこの3つから追加できます。</p>
+      <p>まず項目を追加してください。</p>
       <div className="counter-chips">
         {counterPresets.map((p) => <button key={p.title} type="button" className="counter-chip" disabled={!enabled || busy} onClick={() => openAdd(p)}>
           <span className="counter-dot" style={{ background: counterColors.find((c) => c.id === p.color).value }} aria-hidden="true" />{p.title}を追加
@@ -130,8 +130,8 @@ export function Counters({ rows, today, save, remove, enabled, busy }) {
       </div>
     </div>}
     <p className="muted">{selected
-      ? `「${selected.data.title}」を選択中。日付をタップで入れる・消すを繰り返せます。項目をもう一度タップすると選択を外します。`
-      : '項目を選ばずに日付をタップすると、その日の項目一覧から追加・削除できます。'}</p>
+      ? `「${selected.data.title}」を選択中`
+      : '日付をタップすると、その日の項目が出ます。'}</p>
 
     <div className="counter-monthbar">
       <button type="button" className="button secondary" aria-label="前月" onClick={() => shiftMonth(-1)}>‹ 前月</button>
