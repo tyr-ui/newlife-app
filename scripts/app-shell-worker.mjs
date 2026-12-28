@@ -40,11 +40,27 @@ self.addEventListener('install', (event) => {
     try {
       const keys = await shellKeys();
       const exists = keys.includes(cacheName);
-      // One migration from legacy workers may already have orphan caches.
-      // Once a managed version is active, cap further candidate shells.
-      if (!exists && keys.length >= maxShellCaches &&
-          (await Promise.all(keys.map(key => caches.match(retentionPath, { cacheName: key })))).some(Boolean)) {
-        throw Error('Retained app shells require safe cleanup');
+      // Never let retained shells block installation: a device that missed
+      // several releases would otherwise reject every later worker and stay
+      // on the old shell forever, with no waiting worker to activate.
+      // Make room by evicting the oldest shells, keeping the newest
+      // previously-activated shell (the one still serving open windows).
+      // Legacy unmanaged caches are left alone (one-time migration).
+      if (!exists && keys.length >= maxShellCaches) {
+        const retained = [];
+        for (const key of keys) {
+          if (await caches.match(retentionPath, { cacheName: key })) retained.push(key);
+        }
+        if (retained.length) {
+          const keep = retained[retained.length - 1];
+          const evictable = keys.filter(key => key !== keep)
+            .sort((a, b) => Number(retained.includes(a)) - Number(retained.includes(b)));
+          let count = keys.length;
+          for (const key of evictable) {
+            if (count < maxShellCaches) break;
+            if (await caches.delete(key)) count--;
+          }
+        }
       }
       created = !exists;
       const cache = await caches.open(cacheName);
@@ -71,13 +87,8 @@ self.addEventListener('message', (event) => {
   const port = event.ports[0];
   event.waitUntil((async () => {
     try {
-      // Keep the staged candidate available for normal activation after closing
-      // all app windows, instead of deleting a shell that might still be in use.
-      const keys = await shellKeys();
-      if (keys.length >= maxShellCaches &&
-          (await Promise.all(keys.map(key => caches.match(retentionPath, { cacheName: key })))).some(Boolean)) {
-        port.postMessage({ type: 'newlife-update-capacity' }); return;
-      }
+      // Capacity must not refuse an explicit update either: retained shells
+      // are evicted at install time, and activation retains what remains.
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       if (windows.length !== 1 || windows[0].id !== event.source?.id) {
         port.postMessage({ type: 'newlife-update-blocked' }); return;

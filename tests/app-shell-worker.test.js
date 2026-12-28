@@ -114,21 +114,25 @@ test('an oldest late document can continue using hashes across more than one ret
  assert.deepEqual([...f.storage.keys()],[name(3)]);
 });
 
-test('retains multiple generations, refuses capacity-unsafe explicit update; natural activation with no clients recovers',async()=>{
+test('retained shells never block install or explicit update; oldest shells are evicted to make room',async()=>{
  const f=fixture();f.seed(1);f.seed(2,true);f.seed(3,true);
  f.storage.set('other-cache',new Map());
  f.state.version=4;const w=f.worker(4);await w.install();
  f.state.windows=['a'];
- assert.deepEqual(await w.request('a'),['newlife-update-capacity']);
- assert.equal(f.state.skip,0);
- f.state.version=5;await assert.rejects(f.worker(5).install(),/safe cleanup/);
- assert.equal(f.storage.has(name(5)),false);
- assert.equal(f.deleted.length,0);
- // Candidate 4 was already installed. Closing all clients lets it activate.
- f.state.version=4;f.state.windows=[];await w.activate();
- assert.deepEqual([...f.storage.keys()].sort(),[name(4),'other-cache'].sort());
+ // Explicit update is accepted even at capacity (previously refused, which
+ // left devices that missed releases stuck on the old shell).
+ assert.deepEqual(await w.request('a'),['newlife-update-accepted']);
+ assert.equal(f.state.skip,1);
+ // A later release still installs at capacity, evicting the oldest shell
+ // while keeping the newest previously-activated one.
  f.state.version=5;await f.worker(5).install();
  assert.equal(f.storage.has(name(5)),true);
+ assert.equal(f.storage.has(name(1)),false);
+ assert.equal(f.storage.has(name(3)),true);
+ assert.equal(f.storage.has('other-cache'),true);
+ // Closing all clients lets the candidate activate and clean up.
+ f.state.version=4;f.state.windows=[];await w.activate();
+ assert.deepEqual([...f.storage.keys()].sort(),[name(4),'other-cache'].sort());
 });
 
 test('cleanup rejects unknown or restarted clients and defers pending installs; later candidate cache not in snapshot remains',async()=>{
