@@ -131,7 +131,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const initialPurpose=typeof initial.purposeId==='string'?initial.purposeId:'';
   const [purpose,setPurpose]=useState(initialPurpose);
   const purposeChanged=purposeEditable&&purpose!==initialPurpose;
-  const contractEditable=contractEnabled&&live&&!feedback&&kind==='guides'&&!plainMemo;
+  const contractEditable=contractEnabled&&live&&!feedback&&kind==='guides';
   const [originalContract]=useState(()=>readContractInfo(initial));
   const [contract,setContract]=useState(originalContract.value);
   const contractChanged=contractEditable&&!originalContract.invalid&&JSON.stringify(contract)!==JSON.stringify(originalContract.value);

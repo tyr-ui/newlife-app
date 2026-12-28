@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {contractDeadlineRows,applyContractInfo,readContractInfo,emptyContract} from '../src/contract-deadlines.js';
+import {contractDeadlineRows,contractCandidates,nearestContractDeadline,applyContractInfo,readContractInfo,emptyContract} from '../src/contract-deadlines.js';
 import {pack,unpack,createBackup,parseImport,recordKey} from '../src/model.js';
 const row=(kind,id,data={},deleted=false)=>({kind,key:recordKey(kind,id),data:{id,...data},deleted,revision:1});
 const info=(kind,endDate='',cancelBy='',itemId='')=>({kind,endDate,cancelBy,itemId});
@@ -50,4 +50,27 @@ test('解約申出期限は満了日以前。同日・片方未定は許容し�
  for(const value of [info('insurance','2027-01-01','2027-01-01'),info('contract','','2027-01-01'),info('contract','2027-01-01','')])assert.deepEqual(applyContractInfo(source,value).contractInfo,value);
  const bad=row('guides','date-check',{...source,contractInfo:reversed});
  const result=contractDeadlineRows([bad]);assert.equal(result.entries.length,0);assert.deepEqual(result.invalidRows,[bad]);
+});
+
+test('期限未登録の契約らしいメモ・固定費は候補として正本一覧に出し、元の記録は変えない',()=>{
+ const rows=[
+  row('guides','memo',{title:'火災保険のメモ',topic:'保険',costBasis:'集計対象外'}),
+  row('guides','cost',{title:'通信契約',topic:'固定費',amount:5000,costBasis:'月額固定費（確定）'}),
+  row('guides','plain',{title:'設備の使い方',topic:'設備',costBasis:'集計対象外'}),
+  row('guides','done',{title:'自動車保険',contractInfo:info('insurance','2027-03-01')}),
+  row('guides','trash',{title:'保証メモ',topic:'保証'},true),
+ ];
+ const before=structuredClone(rows);
+ assert.deepEqual(contractCandidates(rows).map(r=>r.data.id),['memo','cost']);
+ assert.deepEqual(rows,before);
+ // Setting the deadline on the candidate makes the canonical list show it,
+ // while the original amount/memo fields stay as they were.
+ const promoted={...rows[1],data:applyContractInfo(rows[1].data,info('contract','2027-02-01','2027-01-15'))};
+ const next=[rows[0],promoted,rows[2],rows[3]];
+ assert.deepEqual(contractCandidates(next).map(r=>r.data.id),['memo']);
+ assert.equal(promoted.data.amount,5000);
+ assert.deepEqual(contractDeadlineRows(next).entries.map(e=>[e.row.data.id,e.day]),
+  [['cost','2027-01-15'],['cost','2027-02-01'],['done','2027-03-01']]);
+ assert.equal(nearestContractDeadline(next).day,'2027-01-15');
+ assert.equal(nearestContractDeadline([rows[2]]),null);
 });

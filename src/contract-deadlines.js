@@ -42,3 +42,24 @@ export function contractDeadlineRows(rows){
  entries.sort((a,b)=>Number(!a.day)-Number(!b.day)||a.day.localeCompare(b.day)||a.key.localeCompare(b.key));
  return {entries,invalidRows};
 }
+
+// Guides that look like contracts but carry no explicit contractInfo yet.
+// They are only surfaced as candidates in the canonical deadline list; no
+// deadline is inferred and the original memo/fixed-cost record is untouched.
+const candidatePattern=/保険|契約|保証|固定費|サブスク|更新/;
+export function contractCandidates(rows){
+ const seen=new Set(),out=[];
+ for(const row of rows){
+  if(row?.kind!=='guides'||row.deleted||seen.has(row.key))continue;
+  seen.add(row.key);
+  const {value,invalid}=readContractInfo(row.data);
+  if(invalid||value.kind)continue;
+  if(candidatePattern.test(String(row.data?.topic??''))||candidatePattern.test(String(row.data?.title??'')))out.push(row);
+ }
+ return out;
+}
+// Earliest dated deadline (overdue first), for cross-references from the memo
+// and fixed-cost screens back to this canonical list.
+export function nearestContractDeadline(rows){
+ return contractDeadlineRows(rows).entries.find(e=>e.day)??null;
+}

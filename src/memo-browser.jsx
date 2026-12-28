@@ -6,7 +6,7 @@ import './memo-browser.css';
 
 const matches=createListSearchMatcher();
 const order=(a,b)=>(b.updatedAt?.toMillis?.()??0)-(a.updatedAt?.toMillis?.()??0);
-export function MemoBrowser({rows,meta,open,add,disabled,hideHeading=false}){
+export function MemoBrowser({rows,meta,open,add,disabled,hideHeading=false,openContracts=null}){
  const [category,setCategory]=useState(''),[kind,setKind]=useState('all'),[query,setQuery]=useState(''),[page,setPage]=useState(0);
  const categoryOf=useMemo(()=>categoryNameForList('guides',meta),[meta]);
  const categories=useMemo(()=>[...new Set(rows.map(r=>categoryOf(r.data)))].sort((a,b)=>a.localeCompare(b,'ja')),[rows,categoryOf]);
@@ -19,7 +19,7 @@ export function MemoBrowser({rows,meta,open,add,disabled,hideHeading=false}){
  const movePage=next=>{focusAfterPage.current=true;setPage(next)};
  return <section className="concept-card memo-browser" aria-label="メモ・リンク">
   <div className="concept-heading">{!hideHeading&&<h3>メモ・リンク</h3>}<button type="button" disabled={disabled} onClick={()=>add('memo-guide')}>＋ メモを追加</button></div>
-  <p className="concept-muted">固定費とは別に管理します。</p>
+  <p className="concept-muted">契約・保険・保証の期限の正本は「保険・契約・保証」です。ここは参照メモで、期限は管理しません。</p>{openContracts&&<button type="button" className="concept-line" onClick={openContracts}><span>保険・契約・保証の期限を見る</span>›</button>}
   <div className="memo-filters" role="group" aria-label="メモの表示種類">{[['all','すべて'],['notes','メモ'],['links','リンク']].map(([value,label])=><button type="button" className="button secondary" key={value} aria-pressed={kind===value} onClick={()=>{setKind(value);setPage(0)}}>{label}</button>)}</div>
   <input type="search" aria-label="メモ・リンク内を検索" placeholder="タイトル・本文・分類・URL" value={query} onChange={e=>{setQuery(e.target.value);setPage(0)}}/>
   <label>メモの分類<select value={selected} onChange={e=>{setCategory(e.target.value);setPage(0)}}><option value="">すべての分類</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
