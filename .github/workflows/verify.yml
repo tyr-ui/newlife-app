@@ -21,7 +21,8 @@ jobs:
           java-version: '21'
       - run: bash -n scripts/setup-github-wif.sh
       - run: bash -n scripts/setup-auto-hosting-wif.sh
-      - run: node --test scripts/auto-hosting.test.mjs scripts/development-status.test.mjs scripts/summarize-ocr-benchmark.test.mjs
+      - run: bash -n scripts/setup-todo-push-wif.sh
+      - run: node --test scripts/auto-hosting.test.mjs scripts/development-status.test.mjs scripts/summarize-ocr-benchmark.test.mjs scripts/send-todo-push.test.mjs
       - run: node --check scripts/deploy-production.mjs
       - run: npm ci
       - run: npm test
@@ -107,6 +108,8 @@ jobs:
           node-version: '24'
       - run: npm ci
       - run: node scripts/auto-hosting.mjs build
+        env:
+          FIREBASE_VAPID_PUBLIC_KEY: ${{ vars.FIREBASE_VAPID_PUBLIC_KEY }}
       - name: Authenticate for Hosting only
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
         with:

@@ -34,6 +34,31 @@ service cloud.firestore {
         );
     }
 
+    // Web Push subscriptions: each member manages only their own devices.
+    // The partner cannot read another member's FCM token. The scheduled
+    // sender uses a dedicated service account and bypasses these rules;
+    // pushNotificationLog has no client match, so clients cannot touch it.
+    match /pushDevices/{deviceId} {
+      function ownDevice() {
+        return canAccessRecords() && resource.data.uid == request.auth.uid;
+      }
+      function validDevice() {
+        return canAccessRecords()
+          && deviceId.matches('^[a-zA-Z0-9_-]{8,100}$')
+          && request.resource.data.keys().hasOnly(['uid', 'token', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['uid', 'token', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.token is string
+          && request.resource.data.token.size() >= 10
+          && request.resource.data.token.size() <= 4096
+          && request.resource.data.updatedAt == request.time;
+      }
+      allow get, delete: if ownDevice();
+      allow list: if canAccessRecords() && resource.data.uid == request.auth.uid;
+      allow create: if validDevice();
+      allow update: if ownDevice() && validDevice();
+    }
+
     // Shared notebook: reuse the existing two-member authorization boundary.
     match /newlifeGroups/shared/notebook/{topicId} {
       function hasText(value) {

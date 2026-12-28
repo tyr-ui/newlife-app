@@ -42,6 +42,8 @@ jobs:
       id-token: write
     env:
       FIREBASE_PROJECT_NUMBER: ${{ inputs.project_number || vars.FIREBASE_PROJECT_NUMBER || '648692031563' }}
+      # Web Push VAPID public key (not a secret). Unset = push stays off.
+      FIREBASE_VAPID_PUBLIC_KEY: ${{ vars.FIREBASE_VAPID_PUBLIC_KEY }}
     steps:
       - name: Validate notebook Rules readback mode
         env:

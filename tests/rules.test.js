@@ -559,3 +559,30 @@ test('連絡帳の本番候補パスを隔離Rulesで検証し、既存records�
   });
  }finally{await rollback.cleanup()}
 });
+
+test('通知購読は本人だけが読み書きでき、相手・第三者・通知ログには触れない', async () => {
+  const alice = user(uidA);
+  const bob = user(uidB);
+  const outsider = user(uidOutsider);
+  const device = (db, id) => doc(db, 'pushDevices/' + id);
+  const own = { uid: uidA, token: 'fictional-token-a-1234567890', updatedAt: serverTimestamp() };
+  await assertSucceeds(setDoc(device(alice, 'device-a1'), own));
+  await assertSucceeds(getDoc(device(alice, 'device-a1')));
+  await assertSucceeds(getDocs(query(collection(alice, 'pushDevices'), where('uid', '==', uidA))));
+  // Partner and outsider cannot read, list, overwrite, or delete it.
+  await assertFails(getDoc(device(bob, 'device-a1')));
+  await assertFails(getDocs(collection(bob, 'pushDevices')));
+  await assertFails(getDocs(query(collection(bob, 'pushDevices'), where('uid', '==', uidA))));
+  await assertFails(setDoc(device(bob, 'device-a1'), { uid: uidB, token: 'fictional-token-b-1234567890', updatedAt: serverTimestamp() }));
+  await assertFails(deleteDoc(device(bob, 'device-a1')));
+  await assertFails(getDoc(device(outsider, 'device-a1')));
+  await assertFails(setDoc(device(outsider, 'device-x1'), { uid: uidOutsider, token: 'fictional-token-x-1234567890', updatedAt: serverTimestamp() }));
+  // Cannot register a device for the partner or smuggle extra fields.
+  await assertFails(setDoc(device(alice, 'device-a2'), { uid: uidB, token: 'fictional-token-a-1234567890', updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(device(alice, 'device-a2'), { ...own, admin: true }));
+  await assertFails(setDoc(device(alice, 'device-a2'), { ...own, token: 'short' }));
+  // Notification log is sender-only: no client access at all.
+  await assertFails(getDoc(doc(alice, 'pushNotificationLog/abc')));
+  await assertFails(setDoc(doc(alice, 'pushNotificationLog/abc'), { date: '2027-01-16' }));
+  await assertSucceeds(deleteDoc(device(alice, 'device-a1')));
+});

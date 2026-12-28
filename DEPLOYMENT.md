@@ -64,3 +64,16 @@ gcloud auth print-access-token | node scripts/check-notebook-rules.mjs --before
 - `notebook_rules_check=recovery` は既存main限定WIFで、deploy/hosting_only=false・project_number空欄のときのみ行う。プロジェクトを固定し、公開中の旧Rules本文と不変Ruleset IDを照合し、2種類の既定release名の片方だけが存在すること、更新時刻を含む再GETの一致を要求する。旧Rules本文やcredentialはログに出さない。既に存在するRulesetのGET以外にRules APIへの操作なし。
 - Resource Managerの [projects.testIamPermissions](https://docs.cloud.google.com/resource-manager/reference/rest/v3/projects/testIamPermissions) に固定4権限（release get/update、ruleset get/create）を照会する。HTTP POSTだが権限の読み取り照会であり、IAM付与、Policy書換え、Ruleset作成、release更新は一切行わない。既存OAuthスコープが不足、API未有効、拒否、未知応答、部分一致なら停止し、自動有効化や権限追加をしない。本文不一致時は権限照会も行わない。
 - 成功は一時点の旧版・既存権限の証拠に限る。個別release更新の成功、並行変更の原子的防止、復旧実行成功を保証しない。出力のwriteAuthorizedは常にfalse。実行器追加・#540本番公開は別判断であり、本modeの成功で#383の残ゲートを外さない。インデックスの直前/事後照合も別途維持。
+
+## ToDo期限当日のWeb Push通知（FCM、無料枠）
+期限（固定期限、なければ確定入居日＋相対日数）が当日の未完了ToDoを、本人ごとに1回だけ通知する。Cloud Functions・Blaze・カード登録は使わない。送信はGitHub Actions `todo-push.yml`（07:00 JSTと3時間おき22:00 JSTまで、遅延あり）が鍵なしWIFで実行し、通知済みclaim（`pushNotificationLog`）で重複を防ぐ。購読情報（`pushDevices`）はRulesで本人だけ読み書きでき、相手のトークンは見えない。未設定でもアプリは通常どおり動く（設定画面に「通知の設定がまだ完了していません」と出る）。
+
+初回設定（管理者の本人操作）:
+1. Firebase Console → プロジェクトの設定 → Cloud Messaging → Web configuration → Web Push certificates → Generate Key Pair。表示された公開鍵をコピーする（秘密鍵はFirebase側に保持され、こちらで扱わない）。
+2. GitHub → tyr-ui/newlife-app → Settings → Secrets and variables → Actions → Variables に `FIREBASE_VAPID_PUBLIC_KEY` として公開鍵を登録する（公開情報なのでSecretではなくVariable。リポジトリには置かない）。
+3. Cloud Shellで `scripts/setup-todo-push-wif.sh` を実行し、表示を確認して SETUP と入力する。専用サービスアカウント `github-todo-push` と、このworkflowのmain実行だけに限定したWIF、カスタムロール（FCM送信＋Firestoreエンティティの取得・一覧・作成・削除）を作る。秘密鍵は発行しない。請求が有効・不明なら中止する。
+4. 本番公開は既存の手動workflow「Firebase production (manual)」をmainで実行し、deploy=true、hosting_only=false、notebook_rules_check=none（RulesとHostingの両方を公開する。hosting_onlyでは購読保存がRulesで拒否される）。
+5. 2人とも、ホーム画面に追加したアプリを開き、設定 → ToDoの通知 →「通知を許可」を押す（iOSはホーム画面のアプリ内でのタップでのみ許可画面が出る）。
+6. 動作確認は Actions → ToDo due-date push → Run workflow で dry_run=true（件数のみ表示、送信なし）。実送信は期限当日のToDoがある状態で dry_run=false、または翌朝7時の定期実行で確認する。
+
+停止したい場合は、Actionsで `todo-push.yml` を無効化するか、Google Cloud IAMで `github-todo-push` プールのプロバイダを無効化する。各端末では設定画面の「この端末の通知を止める」で購読を削除できる。実機（iPhone）での受信は未検証。

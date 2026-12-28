@@ -169,3 +169,30 @@ test('one legacy migration at capacity never deletes old shells during the new i
  assert.equal(f.storage.size,5);assert.equal(f.deleted.length,0);
  assert.equal(await (await w.fetch(asset(1))).text(),'js-1');
 });
+
+test('push always shows a notification and click focuses or opens the app',async()=>{
+ const handlers={},shown=[],opened=[];let focused=0,closed=0;
+ const self={
+  registration:{installing:null,waiting:null,showNotification:async(title,options)=>shown.push({title,options})},
+  location:{origin:'https://fixture.invalid'},
+  clients:{matchAll:async()=>[{id:'a',url:'https://fixture.invalid/',focus:async()=>{focused++}}],claim:async()=>{},openWindow:async url=>opened.push(url)},
+  skipWaiting:async()=>{},
+  addEventListener:(kind,handler)=>{handlers[kind]=handler},
+ };
+ vm.runInNewContext(renderShellWorker('0'.repeat(16),shell(1)),{self,caches:{keys:async()=>[]},URL,Response,fetch:async()=>new Response('x')});
+ const waits=[];
+ handlers.push({data:{json:()=>({notification:{title:'今日のToDo',body:'架空の用事'},data:{url:'/',tag:'todo-x'}})},waitUntil:p=>waits.push(p)});
+ await Promise.all(waits);
+ assert.equal(shown.length,1);
+ assert.equal(shown[0].title,'今日のToDo');
+ assert.equal(shown[0].options.body,'架空の用事');
+ // Unknown payloads still display (iOS revokes permission otherwise).
+ const waits2=[];
+ handlers.push({data:{json:()=>{throw Error('bad')}},waitUntil:p=>waits2.push(p)});
+ await Promise.all(waits2);
+ assert.equal(shown.length,2);
+ const waits3=[];
+ handlers.notificationclick({notification:{close:()=>{closed++},data:{url:'/'}},waitUntil:p=>waits3.push(p)});
+ await Promise.all(waits3);
+ assert.equal(closed,1);assert.equal(focused,1);assert.deepEqual(opened,[]);
+});
