@@ -40,28 +40,48 @@ export function validateCounter(d) {
       || (i > 0 && e[0] <= d.days[i - 1][0]))) {
     throw Error('ワンタップ記録の項目名・色・日付・回数を確認してください。');
   }
+  // Optional per-day recorder (uid). Older records and older clients have no
+  // such field and keep working; unknown recorders stay unknown, never guessed.
+  if (d.dayActors !== undefined) {
+    const marked = new Set(d.days.map((e) => e[0]));
+    if (!d.dayActors || typeof d.dayActors !== 'object' || Array.isArray(d.dayActors)
+      || Object.entries(d.dayActors).some(([day, actor]) => !marked.has(day)
+        || typeof actor !== 'string' || !actor.trim() || actor.length > 200)) {
+      throw Error('ワンタップ記録の記録者を確認してください。');
+    }
+  }
+}
+
+export function counterActorOn(d, day) {
+  return typeof d?.dayActors?.[day] === 'string' ? d.dayActors[day] : '';
 }
 
 export function counterCountOn(d, day) {
   return d.days.find((e) => e[0] === day)?.[1] ?? 0;
 }
 
-// Add delta (+1/-1) on a day; a day reaching zero is removed.
-export function bumpCounter(d, day, delta) {
+// Add delta (+1/-1) on a day; a day reaching zero is removed. Adding records
+// who marked the day; decrementing keeps the original recorder for the rest.
+export function bumpCounter(d, day, delta, actor = '') {
   validateCounter(d);
   if (!dayOK(day) || ![1, -1].includes(delta)) throw Error('日付と操作を確認してください。');
   const days = d.days.map((e) => [...e]);
+  const dayActors = { ...(d.dayActors ?? {}) };
   const at = days.findIndex((e) => e[0] === day);
   if (at >= 0) {
     days[at][1] += delta;
-    if (days[at][1] <= 0) days.splice(at, 1);
+    if (days[at][1] <= 0) { days.splice(at, 1); delete dayActors[day]; }
     else if (days[at][1] > 999) throw Error('1日の回数が上限に達しました。');
+    else if (delta > 0 && actor) dayActors[day] = actor;
   } else if (delta > 0) {
     if (days.length >= 1095) throw Error('記録日数が上限に達しました。項目を停止して新規作成してください。');
     days.push([day, 1]);
     days.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    if (actor) dayActors[day] = actor;
   }
   const result = { ...d, days };
+  if (Object.keys(dayActors).length) result.dayActors = dayActors;
+  else delete result.dayActors;
   validateCounter(result);
   return result;
 }
@@ -69,18 +89,28 @@ export function bumpCounter(d, day, delta) {
 // Calendar tap: mark the day, or clear the mark when tapped again. A legacy
 // day with a count above one is cleared as one mark; the UI offers undo and
 // a separate decrement so no count is lost silently.
-export function toggleCounterDay(d, day) {
+export function toggleCounterDay(d, day, actor = '') {
   validateCounter(d);
   if (!dayOK(day)) throw Error('日付を確認してください。');
   if (counterCountOn(d, day) > 0) {
+    const dayActors = { ...(d.dayActors ?? {}) };
+    delete dayActors[day];
     const result = { ...d, days: d.days.filter((e) => e[0] !== day).map((e) => [...e]) };
+    if (Object.keys(dayActors).length) result.dayActors = dayActors;
+    else delete result.dayActors;
     validateCounter(result);
     return result;
   }
-  return bumpCounter(d, day, 1);
+  return bumpCounter(d, day, 1, actor);
 }
 
-export function counterMonth(d, yearMonth) {
+// Future marks are plans, not results: with `today` given, `total` counts only
+// days up to today and `planned` counts later days separately. Without it the
+// legacy all-days total is kept for older callers.
+export function counterMonth(d, yearMonth, today = '') {
   const entries = d.days.filter((e) => e[0].startsWith(yearMonth));
-  return { entries, total: entries.reduce((sum, e) => sum + e[1], 0) };
+  if (!dayOK(today)) return { entries, total: entries.reduce((sum, e) => sum + e[1], 0), planned: 0 };
+  let total = 0, planned = 0;
+  for (const [day, count] of entries) { if (day <= today) total += count; else planned += count; }
+  return { entries, total, planned };
 }

@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {contractKinds,contractDeadlineRows,emptyContract} from './contract-deadlines.js';
+import {contractKinds,contractDeadlineRows,contractCandidates,emptyContract} from './contract-deadlines.js';
 
 export function ContractFields({value,set,invalid,items=[],startOpen=false}){
  const [expanded,setExpanded]=useState(startOpen||Boolean(value.kind));
@@ -17,12 +17,14 @@ export function ContractFields({value,set,invalid,items=[],startOpen=false}){
 export function ContractDeadlineList({rows,today,open,add,disabled}){
  const [filter,setFilter]=useState('');
  const {entries,invalidRows}=contractDeadlineRows(rows);
+ const candidates=contractCandidates(rows);
  const shown=entries.filter(e=>!filter||filter===e.kind);
- return <div className="contract-review"><p className="muted">登録した契約情報の期限を確認できます。金額・固定費は別管理です。</p>
+ return <div className="contract-review"><p className="muted">契約・保険・保証の期限の正本はここです。メモや固定費に同じ契約があっても、期限はここで確認・変更します。金額・支払いは家計簿の固定費が正本です。</p>
  <div className="concept-chips" role="group" aria-label="期限の種類">{[['','すべて'],...contractKinds].map(([id,name])=><button type="button" key={id} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{name}</button>)}</div>
  <p role="status">期限 {shown.length}件（近い順）</p>
  {shown.map(e=><article className="data-card" key={e.key}><h3>{e.label} <wbr/>{e.day?<time dateTime={e.day}>{e.day<today?'期限超過 ':e.day===today?'今日 ':''}{e.day.replaceAll('-','/')}</time>:'期限未定'}</h3><p>{e.row.data.title}</p>{e.item&&<p>対象：{e.item.data.name}</p>}{e.itemMissing&&<p className="muted">対象の備品が見つかりません。</p>}<button type="button" className="button secondary" onClick={()=>open(e.row)}>契約情報を開く ›</button></article>)}
  {!shown.length&&<p>該当する期限はありません。</p>}
+ {candidates.length>0&&<section aria-label="期限が未登録の候補"><h3>期限が未登録の候補 {candidates.length}件</h3><p className="muted">メモ・固定費に契約らしい記録がありますが、期限が未登録のため上の期限一覧には出ません。開いて種類と期限を設定すると、ここが正本になります。元の記録はそのまま残ります。</p>{candidates.map(row=><article className="data-card" key={row.key}><p>{row.data.title||'無題'}{row.data.topic?'（'+row.data.topic+'）':''}</p><button type="button" className="button secondary" onClick={()=>open(row)}>開いて期限を設定 ›</button></article>)}</section>}
  {invalidRows.length>0&&<p role="status">読み取れない契約分類 {invalidRows.length}件。元のメモを保持しています。</p>}
  <button type="button" className="button secondary" disabled={disabled} onClick={add}>保険・契約・保証を追加 ›</button>
  </div>;

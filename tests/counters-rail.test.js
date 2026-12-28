@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bumpCounter, counterColor, counterColors, counterCountOn, counterMonth, counterPresets, toggleCounterDay, validateCounter } from '../src/counters.js';
+import { bumpCounter, counterActorOn, counterColor, counterColors, counterCountOn, counterMonth, counterPresets, toggleCounterDay, validateCounter } from '../src/counters.js';
 import { pack, unpack, createBackup, parseImport } from '../src/model.js';
 import { fetchRailStatuses, isQuietRailStatus } from '../src/home-rail.js';
 
@@ -95,4 +95,36 @@ test('ワンタップ記録は色付き項目をカレンダーで入れる・�
   assert.equal(counterCountOn(toggleCounterDay(legacy, '2026-12-26'), '2026-12-25'), 3);
   const packed = pack({ kind: 'counters', data: d });
   assert.deepEqual(unpack(packed.key, { ...packed, revision: 1 }).data, d);
+});
+
+test('未来日は予定として分け、実績に計上しない', () => {
+  let d = { id: 'c4', title: '出張', color: 'blue', active: true, days: [] };
+  d = toggleCounterDay(d, '2026-12-28', 'user-a');
+  d = toggleCounterDay(d, '2026-12-31', 'user-a');
+  d = bumpCounter(d, '2026-12-31', 1, 'user-b');
+  const m = counterMonth(d, '2026-12', '2026-12-28');
+  assert.equal(m.total, 1);
+  assert.equal(m.planned, 2);
+  // Legacy callers without today keep the all-days total.
+  assert.equal(counterMonth(d, '2026-12').total, 3);
+});
+
+test('記録者を日ごとに保持し、旧記録は不明のまま残る', () => {
+  let d = { id: 'c5', title: '運動', active: true, days: [['2026-12-20', 2]] };
+  assert.equal(counterActorOn(d, '2026-12-20'), '');
+  d = toggleCounterDay(d, '2026-12-21', 'user-a');
+  assert.equal(counterActorOn(d, '2026-12-21'), 'user-a');
+  // Decrement keeps the original recorder; clearing the day removes it.
+  d = bumpCounter(d, '2026-12-20', -1, 'user-b');
+  assert.equal(counterActorOn(d, '2026-12-20'), '');
+  d = toggleCounterDay(d, '2026-12-21', 'user-b');
+  assert.equal(counterActorOn(d, '2026-12-21'), '');
+  assert.equal('dayActors' in d, false);
+  // Backup round-trip keeps the recorder; invalid recorder maps are rejected.
+  const withActor = toggleCounterDay({ id: 'c6', title: '読書', active: true, days: [] }, '2026-12-22', 'user-a');
+  const packed = pack({ kind: 'counters', data: withActor });
+  const restored = parseImport(JSON.stringify(createBackup([{ kind: 'counters', data: withActor, key: packed.key, deleted: false, revision: 1 }])));
+  assert.deepEqual(restored.find((r) => r.kind === 'counters').data, withActor);
+  assert.throws(() => validateCounter({ ...withActor, dayActors: { '2026-12-23': 'user-a' } }));
+  assert.throws(() => validateCounter({ ...withActor, dayActors: { '2026-12-22': '' } }));
 });

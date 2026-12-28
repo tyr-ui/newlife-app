@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { bumpCounter, counterColor, counterColors, counterCountOn, counterMonth, counterPresets, toggleCounterDay } from './counters.js';
+import { bumpCounter, counterActorOn, counterColor, counterColors, counterCountOn, counterMonth, counterPresets, toggleCounterDay } from './counters.js';
 import './counters.css';
 
 // One-tap calendar marks, shared by both members. Pick an item, then tap
 // dates to mark them (tap again to clear); or tap a date first and toggle
 // items in that day's list. Saving goes through the normal record store
 // (revision-checked); a conflict asks for a retry.
-export function Counters({ rows, today, save, remove, enabled, busy }) {
+export function Counters({ rows, today, save, remove, enabled, busy, actor = '' }) {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selectedKey, setSelectedKey] = useState(null);
   const [selectedDate, setSelectedDate] = useState(today);
@@ -32,13 +32,13 @@ export function Counters({ rows, today, save, remove, enabled, busy }) {
   const toggle = (row, date) => {
     const marked = counterCountOn(row.data, date) > 0;
     void act(async () => {
-      const ok = await save({ ...row, data: toggleCounterDay(row.data, date) }, row.revision);
+      const ok = await save({ ...row, data: toggleCounterDay(row.data, date, actor) }, row.revision);
       if (ok) setUndo({ row, date });
       return ok;
     }, marked ? `${date}の「${row.data.title}」を消しました。` : `${date}に「${row.data.title}」を入れました。`);
   };
   const decrement = (row, date) => void act(
-    () => save({ ...row, data: bumpCounter(row.data, date, -1) }, row.revision),
+    () => save({ ...row, data: bumpCounter(row.data, date, -1, actor) }, row.revision),
     `${date}の「${row.data.title}」を1回減らしました。`);
   const undoLast = () => {
     if (!undo) return;
@@ -86,6 +86,8 @@ export function Counters({ rows, today, save, remove, enabled, busy }) {
     () => save({ ...row, data: { ...row.data, active: next } }, row.revision),
     next ? '再開しました。' : '停止しました。履歴は残ります。');
 
+  const monthLabel = (row) => { const m = counterMonth(row.data, month, today); return '実績' + m.total + '回' + (m.planned ? '・予定' + m.planned + '回' : ''); };
+  const recorderLabel = (row, date) => { const who = counterActorOn(row.data, date); return who ? (who === actor ? '自分' : '共有相手') : '記録者不明（旧記録）'; };
   const chip = (row) => {
     const color = counterColor(row.data);
     const on = selectedKey === row.key;
@@ -95,12 +97,12 @@ export function Counters({ rows, today, save, remove, enabled, busy }) {
       onClick={() => setSelectedKey(on ? null : row.key)}>
       <span className="counter-dot" style={{ background: color.value }} aria-hidden="true" />
       {row.data.title}
-      <small>{counterMonth(row.data, month).total}回</small>
+      <small>{monthLabel(row)}</small>
     </button>;
   };
   const marksOn = (date) => active.filter((r) => counterCountOn(r.data, date) > 0);
   const dayLabel = (date) => {
-    const names = marksOn(date).map((r) => r.data.title);
+    const names = marksOn(date).map((r) => r.data.title + (date > today ? '（予定）' : ''));
     return date + (names.length ? ' ' + names.join('・') : ' 記録なし')
       + (selected ? `。押すと「${selected.data.title}」を${counterCountOn(selected.data, date) ? '消す' : '入れる'}` : '。押すとその日の項目を表示');
   };
@@ -159,8 +161,8 @@ export function Counters({ rows, today, save, remove, enabled, busy }) {
         </button>;
       })}
     </div>
-    {active.length > 0 && <p className="counter-legend">今月：
-      {active.map((r) => <span key={r.key}><span className="counter-dot" style={{ background: counterColor(r.data).value }} aria-hidden="true" />{r.data.title} {counterMonth(r.data, month).total}回</span>)}
+    {active.length > 0 && <p className="counter-legend">今月（未来日は予定で、実績に含めません）：
+      {active.map((r) => <span key={r.key}><span className="counter-dot" style={{ background: counterColor(r.data).value }} aria-hidden="true" />{r.data.title} {monthLabel(r)}</span>)}
     </p>}
 
     <div className="counter-daydetail">
@@ -170,7 +172,7 @@ export function Counters({ rows, today, save, remove, enabled, busy }) {
         return <div key={row.key} className="counter-detailrow">
           <span className="counter-detailname">
             <span className="counter-dot" style={{ background: counterColor(row.data).value }} aria-hidden="true" />
-            {row.data.title}{count > 0 && <small> {count}回</small>}
+            {row.data.title}{count > 0 && <small> {count}回{selectedDate > today ? '（予定・実績に含めません）' : ''} ／ 記録：{recorderLabel(row, selectedDate)}</small>}
           </span>
           {count > 1 && <button type="button" className="button secondary" disabled={!enabled || busy}
             aria-label={`${selectedDate}の${row.data.title}を1回減らす`} onClick={() => decrement(row, selectedDate)}>1減らす</button>}
@@ -216,7 +218,7 @@ export function Counters({ rows, today, save, remove, enabled, busy }) {
       {active.map((row) => <div key={row.key} className="counter-detailrow">
         <span className="counter-detailname">
           <span className="counter-dot" style={{ background: counterColor(row.data).value }} aria-hidden="true" />
-          {row.data.title}<small> 今月{counterMonth(row.data, month).total}回</small>
+          {row.data.title}<small> 今月{monthLabel(row)}</small>
         </span>
         <button type="button" className="button secondary" disabled={!enabled || busy}
           aria-label={row.data.title + 'を編集'}
