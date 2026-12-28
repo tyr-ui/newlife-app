@@ -25,7 +25,7 @@ test('手続きの状況と完了を一度の保存で揃え、集約画面に�
  await nav.getByRole('button',{name:'やること',exact:true}).click();
  await expect(task).toBeVisible();
 });
-test('横断検索からの編集は検索結果と検索語を保持する',async({page})=>{
+test('横断検索からの編集後は検索語を残さない',async({page})=>{
  await page.goto('/?demo=1&concept=plan');
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true}).click();
  const search=page.getByRole('searchbox',{name:'暮らしの項目を検索'});
@@ -33,6 +33,6 @@ test('横断検索からの編集は検索結果と検索語を保持する',asy
  const results=page.getByRole('region',{name:'横断検索結果'});
  await results.getByRole('button',{name:/架空のエアコン説明書/}).click();
  await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
- await expect(search).toHaveValue('エアコン');
- await expect(results).toBeVisible();
+ await expect(search).toHaveValue('');
+ await expect(results).toHaveCount(0);
 });

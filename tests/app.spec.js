@@ -2005,9 +2005,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     // Editing from the home breakdown has already opened the fixed-cost list.
     const purpose=partner.getByRole('group',{name:'用途',exact:true});
     const placement=partner.getByRole('region',{name:'生活情報の使い分け'});
-    await expect(placement).toContainText('契約・保証の期限は「保険・契約・保証」');
-    await expect(placement).toContainText('継続する固定費の金額は家計簿');
-    await expect(placement).toContainText('ここは参照メモと入居準備の費用見積もりです。');
+    await expect(placement).toContainText('契約・保証の期限の正本は「保険・契約・保証」');
+    await expect(placement).toContainText('継続する固定費の金額の正本は家計簿');
+    await expect(placement).toContainText('ここは参照メモと入居準備の費用見積もりで、期限はここでは管理しません。');
     const costMode=purpose.getByRole('button',{name:/^固定費・見積もり \d+件$/});
     const memoMode=purpose.getByRole('button',{name:/^生活メモ \d+件$/});
     await expect(costMode).toHaveAttribute('aria-pressed','true');

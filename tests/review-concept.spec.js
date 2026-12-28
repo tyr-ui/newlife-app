@@ -28,7 +28,7 @@ test('目的別構成の試作は架空データ・既存編集画面・独立�
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
   await nav.getByRole('button',{name:'暮らし',exact:true}).click();
-  await expect(search).toHaveValue('エアコン');
+  await expect(search).toHaveValue('');
   await nav.getByRole('button',{name:'お金',exact:true}).click();
   await expect(page.getByRole('region',{name:'買い物予算'})).toContainText('実額入力済み 1/27件');
   await expect(page.getByRole('region',{name:'生活固定費の集計'})).toContainText('4,500');
@@ -60,7 +60,9 @@ test('空の試作も登録入口を持ち、検索0件を解除できる',async
  await expect(editor.getByLabel('商品名',{exact:true})).toHaveValue('');
  await editor.getByRole('button',{name:'閉じる',exact:true}).click();
  await nav.getByRole('button',{name:'暮らし',exact:true}).click();
- await expect(search).toHaveValue('架空の検索語');
+ await expect(search).toHaveValue('');
+ await search.fill('架空の検索語');
+ await expect(results).toContainText('検索結果 0件');
  await results.getByRole('button',{name:'検索を解除・登録先を選ぶ',exact:true}).click();
  await expect(search).toHaveValue('');
  await nav.getByRole('button',{name:'ホーム',exact:true}).click();
