@@ -12,7 +12,7 @@ test('日本時間の翌日になったら天気欄の日付も翌日に切り�
  await page.setViewportSize({width:320,height:568});
  await page.goto('/tests/dot-weather-midnight.html?weather-fixture=1');
  const card=page.getByRole('region',{name:'天気・服装'});
- await expect(card.getByRole('status')).toContainText('取得済み');
+ await expect(card.getByRole('status')).toContainText('時点');
  await expect(card.locator('time')).toHaveAttribute('datetime','2026-12-16');
  await expect(page.getByLabel('入居日',{exact:true})).toContainText('あと1日');
  await expect(page.getByRole('button',{name:/^うち今後の期限付き 1件/})).toBeVisible();
@@ -25,7 +25,7 @@ test('日本時間の翌日になったら天気欄の日付も翌日に切り�
  await expect(page.getByRole('button',{name:/^うち今日・期限超過 1件/})).toBeVisible();
  expect(calls).toBe(1);
  await page.clock.fastForward(5*60*1000);
- await expect(card.getByRole('status')).toContainText('取得済み');
+ await expect(card.getByRole('status')).toContainText('時点');
  await card.getByText('週間予報',{exact:true}).click();
  await expect(card.getByRole('group',{name:/^2026-12-17 晴れ/})).toContainText('今日');
  expect(calls).toBe(2);

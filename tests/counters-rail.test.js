@@ -29,20 +29,22 @@ test('回数記録は保存・バックアップ往復できる', () => {
   assert.equal('counters' in createBackup([]).data, false);
 });
 
-test('運行情報は都営と京王新線・小田急・千代田線を自動取得し、失敗・欠落を平常としない', async () => {
+test('運行情報は都営と京王新線・小田急・東京メトロを自動取得し、失敗・欠落を平常としない', async () => {
   const now = new Date().toISOString();
   const ok = async (url) => String(url).includes('bsky')
-    ? { ok: true, json: async () => ({ feed: [{ post: { author: { did: 'did:plc:f2nbethp4g7xfdthyv2wipjo' }, record: { createdAt: now, text: '京王新線 : 🕒ダイヤ乱れ\n架空の遅延案内\n\n東京メトロ千代田線\n : 🚋平常運転➡️🛑運転見合わせ\n架空の見合わせ案内' } } }] }) }
+    ? { ok: true, json: async () => ({ feed: [{ post: { author: { did: 'did:plc:f2nbethp4g7xfdthyv2wipjo' }, record: { createdAt: now, text: '京王新線 : 🕒ダイヤ乱れ\n架空の遅延案内\n\n東京メトロ丸ノ内線 : 🕒ダイヤ乱れ\n架空の遅延案内\n\n東京メトロ千代田線\n : 🚋平常運転➡️🛑運転見合わせ\n架空の見合わせ案内' } } }] }) }
     : { ok: true, json: async () => [{
       'odpt:railway': 'odpt.Railway:Toei.Shinjuku',
       'odpt:trainInformationStatus': { ja: '遅延' },
       'odpt:trainInformationText': { ja: '架空の遅延案内' },
       'dc:date': '2026-12-25T13:00:00+09:00',
     }] };
-  const result = await fetchRailStatuses(['新宿線', '京王新線', '小田急小田原線', '千代田線', '山手線'], ok);
+  const result = await fetchRailStatuses(['新宿線', '京王新線', '小田急小田原線', '千代田線', '丸ノ内線', '銀座線', '山手線'], ok);
   assert.equal(result.statuses['新宿線'].status, '遅延');
   assert.equal(result.statuses['京王新線'].status, 'ダイヤ乱れ');
   assert.equal(result.statuses['千代田線'].status, '運転見合わせ');
+  assert.equal(result.statuses['丸ノ内線'].status, 'ダイヤ乱れ');
+  assert.equal(result.statuses['銀座線'].status, '遅延情報なし');
   // 最新一覧に無い路線は「遅延情報なし」で、平常とは表示しない。
   assert.equal(result.statuses['小田急小田原線'].status, '遅延情報なし');
   assert.equal(result.statuses['山手線'], undefined);

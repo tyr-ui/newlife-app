@@ -1,6 +1,6 @@
 // Detect updates without activating or reloading. Activation requires an explicit safe UI action.
 export function watchAppUpdates(serviceWorkers,onAvailable,documentRef=document){
- let stopped=false,registration,worker,notified=false,lastCheck=0;
+ let stopped=false,registration,worker,notified=false,lastCheck=0,timer;
  function detect(){
   if(!stopped&&!notified&&registration?.waiting&&serviceWorkers.controller){
    notified=true;onAvailable();
@@ -30,6 +30,11 @@ export function watchAppUpdates(serviceWorkers,onAvailable,documentRef=document)
   registration.addEventListener('updatefound',onFound);
   onFound();
   documentRef.addEventListener('visibilitychange',check);
+  // A home-screen app resumed from suspension may miss visibilitychange, and
+  // a long-open screen otherwise never re-checks. Poll once a minute; the
+  // network check itself stays throttled inside check().
+  documentRef.addEventListener?.('pageshow',check);
+  timer=setInterval(check,60*1000);timer?.unref?.();
   check();
  }).catch(()=>{});
  return ()=>{
@@ -37,6 +42,8 @@ export function watchAppUpdates(serviceWorkers,onAvailable,documentRef=document)
   registration?.removeEventListener('updatefound',onFound);
   worker?.removeEventListener('statechange',onState);
   documentRef.removeEventListener('visibilitychange',check);
+  documentRef.removeEventListener?.('pageshow',check);
+  clearInterval(timer);
  };
 }
 
