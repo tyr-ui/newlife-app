@@ -32,7 +32,7 @@ export function setupFirebase() {
     // Optional: only Web Push needs these. Missing values disable push, not the app.
     messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || undefined,
   };
-  if ([config.apiKey, config.projectId, config.appId, config.authDomain].some((value) => !value) || config.projectId === 'futarikakeibo-f281b') {
+  if ([config.apiKey, config.projectId, config.authDomain, ...(emulator ? [] : [config.appId])].some((value) => !value) || config.projectId === 'futarikakeibo-f281b') {
     return { issue: '新生活ノート専用のFirebase設定が必要です。READMEのセットアップをご確認ください。' };
   }
   if (!emulator && (location.protocol !== 'https:' || config.authDomain !== location.host)) {
