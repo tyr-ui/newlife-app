@@ -299,7 +299,9 @@ body:has(.daily-home-review) .header{padding-inline:max(8px,env(safe-area-inset-
  .daily-home-review .home-shortcuts .concept-heading h2{font-size:.9rem;line-height:1.25}
  .daily-home-review .home-shortcuts .concept-heading button{min-height:30px;padding-block:2px}
  .home-shortcut-grid{gap:4px}
- .home-shortcut-tile{min-height:44px;padding:3px 2px}
+ .home-shortcut-tile{min-height:44px;padding:2px;gap:1px}
+ .home-shortcut-tile>span{font-size:.8rem;line-height:1}
+ .home-shortcut-tile strong{font-size:.8rem;line-height:1.2}
  .home-shortcut-tile small{display:none}
  /* Three default rail lines plus the chore strip pushed the daily home past
     the bottom nav at 320x568; compact the secondary rows, keeping the task
