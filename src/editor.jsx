@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
 import {linkedFixedCostId} from './list-organize.js';
 import {isPlainGuideMemo} from './memo-entry.js';
-import { includesPurchase, safeUrl, validDay, canAdoptOfferBudget, isWishlistItem, taskProgressPatch, shiftCalendarDay, todayIn } from './model.js';
+import { includesPurchase, itemStatusPatch, safeUrl, validDay, canAdoptOfferBudget, isWishlistItem, taskProgressPatch, shiftCalendarDay, todayIn } from './model.js';
 import { ItemThumbnail } from './item-thumbnail.jsx';
 import { OfferEditor } from './offers.jsx';
 import { DimensionCheck } from './dimensions.jsx';
@@ -174,7 +174,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const daysUntilDue=kind==='tasks'&&validDay(effectiveDue)?Math.round((Date.parse(effectiveDue+'T00:00:00Z')-Date.parse(todayIn(noteSettings.timezone)+'T00:00:00Z'))/86400000):NaN;
   const farDue=Number.isFinite(daysUntilDue)&&daysUntilDue>1825&&values.completed!==true&&values.status!=='完了';
   const pastDueId=useId();
-  const pastDueNotice=pastDue?<p className="notice" id={pastDueId} role="status">期限（{effectiveDue.replaceAll('-','/')}）が過去の日付です。保存すると期限超過として表示されます。年・月の入力間違いでないか確認してください。意図した過去の期限なら、そのまま保存できます。</p>:farDue?<p className="notice" id={pastDueId} role="status">期限（{effectiveDue.replaceAll('-','/')}）は約{Math.round(daysUntilDue/365)}年先です。保存するとその日まで要対応の件数に入らず、共有相手には当面やらなくてよい用事に見えます。年・月の入力間違いでないか確認してください。長期の更新期限など意図した日付なら、そのまま保存できます。</p>:null;
+  const pastDueNotice=pastDue?<p className="notice" id={pastDueId} role="status">期限（{effectiveDue.replaceAll('-','/')}）は過去です。保存すると期限超過になります。</p>:farDue?<p className="notice" id={pastDueId} role="status">期限（{effectiveDue.replaceAll('-','/')}）は約{Math.round(daysUntilDue/365)}年先です。日付を確認してください。</p>:null;
   // A phone value that cannot become a tel: link (typo, kana, too few
   // digits) otherwise saves silently and the partner only finds plain text
   // where a call button was expected. Extensions/short codes are also
@@ -397,6 +397,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [handoffPending,setHandoffPending] = useState(false);
   const [handoffCopying,setHandoffCopying] = useState(false);
   const [expanded,setExpanded] = useState({ product:false, delivery:false });
+  const [detailsOpen,setDetailsOpen] = useState(()=>Boolean(row)||(kind==='tasks'&&Boolean(initial.completed)!==(initial.status==='完了')));
   const productSection = useRef(null);
   const offerHeading = useRef(null);
   const focusOffers = target => {
@@ -476,7 +477,11 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
       if(key===titleField&&validation===missingTitleMessage()&&value.trim())setValidation('');
       if(key===invalidField){setInvalidField('');setValidation('');}
       if(moveDateError&&['moveInDate','moveInConfirmed'].includes(key))setValidation('');
-      if(kind==='tasks'&&['status','completed'].includes(key)){
+      if(kind==='items'&&['status','owned'].includes(key)){
+        const patch=itemStatusPatch(values,key,value);
+        setValues(previous=>({...previous,...itemStatusPatch(previous,key,value)}));
+        setChanged(previous=>({...previous,...Object.fromEntries(Object.keys(patch).map(k=>[k,true]))}));
+      }else if(kind==='tasks'&&['status','completed'].includes(key)){
         setValues(previous=>({...previous,...taskProgressPatch(previous,key,value)}));
         setChanged(previous=>({...previous,status:true,completed:true}));
       }else{
@@ -493,10 +498,11 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
       setValidation(missingTitleMessage());
       return;
     }
-    const section = event.target.closest('details[data-purchase-group]');
+    const section = event.target.closest('details[data-purchase-group], details[data-editor-details]');
     if (section && !section.open) {
       section.open = true;
-      setExpanded(previous => ({...previous,[section.dataset.purchaseGroup]:true}));
+      if(section.dataset.purchaseGroup)setExpanded(previous => ({...previous,[section.dataset.purchaseGroup]:true}));
+      if(section.dataset.editorDetails)setDetailsOpen(true);
     }
     // Number/range and other native constraint failures would otherwise
     // show only the browser bubble, which mobile browsers may not render
@@ -610,15 +616,15 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
           return true;
         }}/>}
         {linkedGuide&&<p className="muted">家計簿で管理中の固定費です。名称・金額・支払周期は共用固定費画面で変更してください。元の記録は対応付け解除のため保持しています。</p>}
-        {kind==='tasks'&&Boolean(values.completed)!==(values.status==='完了')&&<p className="notice">以前の状況と完了記録が一致していません。状況または完了チェックを選び直すと、両方を揃えて保存できます。ほかの項目だけ編集する場合は既存の完了記録を変更しません。</p>}
+        {kind==='tasks'&&Boolean(values.completed)!==(values.status==='完了')&&<p className="notice">状況と完了チェックが不一致です。選び直すと揃えて保存できます。</p>}
         <fieldset className="editor-fields" disabled={busy}>
           {contractEditable&&<ContractFields startOpen={contractStartOpen} value={contract} set={setContract} invalid={originalContract.invalid} items={contractItems}/>}
-          {purposeEditable&&<label>大分類（目的）<select aria-label="大分類（目的）" value={purpose} onChange={event=>setPurpose(event.target.value)}><option value="">未分類</option>{purpose&&!purposeCatalog.some(p=>p.id===purpose)&&<option value={purpose}>以前の分類（要確認）</option>}{purposeCatalog.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
-          {classifiable&&<label>ToDoの種類<select aria-label="ToDoの種類" aria-describedby={showClassificationHelp?classificationHelpId:undefined} value={classification} onChange={event=>{
+          {kind!=='items'&&kind!=='tasks'&&purposeEditable&&<label>大分類（目的）<select aria-label="大分類（目的）" value={purpose} onChange={event=>setPurpose(event.target.value)}><option value="">未分類</option>{purpose&&!purposeCatalog.some(p=>p.id===purpose)&&<option value={purpose}>以前の分類（要確認）</option>}{purposeCatalog.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+          {kind!=='tasks'&&classifiable&&<label>ToDoの種類<select aria-label="ToDoの種類" aria-describedby={showClassificationHelp?classificationHelpId:undefined} value={classification} onChange={event=>{
             if(kind==='tasks'&&validation===missingTitleMessage())setValidation('');
             setClassification(event.target.value);
           }}>{todoClassifications.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
-          {showClassificationHelp&&<p className="muted" id={classificationHelpId}>
+          {kind!=='tasks'&&showClassificationHelp&&<p className="muted" id={classificationHelpId}>
             {classificationChanged?'保存すると一覧では「'+selectedClassLabel+'」に表示されます。':'一覧では「'+selectedClassLabel+'」に表示しています。'}
             {retainsOriginalFields?'この画面では元の'+originalClassLabel+'用の入力欄を引き続き使います。':''}
             {classificationChanged?'入力済みの内容・期限・確認状態は変わりません。':''}
@@ -628,28 +634,38 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
               <h3>{group.label}</h3>
               {renderField('name',fields.name)}
               <div className="purchase-field-pair">{['category','status'].map(key=>renderField(key,fields[key]))}</div>
-              {skippedActual>0&&<p className="notice" id={skippedActualId} role="status">購入状況が「見送り」のため、実額 {skippedActual.toLocaleString('ja-JP')}円は「今回の購入に含める」がオンでも購入予算・実額合計に計上されません。購入済みの記録なら購入状況を「受取済み」などへ変えてください。返金済みなど意図して対象外にする記録なら、そのまま保存できます。</p>}{skippedEstimate>0&&<p className="notice" id={skippedEstimateId} role="status">購入状況が「見送り」のため、仮予算 {skippedEstimate.toLocaleString('ja-JP')}円は「今回の購入に含める」がオンでも購入予算に計上されず、未購入の件数にも入りません。買う予定に戻すなら購入状況を「検討中」などへ変えてください。見送りの記録として意図している場合は、そのまま保存できます。</p>}
-              {consideringActual>0&&<p className="notice" id={consideringActualId} role="status">購入状況が「検討中」のまま実額 {consideringActual.toLocaleString('ja-JP')}円が入力されています。保存すると実額として購入予算に計上されますが、一覧では「検討中・未注文」と表示され、共有相手には買ったのか分かりません。購入・注文済みなら購入状況を変え、見積もりの金額なら仮予算へ移してください。意図した記録なら、そのまま保存できます。</p>}{ownedSkippedNotice&&<p className="notice" id={ownedSkippedId} role="status">「所有している」にチェックが入っていますが、購入状況が「見送り」のため、保存すると一覧では「見送り・不要」と表示され、所有していることが共有相手に伝わりません。所有品の記録なら購入状況を「所有」などへ変えてください。買い替えを見送った所有品など意図した記録なら、そのまま保存できます。</p>}
-              {orderedDeliveryNotice&&<p className="notice" id={orderedDeliveryId} role="status">購入状況が「注文済み」ですが、受取方法が未入力です。保存しても共有相手には配送か店舗受取か、いつ受け取るのかが伝わりません。「購入時期・配送・担当」を開いて受取方法を入力してください。受取方法がまだ決まっていない場合は、そのまま保存できます。</p>}{orderedBuyerNotice&&<p className="notice" id={orderedBuyerId} role="status">購入状況が「{values.status}」ですが、購入者が未入力です。保存しても共有相手には誰が注文・支払いをしたのかが伝わらず、二重注文や精算の行き違いにつながります。「購入時期・配送・担当」を開いて購入者を入力してください。共同購入など購入者を分けていない場合は、そのまま保存できます。</p>}<div>{renderField('qty',fields.qty)}{qtyNotice&&<p className="notice" id={qtyNoticeId} role="status">数量が0点ですが、購入対象のため金額（{Number(values.actualPrice)>0?'実額':'仮予算'} {qtyAmount.toLocaleString('ja-JP')}円）が購入予算に計上されます。数量の入力間違いでないか確認してください。不要な品目なら「今回の購入に含める」を外すか、購入状況を見送りにしてください。意図した記録なら、そのまま保存できます。</p>}</div>
+              {skippedActual>0&&<p className="notice" id={skippedActualId} role="status">「見送り」のため、実額 {skippedActual.toLocaleString('ja-JP')}円は予算・合計に入りません。</p>}{skippedEstimate>0&&<p className="notice" id={skippedEstimateId} role="status">「見送り」のため、仮予算 {skippedEstimate.toLocaleString('ja-JP')}円は予算・未購入件数に入りません。</p>}
+              {consideringActual>0&&<p className="notice" id={consideringActualId} role="status">「検討中」で実額 {consideringActual.toLocaleString('ja-JP')}円が入力されています（予算に計上されます）。</p>}{ownedSkippedNotice&&<p className="notice" id={ownedSkippedId} role="status">「所有している」がオンですが、状況が「見送り」のため見送り表示になります。</p>}
+              {orderedDeliveryNotice&&<p className="notice" id={orderedDeliveryId} role="status">「注文済み」ですが受取方法が未入力です。</p>}{orderedBuyerNotice&&<p className="notice" id={orderedBuyerId} role="status">「{values.status}」ですが購入者が未入力です。</p>}
               <div className="purchase-price-block">
                 <h4>予算・支払額</h4>
                 <div className="purchase-field-pair">{['estimatedPrice','actualPrice'].map(key=>renderField(key,fields[key]))}</div>
-                <p className="muted">数量分の合計。仮予算・実額ともに空欄は未入力、0円は0円として扱います。</p>
-                {zeroEstimateNotice&&<p className="notice" id={zeroEstimateId} role="status">仮予算が0円のため、保存すると金額未入力の件数から外れ、共有相手には無料の品目のように見えます。金額が決まっていないなら空欄に戻し、入力間違いでないか確認してください。実際に0円の品目なら、そのまま保存できます。</p>}
-                {zeroActualNotice&&<p className="notice" id={zeroActualId} role="status">購入状況が「{values.status}」で実額が0円のため、保存すると実額0円として確定し、金額未入力の件数から外れます。金額が決まっていないなら空欄に戻し、入力間違いでないか確認してください。無料でもらった品目など意図した記録なら、そのまま保存できます。</p>}
-                {amountGapNotice&&<p className="notice" id={amountGapId} role="status">実額 {actualAmount.toLocaleString('ja-JP')}円は仮予算 {estimateAmount.toLocaleString('ja-JP')}円と10倍以上離れています。保存すると購入予算・実額合計がその分大きく変わります。桁の入力間違いでないか確認してください。実際に大きく価格が変わった場合は、そのまま保存できます。</p>}
+                <p className="muted">数量分の合計。空欄は未入力、0円は0円。</p>
+                {zeroEstimateNotice&&<p className="notice" id={zeroEstimateId} role="status">仮予算0円は未入力と区別されます。未定なら空欄にしてください。</p>}
+                {zeroActualNotice&&<p className="notice" id={zeroActualId} role="status">実額0円として確定します。未定なら空欄にしてください。</p>}
+                {amountGapNotice&&<p className="notice" id={amountGapId} role="status">実額 {actualAmount.toLocaleString('ja-JP')}円は仮予算 {estimateAmount.toLocaleString('ja-JP')}円と10倍以上離れています。桁を確認してください。</p>}
                 {values.offers.length>0&&<button type="button" className="button secondary" onClick={jumpToOffers}>購入候補の金額を確認する</button>}
-                {!values.purchasePlanned&&<p className="muted">現在は購入対象外のため、ホームの予算合計に含まれません。</p>}
-                {unplannedActual>0&&<p className="notice" id={unplannedActualId} role="status">購入状況が「{values.status}」で実額 {unplannedActual.toLocaleString('ja-JP')}円が入力されていますが、「今回の購入に含める」が外れているため、保存しても購入予算・実額合計に計上されません。今回の購入なら「今回の購入に含める」をオンにしてください。以前から所有していた品の記録など意図して対象外にする場合は、そのまま保存できます。</p>}
+                {!values.purchasePlanned&&<p className="muted">購入対象外（予算に含めません）。</p>}
+                {unplannedActual>0&&<p className="notice" id={unplannedActualId} role="status">「今回の購入に含める」がオフのため、実額 {unplannedActual.toLocaleString('ja-JP')}円は予算・合計に入りません。</p>}
               </div>
-              <div className="purchase-flags" role="group" aria-label="購入対象・確認状況">
-                {['purchasePlanned','wishCandidate','owned','completed'].map(key=>renderField(key,fields[key]))}
-                <p className="muted">所有していること、今回の購入対象、確認作業の完了は別の項目です。買い替え・買い足しの予定がない所有品は「今回の購入に含める」を外してください。</p>{ownedPlannedNotice&&<p className="notice" id={ownedPlannedId} role="status">購入状況が「所有」なのに「今回の購入に含める」がオンのため、保存すると購入予算と未購入の件数に入り、共有相手にはもう一度買う対象に見えます。所有品の記録なら「今回の購入に含める」を外してください。買い替え・買い足しの予定として意図している場合は、そのまま保存できます。</p>}{completedPendingNotice&&<p className="notice" id={completedPendingId} role="status">「完了」は確認作業の完了で、購入状況は「{values.status}」のままです。保存しても{values.status==='注文済み'?'受取待ち':'未購入'}の件数に残り、共有相手にはまだ買っていないように見えます。購入・受取が済んだなら購入状況を変えてください。確認作業だけ済んだ意図した記録なら、そのまま保存できます。</p>}{ownedCheckedPlannedNotice&&<p className="notice" id={ownedCheckedPlannedId} role="status">「所有している」にチェックが入っていますが、購入状況は「検討中」で「今回の購入に含める」がオンのため、保存すると購入予算と未購入の件数に入り、共有相手にはもう一度買う対象に見えます。所有品の記録なら「今回の購入に含める」を外すか購入状況を「所有」へ変えてください。買い替え・買い足しの予定として意図している場合は、そのまま保存できます。</p>}{unplannedOrderedNotice&&<p className="notice" id={unplannedOrderedId} role="status">購入状況が「{values.status}」で{values.actualPrice===''||values.actualPrice==null?'実額が未入力':'実額が0円'}ですが、「今回の購入に含める」が外れているため、保存しても{values.status==='注文済み'?'受取待ち・実額未入力':'実額未入力'}の件数に入りません。共有相手には{values.status==='注文済み'?'受け取りや金額確認':'金額確認'}が残っていることが伝わりません。今回の購入なら「今回の購入に含める」をオンにしてください。個人の購入など意図して対象外にする場合は、そのまま保存できます。</p>}
-                {unplannedConsideringAmount>0&&<p className="notice" id={unplannedConsideringId} role="status">購入状況が「検討中」ですが「今回の購入に含める」が外れているため、{Number(values.actualPrice)>0?'実額':'仮予算'} {unplannedConsideringAmount.toLocaleString('ja-JP')}円は購入予算{Number(values.actualPrice)>0?'・実額合計':''}に計上されず、未購入の件数にも入りません。一覧では「検討中」と表示されるため、共有相手には買う予定の金額が予算に入っているように見えます。今回の購入なら「今回の購入に含める」をオンにしてください。候補だけ残すなど意図して対象外にする場合は、そのまま保存できます。</p>}
-                {values.wishCandidate&&<p className="muted">ほしい物は購入予算の対象外です。購入計画へ移すには「今回の購入に含める」をオンにします。所有・完了・実額ありは候補から外れます。購入記録や実額のない所有品は「購入・所有品」に表示され、「買った物」の実額合計には入りません。</p>}{wishCandidateNotice&&<p className="notice" id={wishCandidateNoticeId} role="status">「ほしい物候補」にチェックが入っていますが、このままでは保存できません。ほしい物にするには「今回の購入に含める」を外し、未購入・未所有・未完了で実額未入力の状態にしてください。</p>}
-              </div>
+              <div>{renderField('qty',fields.qty)}{qtyNotice&&<p className="notice" id={qtyNoticeId} role="status">数量0点ですが金額（{Number(values.actualPrice)>0?'実額':'仮予算'} {qtyAmount.toLocaleString('ja-JP')}円）が予算に計上されます。</p>}</div>
               {initial.wishCandidate===true&&<>{renderField('url',fields.url)}<ItemThumbnail value={values.thumbnail} onPending={setThumbnailPending} disabled={busy||!online} onChange={value=>{setValues(old=>({...old,thumbnail:value}));setChanged(old=>({...old,thumbnail:true}))}}/></>}
-              {renderField('notes',fields.notes)}
+              <details className="purchase-edit-section" data-editor-details="items" open={detailsOpen} onToggle={event=>{
+                const open=event.currentTarget.open;
+                setDetailsOpen(previous=>previous===open?previous:open);
+              }}>
+                <summary>詳細設定</summary>
+                <div className="editor-fields">
+                  {purposeEditable&&<label>大分類（目的）<select aria-label="大分類（目的）" value={purpose} onChange={event=>setPurpose(event.target.value)}><option value="">未分類</option>{purpose&&!purposeCatalog.some(p=>p.id===purpose)&&<option value={purpose}>以前の分類（要確認）</option>}{purposeCatalog.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+                  <div className="purchase-flags" role="group" aria-label="購入対象・確認状況">
+                    {['purchasePlanned','wishCandidate','owned','completed'].map(key=>renderField(key,fields[key]))}
+                    <p className="muted">所有・購入対象・確認完了は別項目です。</p>{ownedPlannedNotice&&<p className="notice" id={ownedPlannedId} role="status">「所有」で「今回の購入に含める」がオンのため、予算・未購入件数に入ります。</p>}{completedPendingNotice&&<p className="notice" id={completedPendingId} role="status">「完了」は確認作業のみです。状況は「{values.status}」のまま残ります。</p>}{ownedCheckedPlannedNotice&&<p className="notice" id={ownedCheckedPlannedId} role="status">「所有している」がオンですが、購入対象のため予算・未購入件数に入ります。</p>}{unplannedOrderedNotice&&<p className="notice" id={unplannedOrderedId} role="status">「今回の購入に含める」がオフのため、受取待ち・実額未入力の件数に入りません。</p>}
+                    {unplannedConsideringAmount>0&&<p className="notice" id={unplannedConsideringId} role="status">「今回の購入に含める」がオフのため、{unplannedConsideringAmount.toLocaleString('ja-JP')}円は予算・未購入件数に入りません。</p>}
+                    {values.wishCandidate&&<p className="muted">ほしい物は予算対象外。購入対象オンで計画へ移ります。</p>}{wishCandidateNotice&&<p className="notice" id={wishCandidateNoticeId} role="status">ほしい物にするには購入対象を外し、未購入・未所有・未完了・実額未入力にしてください。</p>}
+                  </div>
+                  {renderField('notes',fields.notes)}
+                </div>
+              </details>
             </section> :
             <details className="purchase-edit-section" key={group.key} data-purchase-group={group.key} ref={group.key==='product'?productSection:null}
               open={expanded[group.key]} onToggle={event=>{
@@ -659,11 +675,41 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
               <summary>{group.label}{group.key==='product'&&values.offers.length>0&&`（候補${values.offers.length}件）`}</summary>
               <div className="editor-fields">{group.keys.filter(key=>!(initial.wishCandidate===true&&key==='url')).map(key=>renderField(key,fields[key]))}{group.key==='product'&&initial.wishCandidate!==true&&<ItemThumbnail value={values.thumbnail} onPending={setThumbnailPending} disabled={busy||!online} onChange={value=>{setValues(old=>({...old,thumbnail:value}));setChanged(old=>({...old,thumbnail:true}))}}/>}</div>
             </details>
-          ) : Object.entries(fields).filter(([key])=>!lockedGuideField(key)&&!(kind==='tasks'&&initial.dailyTask===true&&key==='dueOffsetDays')).map(([key,field])=>key==='dueOffsetDays'?<div key={key}>{renderField(key,field)}<p className="muted" aria-live="polite">{relativeHelp}</p>{!validDay(fixedDate)&&pastDueNotice}</div>:key==='due'&&kind==='tasks'?<div key={key}>{renderField(key,field)}{validDay(fixedDate)&&pastDueNotice}</div>:key==='assignee'&&kind==='tasks'?<div key={key}>{renderField(key,field)}{taskAssigneeNotice&&<p className="notice" id={taskAssigneeId} role="status">状況が「対応中」ですが、担当が未入力です。保存しても共有相手にはどちらが対応しているのかが伝わらず、お互い相手がやっていると思い込むおそれがあります。担当を入力してください。どちらでも対応できる用事として意図している場合は、そのまま保存できます。</p>}</div>:key==='phone'&&kind==='contacts'?<div key={key}>{renderField(key,field)}{phoneNotice&&<p className="notice" id={phoneNoticeId} role="status">この電話番号は一覧で「電話する」ボタンにならず、文字として表示されます。数字の入力間違いでないか確認してください。内線・短縮番号など意図した表記なら、そのまま保存できます。</p>}</div>:key==='unit'&&kind==='measurements'?<div key={key}>{renderField(key,field)}{unitNotice&&<p className="notice" id={unitNoticeId} role="status">採寸結果が数字だけ（{measureAnswerText}）で単位が未入力です。保存すると一覧では数字だけが表示され、共有相手にはcmかmmか伝わりません。単位を入力するか、単位が分かる記録として意図している場合は、そのまま保存できます。</p>}{unitConflictNotice&&<p className="notice" id={unitConflictId} role="status">採寸結果（{measureAnswerText}）の単位は{answerUnits[0]}ですが、単位欄は「{String(values.unit).trim()}」です。保存すると一覧では両方が表示され、共有相手にはどちらが正しい寸法か伝わりません。単位欄を{answerUnits[0]}に直すか、意図した表記なら、そのまま保存できます。</p>}</div>:key==='carryIn'&&kind==='measurements'?<div key={key}>{renderField(key,field)}{measureNotice&&<p className="notice" id={measureNoticeId} role="status">採寸結果が未入力のまま{values.carryIn?`搬入判定「${values.carryIn}」`:''}{values.carryIn&&values.checked===true?'と':''}{values.checked===true?'確認済み':''}になっています。根拠の寸法が記録に残らないため、共有相手には判定だけが伝わります。採寸結果を入力するか、現地で確認した意図した判定なら、そのまま保存できます。</p>}</div>:key==='checked'&&kind==='measurements'?<div key={key}>{renderField(key,field)}{carryInPendingNotice&&<p className="notice" id={carryInPendingId} role="status">搬入判定が「{values.carryIn}」のまま確認済みになっています。保存すると未確認の件数から外れ、{values.carryIn==='要調整'?'調整が必要なこと':'判定が済んでいないこと'}が埋もれます。{values.carryIn==='要調整'?'調整が終わるまで確認済みを外すか、判定を「搬入可」へ変えてください。':'判定が決まるまで確認済みを外すか、判定を変えてください。'}意図した記録なら、そのまま保存できます。</p>}{carryInUnsetNotice&&<p className="notice" id={carryInUnsetId} role="status">搬入判定が未設定のまま確認済みになっています。保存すると未確認の件数から外れ、搬入できるかどうかが記録に残りません。判定を選ぶか、判定が不要な採寸として意図している場合は、そのまま保存できます。</p>}{carryInDecidedNotice&&<p className="notice" id={carryInDecidedId} role="status">搬入判定が「搬入可」になっていますが確認済みになっていません。保存すると未確認の件数に残り、共有相手にはまだ判定が済んでいないように見えます。確認が済んだ採寸なら確認済みにしてください。共有相手の確認待ちなど意図している場合は、そのまま保存できます。</p>}</div>:key==='checked'&&kind==='questions'&&!feedback?<div key={key}>{renderField(key,field)}{questionNotice&&<p className="notice" id={questionNoticeId} role="status">回答が未入力のまま確認済みになっています。保存すると未対応の一覧から消え、共有相手には何が確認できたのか伝わりません。回答を入力するか、口頭で確認済みなど意図した記録なら、そのまま保存できます。</p>}{questionAnsweredNotice&&<p className="notice" id={questionAnsweredId} role="status">回答を入力していますが確認済みになっていません。保存すると未対応の一覧と件数に残り、共有相手にはまだ答えが出ていないように見えます。確認が済んだ内容なら確認済みにしてください。回答が途中・最終確認待ちの場合は、そのまま保存できます。</p>}</div>:key==='checked'&&kind==='contacts'?<div key={key}>{renderField(key,field)}{contactNotice&&<p className="notice" id={contactNoticeId} role="status">電話番号もURLも未入力のまま確認済みになっています。保存すると一覧では「確認済み」とだけ表示され、共有相手はこの連絡先へ連絡できません。電話番号かURLを入力するか、窓口名だけの記録として意図している場合は、そのまま保存できます。</p>}{contactReadyNotice&&<p className="notice" id={contactReadyId} role="status">電話番号またはURLを入力していますが確認済みになっていません。保存すると未完了・未確認の件数に残り、共有相手には連絡先がまだ確認できていないように見えます。確認が済んだ連絡先なら確認済みにしてください。番号の最終確認待ちなどの場合は、そのまま保存できます。</p>}</div>:key==='costBasis'&&kind==='guides'?<div key={key}>{renderField(key,field)}{fixedCostNotice&&<p className="notice" id={fixedCostNoticeId} role="status">{costBasisSet?'集計区分を選んでいますが金額が未入力のため、この固定費は月額・年額の集計に入りません。金額を入力するか、金額が決まるまでの記録として意図している場合は、そのまま保存できます。':'金額を入力していますが集計区分が未設定のため、この固定費は月額・年額の集計に入りません。集計区分を選ぶか、集計対象外の記録として意図している場合は、そのまま保存できます。'}</p>}{fixedCostZeroNotice&&<p className="notice" id={fixedCostZeroId} role="status">金額が0円のまま集計区分を選んでいます。保存すると月額・年額の集計に0円として入り、共有相手には無料の契約のように見えます。金額が決まっていないなら空欄に戻し、入力間違いでないか確認してください。実際に0円の契約なら、そのまま保存できます。</p>}{excludedAmount>0&&<p className="notice" id={excludedAmountId} role="status">金額 {excludedAmount.toLocaleString('ja-JP')}円を入力していますが、集計区分が「集計対象外」のため、月額・年額の集計に入りません。固定費として数えるなら集計区分を月額・年額固定費へ変えてください。参考金額のメモとして意図している場合は、そのまま保存できます。</p>}</div>:key==='timezone'&&kind==='meta'?<div key={key}>{renderField(key,field)}{timezoneNotice&&<p className="notice" id={timezoneNoticeId} role="status">このタイムゾーンは認識できないため、このままでは保存できません。Asia/Tokyo のように入力してください。</p>}</div>:key==='moveInConfirmed'?<div key={key}>{renderField(key,field)}{relativeCount>0&&<p className="muted" aria-live="polite">未完了の相対期限 {relativeCount}件は、{!validDay(values.moveInDate)?'入居日を入力・確定して保存するまで要対応の期限集計に含まれません。':values.moveInConfirmed?'この設定を保存すると要対応の期限集計の対象になります。':'入居日を確定して保存するまで要対応の期限集計に含まれません。'}</p>}{pastRelative.length>0&&<p className="notice" id={moveDateNoticeId} role="status">{values.moveInConfirmed?'この設定を保存すると':'入居日を確定して保存すると'}、未完了の相対期限{relativeCount}件のうち{pastRelative.length}件は期限が過去（最古 {pastRelative[0].replaceAll('-','/')}）になり、期限超過として表示されます。入居日の入力間違いでないか確認してください。意図した日付なら、そのまま保存できます。</p>}{farMoveDate&&<p className="notice" id={farMoveDateId} role="status">入居日（{values.moveInDate.replaceAll('-','/')}）は約{Math.round(daysUntilMove/365)}年先です。保存すると相対期限もその分先になり、要対応の件数に入らないため、共有相手には引っ越し自体が当面先のことのように見えます。年・月の入力間違いでないか確認してください。意図した日付なら、そのまま保存できます。</p>}</div>:renderField(key,field))}
+          ) : kind==='tasks' ? <>
+            {renderField('title',fields.title)}
+            <div>{renderField('due',fields.due)}{validDay(fixedDate)&&pastDueNotice}</div>
+            <div>{renderField('assignee',fields.assignee)}{taskAssigneeNotice&&<p className="notice" id={taskAssigneeId} role="status">「対応中」ですが担当が未入力です。</p>}</div>
+            {renderField('stage',fields.stage)}
+            {renderField('status',fields.status)}
+            <details className="purchase-edit-section" data-editor-details="tasks" open={detailsOpen} onToggle={event=>{
+              const open=event.currentTarget.open;
+              setDetailsOpen(previous=>previous===open?previous:open);
+            }}>
+              <summary>詳細設定</summary>
+              <div className="editor-fields">
+                {purposeEditable&&<label>大分類（目的）<select aria-label="大分類（目的）" value={purpose} onChange={event=>setPurpose(event.target.value)}><option value="">未分類</option>{purpose&&!purposeCatalog.some(p=>p.id===purpose)&&<option value={purpose}>以前の分類（要確認）</option>}{purposeCatalog.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+                {classifiable&&<label>ToDoの種類<select aria-label="ToDoの種類" aria-describedby={showClassificationHelp?classificationHelpId:undefined} value={classification} onChange={event=>{
+                  if(validation===missingTitleMessage())setValidation('');
+                  setClassification(event.target.value);
+                }}>{todoClassifications.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
+                {showClassificationHelp&&<p className="muted" id={classificationHelpId}>
+                  {classificationChanged?'保存すると一覧では「'+selectedClassLabel+'」に表示されます。':'一覧では「'+selectedClassLabel+'」に表示しています。'}
+                  {retainsOriginalFields?'この画面では元の'+originalClassLabel+'用の入力欄を引き続き使います。':''}
+                  {classificationChanged?'入力済みの内容・期限・確認状態は変わりません。':''}
+                </p>}
+                {renderField('phase',fields.phase)}
+                {initial.dailyTask!==true&&<div>{renderField('dueOffsetDays',fields.dueOffsetDays)}<p className="muted" aria-live="polite">{relativeHelp}</p>{!validDay(fixedDate)&&pastDueNotice}</div>}
+                {renderField('contact',fields.contact)}
+                {renderField('url',fields.url)}
+                {renderField('detail',fields.detail)}
+                {(row||Boolean(values.completed)!==(values.status==='完了'))&&renderField('completed',fields.completed)}
+              </div>
+            </details>
+          </> : Object.entries(fields).filter(([key])=>!lockedGuideField(key)&&!(kind==='tasks'&&initial.dailyTask===true&&key==='dueOffsetDays')).map(([key,field])=>key==='dueOffsetDays'?<div key={key}>{renderField(key,field)}<p className="muted" aria-live="polite">{relativeHelp}</p>{!validDay(fixedDate)&&pastDueNotice}</div>:key==='due'&&kind==='tasks'?<div key={key}>{renderField(key,field)}{validDay(fixedDate)&&pastDueNotice}</div>:key==='assignee'&&kind==='tasks'?<div key={key}>{renderField(key,field)}{taskAssigneeNotice&&<p className="notice" id={taskAssigneeId} role="status">「対応中」ですが担当が未入力です。</p>}</div>:key==='phone'&&kind==='contacts'?<div key={key}>{renderField(key,field)}{phoneNotice&&<p className="notice" id={phoneNoticeId} role="status">この電話番号は一覧で「電話する」ボタンにならず、文字として表示されます。数字の入力間違いでないか確認してください。内線・短縮番号など意図した表記なら、そのまま保存できます。</p>}</div>:key==='unit'&&kind==='measurements'?<div key={key}>{renderField(key,field)}{unitNotice&&<p className="notice" id={unitNoticeId} role="status">採寸結果が数字だけ（{measureAnswerText}）で単位が未入力です。保存すると一覧では数字だけが表示され、共有相手にはcmかmmか伝わりません。単位を入力するか、単位が分かる記録として意図している場合は、そのまま保存できます。</p>}{unitConflictNotice&&<p className="notice" id={unitConflictId} role="status">採寸結果（{measureAnswerText}）の単位は{answerUnits[0]}ですが、単位欄は「{String(values.unit).trim()}」です。保存すると一覧では両方が表示され、共有相手にはどちらが正しい寸法か伝わりません。単位欄を{answerUnits[0]}に直すか、意図した表記なら、そのまま保存できます。</p>}</div>:key==='carryIn'&&kind==='measurements'?<div key={key}>{renderField(key,field)}{measureNotice&&<p className="notice" id={measureNoticeId} role="status">採寸結果が未入力のまま{values.carryIn?`搬入判定「${values.carryIn}」`:''}{values.carryIn&&values.checked===true?'と':''}{values.checked===true?'確認済み':''}になっています。根拠の寸法が記録に残らないため、共有相手には判定だけが伝わります。採寸結果を入力するか、現地で確認した意図した判定なら、そのまま保存できます。</p>}</div>:key==='checked'&&kind==='measurements'?<div key={key}>{renderField(key,field)}{carryInPendingNotice&&<p className="notice" id={carryInPendingId} role="status">搬入判定が「{values.carryIn}」のまま確認済みになっています。保存すると未確認の件数から外れ、{values.carryIn==='要調整'?'調整が必要なこと':'判定が済んでいないこと'}が埋もれます。{values.carryIn==='要調整'?'調整が終わるまで確認済みを外すか、判定を「搬入可」へ変えてください。':'判定が決まるまで確認済みを外すか、判定を変えてください。'}意図した記録なら、そのまま保存できます。</p>}{carryInUnsetNotice&&<p className="notice" id={carryInUnsetId} role="status">搬入判定が未設定のまま確認済みになっています。保存すると未確認の件数から外れ、搬入できるかどうかが記録に残りません。判定を選ぶか、判定が不要な採寸として意図している場合は、そのまま保存できます。</p>}{carryInDecidedNotice&&<p className="notice" id={carryInDecidedId} role="status">搬入判定が「搬入可」になっていますが確認済みになっていません。保存すると未確認の件数に残り、共有相手にはまだ判定が済んでいないように見えます。確認が済んだ採寸なら確認済みにしてください。共有相手の確認待ちなど意図している場合は、そのまま保存できます。</p>}</div>:key==='checked'&&kind==='questions'&&!feedback?<div key={key}>{renderField(key,field)}{questionNotice&&<p className="notice" id={questionNoticeId} role="status">回答が未入力のまま確認済みになっています。保存すると未対応の一覧から消え、共有相手には何が確認できたのか伝わりません。回答を入力するか、口頭で確認済みなど意図した記録なら、そのまま保存できます。</p>}{questionAnsweredNotice&&<p className="notice" id={questionAnsweredId} role="status">回答を入力していますが確認済みになっていません。保存すると未対応の一覧と件数に残り、共有相手にはまだ答えが出ていないように見えます。確認が済んだ内容なら確認済みにしてください。回答が途中・最終確認待ちの場合は、そのまま保存できます。</p>}</div>:key==='checked'&&kind==='contacts'?<div key={key}>{renderField(key,field)}{contactNotice&&<p className="notice" id={contactNoticeId} role="status">電話番号もURLも未入力のまま確認済みになっています。保存すると一覧では「確認済み」とだけ表示され、共有相手はこの連絡先へ連絡できません。電話番号かURLを入力するか、窓口名だけの記録として意図している場合は、そのまま保存できます。</p>}{contactReadyNotice&&<p className="notice" id={contactReadyId} role="status">電話番号またはURLを入力していますが確認済みになっていません。保存すると未完了・未確認の件数に残り、共有相手には連絡先がまだ確認できていないように見えます。確認が済んだ連絡先なら確認済みにしてください。番号の最終確認待ちなどの場合は、そのまま保存できます。</p>}</div>:key==='costBasis'&&kind==='guides'?<div key={key}>{renderField(key,field)}{fixedCostNotice&&<p className="notice" id={fixedCostNoticeId} role="status">{costBasisSet?'集計区分を選んでいますが金額が未入力のため、この固定費は月額・年額の集計に入りません。金額を入力するか、金額が決まるまでの記録として意図している場合は、そのまま保存できます。':'金額を入力していますが集計区分が未設定のため、この固定費は月額・年額の集計に入りません。集計区分を選ぶか、集計対象外の記録として意図している場合は、そのまま保存できます。'}</p>}{fixedCostZeroNotice&&<p className="notice" id={fixedCostZeroId} role="status">金額が0円のまま集計区分を選んでいます。保存すると月額・年額の集計に0円として入り、共有相手には無料の契約のように見えます。金額が決まっていないなら空欄に戻し、入力間違いでないか確認してください。実際に0円の契約なら、そのまま保存できます。</p>}{excludedAmount>0&&<p className="notice" id={excludedAmountId} role="status">金額 {excludedAmount.toLocaleString('ja-JP')}円を入力していますが、集計区分が「集計対象外」のため、月額・年額の集計に入りません。固定費として数えるなら集計区分を月額・年額固定費へ変えてください。参考金額のメモとして意図している場合は、そのまま保存できます。</p>}</div>:key==='timezone'&&kind==='meta'?<div key={key}>{renderField(key,field)}{timezoneNotice&&<p className="notice" id={timezoneNoticeId} role="status">このタイムゾーンは認識できないため、このままでは保存できません。Asia/Tokyo のように入力してください。</p>}</div>:key==='moveInConfirmed'?<div key={key}>{renderField(key,field)}{relativeCount>0&&<p className="muted" aria-live="polite">未完了の相対期限 {relativeCount}件は、{!validDay(values.moveInDate)?'入居日を入力・確定して保存するまで要対応の期限集計に含まれません。':values.moveInConfirmed?'この設定を保存すると要対応の期限集計の対象になります。':'入居日を確定して保存するまで要対応の期限集計に含まれません。'}</p>}{pastRelative.length>0&&<p className="notice" id={moveDateNoticeId} role="status">{values.moveInConfirmed?'この設定を保存すると':'入居日を確定して保存すると'}、未完了の相対期限{relativeCount}件のうち{pastRelative.length}件は期限が過去（最古 {pastRelative[0].replaceAll('-','/')}）になり、期限超過として表示されます。入居日の入力間違いでないか確認してください。意図した日付なら、そのまま保存できます。</p>}{farMoveDate&&<p className="notice" id={farMoveDateId} role="status">入居日（{values.moveInDate.replaceAll('-','/')}）は約{Math.round(daysUntilMove/365)}年先です。保存すると相対期限もその分先になり、要対応の件数に入らないため、共有相手には引っ越し自体が当面先のことのように見えます。年・月の入力間違いでないか確認してください。意図した日付なら、そのまま保存できます。</p>}</div>:renderField(key,field))}
         </fieldset>
         {categories.length>0&&<datalist id="editor-category-options">{categories.map(name=><option key={name} value={name}/>)}</datalist>}
         {kind==='guides'&&!linkedGuide&&!plainMemo&&<p className="muted">生活費は契約額・実際の固定費、仮試算は見込みとして区分を選んでください。月額・年額を区別します。集計区分を指定しない旧データは自動集計しません。</p>}
-        {kind==='items'&&<p className="muted">仮予算・実額は数量分の合計を入力してください。今回の購入対象で実額を保存すると予算集計に反映されます。空欄は未入力、明示した0円は実額0円です。購入状況や完了チェックだけでは実額になりません。</p>}
+        {kind==='items'&&<p className="muted">仮予算・実額は数量分の合計。空欄は未入力、0円は0円として扱います。</p>}
         {kind==='items'&&<DimensionCheck rows={measurements}/>}
         {!reviewDemo&&kind==='items'&&row&&<PurchaseHandoff item={initial} dirty={stale||Object.keys(changed).length>0} onPending={setHandoffPending} onCopying={setHandoffCopying}/>}
         {row?.updatedAt && <p className="muted">更新 {row.updatedAt.toDate().toLocaleString('ja-JP')}・{row.updatedBy === actor ? '自分' : '共有相手'}</p>}

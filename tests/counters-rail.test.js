@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bumpCounter, counterActorOn, counterColor, counterColors, counterCountOn, counterMonth, counterPresets, toggleCounterDay, validateCounter } from '../src/counters.js';
 import { pack, unpack, createBackup, parseImport } from '../src/model.js';
-import { fetchRailStatuses, isQuietRailStatus } from '../src/home-rail.js';
+import { fetchRailStatuses, isQuietRailStatus, summarizeRailView } from '../src/home-rail.js';
 
 test('回数記録は日付別に加減でき、0回の日は消える', () => {
   let d = { id: 'c1', title: '運動', active: true, days: [] };
@@ -71,6 +71,64 @@ test('遅延なし・平常だけを静かな表示にし、乱れは目立た�
   assert.equal(isQuietRailStatus('運転見合わせ'), false);
   assert.equal(isQuietRailStatus('その他'), false);
   assert.equal(isQuietRailStatus(undefined), false);
+});
+
+test('一部プロバイダ失敗時にfailedLinesを返し、遅延と平常が混在しても警告チップを表示する', async () => {
+  const partialFetch = async (url) => String(url).includes('bsky')
+    ? { ok: false }
+    : { ok: true, json: async () => [{
+      'odpt:railway': 'odpt.Railway:Toei.Asakusa',
+      'odpt:trainInformationStatus': { ja: '平常運転' },
+      'dc:date': '2026-12-29T10:00:00+09:00',
+    }] };
+  const partial = await fetchRailStatuses(['浅草線', '京王新線', '山手線'], partialFetch);
+  assert.equal(partial.statuses['浅草線'].status, '平常運転');
+  assert.deepEqual(partial.failedLines, ['京王新線']);
+  const partialView = summarizeRailView({
+    shown: ['浅草線', '京王新線', '山手線'],
+    statuses: partial.statuses,
+    state: 'ready',
+    failedLines: partial.failedLines,
+  });
+  assert.equal(partialView.showChip, true);
+  assert.equal(partialView.chip, '一部取得失敗');
+  assert.deepEqual(partialView.quietGroups, [['平常', ['浅草線']]]);
+  assert.deepEqual(partialView.failed, ['京王新線']);
+  assert.deepEqual(partialView.unfetched, ['山手線']);
+
+  const mixedView = summarizeRailView({
+    shown: ['浅草線', '京王新線', '千代田線'],
+    statuses: {
+      浅草線: { status: '平常運転' },
+      京王新線: { status: '遅延' },
+      千代田線: { status: '遅延情報なし' },
+    },
+    state: 'ready',
+  });
+  assert.equal(mixedView.showChip, true);
+  assert.equal(mixedView.chip, '⚠ 1路線に乱れ');
+  assert.equal(mixedView.alerts.length, 1);
+  assert.deepEqual(mixedView.quietGroups, [['平常', ['浅草線']], ['遅延なし', ['千代田線']]]);
+
+  const noDelayView = summarizeRailView({
+    shown: ['京王新線', '山手線'],
+    statuses: { 京王新線: { status: '遅延情報なし' } },
+    state: 'ready',
+  });
+  assert.equal(noDelayView.chip, '遅延なし');
+  assert.deepEqual(noDelayView.unfetched, ['山手線']);
+  assert.equal(noDelayView.failed.length, 0);
+
+  const failedOnlyView = summarizeRailView({
+    shown: ['京王新線', '山手線'],
+    statuses: {},
+    state: 'failed',
+    failedLines: ['京王新線'],
+  });
+  assert.equal(failedOnlyView.showChip, true);
+  assert.equal(failedOnlyView.chip, '取得失敗');
+  assert.deepEqual(failedOnlyView.failed, ['京王新線']);
+  assert.deepEqual(failedOnlyView.unfetched, ['山手線']);
 });
 
 test('ワンタップ記録は色付き項目をカレンダーで入れる・消すことができ、旧データも残る', () => {

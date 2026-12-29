@@ -17,7 +17,7 @@ import { test } from 'node:test';
 import { parseScreenshot,intakePatch,extractPriceHints } from '../src/screenshot-intake.js';
 import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
 import { checkScreenshotImage, ocrImageSize, screenshotImageType } from '../src/screenshot-ocr.js';
-import { taskProgressPatch, hasEstimate, missingEstimateCount, canAdoptOfferBudget, purchaseDisplayGroup, itemDisplayStatus, ownedWithPendingPurchase, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, sortByEffectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
+import { itemStatusPatch, taskProgressPatch, hasEstimate, missingEstimateCount, canAdoptOfferBudget, purchaseDisplayGroup, itemDisplayStatus, ownedWithPendingPurchase, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, sortByEffectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
 import {normalizeLayout,moveItem,defaultTabs,homeSections} from '../src/layout-preferences.js';
 import { suggestedPurchaseCategory, formatPurchaseHandoff } from '../src/purchase-transfer.js';
@@ -1964,4 +1964,22 @@ test('追加の居室・玄関・洗面収納採寸候補は同範囲の別名�
   const s=find(id);assert.equal(s.kind,'measurements');assert.equal(preparationStage(s),'purchase');assert.equal(s.data.answer,undefined);assert.equal(s.data.checked,undefined);assert.equal(s.data.due,undefined);assert.equal(s.data.dueOffsetDays,undefined);
  }
  assert.equal(JSON.stringify(rows),before);
+});
+
+test('購入状況を所有・見送りに変更したときは購入対象を既定OFFにし、明示的な再ONや既存値は保持する',()=>{
+ assert.deepEqual(itemStatusPatch({status:'検討中',purchasePlanned:true},'status','所有'),{status:'所有',purchasePlanned:false});
+ assert.deepEqual(itemStatusPatch({status:'検討中',purchasePlanned:true},'status','所有済み'),{status:'所有済み',purchasePlanned:false});
+ assert.deepEqual(itemStatusPatch({status:'検討中',purchasePlanned:true},'status','見送り'),{status:'見送り',purchasePlanned:false});
+ assert.deepEqual(itemStatusPatch({status:'検討中',purchasePlanned:true},'status','不要'),{status:'不要',purchasePlanned:false});
+ assert.deepEqual(itemStatusPatch({status:'所有',purchasePlanned:true},'status','注文済み'),{status:'注文済み'});
+ assert.deepEqual(itemStatusPatch({status:'見送り',purchasePlanned:false},'status','検討中'),{status:'検討中'});
+ assert.deepEqual(itemStatusPatch({status:'検討中',purchasePlanned:true},'owned',true),{owned:true,purchasePlanned:false});
+ assert.deepEqual(itemStatusPatch({status:'検討中',purchasePlanned:false},'owned',true),{owned:true});
+ assert.deepEqual(itemStatusPatch({status:'所有',purchasePlanned:true},'owned',true),{owned:true});
+ assert.deepEqual(itemStatusPatch({status:'所有',purchasePlanned:true},'owned',false),{owned:false});
+ assert.throws(()=>itemStatusPatch({},'other',true));
+ // 既存データの意味（所有＋追加購入予定）は読み込みや判定では変わらない。
+ const legacy={id:'i1',name:'架空の備品',status:'所有',owned:true,purchasePlanned:true,estimatedPrice:1000};
+ assert.equal(ownedWithPendingPurchase(legacy),true);
+ assert.equal(purchaseDisplayGroup(legacy),'plan-buy');
 });

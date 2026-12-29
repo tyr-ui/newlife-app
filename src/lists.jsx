@@ -4,7 +4,7 @@ import {WishlistCards} from './wishlist-cards.jsx';
 import {ItemPhoto} from './item-thumbnail.jsx';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {normalizeOrder,homeSections} from './layout-preferences.js';
-import { budget, budgetBreakdown, effectiveDay, offsetLabel, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, purchaseDisplayGroup, purchaseGroupLabels, itemDisplayStatus, ownedWithPendingPurchase, listComplete, listDefaultStatus, listMatchesStatus, taskProgressPatch } from './model.js';
+import { budget, budgetBreakdown, effectiveDay, offsetLabel, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, purchaseDisplayGroup, purchaseGroupLabels, itemDisplayStatus, itemStatusPatch, ownedWithPendingPurchase, listComplete, listDefaultStatus, listMatchesStatus, taskProgressPatch } from './model.js';
 import { itemStatuses, tables } from './schema.js';
 import {preparationRows,preparationDeadlineMatches} from './preparation.js';
 import { OfferComparison } from './offers.jsx';
@@ -193,7 +193,7 @@ function Row({ row, meta, edit, inspect=edit, change, enabled, onDelete, detaile
         {data.notes&&<p className="record-note">{data.notes}</p>}
         <OfferComparison offers={data.offers}/>
         <div className="record-actions">
-          <select aria-label={label+'の購入状況'} value={data.status??''} disabled={!enabled||quickSaving} onChange={event=>void quickChange({status:event.target.value})}><option value="">購入状況</option>{picker.map(option=><option key={option}>{option}</option>)}</select>
+          <select aria-label={label+'の購入状況'} value={data.status??''} disabled={!enabled||quickSaving} onChange={event=>void quickChange(itemStatusPatch(data,'status',event.target.value))}><option value="">購入状況</option>{picker.map(option=><option key={option}>{option}</option>)}</select>
           <button className={completed?'button completed':'button secondary'} aria-label={label+'の確認作業を切り替え'} aria-pressed={Boolean(completed)} disabled={!enabled||quickSaving} onClick={()=>void quickChange({[table.completion]:!completed})}>{completed?'確認済み':'未確認'}</button>
           {comparisonUrl&&<a className="button secondary" href={comparisonUrl} target="_blank" rel="noopener noreferrer">価格.comで比較</a>}
           {href&&<a className="button secondary" href={href} target="_blank" rel="noopener noreferrer">登録済み商品ページ</a>}
@@ -221,7 +221,7 @@ function Row({ row, meta, edit, inspect=edit, change, enabled, onDelete, detaile
     <div className="record-actions">
       <button className="button secondary" aria-label={label + 'を編集'} onClick={event=>edit(row,event.currentTarget)}>編集</button>
       {kind === 'items' && <select aria-label={`${label}の購入状況`} value={data.status ?? ''} disabled={!enabled||quickSaving}
-        onChange={(event) => void quickChange({ status: event.target.value })}>
+        onChange={(event) => void quickChange(itemStatusPatch(data,'status',event.target.value))}>
         <option value="">購入状況</option>
         {picker.map((option) => <option key={option}>{option}</option>)}
       </select>}
