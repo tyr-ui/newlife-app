@@ -100,6 +100,43 @@ export function isQuietRailStatus(status){
 }
 export const RAIL_AUTO_LINE_NAMES=Object.freeze([...Object.keys(RAIL_AUTO_LINES),...Object.keys(RAIL_BOT_LINES)]);
 export const RAIL_AUTO_ATTRIBUTION='都営：東京都交通局・公共交通オープンデータ協議会（CC BY 4.0）／京王新線・小田急小田原線・東京メトロ各線：運行状況Bot(関東)のBluesky公開投稿（変化時に投稿される異常路線一覧）';
+export const RAIL_REFRESH_INTERVAL_MS=5*60*1000;
+export const RAIL_RESUME_THROTTLE_MS=30*1000;
+const autoLineSet=new Set(RAIL_AUTO_LINE_NAMES);
+const quietLabel=status=>status.startsWith('遅延情報なし')?'遅延なし':'平常';
+export function summarizeRailView({shown=[],statuses={},state='idle',failedLines=[],demo=false}={}){
+ const failedSet=new Set(failedLines);
+ const loading=state==='loading';
+ const alerts=[],quietGroups=new Map(),failed=[],loadingLines=[],unfetched=[];
+ for(const line of shown){
+  const status=statuses[line];
+  if(status&&isQuietRailStatus(status.status)){
+   const label=quietLabel(status.status);
+   if(!quietGroups.has(label))quietGroups.set(label,[]);
+   quietGroups.get(label).push(line);
+  }else if(status){
+   alerts.push({line,status});
+  }else if(autoLineSet.has(line)&&(state==='failed'||failedSet.has(line))){
+   failed.push(line);
+  }else if(autoLineSet.has(line)&&loading){
+   loadingLines.push(line);
+  }else{
+   unfetched.push(line);
+  }
+ }
+ const failedAny=failed.length>0||state==='failed';
+ const chip=alerts.length?`⚠ ${alerts.length}路線に乱れ`
+  :failedAny?(quietGroups.size?'一部取得失敗':'取得失敗')
+  :quietGroups.size?(quietGroups.has('平常')&&quietGroups.has('遅延なし')?'遅延なし・平常':quietGroups.has('平常')?'平常':'遅延なし')
+  :loading?'取得中…':demo?'未取得（デモ）':'未取得';
+ const showChip=shown.length>0&&(alerts.length>0||failedAny||!quietGroups.size);
+ return {
+  alerts,quietGroups:[...quietGroups],failed,loadingLines,unfetched,
+  loading,failedAny,chip,showChip,
+  failedLabel:'取得できませんでした',
+  unfetchedLabel:demo?'未取得（デモ）':'未取得',
+ };
+}
 // The bot posts when the disrupted-line list changes, not as a heartbeat:
 // gaps of hours with no post are normal (observed 2026-12-26: last post
 // 09:50 JST, still current at 11:40). A 25-minute freshness cutoff therefore
@@ -169,22 +206,24 @@ const railProviders=[
    return parseBotFeed(body?.feed);
   }}
 ];
-// Returns {statuses, fetchedAt}; throws when every applicable provider fails.
+// Returns {statuses, failedLines, fetchedAt}; throws when every applicable provider fails.
 export async function fetchRailStatuses(lines,fetchFn=globalThis.fetch){
  const wanted=lines.filter(line=>railProviders.some(p=>p.lines.includes(line)));
- if(!wanted.length)return {statuses:{},fetchedAt:null};
- const statuses={};let failures=0;
+ if(!wanted.length)return {statuses:{},failedLines:[],fetchedAt:null};
+ const statuses={};const failedLines=[];let failures=0;
  for(const provider of railProviders){
-  if(!provider.lines.some(line=>wanted.includes(line)))continue;
+  const target=wanted.filter(line=>provider.lines.includes(line));
+  if(!target.length)continue;
   try{Object.assign(statuses,await provider.fetchStatus(fetchFn))}
   catch{
    if(provider.retry){try{Object.assign(statuses,await provider.fetchStatus(fetchFn));continue}catch{}}
    failures++;
+   failedLines.push(...target);
   }
  }
  if(failures&&!Object.keys(statuses).length)throw Error('rail fetch failed');
  // fetchedAt carries the oldest source timestamp so the UI can show 情報日時
  // (when the information is from), not the moment this device fetched it.
  const dates=Object.values(statuses).map(v=>Date.parse(v?.date)).filter(Number.isFinite);
- return {statuses,fetchedAt:dates.length?new Date(Math.min(...dates)).toISOString():new Date().toISOString()};
+ return {statuses,failedLines,fetchedAt:dates.length?new Date(Math.min(...dates)).toISOString():new Date().toISOString()};
 }
