@@ -75,6 +75,7 @@ test('記録からのToDoは種類に合う名前と必須案内を表示し、�
  const procedure=dialog.getByLabel('手続き名',{exact:true});
  const save=dialog.getByRole('button',{name:'保存',exact:true});
  const title='架空の予定を確認';
+ await dialog.locator('summary').filter({hasText:'詳細設定'}).click();
  await expect(kind).toHaveValue('todo');
  await expect(procedure).toHaveCount(0);
  await todo.fill('   ');
