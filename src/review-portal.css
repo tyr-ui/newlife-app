@@ -316,3 +316,7 @@ body:has(.daily-home-review) .header{padding-inline:max(8px,env(safe-area-inset-
  .content:has(.daily-home-review){padding-top:2px}
  .daily-home-review .home-weather-refresh{min-height:36px;min-width:36px}
 }
+.home-shortcut-editor{display:grid;gap:4px}
+.home-shortcut-edit-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px}
+.home-shortcut-edit-row label{display:flex;align-items:center;gap:8px;min-width:0}
+.home-shortcut-edit-row button{min-width:40px;min-height:40px}
