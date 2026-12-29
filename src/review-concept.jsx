@@ -25,6 +25,7 @@ import {LiveAIConsult} from './live-ai-consult.jsx';
 import {HomeWeather} from './home-weather.jsx';
 import {PostMoveReview} from './post-move-review.jsx';
 import {nearestContractDeadline} from './contract-deadlines.js';
+import {readHomeShortcuts,writeHomeShortcuts} from './home-shortcuts.js';
 import './post-move-review.css';
 
 export const conceptTabs=(cards=false,live=false)=>cards?[['home','⌂','ホーム'],['actions','☷',live?'ToDo':'やること'],['quick-add','＋',live?'記録':'記録する'],['other','▦',live?'メモ':'カテゴリ']]:[['home','⌂','ホーム'],['actions','☷','やること'],['other','⌕','暮らし'],['money','¥','お金']];
@@ -77,6 +78,38 @@ const todoCheckable=row=>['tasks','measurements','questions'].includes(row.kind)
 const todoCompleted=row=>todoCheckable(row)&&(row.kind==='tasks'?row.data.completed===true:row.data.checked===true);
 const completedToDos=rows=>rows.filter(r=>!r.deleted&&todoCompleted(r));
 const missingTodoAnswer=row=>row.kind==='measurements'&&!String(row.data.answer??'').trim()?'採寸結果が未入力':row.kind==='questions'&&!String(row.data.answer??'').trim()?'回答が未入力':'';
+
+function HomeShortcuts({open,nextContract,today,liveUid}){
+ const [layout,setLayout]=useState(()=>readHomeShortcuts(liveUid));
+ const [editing,setEditing]=useState(false);
+ const tiles={
+  housing:['⌂','住まい','間取り・採寸',()=>open('other',undefined,'entry:housing')],
+  goods:['▤','購入・備品','所有・ほしい物',()=>open('items',undefined,'goods')],
+  chores:['✓','家事','掃除・消耗品',()=>open('chores',undefined,'all')],
+  fixed:['¥','固定費','月額・年額',()=>open('guides',undefined,'guide-cost')],
+  contracts:['▧','保険・契約・保証',nextContract?(nextContract.day<today?'期限超過 ':'直近 ')+nextContract.day.slice(5).replace('-','/')+' '+nextContract.label:'期限・保証',()=>open('other',undefined,'entry:contracts')],
+  contacts:['☎','連絡先','電話・窓口',()=>open('contacts')],
+  notebook:['✎','連絡帳','2人の連絡',()=>open('notebook')],
+  counters:['▦','カレンダー','回数・予定の記録',()=>open('counters')],
+  memo:['▧','メモ','保存した資料・参照先',()=>open('guides',undefined,'guide-memo')],
+  preparation:['☷','引っ越し準備','チェックリスト',()=>open('preparation',undefined,'all-open')],
+  money:['¥','購入予算','目的別の合計',()=>open('money')],
+ };
+ const apply=next=>{setLayout(next);writeHomeShortcuts(liveUid,next)};
+ const toggle=id=>apply({...layout,visible:layout.visible.includes(id)?layout.visible.filter(v=>v!==id):[...layout.visible,id]});
+ const move=(id,delta)=>{const order=[...layout.order],i=order.indexOf(id),j=i+delta;if(j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];apply({...layout,order})};
+ const shown=layout.order.filter(id=>layout.visible.includes(id));
+ return <section className="concept-card home-shortcuts" aria-label="暮らしの近道">
+  <div className="concept-heading"><h2>暮らしの近道</h2><span><button type="button" aria-expanded={editing} onClick={()=>setEditing(v=>!v)}>{editing?'編集を終える':'編集'}</button><button type="button" onClick={()=>open('other',undefined,'directory-focus')}>暮らしをすべて見る ›</button></span></div>
+  {editing?<div className="home-shortcut-editor">{layout.order.map((id,index)=>{const [icon,label]=tiles[id];return <div key={id} className="home-shortcut-edit-row">
+   <label><input type="checkbox" checked={layout.visible.includes(id)} onChange={()=>toggle(id)}/><span aria-hidden="true">{icon}</span> {label}</label>
+   <span><button type="button" disabled={index===0} aria-label={label+'を上へ'} onClick={()=>move(id,-1)}>↑</button><button type="button" disabled={index===layout.order.length-1} aria-label={label+'を下へ'} onClick={()=>move(id,1)}>↓</button></span>
+  </div>})}<p className="concept-muted">表示と並び順はこの端末だけに保存されます。</p></div>
+  :shown.length?<div className="home-shortcut-grid">{shown.map(id=>{const [icon,label,sub,go]=tiles[id];return <button type="button" key={id} className="home-shortcut-tile" data-chores-entry={id==='chores'?'':undefined} onClick={go}><span aria-hidden="true">{icon}</span><strong>{label}</strong><small>{sub}</small></button>})}</div>
+  :<p className="concept-muted">表示中の近道はありません。「編集」から追加できます。</p>}
+ </section>;
+}
+
 export function ConceptHome({notebookCounts=null,standardDemo=false,normalDailyHome=false,purposeDemo=false,purposeAssignments,splitHome=false,liveUid=null,reviewDemo=false,portal=false,stage,setStage,rows,meta,disabled,open,onImage,onManual,onDate,add}){
  // The weather clock also invalidates the household day when midnight passes.
  // Retain the existing timezone-aware calculation on render, including settings changes.
@@ -108,18 +141,7 @@ export function ConceptHome({notebookCounts=null,standardDemo=false,normalDailyH
   {notebookCounts&&(notebookCounts.unread>0||notebookCounts.unhandled>0)&&<button type="button" className="daily-chore-attention" disabled={disabled} onClick={()=>open('notebook')}><span>連絡帳・自分宛</span><span>{[notebookCounts.unread>0?'未読 '+notebookCounts.unread+'件':null,notebookCounts.unhandled>0?'未対応 '+notebookCounts.unhandled+'件':null].filter(Boolean).join(' ／ ')} ›</span></button>}
   {dailyReview&&params.get('post-move')==='compare'&&<PostMoveReview/>}
   {aiLink&&<button type="button" className="concept-line daily-ai-link" onClick={()=>open('other',undefined,'ai-focus')}><span>AIに相談する</span><strong aria-hidden="true">›</strong></button>}
-  {dailyLive&&<section className="concept-card home-shortcuts" aria-label="暮らしの近道">
-   <div className="concept-heading"><h2>暮らしの近道</h2><button type="button" onClick={()=>open('other',undefined,'directory-focus')}>暮らしをすべて見る ›</button></div>
-   <div className="home-shortcut-grid">
-    {[['住まい','間取り・採寸',()=>open('other',undefined,'entry:housing')],
-      ['購入・備品','所有・ほしい物',()=>open('items',undefined,'goods')],
-      ['家事','掃除・消耗品',()=>open('chores',undefined,'all')],
-      ['固定費','月額・年額',()=>open('guides',undefined,'guide-cost')],
-      ['保険・契約・保証',nextContract?(nextContract.day<today?'期限超過 ':'直近 ')+nextContract.day.slice(5).replace('-','/')+' '+nextContract.label:'期限・保証',()=>open('other',undefined,'entry:contracts')],
-      ['連絡先','電話・窓口',()=>open('contacts')]].map(([label,sub,go])=>
-     <button type="button" key={label} className="home-shortcut-tile" data-chores-entry={label==='家事'?'':undefined} onClick={go}><strong>{label}</strong><small>{sub}</small></button>)}
-   </div>
-  </section>}
+  {dailyLive&&<HomeShortcuts open={open} nextContract={nextContract} today={today} liveUid={liveUid}/>}
   {liveUid&&!(meta.moveInConfirmed&&validDay(meta.moveInDate)&&meta.moveInDate<today)&&<div aria-label="入居日" className="concept-move-date"><p className="concept-muted">入居日：{dailyReview&&<span>（架空例）</span>}{validDay(meta.moveInDate)?meta.moveInDate.replaceAll('-','/'):'未設定'}{validDay(meta.moveInDate)&&meta.moveInDate===today?' ／ 今日':validDay(meta.moveInDate)&&meta.moveInDate>today?' ／ あと'+Math.round((Date.parse(meta.moveInDate)-Date.parse(today))/86400000)+'日':validDay(meta.moveInDate)&&meta.moveInDate<today?' ／ 日付を確認':''}</p><button type="button" className="button secondary move-date-edit" disabled={disabled} onClick={onDate} aria-label="入居日を設定・編集" title="入居日を設定・編集">{dailyLive?<span aria-hidden="true">›</span>:<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20H4v-8L15 1l8 8-11 11zM13 3l8 8"/></svg>}</button></div>}
  </div>;
  return <div className={'concept-home'+(portal?' concept-portal':'')+(dashboard?' portal-dashboard':'')+(compact?' portal-compact':'')+(compact&&(liveUid||params.get('palette')==='neutral')?' portal-neutral':'')}>
