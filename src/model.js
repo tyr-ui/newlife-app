@@ -380,6 +380,24 @@ export function taskProgressPatch(data,key,value){
   if(key==='completed')return {completed:value===true,status:value===true?'完了':data.status==='対応中'?'対応中':'未着手'};
   throw Error('手続きの状態操作が不正です。');
 }
+// Default purchase inclusion off when explicitly switching to owned/skipped.
+// Never mutates stored records on read; users may still re-enable purchasePlanned
+// explicitly when planning a replacement or additional purchase.
+export function itemStatusPatch(data,key,value){
+  if(key==='status'){
+    if(ownedStatus.includes(value)||skipped.includes(value)){
+      return {status:value,purchasePlanned:false};
+    }
+    return {status:value};
+  }
+  if(key==='owned'){
+    if(value===true&&(!data?.status||data.status==='検討中')&&data?.purchasePlanned===true){
+      return {owned:true,purchasePlanned:false};
+    }
+    return {owned:value===true};
+  }
+  throw Error('購入品の状態操作が不正です。');
+}
 export function listComplete(kind,data) {
   if(kind==='tasks')return data.completed===true;
   if(kind==='delivery')return ['受取済み','受取済','受取','受領済み'].includes(data.status);

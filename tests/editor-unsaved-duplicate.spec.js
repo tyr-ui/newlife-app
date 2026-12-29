@@ -154,13 +154,13 @@ test('見送りで実額のある購入品は予算に計上されないこと�
   const status = dialog.getByLabel('購入状況', { exact: true });
   await status.selectOption('見送り');
   await dialog.getByLabel('実額（品目合計・円）').fill('30000');
-  await expect(dialog.getByText(/実額 30,000円は.*購入予算・実額合計に計上されません/)).toBeVisible();
+  await expect(dialog.getByText(/「見送り」のため、実額 30,000円は予算・合計に入りません/)).toBeVisible();
   await expect(status).toHaveAttribute('aria-describedby', /.+/);
   // 購入済みの状況へ変えると注意は消える。
   await status.selectOption('受取済み');
-  await expect(dialog.getByText(/購入予算・実額合計に計上されません/)).toHaveCount(0);
+  await expect(dialog.getByText(/「見送り」のため、実額 30,000円は予算・合計に入りません/)).toHaveCount(0);
   await status.selectOption('見送り');
-  await expect(dialog.getByText(/購入予算・実額合計に計上されません/)).toBeVisible();
+  await expect(dialog.getByText(/「見送り」のため、実額 30,000円は予算・合計に入りません/)).toBeVisible();
   // 返金済みなど意図した対象外記録はそのまま保存でき、予算は増えない。
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -268,13 +268,13 @@ test('検討中のまま実額を入れると保存前に注意するが保存�
   const status = dialog.getByLabel('購入状況', { exact: true });
   await expect(status).toHaveValue('検討中');
   await dialog.getByLabel('実額（品目合計・円）').fill('12000');
-  await expect(dialog.getByText(/購入状況が「検討中」のまま実額 12,000円/)).toBeVisible();
+  await expect(dialog.getByText(/「検討中」で実額 12,000円/)).toBeVisible();
   await expect(status).toHaveAttribute('aria-describedby', /.+/);
   // 注文済みに変えると消え、検討中に戻してそのまま保存もできる。
   await status.selectOption('注文済み');
-  await expect(dialog.getByText(/検討中」のまま実額/)).toHaveCount(0);
+  await expect(dialog.getByText(/検討中」で実額/)).toHaveCount(0);
   await status.selectOption('検討中');
-  await expect(dialog.getByText(/購入状況が「検討中」のまま実額 12,000円/)).toBeVisible();
+  await expect(dialog.getByText(/「検討中」で実額 12,000円/)).toBeVisible();
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await page.getByLabel(/検索/).first().fill('実額検討品');
@@ -418,16 +418,17 @@ test('注文・受取済みで実額があるのに購入対象外だと計上�
   await dialog.getByLabel('商品名', { exact: true }).fill('架空の注文品');
   await dialog.getByLabel('購入状況', { exact: true }).selectOption({ label: '受取済み' });
   await dialog.getByLabel('実額（品目合計・円）').fill('12000');
+  await dialog.locator('summary').filter({ hasText: '詳細設定' }).click();
   const planned = dialog.getByLabel('今回の購入に含める');
-  await expect(dialog.getByText(/実額 12,000円が入力されていますが/)).toHaveCount(0);
+  await expect(dialog.getByText(/実額 12,000円は予算・合計に入りません/)).toHaveCount(0);
   await planned.uncheck();
-  await expect(dialog.getByText(/実額 12,000円が入力されていますが、「今回の購入に含める」が外れているため/)).toBeVisible();
+  await expect(dialog.getByText(/「今回の購入に含める」がオフのため、実額 12,000円は予算・合計に入りません/)).toBeVisible();
   await expect(planned).toHaveAttribute('aria-describedby', /.+/);
   // 購入対象に戻すと消え、外したままそのまま保存もできる。
   await planned.check();
-  await expect(dialog.getByText(/実額 12,000円が入力されていますが/)).toHaveCount(0);
+  await expect(dialog.getByText(/実額 12,000円は予算・合計に入りません/)).toHaveCount(0);
   await planned.uncheck();
-  await expect(dialog.getByText(/実額 12,000円が入力されていますが/)).toBeVisible();
+  await expect(dialog.getByText(/実額 12,000円は予算・合計に入りません/)).toBeVisible();
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('架空の注文品')).toBeVisible();
@@ -445,15 +446,16 @@ test('所有しているのに見送りの購入品は表示が矛盾する注�
   await dialog.getByLabel('商品名', { exact: true }).fill('架空の所有品');
   const status = dialog.getByLabel('購入状況', { exact: true });
   await status.selectOption({ label: '見送り' });
+  await dialog.locator('summary').filter({ hasText: '詳細設定' }).click();
   await expect(dialog.getByText(/所有している.*見送り/)).toHaveCount(0);
   await dialog.getByLabel('所有している').check();
-  await expect(dialog.getByText(/「所有している」にチェックが入っていますが、購入状況が「見送り」/)).toBeVisible();
+  await expect(dialog.getByText(/「所有している」がオンですが、状況が「見送り」/)).toBeVisible();
   await expect(status).toHaveAttribute('aria-describedby', /.+/);
   // 購入状況を所有に変えると消え、見送りのままそのまま保存もできる。
   await status.selectOption({ label: '所有' });
-  await expect(dialog.getByText(/「所有している」にチェックが入っていますが/)).toHaveCount(0);
+  await expect(dialog.getByText(/「所有している」がオンですが/)).toHaveCount(0);
   await status.selectOption({ label: '見送り' });
-  await expect(dialog.getByText(/「所有している」にチェックが入っていますが、購入状況が「見送り」/)).toBeVisible();
+  await expect(dialog.getByText(/「所有している」がオンですが、状況が「見送り」/)).toBeVisible();
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('架空の所有品')).toBeVisible();
@@ -496,7 +498,7 @@ test('仮予算0円・受取済み実額0円は金額未入力から外れる注
   await dialog.getByLabel('商品名', { exact: true }).fill('架空の無料品');
   const estimate = dialog.getByLabel('仮予算（品目合計・円）');
   await estimate.fill('0');
-  const estimateNotice = dialog.getByText(/仮予算が0円のため、保存すると金額未入力の件数から外れ/);
+  const estimateNotice = dialog.getByText(/仮予算0円は未入力と区別されます/);
   await expect(estimateNotice).toBeVisible();
   await expect(estimate).toHaveAttribute('aria-describedby', await estimateNotice.getAttribute('id'));
   // 空欄に戻すと消える。受取済みで実額0円も同様に注意する。
@@ -505,7 +507,7 @@ test('仮予算0円・受取済み実額0円は金額未入力から外れる注
   await dialog.getByLabel('購入状況', { exact: true }).selectOption({ label: '受取済み' });
   const actual = dialog.getByLabel('実額（品目合計・円）');
   await actual.fill('0');
-  const actualNotice = dialog.getByText(/購入状況が「受取済み」で実額が0円のため、保存すると実額0円として確定し/);
+  const actualNotice = dialog.getByText(/実額0円として確定します/);
   await expect(actualNotice).toBeVisible();
   await expect(actual).toHaveAttribute('aria-describedby', await actualNotice.getAttribute('id'));
   await actual.fill('5000');
@@ -559,10 +561,13 @@ test('購入状況が所有なのに購入対象のままの購入品は予算�
   await expect(planned).toBeChecked();
   const status = dialog.getByLabel('購入状況', { exact: true });
   await status.selectOption({ label: '所有' });
-  const notice = dialog.getByText(/購入状況が「所有」なのに「今回の購入に含める」がオンのため/);
+  await expect(planned).not.toBeChecked();
+  const notice = dialog.getByText(/「所有」で「今回の購入に含める」がオンのため/);
+  await expect(notice).toHaveCount(0);
+  await dialog.locator('summary').filter({ hasText: '詳細設定' }).click();
+  await planned.check();
   await expect(notice).toBeVisible();
   await expect(planned).toHaveAttribute('aria-describedby', await notice.getAttribute('id'));
-  // 購入対象を外すと消え、オンに戻してそのまま保存もできる。
   await planned.uncheck();
   await expect(notice).toHaveCount(0);
   await planned.check();
@@ -582,9 +587,10 @@ test('完了チェックだけ付けた検討中の購入品は未購入の件�
   await page.getByRole('button', { name: /購入・備品に追加/ }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('商品名', { exact: true }).fill('架空の完了品');
+  await dialog.locator('summary').filter({ hasText: '詳細設定' }).click();
   const completed = dialog.getByLabel('完了', { exact: true });
   await completed.check();
-  const notice = dialog.getByText(/「完了」は確認作業の完了で、購入状況は「検討中」のままです/);
+  const notice = dialog.getByText(/「完了」は確認作業のみです。状況は「検討中」のまま残ります/);
   await expect(notice).toBeVisible();
   await expect(completed).toHaveAttribute('aria-describedby', await notice.getAttribute('id'));
   // 受取済みに変えると消え、検討中に戻してそのまま保存もできる。
@@ -612,8 +618,12 @@ test('所有チェックだけ付けた検討中の購入品は未購入件数�
   const planned = dialog.getByLabel('今回の購入に含める');
   await expect(planned).toBeChecked();
   const owned = dialog.getByLabel('所有している', { exact: true });
+  await dialog.locator('summary').filter({ hasText: '詳細設定' }).click();
   await owned.check();
-  const notice = dialog.getByText(/「所有している」にチェックが入っていますが、購入状況は「検討中」で「今回の購入に含める」がオンのため/);
+  await expect(planned).not.toBeChecked();
+  const notice = dialog.getByText(/「所有している」がオンですが、購入対象のため予算・未購入件数に入ります/);
+  await expect(notice).toHaveCount(0);
+  await planned.check();
   await expect(notice).toBeVisible();
   await expect(owned).toHaveAttribute('aria-describedby', await notice.getAttribute('id'));
   await planned.uncheck();
@@ -637,8 +647,9 @@ test('注文済みで購入対象外・実額未入力の購入品は受取待�
   await dialog.getByLabel('商品名', { exact: true }).fill('架空の注文済み対象外品');
   await dialog.getByLabel('購入状況', { exact: true }).selectOption({ label: '注文済み' });
   const planned = dialog.getByLabel('今回の購入に含める');
+  await dialog.locator('summary').filter({ hasText: '詳細設定' }).click();
   await planned.uncheck();
-  const notice = dialog.getByText(/購入状況が「注文済み」で実額が未入力ですが、「今回の購入に含める」が外れているため、保存しても受取待ち・実額未入力の件数に入りません/);
+  const notice = dialog.getByText(/「今回の購入に含める」がオフのため、受取待ち・実額未入力の件数に入りません/);
   await expect(notice).toBeVisible();
   await expect(planned).toHaveAttribute('aria-describedby', await notice.getAttribute('id'));
   // 購入対象に戻すと消え、外し直してそのまま保存もできる。
@@ -663,9 +674,10 @@ test('購入対象のままほしい物候補にすると保存前に注意が�
   await dialog.getByLabel('商品名', { exact: true }).fill('架空のほしい物候補品');
   const planned = dialog.getByLabel('今回の購入に含める');
   await expect(planned).toBeChecked();
+  await dialog.locator('summary').filter({ hasText: '詳細設定' }).click();
   const wish = dialog.getByLabel('ほしい物候補', { exact: true });
   await wish.check();
-  const notice = dialog.getByText(/「ほしい物候補」にチェックが入っていますが、このままでは保存できません/);
+  const notice = dialog.getByText(/ほしい物にするには購入対象を外し/);
   await expect(notice).toBeVisible();
   await expect(wish).toHaveAttribute('aria-describedby', await notice.getAttribute('id'));
   // 購入対象を外すと消え、オンに戻すと注意どおり保存できない。
@@ -694,14 +706,17 @@ test('見送りで購入対象のままの仮予算は予算と未購入件数�
   await expect(dialog.getByLabel('今回の購入に含める')).toBeChecked();
   const status = dialog.getByLabel('購入状況', { exact: true });
   await status.selectOption({ label: '見送り' });
-  const notice = dialog.getByText(/購入状況が「見送り」のため、仮予算 40,000円は「今回の購入に含める」がオンでも購入予算に計上されず/);
+  await expect(dialog.getByLabel('今回の購入に含める')).not.toBeChecked();
+  const notice = dialog.getByText(/「見送り」のため、仮予算 40,000円は予算・未購入件数に入りません/);
+  await expect(notice).toHaveCount(0);
+  await dialog.locator('summary').filter({ hasText: '詳細設定' }).click();
+  await dialog.getByLabel('今回の購入に含める').check();
   await expect(notice).toBeVisible();
   await expect(status).toHaveAttribute('aria-describedby', await notice.getAttribute('id'));
-  // 検討中に戻すと消え、見送りに戻してそのまま保存もできる。
   await status.selectOption({ label: '検討中' });
   await expect(notice).toHaveCount(0);
   await status.selectOption({ label: '見送り' });
-  await expect(notice).toBeVisible();
+  await expect(dialog.getByLabel('今回の購入に含める')).not.toBeChecked();
   await dialog.getByRole('button', { name: '保存', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
@@ -742,7 +757,7 @@ test('注文済みで受取方法が未入力の購入品は保存前に注意�
   await dialog.getByLabel('商品名', { exact: true }).fill('架空の注文済み品');
   const status = dialog.getByLabel('購入状況', { exact: true });
   await status.selectOption({ label: '注文済み' });
-  const notice = dialog.getByText(/購入状況が「注文済み」ですが、受取方法が未入力です/);
+  const notice = dialog.getByText(/「注文済み」ですが受取方法が未入力です/);
   await expect(notice).toBeVisible();
   await expect(status).toHaveAttribute('aria-describedby', await notice.getAttribute('id'));
   // 受取方法を入力すると消え、消してそのまま保存もできる。
@@ -798,8 +813,9 @@ test('検討中で購入対象を外した仮予算は予算と未購入件数�
   await dialog.getByLabel('仮予算（品目合計・円）').fill('40000');
   const planned = dialog.getByLabel('今回の購入に含める');
   await expect(planned).toBeChecked();
+  await dialog.locator('summary').filter({ hasText: '詳細設定' }).click();
   await planned.uncheck();
-  const notice = dialog.getByText(/購入状況が「検討中」ですが「今回の購入に含める」が外れているため、仮予算 40,000円は購入予算に計上されず/);
+  const notice = dialog.getByText(/「今回の購入に含める」がオフのため、40,000円は予算・未購入件数に入りません/);
   await expect(notice).toBeVisible();
   await expect(planned).toHaveAttribute('aria-describedby', await notice.getAttribute('id'));
   // 購入対象に戻すと消え、外してそのまま保存もできる。
@@ -849,7 +865,7 @@ test('注文済み・受取済みで購入者が未入力だと保存前に注�
   await dialog.getByLabel('商品名', { exact: true }).fill('架空の購入者不明品');
   const status = dialog.getByLabel('購入状況', { exact: true });
   await status.selectOption({ label: '受取済み' });
-  const notice = dialog.getByText(/購入状況が「受取済み」ですが、購入者が未入力です/);
+  const notice = dialog.getByText(/「受取済み」ですが購入者が未入力です/);
   await expect(notice).toBeVisible();
   await expect(status).toHaveAttribute('aria-describedby', await notice.getAttribute('id'));
   // 購入者を入力すると消え、空に戻してそのまま保存もできる。

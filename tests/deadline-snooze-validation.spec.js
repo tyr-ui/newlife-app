@@ -85,7 +85,7 @@ test('自由なToDoの追加題名は種類に合い、過去の期限は保存�
   await dialog.getByLabel('ToDo名').fill('架空の病院予約');
   const due = dialog.getByLabel('固定の期限');
   await due.fill('2026-12-01');
-  const notice = dialog.getByText(/期限（2026\/12\/01）が過去の日付です/);
+  const notice = dialog.getByText(/期限（2026\/12\/01）は過去です/);
   await expect(notice).toBeVisible();
   await expect(due).toHaveAttribute('aria-describedby', await notice.getAttribute('id'));
   // 意図した過去期限は妨げず、そのまま保存できる。
@@ -128,7 +128,9 @@ test('数量0点の購入対象は予算計上を保存前に注意するが保�
   const qty = dialog.getByLabel('数量', { exact: true });
   await qty.fill('0');
   await dialog.getByLabel('仮予算（品目合計・円）').fill('50000');
-  const notice = dialog.getByText(/数量が0点ですが、購入対象のため金額（仮予算 50,000円）が購入予算に計上されます/);
+  await dialog.locator('summary').filter({ hasText: '詳細設定' }).click();
+  await dialog.getByLabel(/今回の購入に含める/).check();
+  const notice = dialog.getByText(/数量0点ですが金額（仮予算 50,000円）が予算に計上されます/);
   await expect(notice).toBeVisible();
   await expect(qty).toHaveAttribute('aria-describedby', await notice.getAttribute('id'));
   // 数量を直すと消え、購入対象外にしても消える。
@@ -228,7 +230,7 @@ test('対応中で担当が未入力のToDoは保存前に注意するが保存�
   await dialog.getByLabel('ToDo名').fill('架空の担当不明手続き');
   await dialog.getByLabel('状況', { exact: true }).selectOption({ label: '対応中' });
   const assignee = dialog.getByLabel('担当', { exact: true });
-  const notice = dialog.getByText(/状況が「対応中」ですが、担当が未入力です/);
+  const notice = dialog.getByText(/「対応中」ですが担当が未入力です/);
   await expect(notice).toBeVisible();
   await expect(assignee).toHaveAttribute('aria-describedby', await notice.getAttribute('id'));
   // 担当を入力すると消え、空に戻してそのまま保存もできる。
