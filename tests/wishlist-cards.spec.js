@@ -47,7 +47,7 @@ test('購入・所有品からほしい物へ直接移動し、候補を所有�
  const wish=page.getByRole('region',{name:'ほしい物リスト'});
  await expect(wish.getByRole('region',{name:'表示中の合計金額'})).toContainText(/11,700/);
  await wish.getByRole('button',{name:'架空のデスクライトを編集',exact:true}).click();
- const dialog=page.getByRole('dialog');await expect(dialog.getByText(/購入記録や実額のない所有品/)).toBeVisible();
+ const dialog=page.getByRole('dialog');await expect(dialog.getByText(/ほしい物は予算対象外/)).toBeVisible();
  await dialog.getByLabel('購入状況',{exact:true}).selectOption('所有');
  await dialog.getByRole('button',{name:'保存',exact:true}).click();
  await expect(wish.getByRole('region',{name:'表示中の合計金額'})).toContainText(/6,900/);
