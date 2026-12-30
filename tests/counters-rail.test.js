@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bumpCounter, counterActorOn, counterColor, counterColors, counterCountOn, counterMonth, counterPresets, toggleCounterDay, validateCounter } from '../src/counters.js';
+import { bumpCounter, counterActorOn, counterColor, counterColors, counterCountOn, counterMonth, counterPresets, monthSwipeDelta, toggleCounterDay, validateCounter } from '../src/counters.js';
 import { pack, unpack, createBackup, parseImport } from '../src/model.js';
 import { fetchRailStatuses, isQuietRailStatus, summarizeRailView } from '../src/home-rail.js';
 
@@ -185,4 +185,14 @@ test('記録者を日ごとに保持し、旧記録は不明のまま残る', ()
   assert.deepEqual(restored.find((r) => r.kind === 'counters').data, withActor);
   assert.throws(() => validateCounter({ ...withActor, dayActors: { '2026-12-23': 'user-a' } }));
   assert.throws(() => validateCounter({ ...withActor, dayActors: { '2026-12-22': '' } }));
+});
+
+
+test('月移動は横方向のスワイプのみを受け付ける',()=>{
+ assert.equal(monthSwipeDelta(-60,5),1);
+ assert.equal(monthSwipeDelta(60,5),-1);
+ assert.equal(monthSwipeDelta(10,1),0);
+ assert.equal(monthSwipeDelta(60,60),0);
+ assert.equal(monthSwipeDelta(0,80),0);
+ assert.equal(monthSwipeDelta(NaN,0),0);
 });

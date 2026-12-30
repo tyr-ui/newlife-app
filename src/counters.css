@@ -9,6 +9,7 @@
 .counter-empty{display:grid;gap:.5rem;border:1px dashed var(--border);border-radius:12px;padding:.8rem;background:var(--paper)}
 .counter-monthbar{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .counter-monthbar strong{font-size:1.05rem}
+.counter-month-swipe{display:grid;place-items:center;flex:1;min-height:44px;min-width:0;text-align:center;touch-action:pan-y;user-select:none;cursor:grab}
 .counter-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .counter-dow{text-align:center;font-size:.8rem;color:var(--muted);padding:.2rem 0}
 .counter-day{display:grid;align-content:start;justify-items:center;gap:3px;min-height:52px;min-width:0;padding:4px 1px;border:1px solid var(--border);border-radius:10px;background:var(--paper);color:inherit}
