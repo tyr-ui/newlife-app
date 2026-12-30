@@ -104,6 +104,12 @@ export function toggleCounterDay(d, day, actor = '') {
   return bumpCounter(d, day, 1, actor);
 }
 
+// Month heading swipe: horizontal only; a tap or vertical scroll is not a month change.
+export function monthSwipeDelta(dx, dy) {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy) || Math.abs(dx) < 36 || Math.abs(dx) < 1.5 * Math.abs(dy)) return 0;
+  return dx < 0 ? 1 : -1;
+}
+
 // Future marks are plans, not results: with `today` given, `total` counts only
 // days up to today and `planned` counts later days separately. Without it the
 // legacy all-days total is kept for older callers.
