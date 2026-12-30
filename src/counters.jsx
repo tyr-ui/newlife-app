@@ -151,6 +151,7 @@ export function Counters({ rows, today, save, remove, enabled, busy, actor = '' 
       }} onPointerCancel={()=>{monthGesture.current=null}} onLostPointerCapture={()=>{monthGesture.current=null}}>{y}年{m}月</strong>
       <button type="button" className="button secondary" aria-label="翌月" onClick={() => shiftMonth(1)}>翌月 ›</button>
     </div>
+    <p className="counter-swipe-hint">年月を左右にスワイプして月移動</p>
     <div className="counter-cal" role="grid" aria-label={`${y}年${m}月のカレンダー`}>
       {['日', '月', '火', '水', '木', '金', '土'].map((d) => <span key={d} className="counter-dow" aria-hidden="true">{d}</span>)}
       {cells.map((day, i) => {
