@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { bumpCounter, counterActorOn, counterColor, counterColors, counterCountOn, counterMonth, counterPresets, toggleCounterDay } from './counters.js';
+import { useRef, useState } from 'react';
+import { bumpCounter, counterActorOn, counterColor, counterColors, counterCountOn, counterMonth, counterPresets, monthSwipeDelta, toggleCounterDay } from './counters.js';
 import './counters.css';
 
 // One-tap calendar marks, shared by both members. Pick an item, then tap
@@ -8,6 +8,7 @@ import './counters.css';
 // (revision-checked); a conflict asks for a retry.
 export function Counters({ rows, today, save, remove, enabled, busy, actor = '' }) {
   const [month, setMonth] = useState(today.slice(0, 7));
+  const monthGesture = useRef(null);
   const [selectedKey, setSelectedKey] = useState(null);
   const [selectedDate, setSelectedDate] = useState(today);
   const [notice, setNotice] = useState('');
@@ -137,7 +138,17 @@ export function Counters({ rows, today, save, remove, enabled, busy, actor = '' 
 
     <div className="counter-monthbar">
       <button type="button" className="button secondary" aria-label="前月" onClick={() => shiftMonth(-1)}>‹ 前月</button>
-      <strong>{y}年{m}月</strong>
+      <strong className="counter-month-swipe" title="左右にスワイプして月を移動" onPointerDown={event=>{
+        if (event.button !== 0 || !event.isPrimary) return;
+        monthGesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* cancelled pointer */ }
+      }} onPointerUp={event=>{
+        const start = monthGesture.current;
+        monthGesture.current = null;
+        if (!start || start.id !== event.pointerId) return;
+        const delta = monthSwipeDelta(event.clientX - start.x, event.clientY - start.y);
+        if (delta) shiftMonth(delta);
+      }} onPointerCancel={()=>{monthGesture.current=null}} onLostPointerCapture={()=>{monthGesture.current=null}}>{y}年{m}月</strong>
       <button type="button" className="button secondary" aria-label="翌月" onClick={() => shiftMonth(1)}>翌月 ›</button>
     </div>
     <div className="counter-cal" role="grid" aria-label={`${y}年${m}月のカレンダー`}>
