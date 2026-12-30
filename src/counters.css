@@ -37,3 +37,5 @@
 }
 .counter-manage .counter-detailrow{display:grid;grid-template-columns:repeat(3,minmax(0,auto));justify-content:start}
 .counter-manage .counter-detailname{grid-column:1/-1}
+
+.counter-swipe-hint{margin:0 0 4px;text-align:center;font-size:.75rem;color:var(--muted)}
