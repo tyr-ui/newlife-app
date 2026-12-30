@@ -29,6 +29,7 @@ test('月表示の横ドラッグは翌月・前月へ移動し、短い操作�
  await shortcuts.getByRole('button',{name:/カレンダー/}).click();
  const month=page.locator('.counter-month-swipe');
  await expect(month).toBeVisible();
+ await expect(page.getByText('年月を左右にスワイプして月移動',{exact:true})).toBeVisible();
  const initial=await month.innerText();
  const drag=async(dx,dy)=>{
   const rect=await month.boundingBox();
@@ -44,6 +45,8 @@ test('月表示の横ドラッグは翌月・前月へ移動し、短い操作�
  await drag(10,0);
  await expect(month).toHaveText(initial);
  await drag(0,50);
+ await expect(month).toHaveText(initial);
+ await drag(-60,55);
  await expect(month).toHaveText(initial);
  await page.getByRole('button',{name:'翌月',exact:true}).click();
  await expect(month).not.toHaveText(initial);
