@@ -960,14 +960,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     const legacyHomePrefs=await page.evaluate(uid=>localStorage.getItem('newlife-portal-layout-v1:'+uid),firstUid);
     await dailySwitch.click();
     const legacyHomeSettings=page.getByText('前のホームの表示・並び順を変更',{exact:true});
-    await expect(legacyHomeSettings).toBeVisible();
+    await expect(legacyHomeSettings).toHaveCount(0);
     await expect(page.getByText('ホームの表示・並び順を変更',{exact:true})).toHaveCount(0);
-    await legacyHomeSettings.click();
-    await expect(page.locator('.portal-settings')).toContainText('この設定は前のホームだけに適用されます。');
-    await expect(page.locator('.portal-settings')).toContainText('標準ホームと「暮らし」の表示・並び順は変わりません。');
-    await expect(page.locator('.portal-settings')).toContainText('「暮らし」の表示は暮らし画面の「表示・並び順を編集」から変更します。');
-    await expect(page.locator('.portal-settings')).toContainText('並び順の先頭から最大5件表示');
-    await expect(page.locator('.portal-settings')).not.toContainText('上限はありません');
+    await expect(page.getByText('暮らしの近道はホームの「編集」から変更できます。',{exact:true})).toBeVisible();
     expect(await page.evaluate(uid=>localStorage.getItem('newlife-portal-layout-v1:'+uid),firstUid)).toBe(legacyHomePrefs);
     // Simulate an older customized living device that has never chosen a grouped layout.
     await page.evaluate(uid=>localStorage.removeItem('newlife-living-grouped-v1:'+uid),firstUid);
