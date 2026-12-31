@@ -105,7 +105,7 @@ function HomeShortcuts({open,nextContract,today,liveUid,notebookAvailable,review
   {editing?<div className="home-shortcut-editor">{layout.order.map((id,index)=>{const [icon,label]=tiles[id];return <div key={id} className="home-shortcut-edit-row">
    <label><input type="checkbox" checked={layout.visible.includes(id)} onChange={()=>toggle(id)}/><span aria-hidden="true">{icon}</span> {label}</label>
    <span><button type="button" disabled={index===0} aria-label={label+'を上へ'} onClick={()=>move(id,-1)}>↑</button><button type="button" disabled={index===layout.order.length-1} aria-label={label+'を下へ'} onClick={()=>move(id,1)}>↓</button></span>
-  </div>})}<p className="concept-muted">表示と並び順はこの端末だけに保存されます。</p></div>
+  </div>})}<p className="concept-muted">表示と並び順はこの端末だけに保存されます。非表示の項目（連絡先・カレンダー・メモなど）もここから追加できます。</p></div>
   :shown.length?<div className="home-shortcut-grid">{shown.map(id=>{const [icon,label,sub,go]=tiles[id];return <button type="button" key={id} className="home-shortcut-tile" data-chores-entry={id==='chores'?'':undefined} disabled={id==='notebook'&&!notebookAvailable} onClick={go}><span aria-hidden="true">{icon}</span><strong>{label}</strong><small>{sub}</small></button>})}</div>
   :<p className="concept-muted">表示中の近道はありません。「編集」から追加できます。</p>}
   {notice&&<p role="status">{notice}</p>}
