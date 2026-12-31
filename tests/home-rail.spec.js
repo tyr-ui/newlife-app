@@ -130,6 +130,11 @@ test('専用レビューで任意路線を追加し、デモ外の端末設定�
  await expect(rail).toContainText('ダイヤ乱れ');
  await rail.getByRole('button',{name:'路線設定'}).click();
  await rail.getByText('一覧にない路線を追加',{exact:true}).click();
+ await expect(rail.getByText(/登録した路線を削除して保存するとURLも削除されます/)).toBeVisible();
+ await rail.getByLabel('路線名',{exact:true}).fill('山手線');
+ await rail.getByLabel('運行情報URL',{exact:true}).fill('https://example.test/rail');
+ await rail.getByRole('button',{name:'登録リンクの路線を追加'}).click();
+ await expect(rail.getByRole('alert')).toContainText('上の路線一覧から追加できます');
  await rail.getByLabel('路線名',{exact:true}).fill('架空の路線');
  await rail.getByLabel('運行情報URL',{exact:true}).fill('javascript:alert(1)');
  await rail.getByRole('button',{name:'登録リンクの路線を追加'}).click();
@@ -149,4 +154,30 @@ test('専用レビューで任意路線を追加し、デモ外の端末設定�
  await expect(rail).not.toContainText('架空の路線');
  await page.goto('/?demo=1');
  await expect(rail.getByRole('button',{name:'路線設定'})).toHaveCount(0);
+});
+ 
+test('都営の15分基準の本文のみを平常運転と混同せず表示する',async({page,baseURL})=>{
+ await page.route('**/*',r=>{
+  const url=r.request().url();
+  if(new URL(url).origin===new URL(baseURL).origin)return r.continue();
+  if(url.startsWith('https://api-public.odpt.org/'))return r.fulfill({json:[{
+   'odpt:railway':'odpt.Railway:Toei.Shinjuku',
+   'odpt:trainInformationText':{ja:'現在、１５分以上の遅延はありません。'},
+   'dc:date':new Date().toISOString(),
+   'dct:valid':new Date(Date.now()+5*60*1000).toISOString()
+  }]});
+  if(url.startsWith('https://public.api.bsky.app/'))return r.fulfill({json:{feed:[{post:{author:{did:'did:plc:f2nbethp4g7xfdthyv2wipjo'},record:{createdAt:new Date().toISOString(),text:'京王新線 : ダイヤ乱れ'}}}]}});
+  return r.abort();
+ });
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/?demo=1&rail=live');
+ const rail=page.getByRole('region',{name:'運行情報'});
+ await rail.getByRole('button',{name:'路線設定'}).click();
+ await rail.getByRole('combobox',{name:'追加する路線'}).selectOption('新宿線');
+ await rail.getByRole('button',{name:'追加',exact:true}).click();
+ await rail.getByRole('button',{name:'路線を保存'}).click();
+ await expect(rail.getByText(/新宿線.*15分以上の遅延なし/)).toBeVisible();
+ await expect(rail).not.toContainText('新宿線 取得できませんでした');
+ await expect(rail).not.toContainText('新宿線 平常');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
