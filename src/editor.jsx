@@ -103,7 +103,7 @@ function Field({ name, field, initial, value, set, required, stores, plainCandid
     value={value} required={required} list={categoryField&&categories.length?'editor-category-options':undefined} onChange={(event) => set(event.target.value)} /></label>{href&&<p className="muted"><a href={href} target="_blank" rel="noopener noreferrer">リンクを開く ↗</a></p>}{invalidUrl&&<p className="notice" id={urlNoticeId} role="status">このURLはリンクとして開けません。http:// または https:// から始まるURLに直すと、一覧から開けるようになります。</p>}</>;
 }
 
-const memoFields={title:'題名',detail:{...tables.guides.fields.detail,label:'本文'},url:'URL（任意）',topic:'分類（任意）'};
+const memoFields={title:'題名（任意）',detail:{...tables.guides.fields.detail,label:'本文'},url:'URL（任意）',topic:'分類（任意）'};
 
 const purchaseGroups = [
   { key: 'basic', label: '基本情報・購入状況', keys: [] },
@@ -385,7 +385,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [changed, setChanged] = useState({});
   const [validation, setValidation] = useState('');
   const [invalidField,setInvalidField]=useState('');
-  const missingTitleMessage = () => `${fieldSpec(fields[titleField]).label}を入力してください。`;
+  const missingTitleMessage = () => plainMemo ? '題名か本文を入力してください。' : `${fieldSpec(fields[titleField]).label}を入力してください。`;
   const moveDateRef=useRef(null),titleRef=useRef(null),validationId=useId();
   const moveDateError=kind==='meta'&&validation==='確定した入居日を入力してください。';
   useEffect(()=>{if(moveDateError){moveDateRef.current?.focus({preventScroll:true});moveDateRef.current?.scrollIntoView({block:'center'})}},[moveDateError]);
@@ -463,7 +463,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const duplicateCount=!feedback&&kind!=='meta'&&!plainMemo&&['items','tasks','contacts','measurements','questions','delivery','network','guides'].includes(kind)&&String(values[titleField]??'').trim()
     ?existingTitles.filter(entry=>entry.id!==row?.data?.id&&normalizeSearch(entry.title)===normalizeSearch(values[titleField])).length:0;
   const renderField = (key, field) => <Field key={key} name={key} field={field}
-    required={key === titleField && kind !== 'meta'}
+    required={key === titleField && kind !== 'meta' && !plainMemo}
     reviewTarget={key==='offers'?offerHeading:undefined}
     inputRef={kind==='meta'&&key==='moveInDate'?moveDateRef:key===titleField?(kind==='measurements'?measurementTitleRef:titleRef):undefined} invalid={key==='moveInDate'&&moveDateError||key===titleField&&titleError||key===invalidField} describedBy={key==='moveInDate'&&moveDateError||key===titleField&&titleError||key===invalidField?validationId:key===titleField&&duplicateCount>0?duplicateId:(pastDue||farDue)&&((validDay(fixedDate)&&key==='due')||(!validDay(fixedDate)&&key==='dueOffsetDays'))?pastDueId:phoneNotice&&key==='phone'?phoneNoticeId:measureNotice&&key==='carryIn'?measureNoticeId:pastRelative.length>0&&key==='moveInDate'?moveDateNoticeId:farMoveDate&&key==='moveInDate'?farMoveDateId:qtyNotice&&key==='qty'?qtyNoticeId:questionNotice&&key==='checked'?questionNoticeId:skippedActual>0&&key==='status'?skippedActualId:skippedEstimate>0&&key==='status'?skippedEstimateId:consideringActual>0&&key==='status'?consideringActualId:carryInPendingNotice&&key==='checked'?carryInPendingId:carryInUnsetNotice&&key==='checked'?carryInUnsetId:questionAnsweredNotice&&key==='checked'?questionAnsweredId:carryInDecidedNotice&&key==='checked'?carryInDecidedId:contactNotice&&key==='checked'?contactNoticeId:contactReadyNotice&&key==='checked'?contactReadyId:orderedDeliveryNotice&&key==='status'?orderedDeliveryId:orderedBuyerNotice&&key==='status'?orderedBuyerId:taskAssigneeNotice&&key==='assignee'?taskAssigneeId:fixedCostNotice&&key==='costBasis'?fixedCostNoticeId:fixedCostZeroNotice&&key==='costBasis'?fixedCostZeroId:unitNotice&&key==='unit'?unitNoticeId:unitConflictNotice&&key==='unit'?unitConflictId:unplannedActual>0&&key==='purchasePlanned'?unplannedActualId:unplannedOrderedNotice&&key==='purchasePlanned'?unplannedOrderedId:unplannedConsideringAmount>0&&key==='purchasePlanned'?unplannedConsideringId:timezoneNotice&&key==='timezone'?timezoneNoticeId:ownedSkippedNotice&&key==='status'?ownedSkippedId:excludedAmount>0&&key==='costBasis'?excludedAmountId:zeroEstimateNotice&&key==='estimatedPrice'?zeroEstimateId:zeroActualNotice&&key==='actualPrice'?zeroActualId:amountGapNotice&&key==='actualPrice'?amountGapId:ownedPlannedNotice&&key==='purchasePlanned'?ownedPlannedId:completedPendingNotice&&key==='completed'?completedPendingId:ownedCheckedPlannedNotice&&key==='owned'?ownedCheckedPlannedId:wishCandidateNotice&&key==='wishCandidate'?wishCandidateNoticeId:undefined}
     initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates} categories={categories} categoryField={!feedback&&kind!=='meta'&&key===tables[kind].group} categoryDropdown={kind==='items'&&key==='category'||kind==='tasks'&&key==='stage'}
@@ -561,6 +561,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         }else if(!isWishlistItem(next))next.wishCandidate=false;
       }
       if (kind !== 'meta' || changed.title) {
+        if (!next[titleField]?.trim() && plainMemo) next[titleField] = String(next.detail ?? '').split('\n').map(line=>line.trim()).find(Boolean)?.slice(0,80) ?? '';
         if (!next[titleField]?.trim()) throw new Error(missingTitleMessage());
         next[titleField] = next[titleField].trim();
       }
