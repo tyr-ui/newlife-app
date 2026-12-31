@@ -111,7 +111,7 @@ const purchaseGroups = [
   { key: 'delivery', label: '購入時期・配送・担当', keys: ['phase','delivery','buyer','owner','check'] },
 ];
 
-export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, live=false, remove, noteSettings={}, relativeDeadlineCount=0, relativeDeadlineOffsets=[], focusMoveDate=false, purposeEnabled=false, contractEnabled=false, contractItems=[], contractStartOpen=false, initialReadOnly=false, memoOnly=false, onDuplicate, existingTitles=[] }) {
+export function Editor({ kind, row, stores, actor, save, close, online, busy, error, stale=false, feedback = false, draft, measurements = [], categories=[], reviewDemo=false, live=false, remove, noteSettings={}, relativeDeadlineCount=0, relativeDeadlineOffsets=[], focusMoveDate=false, focusDue=false, purposeEnabled=false, contractEnabled=false, contractItems=[], contractStartOpen=false, initialReadOnly=false, memoOnly=false, onDuplicate, existingTitles=[] }) {
   const [reading,setReading]=useState(Boolean(row&&kind==='measurements'&&initialReadOnly));
   const measurementTitleRef=useRef(null),measurementReadRef=useRef(null),focusMeasurementEdit=useRef(false);
   useEffect(()=>{if(!reading&&focusMeasurementEdit.current){focusMeasurementEdit.current=false;const field=measurementTitleRef.current;field?.focus({preventScroll:true});field?.scrollIntoView({block:'center'});}},[reading]);
@@ -122,8 +122,8 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const classifiable=live&&!feedback&&canClassifyTodo({kind,data:initial});
   const initialClass=classifiable?todoClassification({kind,data:initial}):'';
   const [classification,setClassification]=useState(initialClass);
-  const fields = kind === 'tasks' && classification === 'todo'
-    ? { ...baseFields, title: 'ToDo名' } : baseFields;
+  const fields = kind === 'tasks'
+    ? { ...baseFields, stage: '分類（任意・未分類でよい）', ...(classification === 'todo' ? { title: 'ToDo名' } : {}) } : baseFields;
   // Read-only until a valid shared catalog is supplied. No inferred assignments.
   let purposeCatalog=[];
   try{purposeCatalog=validatePurposeCatalog(noteSettings.purposeCatalog??[])}catch{}
@@ -149,7 +149,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     const { type } = fieldSpec(field);
     const value = initial[key];
     const fallback = {
-      qty: 1, purchasePlanned: includesPurchase(initial), status: kind === 'items' ? '検討中' : '',
+      qty: 1, purchasePlanned: includesPurchase(initial), status: kind === 'items' ? '検討中' : kind === 'tasks' ? '未着手' : '',
       timezone: 'Asia/Tokyo',
     };
     if (key === 'purchasePlanned') return [key, fallback.purchasePlanned];
@@ -386,7 +386,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const [validation, setValidation] = useState('');
   const [invalidField,setInvalidField]=useState('');
   const missingTitleMessage = () => plainMemo ? '題名か本文を入力してください。' : `${fieldSpec(fields[titleField]).label}を入力してください。`;
-  const moveDateRef=useRef(null),titleRef=useRef(null),validationId=useId();
+  const moveDateRef=useRef(null),titleRef=useRef(null),dueRef=useRef(null),validationId=useId();
   const moveDateError=kind==='meta'&&validation==='確定した入居日を入力してください。';
   useEffect(()=>{if(moveDateError){moveDateRef.current?.focus({preventScroll:true});moveDateRef.current?.scrollIntoView({block:'center'})}},[moveDateError]);
   const [trashConfirm,setTrashConfirm]=useState(false);
@@ -465,7 +465,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const renderField = (key, field) => <Field key={key} name={key} field={field}
     required={key === titleField && kind !== 'meta' && !plainMemo}
     reviewTarget={key==='offers'?offerHeading:undefined}
-    inputRef={kind==='meta'&&key==='moveInDate'?moveDateRef:key===titleField?(kind==='measurements'?measurementTitleRef:titleRef):undefined} invalid={key==='moveInDate'&&moveDateError||key===titleField&&titleError||key===invalidField} describedBy={key==='moveInDate'&&moveDateError||key===titleField&&titleError||key===invalidField?validationId:key===titleField&&duplicateCount>0?duplicateId:(pastDue||farDue)&&((validDay(fixedDate)&&key==='due')||(!validDay(fixedDate)&&key==='dueOffsetDays'))?pastDueId:phoneNotice&&key==='phone'?phoneNoticeId:measureNotice&&key==='carryIn'?measureNoticeId:pastRelative.length>0&&key==='moveInDate'?moveDateNoticeId:farMoveDate&&key==='moveInDate'?farMoveDateId:qtyNotice&&key==='qty'?qtyNoticeId:questionNotice&&key==='checked'?questionNoticeId:skippedActual>0&&key==='status'?skippedActualId:skippedEstimate>0&&key==='status'?skippedEstimateId:consideringActual>0&&key==='status'?consideringActualId:carryInPendingNotice&&key==='checked'?carryInPendingId:carryInUnsetNotice&&key==='checked'?carryInUnsetId:questionAnsweredNotice&&key==='checked'?questionAnsweredId:carryInDecidedNotice&&key==='checked'?carryInDecidedId:contactNotice&&key==='checked'?contactNoticeId:contactReadyNotice&&key==='checked'?contactReadyId:orderedDeliveryNotice&&key==='status'?orderedDeliveryId:orderedBuyerNotice&&key==='status'?orderedBuyerId:taskAssigneeNotice&&key==='assignee'?taskAssigneeId:fixedCostNotice&&key==='costBasis'?fixedCostNoticeId:fixedCostZeroNotice&&key==='costBasis'?fixedCostZeroId:unitNotice&&key==='unit'?unitNoticeId:unitConflictNotice&&key==='unit'?unitConflictId:unplannedActual>0&&key==='purchasePlanned'?unplannedActualId:unplannedOrderedNotice&&key==='purchasePlanned'?unplannedOrderedId:unplannedConsideringAmount>0&&key==='purchasePlanned'?unplannedConsideringId:timezoneNotice&&key==='timezone'?timezoneNoticeId:ownedSkippedNotice&&key==='status'?ownedSkippedId:excludedAmount>0&&key==='costBasis'?excludedAmountId:zeroEstimateNotice&&key==='estimatedPrice'?zeroEstimateId:zeroActualNotice&&key==='actualPrice'?zeroActualId:amountGapNotice&&key==='actualPrice'?amountGapId:ownedPlannedNotice&&key==='purchasePlanned'?ownedPlannedId:completedPendingNotice&&key==='completed'?completedPendingId:ownedCheckedPlannedNotice&&key==='owned'?ownedCheckedPlannedId:wishCandidateNotice&&key==='wishCandidate'?wishCandidateNoticeId:undefined}
+    inputRef={kind==='meta'&&key==='moveInDate'?moveDateRef:key==='due'&&kind==='tasks'?dueRef:key===titleField?(kind==='measurements'?measurementTitleRef:titleRef):undefined} invalid={key==='moveInDate'&&moveDateError||key===titleField&&titleError||key===invalidField} describedBy={key==='moveInDate'&&moveDateError||key===titleField&&titleError||key===invalidField?validationId:key===titleField&&duplicateCount>0?duplicateId:(pastDue||farDue)&&((validDay(fixedDate)&&key==='due')||(!validDay(fixedDate)&&key==='dueOffsetDays'))?pastDueId:phoneNotice&&key==='phone'?phoneNoticeId:measureNotice&&key==='carryIn'?measureNoticeId:pastRelative.length>0&&key==='moveInDate'?moveDateNoticeId:farMoveDate&&key==='moveInDate'?farMoveDateId:qtyNotice&&key==='qty'?qtyNoticeId:questionNotice&&key==='checked'?questionNoticeId:skippedActual>0&&key==='status'?skippedActualId:skippedEstimate>0&&key==='status'?skippedEstimateId:consideringActual>0&&key==='status'?consideringActualId:carryInPendingNotice&&key==='checked'?carryInPendingId:carryInUnsetNotice&&key==='checked'?carryInUnsetId:questionAnsweredNotice&&key==='checked'?questionAnsweredId:carryInDecidedNotice&&key==='checked'?carryInDecidedId:contactNotice&&key==='checked'?contactNoticeId:contactReadyNotice&&key==='checked'?contactReadyId:orderedDeliveryNotice&&key==='status'?orderedDeliveryId:orderedBuyerNotice&&key==='status'?orderedBuyerId:taskAssigneeNotice&&key==='assignee'?taskAssigneeId:fixedCostNotice&&key==='costBasis'?fixedCostNoticeId:fixedCostZeroNotice&&key==='costBasis'?fixedCostZeroId:unitNotice&&key==='unit'?unitNoticeId:unitConflictNotice&&key==='unit'?unitConflictId:unplannedActual>0&&key==='purchasePlanned'?unplannedActualId:unplannedOrderedNotice&&key==='purchasePlanned'?unplannedOrderedId:unplannedConsideringAmount>0&&key==='purchasePlanned'?unplannedConsideringId:timezoneNotice&&key==='timezone'?timezoneNoticeId:ownedSkippedNotice&&key==='status'?ownedSkippedId:excludedAmount>0&&key==='costBasis'?excludedAmountId:zeroEstimateNotice&&key==='estimatedPrice'?zeroEstimateId:zeroActualNotice&&key==='actualPrice'?zeroActualId:amountGapNotice&&key==='actualPrice'?amountGapId:ownedPlannedNotice&&key==='purchasePlanned'?ownedPlannedId:completedPendingNotice&&key==='completed'?completedPendingId:ownedCheckedPlannedNotice&&key==='owned'?ownedCheckedPlannedId:wishCandidateNotice&&key==='wishCandidate'?wishCandidateNoticeId:undefined}
     initial={initial[key]} value={values[key]} stores={stores} plainCandidates={plainCandidates} categories={categories} categoryField={!feedback&&kind!=='meta'&&key===tables[kind].group} categoryDropdown={kind==='items'&&key==='category'||kind==='tasks'&&key==='stage'}
     adoptBudget={kind==='items'&&key==='offers'&&canAdoptOfferBudget({...values,actualPrice:values.actualPrice===''?null:Number(values.actualPrice),actualPriceRecorded:changed.actualPrice?values.actualPrice!=='':initial.actualPriceRecorded})?({amount,complete})=>{
       const before=values.estimatedPrice;
@@ -590,7 +590,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     }, row?.revision ?? 0);
   };
   return (
-    <Modal title={reading?'採寸結果':feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : plainMemo ? (row?'メモを編集':'メモを追加') : row ? '項目を編集' : kind==='guides'&&contractStartOpen?'保険・契約・保証を追加' : kind==='guides'&&initial.topic==='固定費'?'固定費の見積もりを追加' : kind==='guides'&&initial.costBasis==='集計対象外'?'生活メモを追加' : kind==='items'&&initial.wishCandidate===true?'ほしい物に追加':classifiable&&selectedClassLabel?`${selectedClassLabel}に追加`:`${tables[kind].label}に追加`} close={requestClose} busy={busy||handoffCopying||thumbnailPending} initialFocusRef={focusMoveDate?moveDateRef:kind==='measurements'?(reading?measurementReadRef:measurementTitleRef):undefined}>
+    <Modal title={reading?'採寸結果':feedback ? (row ? '改善要望を編集' : '改善要望を追加') : kind === 'meta' ? 'ノート設定' : plainMemo ? (row?'メモを編集':'メモを追加') : row ? '項目を編集' : kind==='guides'&&contractStartOpen?'保険・契約・保証を追加' : kind==='guides'&&initial.topic==='固定費'?'固定費の見積もりを追加' : kind==='guides'&&initial.costBasis==='集計対象外'?'生活メモを追加' : kind==='items'&&initial.wishCandidate===true?'ほしい物に追加':classifiable&&selectedClassLabel?`${selectedClassLabel}に追加`:`${tables[kind].label}に追加`} close={requestClose} busy={busy||handoffCopying||thumbnailPending} initialFocusRef={focusMoveDate?moveDateRef:focusDue?dueRef:kind==='measurements'?(reading?measurementReadRef:measurementTitleRef):!row&&['tasks','items'].includes(kind)?titleRef:undefined}>
       {reading?<section className="measurement-read" aria-label="採寸の閲覧">
         <p ref={measurementReadRef} tabIndex={-1} className="muted">閲覧中・内容は変更されません。</p>
         {stale&&<p role="alert">別の端末で更新されました。閉じて最新の記録を開き直してください。</p>}

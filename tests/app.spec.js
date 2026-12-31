@@ -256,7 +256,7 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await expect(page.getByRole('heading',{name:/ToDoリスト/})).toBeVisible();
     await page.getByText('詳細・種類を指定して追加',{exact:true}).click();
     await page.getByRole('button',{name:'自由なToDo（詳細入力）を追加',exact:true}).click();
-    await expect(page.getByRole('dialog').getByLabel('分類',{exact:true})).toHaveValue('');
+    await expect(page.getByRole('dialog').getByLabel('分類（任意・未分類でよい）',{exact:true})).toHaveValue('');
     await page.getByRole('dialog').getByRole('button',{name:'閉じる',exact:true}).click();
     await choose(page,'ホーム');
     await expect(page.getByText('ホームの表示・並び順を変更',{exact:true})).toHaveCount(0);
