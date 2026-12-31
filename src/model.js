@@ -267,6 +267,34 @@ export function includesPurchase(item) {
 
 // A blank estimate is not a confirmed zero-yen purchase.
 export const hasEstimate = item => item.estimatedPrice != null && String(item.estimatedPrice).trim() !== '' && Number.isFinite(Number(item.estimatedPrice));
+// Presentation only (#8/#10): one place decides how a row's amount is
+// labelled and whether the item counts toward the purchase budget, so the
+// compact and standard rows cannot drift apart. Amounts already recorded
+// stay visible even when excluded, marked 集計外 instead of silently
+// looking counted; a blank estimate is never shown as 0円.
+export function purchaseAmountPresentation(item={}) {
+  const target = includesPurchase(item);
+  if (hasActual(item)) return { target, label: target ? '実額' : '実額（集計外）', amount: item.actualPrice };
+  if (hasEstimate(item)) return { target, label: target ? '仮予算' : '仮予算（集計外）', amount: Number(item.estimatedPrice) };
+  return { target, label: target ? '仮予算' : '予算対象外', amount: null };
+}
+// Editor hint for the actual-price field, by purchase state (#8). The field
+// itself stays available in every state (existing records and corrections
+// must remain editable); only the guidance changes. Editor values may hold
+// the amount as a string, so entered-ness is checked loosely here.
+export function actualPriceHint(item={}) {
+  const entered = item.actualPrice !== '' && item.actualPrice != null && Number.isFinite(Number(item.actualPrice));
+  if (skipped.includes(item.status)) return '見送りのため、実額を入れても予算・合計には入りません。';
+  if (!includesPurchase(item)) return '購入対象外のため、実額を入れても予算・合計には入りません。';
+  if (ordered.includes(item.status)) return entered
+    ? '実額で計上しています（残りの計算に仮予算は使いません）。'
+    : '注文・受取後は実額を入力してください。入力すると仮予算から実額へ切り替わります。';
+  if (ownsItem(item)) return entered
+    ? '所有品の実額として計上しています。'
+    : '所有品です。購入時の実額が分かれば入力できます。';
+  return '購入前は仮予算が基準です。実額は注文・購入後に入力してください。';
+}
+
 export const missingEstimateCount = items => items.filter(item => includesPurchase(item) && !hasActual(item) && !hasEstimate(item)).length;
 
 export function budget(records) {

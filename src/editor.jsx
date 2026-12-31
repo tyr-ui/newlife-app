@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
 import {linkedFixedCostId} from './list-organize.js';
 import {isPlainGuideMemo} from './memo-entry.js';
-import { includesPurchase, itemStatusPatch, safeUrl, validDay, canAdoptOfferBudget, isWishlistItem, taskProgressPatch, shiftCalendarDay, todayIn } from './model.js';
+import { includesPurchase, actualPriceHint, itemStatusPatch, safeUrl, validDay, canAdoptOfferBudget, isWishlistItem, taskProgressPatch, shiftCalendarDay, todayIn } from './model.js';
 import { ItemThumbnail } from './item-thumbnail.jsx';
 import { OfferEditor } from './offers.jsx';
 import { DimensionCheck } from './dimensions.jsx';
@@ -642,11 +642,12 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
                 <h4>予算・支払額</h4>
                 <div className="purchase-field-pair">{['estimatedPrice','actualPrice'].map(key=>renderField(key,fields[key]))}</div>
                 <p className="muted">数量分の合計。空欄は未入力、0円は0円。</p>
+                <p className="muted" data-actual-price-hint>{actualPriceHint(values)}</p>
                 {zeroEstimateNotice&&<p className="notice" id={zeroEstimateId} role="status">仮予算0円は未入力と区別されます。未定なら空欄にしてください。</p>}
                 {zeroActualNotice&&<p className="notice" id={zeroActualId} role="status">実額0円として確定します。未定なら空欄にしてください。</p>}
                 {amountGapNotice&&<p className="notice" id={amountGapId} role="status">実額 {actualAmount.toLocaleString('ja-JP')}円は仮予算 {estimateAmount.toLocaleString('ja-JP')}円と10倍以上離れています。桁を確認してください。</p>}
                 {values.offers.length>0&&<button type="button" className="button secondary" onClick={jumpToOffers}>購入候補の金額を確認する</button>}
-                {!values.purchasePlanned&&<p className="muted">購入対象外（予算に含めません）。</p>}
+                <p className="muted" data-purchase-target={includesPurchase(values)?'in':'out'}>{includesPurchase(values)?'購入対象（予算に含めます）。':'購入対象外（予算に含めません）。'}</p>
                 {unplannedActual>0&&<p className="notice" id={unplannedActualId} role="status">「今回の購入に含める」がオフのため、実額 {unplannedActual.toLocaleString('ja-JP')}円は予算・合計に入りません。</p>}
               </div>
               <div>{renderField('qty',fields.qty)}{qtyNotice&&<p className="notice" id={qtyNoticeId} role="status">数量0点ですが金額（{Number(values.actualPrice)>0?'実額':'仮予算'} {qtyAmount.toLocaleString('ja-JP')}円）が予算に計上されます。</p>}</div>
