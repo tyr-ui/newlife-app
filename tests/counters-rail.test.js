@@ -272,3 +272,12 @@ test('実データで照合したJR5路線・東武1路線の別名だけを参�
  assert.equal(aged['南武線'].status,RAIL_BOT_AGED);
  assert.equal(summarizeRailView({shown:['南武線'],statuses:aged,state:'ready'}).chip,'運行未確認');
 });
+
+test('追加の履歴250件で照合したJR7路線・私鉄4路線の掲載名を区別する',()=>{
+ const now=Date.now();
+ const pairs={"上野東京ライン":"上野東京ライン","京葉線":"京葉線","東海道線":"東海道本線[東京～熱海]","横須賀線":"横須賀線","総武線快速":"総武線(快速)[東京～千葉]","京浜東北線":"京浜東北根岸線","青梅線":"青梅線","東武東上線":"東武東上線","東急東横線":"東急東横線","京急本線":"京急本線","相鉄線":"相鉄線"};
+ const feed=[{post:{author:{did:'did:plc:f2nbethp4g7xfdthyv2wipjo'},record:{createdAt:new Date(now).toISOString(),text:Object.values(pairs).map(name=>name+' : 🕒ダイヤ乱れ').join('\n\n')}}}];
+ const result=parseBotFeed(feed,now);
+ for(const line of Object.keys(pairs))assert.equal(result[line].status,'ダイヤ乱れ');
+ assert.deepEqual(railOfficialSources(['相鉄線']),[{name:'相模鉄道',url:'https://www.sotetsu.co.jp/train/status/',lines:['相鉄線']}]);
+});
