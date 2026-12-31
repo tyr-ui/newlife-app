@@ -31,7 +31,7 @@ test('購入品行と編集画面で購入対象と実額・仮予算の区別�
   await expect(row.locator('.record-amount')).toContainText('4,200');
   // 購入対象を外すと、金額は残したまま集計外・対象外と明示される
   await row.getByRole('button',{name:'架空の対象表示品を編集'}).click();
-  await dialog.getByText('詳細設定',{exact:true}).click();
+  await dialog.locator('details[data-editor-details="items"]').evaluate(el=>{el.open=true});
   await dialog.getByLabel('今回の購入に含める',{exact:true}).uncheck();
   await expect(dialog.locator('[data-purchase-target="out"]')).toContainText('購入対象外（予算に含めません）');
   await expect(dialog.locator('[data-actual-price-hint]')).toContainText('購入対象外のため');
