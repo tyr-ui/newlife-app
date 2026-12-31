@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {normalizeRailLines,RAIL_LIMIT,RAIL_GROUPS,RAIL_KEY,railOfficialSources} from '../src/home-rail.js';
+import {normalizeRailLines,RAIL_LIMIT,RAIL_GROUPS,RAIL_KEY,RAIL_CONFIG_KEY,railOfficialSources} from '../src/home-rail.js';
 test('路線の保存値は既知の重複なし8件まで・明示空は保持',()=>{
  expect(normalizeRailLines(null)).toEqual(['京王新線','小田急小田原線','千代田線']);
  expect(normalizeRailLines(['架空の路線'])).toEqual([]);
@@ -51,7 +51,7 @@ test('端末の路線追加・並び替え・削除・取消・再読込とデ�
  await page.reload();await expect(rail).toContainText('路線未設定');await expect(sources).toHaveCount(0);
  for(const width of [320,390]){await page.setViewportSize({width,height:844});await edit.click();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await edit.click()}
  await page.goto('/?demo=1');await expect(rail).toContainText('京王新線');await expect(rail).toContainText('小田急小田原線');await expect(rail).toContainText('千代田線');await expect(edit).toHaveCount(0);
- expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),RAIL_KEY)).toEqual([]);
+ expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).lines,RAIL_CONFIG_KEY)).toEqual([]);
  expect(outside.every(url=>url.startsWith('https://api.open-meteo.com/')||url.startsWith('https://api-public.odpt.org/')||url.startsWith('https://public.api.bsky.app/'))).toBe(true);
 });
 
@@ -111,4 +111,42 @@ test('公式運行情報の専用ページとトップ掲載先を区別し、�
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
  expect(outside.every(url=>url.startsWith('https://api.open-meteo.com/')||url.startsWith('https://api-public.odpt.org/')||url.startsWith('https://public.api.bsky.app/'))).toBe(true);
+});
+
+test('専用レビューで任意路線を追加し、デモ外の端末設定を変えない',async({page,baseURL})=>{
+ const outside=[];
+ await page.route('**/*',r=>{
+  const url=r.request().url();
+  if(new URL(url).origin===new URL(baseURL).origin)return r.continue();
+  outside.push(url);
+  if(url.startsWith('https://public.api.bsky.app/'))return r.fulfill({json:{feed:[{post:{author:{did:'did:plc:f2nbethp4g7xfdthyv2wipjo'},record:{createdAt:new Date().toISOString(),text:'京王新線 : ダイヤ乱れ'}}}]}});
+  return r.abort();
+ });
+ await page.addInitScript(({key,lines})=>localStorage.setItem(key,JSON.stringify(lines)),{key:RAIL_KEY,lines:['山手線']});
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/?demo=1&rail=live');
+ const rail=page.getByRole('region',{name:'運行情報'});
+ await expect(rail).toContainText('運行情報のみ実データ確認中');
+ await expect(rail).toContainText('ダイヤ乱れ');
+ await rail.getByRole('button',{name:'路線設定'}).click();
+ await rail.getByText('一覧にない路線を追加',{exact:true}).click();
+ await rail.getByLabel('路線名',{exact:true}).fill('架空の路線');
+ await rail.getByLabel('運行情報URL',{exact:true}).fill('javascript:alert(1)');
+ await rail.getByRole('button',{name:'登録リンクの路線を追加'}).click();
+ await expect(rail.getByRole('alert')).toContainText('URLを確認');
+ await rail.getByLabel('運行情報URL',{exact:true}).fill('https://example.test/rail');
+ await rail.getByRole('button',{name:'登録リンクの路線を追加'}).click();
+ await rail.getByRole('button',{name:'路線を保存'}).click();
+ await expect(rail).toContainText('架空の路線');
+ await rail.getByRole('button',{name:/登録路線の情報リンクを確認/}).click();
+ await expect(rail.getByRole('link',{name:/登録リンク.*架空の路線/})).toHaveAttribute('href','https://example.test/rail');
+ expect(await page.evaluate(key=>localStorage.getItem(key),RAIL_CONFIG_KEY)).toBeNull();
+ expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),RAIL_KEY)).toEqual(['山手線']);
+ expect(outside.some(url=>url.startsWith('https://public.api.bsky.app/'))).toBe(true);
+ expect(outside.every(url=>url.startsWith('https://public.api.bsky.app/'))).toBe(true);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await page.reload();
+ await expect(rail).not.toContainText('架空の路線');
+ await page.goto('/?demo=1');
+ await expect(rail.getByRole('button',{name:'路線設定'})).toHaveCount(0);
 });

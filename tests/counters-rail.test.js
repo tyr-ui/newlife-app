@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bumpCounter, counterActorOn, counterColor, counterColors, counterCountOn, counterMonth, counterPresets, monthSwipeDelta, toggleCounterDay, validateCounter } from '../src/counters.js';
 import { pack, unpack, createBackup, parseImport } from '../src/model.js';
-import { fetchRailStatuses, isQuietRailStatus, summarizeRailView } from '../src/home-rail.js';
+import { fetchRailStatuses, isQuietRailStatus, summarizeRailView, fetchRailJson, normalizeCustomRail, normalizeRailConfig, readRailConfig, storeRailConfig, RAIL_KEY, RAIL_CONFIG_KEY, railOfficialSources } from '../src/home-rail.js';
 
 test('回数記録は日付別に加減でき、0回の日は消える', () => {
   let d = { id: 'c1', title: '運動', active: true, days: [] };
@@ -108,14 +108,14 @@ test('一部プロバイダ失敗時にfailedLinesを返し、遅延と平常が
   assert.equal(mixedView.showChip, true);
   assert.equal(mixedView.chip, '⚠ 1路線に乱れ');
   assert.equal(mixedView.alerts.length, 1);
-  assert.deepEqual(mixedView.quietGroups, [['平常', ['浅草線']], ['遅延なし', ['千代田線']]]);
+  assert.deepEqual(mixedView.quietGroups, [['平常', ['浅草線']], ['遅延情報なし', ['千代田線']]]);
 
   const noDelayView = summarizeRailView({
     shown: ['京王新線', '山手線'],
     statuses: { 京王新線: { status: '遅延情報なし' } },
     state: 'ready',
   });
-  assert.equal(noDelayView.chip, '遅延なし');
+  assert.equal(noDelayView.chip, '遅延情報なし');
   assert.deepEqual(noDelayView.unfetched, ['山手線']);
   assert.equal(noDelayView.failed.length, 0);
 
@@ -195,4 +195,38 @@ test('月移動は横方向のスワイプのみを受け付ける',()=>{
  assert.equal(monthSwipeDelta(60,60),0);
  assert.equal(monthSwipeDelta(0,80),0);
  assert.equal(monthSwipeDelta(NaN,0),0);
+});
+
+test('選択路線の欠落は取得失敗、未選択路線や不明な情報日時を表示しない',async()=>{
+ const fetcher=async()=>({ok:true,json:async()=>[
+  {'odpt:railway':'odpt.Railway:Toei.Asakusa','odpt:trainInformationStatus':{ja:'平常運転'}},
+  {'odpt:railway':'odpt.Railway:Toei.Mita','odpt:trainInformationStatus':{ja:'遅延'},'dc:date':'2020-01-01T00:00:00Z'}
+ ]});
+ const r=await fetchRailStatuses(['浅草線','新宿線'],fetcher);
+ assert.deepEqual(Object.keys(r.statuses),['浅草線']);
+ assert.deepEqual(r.failedLines,['新宿線']);
+ assert.equal(r.fetchedAt,null);
+ await assert.rejects(()=>fetchRailStatuses(['新宿線'],fetcher));
+});
+test('応答が停止しても取得がタイムアウトする',async()=>{
+ let signal;
+ await assert.rejects(()=>fetchRailJson('https://example.test/',(_,options)=>{signal=options.signal;return new Promise(()=>{})},10),/timeout/);
+ assert.equal(signal.aborted,true);
+});
+test('任意路線のリンクはHTTPSのみ、既定路線の上書き・重複は拒否し旧設定を保持する',()=>{
+ const custom=normalizeCustomRail('架空線','https://example.test/info');
+ assert.deepEqual(custom,{name:'架空線',url:'https://example.test/info'});
+ assert.equal(normalizeCustomRail('架空線','javascript:alert(1)'),null);
+ assert.equal(normalizeCustomRail('架空線','https://user:pw@example.test/'),null);
+ assert.equal(normalizeCustomRail('山手線','https://example.test/info'),null);
+ const data=new Map([[RAIL_KEY,JSON.stringify(['山手線'])]]);
+ const storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};
+ assert.deepEqual(readRailConfig(storage),{lines:['山手線'],custom:[]});
+ const config={lines:['架空線','山手線','架空線','未登録線'],custom:[custom,custom]};
+ assert.equal(storeRailConfig(storage,config),true);
+ assert.deepEqual(readRailConfig(storage),{lines:['架空線','山手線'],custom:[custom]});
+ assert.deepEqual(JSON.parse(data.get(RAIL_KEY)),['山手線']);
+ assert.equal(railOfficialSources(['架空線'],[custom])[0].name,'登録リンク');
+ assert.deepEqual(normalizeRailConfig({lines:[],custom:[custom]}),{lines:[],custom:[]});
+ assert.ok(data.has(RAIL_CONFIG_KEY));
 });

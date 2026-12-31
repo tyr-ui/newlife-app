@@ -49,7 +49,7 @@ const reviewDemo = reviewParams.get('demo') === '1';
 const parityDemo=reviewDemo&&(reviewParams.get('ui')==='live'||(!reviewParams.has('ui')&&!reviewParams.has('concept')));
 // A bare demo follows the current standard; explicit comparison URLs keep their old behavior.
 const notebookDemo=notebookReviewEnabled(reviewParams);
-const standardDemo=parityDemo&&(notebookDemo||!reviewParams.has('ui')&&[...reviewParams.keys()].every(key=>['demo','theme','empty'].includes(key)));
+const standardDemo=parityDemo&&(notebookDemo||!reviewParams.has('ui')&&[...reviewParams.keys()].every(key=>(['demo','theme','empty'].includes(key)||(key==='rail'&&reviewParams.get('rail')==='live'))));
 const splitDemo=parityDemo&&(standardDemo||reviewParams.get('home-layout')==='split');
 const firebase = reviewDemo ? null : setupFirebase();
 const tabs=defaultTabs;

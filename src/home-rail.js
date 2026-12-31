@@ -1,4 +1,4 @@
-// Fixed catalog of route names only; no current service status, GPS or network requests.
+// Preset route catalog and public status adapters. Custom routes are link-only.
 export const RAIL_GROUPS=Object.freeze({
  'JR東日本':Object.freeze(['山手線','中央線快速','中央・総武線各駅停車','京浜東北線','埼京線','湘南新宿ライン','上野東京ライン','東海道線','横須賀線','総武線快速','京葉線','常磐線','武蔵野線','南武線','横浜線','青梅線']),
  '東京メトロ':Object.freeze(['銀座線','丸ノ内線','日比谷線','東西線','千代田線','有楽町線','半蔵門線','南北線','副都心線']),
@@ -25,6 +25,43 @@ export function readRailLines(storage){
 }
 export function storeRailLines(storage,lines){try{storage.setItem(RAIL_KEY,JSON.stringify(lines));return true}catch{return false}}
 
+export const RAIL_CONFIG_KEY='newlife-rail-config-v3';
+export function normalizeCustomRail(name,url){
+ if(typeof name!=='string'||typeof url!=='string')return null;
+ const label=name.trim();
+ if(!label||label.length>60||known.has(label)||/[\u0000-\u001f\u007f]/.test(label)||url.length>2000)return null;
+ try{
+  const link=new URL(url.trim());
+  if(link.protocol!=='https:'||!link.hostname||link.username||link.password)return null;
+  return {name:label,url:link.href};
+ }catch{return null}
+}
+export function normalizeRailConfig(value){
+ const custom=[];
+ for(const entry of Array.isArray(value?.custom)?value.custom:[]){
+  const row=normalizeCustomRail(entry?.name,entry?.url);
+  if(row&&!custom.some(x=>x.name===row.name))custom.push(row);
+  if(custom.length===RAIL_LIMIT)break;
+ }
+ const names=new Set([...known,...custom.map(x=>x.name)]);
+ const lines=Array.isArray(value?.lines)?[...new Set(value.lines.filter(v=>typeof v==='string'&&names.has(v)))].slice(0,RAIL_LIMIT):[...RAIL_DEFAULT_LINES];
+ return {lines,custom:custom.filter(x=>lines.includes(x.name))};
+}
+export function readRailConfig(storage){
+ try{
+  const raw=storage.getItem(RAIL_CONFIG_KEY);
+  if(raw!==null)return normalizeRailConfig(JSON.parse(raw));
+ }catch{return {lines:readRailLines(storage),custom:[]}}
+ return {lines:readRailLines(storage),custom:[]};
+}
+export function storeRailConfig(storage,value){
+ try{
+  const raw=JSON.stringify(normalizeRailConfig(value));
+  storage.setItem(RAIL_CONFIG_KEY,raw);
+  return storage.getItem(RAIL_CONFIG_KEY)===raw;
+ }catch{return false}
+}
+
 // Fixed public information links; do not fetch, scrape or infer service status.
 // The operator's own page can have different reporting thresholds and hours.
 // トップ表記は運行情報が事業者トップに掲載される場合。schedule URLの都営2ページは運行情報ページ。
@@ -46,12 +83,12 @@ const railSources=[
  ['東京モノレール（JR東日本提供）','https://traininfo.jreast.co.jp/train_info/line.aspx?gid=1&lineid=monorail',['東京モノレール']]
 ];
 const railSourceByLine=new Map(railSources.flatMap(([name,url,lines])=>lines.map(line=>[line,{name,url}])));
-export function railOfficialSources(lines){
+export function railOfficialSources(lines,custom=[]){
  const grouped=new Map();
  for(const line of lines){
-  const source=railSourceByLine.get(line);
+  const source=railSourceByLine.get(line)??custom.map(entry=>normalizeCustomRail(entry?.name,entry?.url)).find(entry=>entry?.name===line);
   if(!source)continue;
-  if(!grouped.has(source.url))grouped.set(source.url,{...source,lines:[]});
+  if(!grouped.has(source.url))grouped.set(source.url,{name:railSourceByLine.has(line)?source.name:'登録リンク',url:source.url,lines:[]});
   const entry=grouped.get(source.url);
   if(!entry.lines.includes(line))entry.lines.push(line);
  }
@@ -103,7 +140,7 @@ export const RAIL_AUTO_ATTRIBUTION='都営：東京都交通局・公共交通�
 export const RAIL_REFRESH_INTERVAL_MS=5*60*1000;
 export const RAIL_RESUME_THROTTLE_MS=30*1000;
 const autoLineSet=new Set(RAIL_AUTO_LINE_NAMES);
-const quietLabel=status=>status.startsWith('遅延情報なし')?'遅延なし':'平常';
+const quietLabel=status=>status.startsWith('遅延情報なし')?'遅延情報なし':'平常';
 export function summarizeRailView({shown=[],statuses={},state='idle',failedLines=[],demo=false}={}){
  const failedSet=new Set(failedLines);
  const loading=state==='loading';
@@ -127,7 +164,7 @@ export function summarizeRailView({shown=[],statuses={},state='idle',failedLines
  const failedAny=failed.length>0||state==='failed';
  const chip=alerts.length?`⚠ ${alerts.length}路線に乱れ`
   :failedAny?(quietGroups.size?'一部取得失敗':'取得失敗')
-  :quietGroups.size?(quietGroups.has('平常')&&quietGroups.has('遅延なし')?'遅延なし・平常':quietGroups.has('平常')?'平常':'遅延なし')
+  :quietGroups.size?(quietGroups.has('平常')&&quietGroups.has('遅延情報なし')?'遅延情報なし・平常':quietGroups.has('平常')?'平常':'遅延情報なし')
   :loading?'取得中…':demo?'未取得（デモ）':'未取得';
  const showChip=shown.length>0&&(alerts.length>0||failedAny||!quietGroups.size);
  return {
@@ -175,18 +212,28 @@ export function parseBotFeed(feed,now=Date.now()){
  const result={};
  for(const [line,botName] of Object.entries(RAIL_BOT_LINES)){
   const hit=found.get(botName);
-  result[line]=hit&&hit.status
+  if(hit&&!hit.status)continue;
+  result[line]=hit
    ?{status:hit.status,text:'',date:new Date(newest).toISOString(),valid:null}
    :{status:'遅延情報なし',text:'最新の一覧に掲載なし',date:new Date(newest).toISOString(),valid:null};
  }
  return result;
 }
+// Bound both response and JSON decoding, so one stalled source cannot stall the card.
+export async function fetchRailJson(url,fetchFn,timeoutMs=8000){
+ const controller=new AbortController();
+ let timer;
+ try{
+  return await Promise.race([
+   (async()=>{const response=await fetchFn(url,{signal:controller.signal});if(!response?.ok)throw Error('rail fetch failed');return await response.json()})(),
+   new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('rail request timeout'))},timeoutMs)})
+  ]);
+ }finally{clearTimeout(timer)}
+}
 const railProviders=[
  {id:'odpt-toei-public',lines:Object.keys(RAIL_AUTO_LINES),
   async fetchStatus(fetchFn){
-   const response=await fetchFn('https://api-public.odpt.org/api/v4/odpt:TrainInformation?odpt:operator=odpt.Operator:Toei');
-   if(!response?.ok)throw Error('rail fetch failed');
-   const rows=await response.json();
+   const rows=await fetchRailJson('https://api-public.odpt.org/api/v4/odpt:TrainInformation?odpt:operator=odpt.Operator:Toei',fetchFn);
    if(!Array.isArray(rows))throw Error('rail fetch failed');
    const byRailway=new Map(rows.map(row=>[row?.['odpt:railway'],row]));
    const result={};
@@ -200,9 +247,7 @@ const railProviders=[
   }},
  {id:'bluesky-train-kanto-bot',lines:Object.keys(RAIL_BOT_LINES),retry:true,
   async fetchStatus(fetchFn){
-   const response=await fetchFn('https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=train-kanto.bsky.social&limit=50');
-   if(!response?.ok)throw Error('rail fetch failed');
-   const body=await response.json();
+   const body=await fetchRailJson('https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=train-kanto.bsky.social&limit=50',fetchFn);
    return parseBotFeed(body?.feed);
   }}
 ];
@@ -210,20 +255,21 @@ const railProviders=[
 export async function fetchRailStatuses(lines,fetchFn=globalThis.fetch){
  const wanted=lines.filter(line=>railProviders.some(p=>p.lines.includes(line)));
  if(!wanted.length)return {statuses:{},failedLines:[],fetchedAt:null};
- const statuses={};const failedLines=[];let failures=0;
+ const statuses={};const failedLines=[];
  for(const provider of railProviders){
   const target=wanted.filter(line=>provider.lines.includes(line));
   if(!target.length)continue;
-  try{Object.assign(statuses,await provider.fetchStatus(fetchFn))}
-  catch{
-   if(provider.retry){try{Object.assign(statuses,await provider.fetchStatus(fetchFn));continue}catch{}}
-   failures++;
-   failedLines.push(...target);
+  let result;
+  try{result=await provider.fetchStatus(fetchFn)}
+  catch{if(provider.retry){try{result=await provider.fetchStatus(fetchFn)}catch{}}}
+  for(const line of target){
+   if(result?.[line]?.status)statuses[line]=result[line];
+   else failedLines.push(line);
   }
  }
- if(failures&&!Object.keys(statuses).length)throw Error('rail fetch failed');
+ if(failedLines.length&&!Object.keys(statuses).length)throw Error('rail fetch failed');
  // fetchedAt carries the oldest source timestamp so the UI can show 情報日時
  // (when the information is from), not the moment this device fetched it.
  const dates=Object.values(statuses).map(v=>Date.parse(v?.date)).filter(Number.isFinite);
- return {statuses,failedLines,fetchedAt:dates.length?new Date(Math.min(...dates)).toISOString():new Date().toISOString()};
+ return {statuses,failedLines,fetchedAt:dates.length?new Date(Math.min(...dates)).toISOString():null};
 }
