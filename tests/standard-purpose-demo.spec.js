@@ -269,7 +269,8 @@ test('目的別ToDoの直接追加と詳細追加は選択した目的を引き�
  await page.getByRole('button',{name:'自由なToDo（詳細入力）を追加',exact:true}).click();
  const editor=page.getByRole('dialog');
  const purpose=editor.getByLabel('大分類（目的）',{exact:true});
- await editor.locator('summary').filter({hasText:'詳細設定'}).click();
+ // 大分類（目的）は基本欄にあり、詳細設定を開かなくても見える
+ await expect(purpose).toBeVisible();
  await expect(purpose).toHaveValue('demo-marriage');
  await purpose.selectOption('');
  await expect(purpose).toHaveValue('');
