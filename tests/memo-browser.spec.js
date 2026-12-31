@@ -4,7 +4,7 @@ test('メモを編集せず読める、参照リンクを区別し固定費を�
  await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live');
  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'メモ',exact:true}).click();
  const region=page.getByRole('region',{name:'メモ・リンク'});await expect(region.getByText('架空の通信費見積もり',{exact:true})).toHaveCount(0);
- const add=async(name,category,body,url)=>{await region.getByRole('button',{name:'＋ メモを追加',exact:true}).click();const d=page.getByRole('dialog');await d.getByLabel('題名',{exact:true}).fill(name);await d.getByLabel('分類（任意）',{exact:true}).fill(category);await d.getByLabel('本文',{exact:true}).fill(body);if(url)await d.getByLabel('URL（任意）',{exact:true}).fill(url);await d.getByRole('button',{name:'保存',exact:true}).click();await expect(d).toHaveCount(0)};
+ const add=async(name,category,body,url)=>{await region.getByRole('button',{name:'＋ メモを追加',exact:true}).click();const d=page.getByRole('dialog');await d.getByLabel('題名（任意）',{exact:true}).fill(name);await d.getByLabel('分類（任意）',{exact:true}).fill(category);await d.getByLabel('本文',{exact:true}).fill(body);if(url)await d.getByLabel('URL（任意）',{exact:true}).fill(url);await d.getByRole('button',{name:'保存',exact:true}).click();await expect(d).toHaveCount(0)};
  await add('架空の旅行メモ','旅行','宿泊の候補を確認','');await add('架空の予約リンク','旅行','予約先の参照情報','https://example.invalid/travel');
  const filters=region.getByRole('group',{name:'メモの表示種類'});await filters.getByRole('button',{name:'リンク',exact:true}).click();
  await expect(region.getByRole('link',{name:'架空の予約リンクのリンクを開く'})).toHaveAttribute('href','https://example.invalid/travel');await expect(region.getByText('架空の旅行メモ',{exact:true})).toHaveCount(0);
@@ -22,13 +22,13 @@ test('記録のメモは題名・本文と任意の参照情報だけを保存�
  await record.click();const choose=page.getByRole('dialog',{name:'何を記録しますか？'});
  await choose.getByRole('button',{name:'メモを登録',exact:true}).click();
  const create=page.getByRole('dialog',{name:'メモを追加',exact:true});
- await expect(create.getByLabel('題名',{exact:true})).toBeVisible();
+ await expect(create.getByLabel('題名（任意）',{exact:true})).toBeVisible();
  await expect(create.getByLabel('本文',{exact:true})).toBeVisible();
  await expect(create.getByLabel('URL（任意）',{exact:true})).toBeVisible();
  await expect(create.getByLabel('固定費の集計区分')).toHaveCount(0);
  await expect(create.getByLabel('金額（円）',{exact:true})).toHaveCount(0);
  await expect(create.getByLabel('契約の種類')).toHaveCount(0);
- await create.getByLabel('題名',{exact:true}).fill('架空の共有メモ');
+ await create.getByLabel('題名（任意）',{exact:true}).fill('架空の共有メモ');
  await create.getByLabel('本文',{exact:true}).fill('本文だけでも保存できる');
  await create.getByLabel('URL（任意）',{exact:true}).fill('example.invalid');
  await create.getByRole('button',{name:'保存',exact:true}).click();
@@ -69,4 +69,18 @@ test('記録のメモは題名・本文と任意の参照情報だけを保存�
  await expect(oldEditor).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(remote).toEqual([]);
+});
+
+test('メモは題名なしで本文だけでも保存でき、題名は本文の先頭行になる',async({page})=>{
+ await page.setViewportSize({width:320,height:700});await page.goto('/?demo=1&ui=live');
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'メモ',exact:true}).click();
+ const region=page.getByRole('region',{name:'メモ・リンク'});
+ await region.getByRole('button',{name:'＋ メモを追加',exact:true}).click();
+ const d=page.getByRole('dialog',{name:'メモを追加',exact:true});
+ await d.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(d.getByRole('alert')).toContainText('題名か本文を入力してください。');
+ await d.getByLabel('本文',{exact:true}).fill('架空の本文だけメモ\n二行目の補足');
+ await d.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(d).toHaveCount(0);
+ await expect(region.getByRole('button',{name:'架空の本文だけメモを編集',exact:true})).toBeVisible();
 });

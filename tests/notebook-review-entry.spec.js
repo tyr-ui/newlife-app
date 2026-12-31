@@ -65,3 +65,30 @@ test('通常既定デモ・従来デモでは入口がなく、空の架空デ�
  await page.getByRole('region',{name:'暮らしのメニュー'}).getByRole('button',{name:'連絡帳',exact:true}).click();
  await expect(notebook(page)).toContainText('テーマがありません。');
 });
+
+test('テーマ作成後はそのテーマが開き、既読ボタンは消え、ToDo転記は重複作成しない',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto(demo);
+ await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'暮らし',exact:true}).click();
+ await page.getByRole('region',{name:'暮らしのメニュー'}).getByRole('button',{name:'連絡帳',exact:true}).click();
+ const nb=notebook(page);
+ await nb.getByLabel('新しいテーマ').fill('架空の新テーマ');
+ await nb.getByRole('button',{name:'テーマを作成',exact:true}).click();
+ // Created theme opens immediately, ready to post.
+ await expect(nb.getByRole('heading',{name:'架空の新テーマ',exact:true})).toBeVisible();
+ await expect(nb.getByLabel('メッセージ',{exact:true})).toBeVisible();
+ await nb.getByRole('button',{name:'‹ テーマ一覧',exact:true}).click();
+ await nb.getByRole('button',{name:/架空の旅行/}).click();
+ const first=nb.locator('article').filter({hasText:'宿泊先の候補を比較しよう'});
+ await first.getByRole('button',{name:'既読にする',exact:true}).click();
+ await expect(first.getByRole('button',{name:'既読にする',exact:true})).toHaveCount(0);
+ await expect(first.getByRole('button',{name:'対応済みにする',exact:true})).toBeVisible();
+ // Transfer to ToDo, save, transfer again: existing ToDo opens instead of a new draft.
+ await first.getByRole('button',{name:'ToDoに追加',exact:true}).click();
+ let dialog=page.getByRole('dialog');
+ await expect(dialog.getByLabel(/メモ/)).toHaveValue(/連絡帳「架空の旅行」から転記/);
+ await dialog.getByRole('button',{name:'保存',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ await first.getByRole('button',{name:'ToDoに追加',exact:true}).click();
+ dialog=page.getByRole('dialog');
+ await expect(dialog).toContainText('項目を編集');
+});
