@@ -635,6 +635,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
               <h3>{group.label}</h3>
               {renderField('name',fields.name)}
               <div className="purchase-field-pair">{['category','status'].map(key=>renderField(key,fields[key]))}</div>
+              {purposeEditable&&<label>大分類（目的）<select aria-label="大分類（目的）" value={purpose} onChange={event=>setPurpose(event.target.value)}><option value="">未分類</option>{purpose&&!purposeCatalog.some(p=>p.id===purpose)&&<option value={purpose}>以前の分類（要確認）</option>}{purposeCatalog.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
               {skippedActual>0&&<p className="notice" id={skippedActualId} role="status">「見送り」のため、実額 {skippedActual.toLocaleString('ja-JP')}円は予算・合計に入りません。</p>}{skippedEstimate>0&&<p className="notice" id={skippedEstimateId} role="status">「見送り」のため、仮予算 {skippedEstimate.toLocaleString('ja-JP')}円は予算・未購入件数に入りません。</p>}
               {consideringActual>0&&<p className="notice" id={consideringActualId} role="status">「検討中」で実額 {consideringActual.toLocaleString('ja-JP')}円が入力されています（予算に計上されます）。</p>}{ownedSkippedNotice&&<p className="notice" id={ownedSkippedId} role="status">「所有している」がオンですが、状況が「見送り」のため見送り表示になります。</p>}
               {orderedDeliveryNotice&&<p className="notice" id={orderedDeliveryId} role="status">「注文済み」ですが受取方法が未入力です。</p>}{orderedBuyerNotice&&<p className="notice" id={orderedBuyerId} role="status">「{values.status}」ですが購入者が未入力です。</p>}
@@ -658,7 +659,6 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
               }}>
                 <summary>詳細設定</summary>
                 <div className="editor-fields">
-                  {purposeEditable&&<label>大分類（目的）<select aria-label="大分類（目的）" value={purpose} onChange={event=>setPurpose(event.target.value)}><option value="">未分類</option>{purpose&&!purposeCatalog.some(p=>p.id===purpose)&&<option value={purpose}>以前の分類（要確認）</option>}{purposeCatalog.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
                   <div className="purchase-flags" role="group" aria-label="購入対象・確認状況">
                     {['purchasePlanned','wishCandidate','owned','completed'].map(key=>renderField(key,fields[key]))}
                     <p className="muted">所有・購入対象・確認完了は別項目です。</p>{ownedPlannedNotice&&<p className="notice" id={ownedPlannedId} role="status">「所有」で「今回の購入に含める」がオンのため、予算・未購入件数に入ります。</p>}{completedPendingNotice&&<p className="notice" id={completedPendingId} role="status">「完了」は確認作業のみです。状況は「{values.status}」のまま残ります。</p>}{ownedCheckedPlannedNotice&&<p className="notice" id={ownedCheckedPlannedId} role="status">「所有している」がオンですが、購入対象のため予算・未購入件数に入ります。</p>}{unplannedOrderedNotice&&<p className="notice" id={unplannedOrderedId} role="status">「今回の購入に含める」がオフのため、受取待ち・実額未入力の件数に入りません。</p>}

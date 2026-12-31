@@ -222,7 +222,8 @@ test('目的別購入一覧の追加は選択中の有効な目的を初期入�
  const editor=page.getByRole('dialog',{name:'買い物に追加'});
  const purpose=editor.getByLabel('大分類（目的）',{exact:true});
  await add.click();
- await editor.locator('summary').filter({hasText:'詳細設定'}).click();
+ // 大分類（目的）は基本欄にあり、詳細設定を開かなくても見える
+ await expect(purpose).toBeVisible();
  await expect(purpose).toHaveValue('demo-marriage');
  await purpose.selectOption('');
  await expect(purpose).toHaveValue('');
@@ -231,7 +232,8 @@ test('目的別購入一覧の追加は選択中の有効な目的を初期入�
  await expect(editor).toHaveCount(0);
  await expect(advanced.locator('summary')).toContainText('目的：結婚');
  await add.click();
- await editor.locator('summary').filter({hasText:'詳細設定'}).click();
+ // 大分類（目的）は基本欄にあり、詳細設定を開かなくても見える
+ await expect(purpose).toBeVisible();
  await expect(purpose).toHaveValue('demo-marriage');
  await editor.getByLabel('商品名',{exact:true}).fill('架空の結婚用購入品');
  await editor.getByRole('button',{name:'保存',exact:true}).click();
@@ -242,7 +244,7 @@ test('目的別購入一覧の追加は選択中の有効な目的を初期入�
  if(!await filter.isVisible())await advanced.locator('summary').click();
  await filter.selectOption('unclassified');
  await add.click();
- await editor.locator('summary').filter({hasText:'詳細設定'}).click();
+ await expect(purpose).toBeVisible();
  await expect(purpose).toHaveValue('');
  await editor.getByRole('button',{name:'閉じる',exact:true}).click();
  await expect(editor).toHaveCount(0);
