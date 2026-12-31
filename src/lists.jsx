@@ -4,7 +4,7 @@ import {WishlistCards} from './wishlist-cards.jsx';
 import {ItemPhoto} from './item-thumbnail.jsx';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {normalizeOrder,homeSections} from './layout-preferences.js';
-import { budget, budgetBreakdown, effectiveDay, offsetLabel, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, purchaseDisplayGroup, purchaseGroupLabels, itemDisplayStatus, itemStatusPatch, ownedWithPendingPurchase, listComplete, listDefaultStatus, listMatchesStatus, taskProgressPatch } from './model.js';
+import { budget, budgetBreakdown, effectiveDay, offsetLabel, sortByEffectiveDay, hasActual, hasEstimate, missingEstimateCount, includesPurchase, safeUrl, todayIn, validDay, purchaseIssues, purchaseOverview, purchaseDisplayGroup, purchaseGroupLabels, itemDisplayStatus, itemStatusPatch, ownedWithPendingPurchase, purchaseAmountPresentation, listComplete, listDefaultStatus, listMatchesStatus, taskProgressPatch } from './model.js';
 import { itemStatuses, tables } from './schema.js';
 import {preparationRows,preparationDeadlineMatches} from './preparation.js';
 import { OfferComparison } from './offers.jsx';
@@ -166,6 +166,7 @@ function Row({ row, meta, edit, inspect=edit, change, enabled, onDelete, detaile
   const href = safeUrl(data.url);
   const phoneHref = kind==='contacts' ? telHref(data.phone) : '';
   const issues = kind==='items' ? purchaseIssues(data) : [];
+  const amountView = kind==='items' ? purchaseAmountPresentation(data) : null;
   const comparisonUrl = kind==='items' ? itemComparisonUrl(data) : '';
   const thumbnail=kind==='items'?data.thumbnail:'';
   const completed = complete(row,table.completion);
@@ -183,7 +184,7 @@ function Row({ row, meta, edit, inspect=edit, change, enabled, onDelete, detaile
   if(compactPurchase){
     return <article className={'record record-compact purchase-compact-row'+(savedReceipt?' purchase-saved-row':'')}>
       <div className="purchase-compact-top"><h3><button className={'text-button'+(targetRef?' saved-purchase-target':'')} ref={targetRef} onClick={()=>edit(row)}>{label}</button></h3><button type="button" className="button secondary purchase-edit-icon" aria-label={label+'を編集'} onClick={()=>edit(row)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20H4v-8L15 1l8 8-11 11zM13 3l8 8"/></svg></button></div>
-      <div className="purchase-compact-meta"><div className="record-amount"><small>{hasActual(data)?'実額':includesPurchase(data)?'仮予算':'予算対象外'}</small><strong>{hasActual(data)?yen(data.actualPrice):includesPurchase(data)?hasEstimate(data)?yen(Number(data.estimatedPrice)):'未入力':'—'}</strong></div><span className="tag">{ownedWithPendingPurchase(data)?'所有・追加分検討中':purchaseGroupLabels[purchaseDisplayGroup(data)]}</span></div>
+      <div className="purchase-compact-meta"><div className="record-amount"><small>{amountView.label}</small><strong>{amountView.amount==null?(amountView.target?'未入力':'—'):yen(amountView.amount)}</strong></div><span className="tag" data-purchase-target={amountView.target?'in':'out'}>{amountView.target?'購入対象':'購入対象外'}</span><span className="tag purchase-group-tag">{ownedWithPendingPurchase(data)?'所有・追加分検討中':purchaseGroupLabels[purchaseDisplayGroup(data)]}</span></div>
       {savedReceipt&&<div className="purchase-inline-receipt"><span>登録済み・{savedReceipt.category}</span><button type="button" className="button secondary" onClick={dismissReceipt}>登録結果を閉じる</button></div>}
       {issues.length>0&&<p className="purchase-compact-issues">{issues.map(key=>key==='buy'&&ownedWithPendingPurchase(data)?'所有・追加購入予定（追加分は未注文）':purchaseIssueLabels[key]).join(' ・ ')}</p>}
       <details className="record-more purchase-compact-details"><summary>詳細・操作</summary>
@@ -209,12 +210,12 @@ function Row({ row, meta, edit, inspect=edit, change, enabled, onDelete, detaile
         <h3><button className={'text-button'+(targetRef?' saved-purchase-target':'')} ref={targetRef} onClick={event => inspect(row,event.currentTarget)}>{label}</button></h3>
         {summary.length > 0 && <p className="record-summary">{summary.join(' ・ ')}</p>}
       </div>
-      {kind === 'items' && includesPurchase(data) && <div className="record-amount">
-        <small>{hasActual(data) ? '実額' : '仮予算'}</small>
-        <strong>{hasActual(data)?yen(data.actualPrice):hasEstimate(data)?yen(Number(data.estimatedPrice)):'未入力'}</strong>
+      {kind === 'items' && <div className="record-amount">
+        <small>{amountView.label}</small>
+        <strong>{amountView.amount==null?(amountView.target?'未入力':'—'):yen(amountView.amount)}</strong>
+        <span className="tag" data-purchase-target={amountView.target?'in':'out'}>{amountView.target?'購入対象':'購入対象外'}</span>
       </div>}
     </div>
-    {kind==='items'&&!includesPurchase(data)&&Array.isArray(data.offers)&&data.offers.length>0&&<p className="muted">購入対象外・予算集計に含まれません</p>}
     {issues.length>0 && <p className="muted">確認：{issues.map(key=>key==='buy'&&ownedWithPendingPurchase(data)?'追加分は未注文':purchaseIssueLabels[key]).join(' ・ ')}</p>}
     {kind === 'items' && data.notes && detailed && <p className="record-note">{data.notes}</p>}
     {kind === 'items' && <OfferComparison offers={data.offers}/>}
