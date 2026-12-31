@@ -24,7 +24,9 @@ test('連絡帳: 独立した2画面がエミュレーターで投稿を相互�
   await A.getByLabel('新しいテーマ').fill('架空の旅行');
   await expect(A.getByRole('button',{name:'テーマを作成'})).toBeEnabled({timeout:20000});
   await A.getByRole('button',{name:'テーマを作成'}).click();
-  for(const page of [A,B])await page.getByRole('button',{name:/架空の旅行/}).click();
+  // The creator lands inside the new theme; the partner opens it from the list.
+  await expect(A.getByRole('heading',{name:'架空の旅行',exact:true})).toBeVisible();
+  await B.getByRole('button',{name:/架空の旅行/}).click();
   await A.getByLabel('メッセージ').fill('宿泊先の候補を比較');
   await B.getByLabel('メッセージ').fill('交通費を確認 '+ '架空の長い本文'.repeat(24));
   await Promise.all([A.getByRole('button',{name:'送信'}).click(),B.getByRole('button',{name:'送信'}).click()]);
