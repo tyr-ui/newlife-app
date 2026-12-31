@@ -17,7 +17,7 @@ import { test } from 'node:test';
 import { parseScreenshot,intakePatch,extractPriceHints } from '../src/screenshot-intake.js';
 import { comparisonUrl, itemComparisonUrl } from '../src/comparison-links.js';
 import { checkScreenshotImage, ocrImageSize, screenshotImageType } from '../src/screenshot-ocr.js';
-import { itemStatusPatch, taskProgressPatch, hasEstimate, missingEstimateCount, canAdoptOfferBudget, purchaseDisplayGroup, itemDisplayStatus, ownedWithPendingPurchase, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, sortByEffectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
+import { itemStatusPatch, taskProgressPatch, hasEstimate, missingEstimateCount, canAdoptOfferBudget, purchaseDisplayGroup, purchaseAmountPresentation, actualPriceHint, itemDisplayStatus, ownedWithPendingPurchase, listComplete, listDefaultStatus, listMatchesStatus, backupFiles, budget, budgetBreakdown, purchaseIssues, purchaseOverview, createBackup, effectiveDay, sortByEffectiveDay, pack, parseImport, recordKey, safeUrl, validDay, validateImage } from '../src/model.js';
 import { floorplan, legacyFixture } from './fixtures.js';
 import {normalizeLayout,moveItem,defaultTabs,homeSections} from '../src/layout-preferences.js';
 import { suggestedPurchaseCategory, formatPurchaseHandoff } from '../src/purchase-transfer.js';
@@ -63,6 +63,25 @@ test('不正な型、重複ID、サイズ超過を拒否し、nullと未知キ�
   assert.deepEqual(backup.data.meta['__proto__'], { special: true });
   assert.deepEqual(backup.data['__proto__'], { demo: 1 });
   assert.equal({}.special, undefined);
+});
+
+test('購入品の金額表示と購入対象を状態で出し分ける (#8/#10)', () => {
+  // 対象内: 実額 > 仮予算 > 未入力（0円と混同しない）
+  assert.deepEqual(purchaseAmountPresentation({status:'受取済み',purchasePlanned:true,estimatedPrice:5000,actualPrice:4200}),{target:true,label:'実額',amount:4200});
+  assert.deepEqual(purchaseAmountPresentation({status:'検討中',purchasePlanned:true,estimatedPrice:5000,actualPrice:null}),{target:true,label:'仮予算',amount:5000});
+  assert.deepEqual(purchaseAmountPresentation({status:'検討中',purchasePlanned:true,estimatedPrice:null,actualPrice:null}),{target:true,label:'仮予算',amount:null});
+  assert.deepEqual(purchaseAmountPresentation({status:'受取済み',purchasePlanned:true,actualPrice:0,actualPriceRecorded:true}),{target:true,label:'実額',amount:0});
+  // 対象外・見送り: 記録済み金額は消さず集計外と明示する
+  assert.deepEqual(purchaseAmountPresentation({status:'受取済み',purchasePlanned:false,actualPrice:4200}),{target:false,label:'実額（集計外）',amount:4200});
+  assert.deepEqual(purchaseAmountPresentation({status:'見送り',purchasePlanned:true,estimatedPrice:5000}),{target:false,label:'仮予算（集計外）',amount:5000});
+  assert.deepEqual(purchaseAmountPresentation({status:'検討中',purchasePlanned:false}),{target:false,label:'予算対象外',amount:null});
+  // 実額欄の案内は購入の進み具合で切り替わる（欄自体は常時編集可）
+  assert.match(actualPriceHint({status:'検討中',purchasePlanned:true,actualPrice:''}),/購入前は仮予算が基準/);
+  assert.match(actualPriceHint({status:'注文済み',purchasePlanned:true,actualPrice:''}),/実額を入力してください/);
+  assert.match(actualPriceHint({status:'受取済み',purchasePlanned:true,actualPrice:'4200'}),/実額で計上/);
+  assert.match(actualPriceHint({status:'所有',purchasePlanned:true,actualPrice:''}),/所有品です/);
+  assert.match(actualPriceHint({status:'受取済み',purchasePlanned:false,actualPrice:4200}),/購入対象外のため/);
+  assert.match(actualPriceHint({status:'見送り',purchasePlanned:true,actualPrice:4200}),/見送りのため/);
 });
 
 test('品目合計を数量で再乗算せず、実額と仮予算を二重計上しない', () => {
