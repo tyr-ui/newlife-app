@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 
-// Demo goods scope: 28 items (検討中25・手配済み2・所有・購入済み1・見送り1),
-// plus 2 wishlist items that must stay out of every count and list here.
+// Demo goods scope: 28 items (検討中25・手配済み2・見送り1),
+// ownership is an overlapping facet (1 item); 2 wishlist items stay outside.
 test('購入・備品の状態チップは件数付きで所有・検討中・手配済み・見送りを切り替えられる',async({page})=>{
  for(const width of [320,390]){
   await page.setViewportSize({width,height:844});
@@ -16,6 +16,10 @@ test('購入・備品の状態チップは件数付きで所有・検討中・�
     expect((await chip(name).boundingBox()).height).toBeGreaterThanOrEqual(44);
   }
   await expect(chip('全状態 28件')).toHaveAttribute('aria-pressed','true');
+  await expect(chips).toHaveAccessibleDescription('所有・購入済みは他の状態にも含まれます。');
+  const readCount=async pattern=>Number((await chips.getByRole('button',{name:pattern}).textContent()).match(/(\d+)件$/)[1]);
+  const states=await Promise.all([/^検討中 /,/^手配済み /,/^見送り /].map(readCount));
+  expect(states.reduce((sum,count)=>sum+count,0)).toBe(await readCount(/^全状態 /));
   expect(await chips.evaluate(el=>getComputedStyle(el).overflowX)).toBe('auto');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 
@@ -34,6 +38,7 @@ test('購入・備品の状態チップは件数付きで所有・検討中・�
   await chip('手配済み 2件').click();
   await expect(rows).toHaveCount(2);
   await expect(page.getByText('架空の冷蔵庫',{exact:true})).toBeVisible();
+  await expect(page.getByText('架空の洗濯機',{exact:true})).toBeVisible();
   await chip('見送り 1件').click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('架空の椅子');
