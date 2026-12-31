@@ -24,7 +24,7 @@ test('クイック追加の結果から期限設定へ直行でき、期限欄�
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 
-test('新規ToDoは入口によらず状況が未着手で題名にフォーカスし、分類は任意と分かる',async({page})=>{
+test('新規ToDoは入口によらず状況が未着手で題名にフォーカスし、細かい分類は詳細設定に畳まれる',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.goto(compact);
  const nav=page.getByRole('navigation',{name:'主な画面'});
@@ -35,7 +35,11 @@ test('新規ToDoは入口によらず状況が未着手で題名にフォーカ�
  let dialog=page.getByRole('dialog');
  await expect(dialog.getByLabel('手続き名',{exact:true})).toBeFocused();
  await expect(dialog.getByLabel('状況',{exact:true})).toHaveValue('未着手');
- await expect(dialog.getByLabel('分類（任意・未分類でよい）',{exact:true})).toHaveValue('');
+ let stage=dialog.getByLabel('分類（任意・未分類でよい）',{exact:true});
+ await expect(stage).toBeHidden();
+ await dialog.locator('summary').filter({hasText:'詳細設定'}).click();
+ await expect(stage).toBeVisible();
+ await expect(stage).toHaveValue('');
  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
  await expect(dialog).toHaveCount(0);
  // 自由ToDo入口も同じ初期値・フォーカス
@@ -43,7 +47,11 @@ test('新規ToDoは入口によらず状況が未着手で題名にフォーカ�
  dialog=page.getByRole('dialog');
  await expect(dialog.getByLabel('ToDo名',{exact:true})).toBeFocused();
  await expect(dialog.getByLabel('状況',{exact:true})).toHaveValue('未着手');
- await expect(dialog.getByLabel('分類（任意・未分類でよい）',{exact:true})).toHaveValue('');
+ stage=dialog.getByLabel('分類（任意・未分類でよい）',{exact:true});
+ await expect(stage).toBeHidden();
+ await dialog.locator('summary').filter({hasText:'詳細設定'}).click();
+ await expect(stage).toBeVisible();
+ await expect(stage).toHaveValue('');
  await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
  await expect(dialog).toHaveCount(0);
 });

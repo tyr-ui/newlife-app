@@ -681,7 +681,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
             {renderField('title',fields.title)}
             <div>{renderField('due',fields.due)}{validDay(fixedDate)&&pastDueNotice}</div>
             <div>{renderField('assignee',fields.assignee)}{taskAssigneeNotice&&<p className="notice" id={taskAssigneeId} role="status">「対応中」ですが担当が未入力です。</p>}</div>
-            {renderField('stage',fields.stage)}
+            {purposeEditable&&<label>大分類（目的）<select aria-label="大分類（目的）" value={purpose} onChange={event=>setPurpose(event.target.value)}><option value="">未分類</option>{purpose&&!purposeCatalog.some(p=>p.id===purpose)&&<option value={purpose}>以前の分類（要確認）</option>}{purposeCatalog.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
             {renderField('status',fields.status)}
             <details className="purchase-edit-section" data-editor-details="tasks" open={detailsOpen} onToggle={event=>{
               const open=event.currentTarget.open;
@@ -689,7 +689,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
             }}>
               <summary>詳細設定</summary>
               <div className="editor-fields">
-                {purposeEditable&&<label>大分類（目的）<select aria-label="大分類（目的）" value={purpose} onChange={event=>setPurpose(event.target.value)}><option value="">未分類</option>{purpose&&!purposeCatalog.some(p=>p.id===purpose)&&<option value={purpose}>以前の分類（要確認）</option>}{purposeCatalog.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+                {renderField('stage',fields.stage)}
                 {classifiable&&<label>ToDoの種類<select aria-label="ToDoの種類" aria-describedby={showClassificationHelp?classificationHelpId:undefined} value={classification} onChange={event=>{
                   if(validation===missingTitleMessage())setValidation('');
                   setClassification(event.target.value);
