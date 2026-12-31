@@ -49,13 +49,22 @@ test('明示された架空の連絡帳だけに3入口があり、同じメモ�
  await expect(notebook(page)).not.toContainText('架空の返信・テスト');
  expect(external).toEqual([]);
 });
-test('通常既定デモ・従来デモでは入口がなく、空の架空デモはホームに0件表示しない',async({page})=>{
+test('通常既定デモは暮らしに連絡帳を表示するが接続せず、従来デモは維持する',async({page})=>{
  for(const url of ['/?demo=1','/?demo=1&ui=live','/?demo=1&ui=legacy&notebook=1']){
   await page.goto(url);
   await expect(homeAttention(page)).toHaveCount(0);
   if(url.includes('ui=legacy'))continue;
   await nav(page).getByRole('button',{name:url.includes('ui=live')?'メモ':'暮らし',exact:true}).click();
-  await expect(page.getByRole('button',{name:'連絡帳',exact:true})).toHaveCount(0);
+  if(url==='/?demo=1'){
+   const menu=page.getByRole('region',{name:'暮らしのメニュー'});
+   const tile=menu.getByRole('button',{name:/^連絡帳/});
+   await expect(tile).toBeVisible();
+   await expect(tile).toBeDisabled();
+   await expect(tile).toContainText('専用デモで確認できます');
+   await menu.getByRole('button',{name:'すべての機能を見る'}).click();
+   await expect(tile).toBeVisible();
+   await expect(tile).toBeDisabled();
+  }else await expect(page.getByRole('button',{name:'連絡帳',exact:true})).toHaveCount(0);
   await nav(page).getByRole('button',{name:'記録',exact:true}).click();
   await expect(page.getByRole('button',{name:'連絡帳に記録する',exact:true})).toHaveCount(0);
  }
