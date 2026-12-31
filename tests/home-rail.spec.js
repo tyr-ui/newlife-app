@@ -181,3 +181,27 @@ test('都営の15分基準の本文のみを平常運転と混同せず表示す
  await expect(rail).not.toContainText('新宿線 平常');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
+
+test('JR・東武のBot参考と未掲載を区別し、選択時に取得元が分かる',async({page,baseURL})=>{
+ await page.route('**/*',r=>{
+  const url=r.request().url();
+  if(new URL(url).origin===new URL(baseURL).origin)return r.continue();
+  if(url.startsWith('https://public.api.bsky.app/'))return r.fulfill({json:{feed:[{post:{author:{did:'did:plc:f2nbethp4g7xfdthyv2wipjo'},record:{createdAt:new Date().toISOString(),text:'南武線[川崎～立川] : 🕒ダイヤ乱れ'}}}]}});
+  return r.abort();
+ });
+ await page.setViewportSize({width:320,height:568});
+ await page.goto('/?demo=1&rail=live');
+ const rail=page.getByRole('region',{name:'運行情報'});
+ await rail.getByRole('button',{name:'路線設定'}).click();
+ const select=rail.getByRole('combobox',{name:'追加する路線'});
+ await expect(select.getByRole('option',{name:'南武線（Bot参考）'})).toHaveCount(1);
+ await expect(select.getByRole('option',{name:'山手線（リンクのみ）'})).toHaveCount(1);
+ for(const line of ['南武線','東武スカイツリーライン']){
+  await select.selectOption(line);await rail.getByRole('button',{name:'追加',exact:true}).click();
+ }
+ await rail.getByRole('button',{name:'路線を保存'}).click();
+ await expect(rail.getByRole('list',{name:'乱れている路線'})).toContainText('南武線（Bot参考）');
+ await expect(rail).toContainText('東武スカイツリーライン Bot掲載なし（運行未確認）');
+ await expect(rail).not.toContainText('東武スカイツリーライン 平常');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});

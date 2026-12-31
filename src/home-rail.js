@@ -1,9 +1,9 @@
 // Preset route catalog and public status adapters. Custom routes are link-only.
 export const RAIL_GROUPS=Object.freeze({
- 'JR東日本':Object.freeze(['山手線','中央線快速','中央・総武線各駅停車','京浜東北線','埼京線','湘南新宿ライン','上野東京ライン','東海道線','横須賀線','総武線快速','京葉線','常磐線','武蔵野線','南武線','横浜線','青梅線']),
+ 'JR東日本':Object.freeze(['山手線','中央線快速','中央・総武線各駅停車','京浜東北線','埼京線','湘南新宿ライン','上野東京ライン','東海道線','横須賀線','総武線快速','京葉線','常磐線','武蔵野線','南武線','横浜線','青梅線','高崎線']),
  '東京メトロ':Object.freeze(['銀座線','丸ノ内線','日比谷線','東西線','千代田線','有楽町線','半蔵門線','南北線','副都心線']),
  '都営地下鉄':Object.freeze(['浅草線','三田線','新宿線','大江戸線']),
- '私鉄・その他':Object.freeze(['京王線','京王新線','井の頭線','小田急小田原線','小田急多摩線','東急東横線','東急田園都市線','東急目黒線','東急大井町線','東急池上線','東急多摩川線','西武池袋線','西武新宿線','東武東上線','東武スカイツリーライン','京急本線','京成本線','成田スカイアクセス線','つくばエクスプレス','りんかい線','ゆりかもめ','日暮里・舎人ライナー','東京モノレール'])
+ '私鉄・その他':Object.freeze(['京王線','京王新線','井の頭線','小田急小田原線','小田急多摩線','東急東横線','東急田園都市線','東急目黒線','東急大井町線','東急池上線','東急多摩川線','西武池袋線','西武新宿線','東武東上線','東武スカイツリーライン','京急本線','京成本線','成田スカイアクセス線','つくばエクスプレス','りんかい線','ゆりかもめ','日暮里・舎人ライナー','東京モノレール','相鉄線'])
 });
 export const RAIL_LIMIT=8, RAIL_KEY='newlife-rail-lines-v2';
 export const RAIL_DEFAULT_LINES=Object.freeze(['京王新線','小田急小田原線','千代田線']);
@@ -80,7 +80,8 @@ const railSources=[
  ['りんかい線','https://service.twr.co.jp/rinkai/public/information?lang=ja',['りんかい線']],
  ['ゆりかもめ','https://www.yurikamome.co.jp/info/operation/',['ゆりかもめ']],
  ['日暮里・舎人ライナー','https://www.kotsu.metro.tokyo.jp/nippori_toneri/schedule/',['日暮里・舎人ライナー']],
- ['東京モノレール（JR東日本提供）','https://traininfo.jreast.co.jp/train_info/line.aspx?gid=1&lineid=monorail',['東京モノレール']]
+ ['東京モノレール（JR東日本提供）','https://traininfo.jreast.co.jp/train_info/line.aspx?gid=1&lineid=monorail',['東京モノレール']],
+ ['相模鉄道','https://www.sotetsu.co.jp/train/status/',['相鉄線']]
 ];
 const railSourceByLine=new Map(railSources.flatMap(([name,url,lines])=>lines.map(line=>[line,{name,url}])));
 export function railOfficialSources(lines,custom=[]){
@@ -104,9 +105,9 @@ export function railOfficialSources(lines,custom=[]){
 // status page, so those three lines use the next-best source the user
 // approved: the public Bluesky posts of 運行状況Bot(関東), fetched from the
 // keyless Bluesky public API. The bot posts the list of disrupted lines
-// when the list changes (not on a fixed interval); a line absent from the freshest list is shown
-// as "遅延情報なし" (not "平常") with the list time, and a list older
-// than 12 hours is shown as 未取得.
+// when the list changes (not on a fixed interval). Missing entries do not
+// prove normal operation; reference results are explicitly labelled, and old
+// lists are shown as unconfirmed rather than current.
 // If this source stops working, replace this provider; the official links
 // above stay as the fallback.
 export const RAIL_AUTO_LINES=Object.freeze({
@@ -128,7 +129,25 @@ export const RAIL_BOT_LINES=Object.freeze({
  '有楽町線':'東京メトロ有楽町線',
  '半蔵門線':'東京メトロ半蔵門線',
  '南北線':'東京メトロ南北線',
- '副都心線':'東京メトロ副都心線'
+ '副都心線':'東京メトロ副都心線',
+ // Exact headers observed in the public author feed on 2026-12-31 JST.
+ '中央線快速':'中央線(快速)[東京～高尾]',
+ '中央・総武線各駅停車':'中央総武線(各停)',
+ '湘南新宿ライン':'湘南新宿ライン',
+ '南武線':'南武線[川崎～立川]',
+ '高崎線':'高崎線',
+ '東武スカイツリーライン':'東武スカイツリーライン',
+ '上野東京ライン':'上野東京ライン',
+ '京葉線':'京葉線',
+ '東海道線':'東海道本線[東京～熱海]',
+ '横須賀線':'横須賀線',
+ '総武線快速':'総武線(快速)[東京～千葉]',
+ '京浜東北線':'京浜東北根岸線',
+ '青梅線':'青梅線',
+ '東武東上線':'東武東上線',
+ '東急東横線':'東急東横線',
+ '京急本線':'京急本線',
+ '相鉄線':'相鉄線'
 });
 // Quiet statuses collapse into one small line on the home card; anything
 // else (delay, suspension, planned cancellations) is shown prominently.
@@ -136,7 +155,12 @@ export function isQuietRailStatus(status){
  return typeof status==='string'&&(status==='15分以上の遅延なし'||/^(遅延情報なし|平常運転|平常|ほぼ平常)/.test(status));
 }
 export const RAIL_AUTO_LINE_NAMES=Object.freeze([...Object.keys(RAIL_AUTO_LINES),...Object.keys(RAIL_BOT_LINES)]);
-export const RAIL_AUTO_ATTRIBUTION='都営：東京都交通局・公共交通オープンデータ協議会（CC BY 4.0）／京王新線・小田急小田原線・東京メトロ各線：運行状況Bot(関東)のBluesky公開投稿（変化時に投稿される異常路線一覧）';
+export const RAIL_AUTO_ATTRIBUTION='都営：東京都交通局・公共交通オープンデータ協議会（CC BY 4.0）／その他のBot対応路線：運行状況Bot(関東)のBluesky公開投稿（非公式・変化時に投稿される異常路線一覧）';
+export const RAIL_BOT_UNCONFIRMED='Bot掲載なし（運行未確認）';
+export const RAIL_BOT_AGED='Bot情報が古い（運行未確認）';
+export function railSourceLabel(line){
+ return Object.hasOwn(RAIL_AUTO_LINES,line)?'公式API':Object.hasOwn(RAIL_BOT_LINES,line)?'Bot参考':'リンクのみ';
+}
 export const RAIL_REFRESH_INTERVAL_MS=5*60*1000;
 export const RAIL_RESUME_THROTTLE_MS=30*1000;
 const autoLineSet=new Set(RAIL_AUTO_LINE_NAMES);
@@ -144,11 +168,14 @@ const quietLabel=status=>status==='15分以上の遅延なし'?status:status.sta
 export function summarizeRailView({shown=[],statuses={},state='idle',failedLines=[],demo=false}={}){
  const failedSet=new Set(failedLines);
  const loading=state==='loading';
- const alerts=[],quietGroups=new Map(),failed=[],loadingLines=[],unfetched=[];
+ const alerts=[],quietGroups=new Map(),uncertainGroups=new Map(),failed=[],loadingLines=[],unfetched=[];
  for(const line of shown){
   const status=statuses[line];
-  if(status&&isQuietRailStatus(status.status)){
-   const label=quietLabel(status.status);
+  if(status&&(status.status===RAIL_BOT_UNCONFIRMED||status.status===RAIL_BOT_AGED)){
+   if(!uncertainGroups.has(status.status))uncertainGroups.set(status.status,[]);
+   uncertainGroups.get(status.status).push(line);
+  }else if(status&&isQuietRailStatus(status.status)){
+   const label=(status.reference?'Bot参考：':'')+quietLabel(status.status);
    if(!quietGroups.has(label))quietGroups.set(label,[]);
    quietGroups.get(label).push(line);
   }else if(status){
@@ -164,11 +191,12 @@ export function summarizeRailView({shown=[],statuses={},state='idle',failedLines
  const failedAny=failed.length>0||state==='failed';
  const chip=alerts.length?`⚠ ${alerts.length}路線に乱れ`
   :failedAny?(quietGroups.size?'一部取得失敗':'取得失敗')
-  :quietGroups.size?['遅延情報なし','15分以上の遅延なし','平常'].filter(label=>quietGroups.has(label)).join('・')
+  :quietGroups.size?[...quietGroups.keys()].join('・')
+  :uncertainGroups.size?'運行未確認'
   :loading?'取得中…':demo?'未取得（デモ）':'未取得';
  const showChip=shown.length>0&&(alerts.length>0||failedAny||!quietGroups.size);
  return {
-  alerts,quietGroups:[...quietGroups],failed,loadingLines,unfetched,
+  alerts,quietGroups:[...quietGroups],uncertainGroups:[...uncertainGroups],failed,loadingLines,unfetched,
   loading,failedAny,chip,showChip,
   failedLabel:'取得できませんでした',
   unfetchedLabel:demo?'未取得（デモ）':'未取得',
@@ -178,9 +206,9 @@ export function summarizeRailView({shown=[],statuses={},state='idle',failedLines
 // gaps of hours with no post are normal (observed 2026-12-26: last post
 // 09:50 JST, still current at 11:40). A 25-minute freshness cutoff therefore
 // discarded valid lists as 取得失敗. Accept lists up to 12 hours old and
-// surface the list time (status.date / 情報日時) instead of implying the
-// status is live; older than that the bot is treated as stopped (未取得).
-const BOT_STALE_MS=12*60*60*1000, BOT_CLUSTER_MS=3*60*1000;
+// surface the list time (status.date / 情報日時). After 90 minutes show
+// unconfirmed, and after 12 hours treat the feed as unavailable.
+const BOT_STALE_MS=12*60*60*1000, BOT_REFERENCE_FRESH_MS=90*60*1000, BOT_CLUSTER_MS=3*60*1000;
 function cleanBotStatus(raw){
  const afterArrow=raw.includes('➡️')?raw.split('➡️').pop():raw;
  return afterArrow.replace(/[^\p{L}\p{N}・ー〜~()（）/／\s]/gu,'').trim();
@@ -192,7 +220,7 @@ export function parseBotFeed(feed,now=Date.now()){
   .sort((a,b)=>b.at-a.at);
  if(!posts.length)throw Error('rail fetch failed');
  const newest=posts[0].at;
- if(now-newest>BOT_STALE_MS)throw Error('rail fetch failed');
+ if(now-newest>BOT_STALE_MS||newest-now>3*60*1000)throw Error('rail fetch failed');
  const found=new Map();
  for(const post of posts){
   if(newest-post.at>BOT_CLUSTER_MS)break;
@@ -213,9 +241,10 @@ export function parseBotFeed(feed,now=Date.now()){
  for(const [line,botName] of Object.entries(RAIL_BOT_LINES)){
   const hit=found.get(botName);
   if(hit&&!hit.status)continue;
-  result[line]=hit
-   ?{status:hit.status,text:'',date:new Date(newest).toISOString(),valid:null}
-   :{status:'遅延情報なし',text:'最新の一覧に掲載なし',date:new Date(newest).toISOString(),valid:null};
+  result[line]={
+   status:now-newest>BOT_REFERENCE_FRESH_MS?RAIL_BOT_AGED:hit?hit.status:RAIL_BOT_UNCONFIRMED,
+   text:'',date:new Date(newest).toISOString(),valid:null,reference:true
+  };
  }
  return result;
 }

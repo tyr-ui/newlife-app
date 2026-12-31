@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bumpCounter, counterActorOn, counterColor, counterColors, counterCountOn, counterMonth, counterPresets, monthSwipeDelta, toggleCounterDay, validateCounter } from '../src/counters.js';
 import { pack, unpack, createBackup, parseImport } from '../src/model.js';
-import { fetchRailStatuses, isQuietRailStatus, summarizeRailView, fetchRailJson, normalizeCustomRail, normalizeRailConfig, readRailConfig, storeRailConfig, RAIL_KEY, RAIL_CONFIG_KEY, railOfficialSources } from '../src/home-rail.js';
+import { fetchRailStatuses, parseBotFeed, railSourceLabel, RAIL_BOT_UNCONFIRMED, RAIL_BOT_AGED, isQuietRailStatus, summarizeRailView, fetchRailJson, normalizeCustomRail, normalizeRailConfig, readRailConfig, storeRailConfig, RAIL_KEY, RAIL_CONFIG_KEY, railOfficialSources } from '../src/home-rail.js';
 
 test('回数記録は日付別に加減でき、0回の日は消える', () => {
   let d = { id: 'c1', title: '運動', active: true, days: [] };
@@ -44,19 +44,19 @@ test('運行情報は都営と京王新線・小田急・東京メトロを自�
   assert.equal(result.statuses['京王新線'].status, 'ダイヤ乱れ');
   assert.equal(result.statuses['千代田線'].status, '運転見合わせ');
   assert.equal(result.statuses['丸ノ内線'].status, 'ダイヤ乱れ');
-  assert.equal(result.statuses['銀座線'].status, '遅延情報なし');
-  // 最新一覧に無い路線は「遅延情報なし」で、平常とは表示しない。
-  assert.equal(result.statuses['小田急小田原線'].status, '遅延情報なし');
+  assert.equal(result.statuses['銀座線'].status, RAIL_BOT_UNCONFIRMED);
+  // 最新一覧に無い路線は運行未確認で、平常とは表示しない。
+  assert.equal(result.statuses['小田急小田原線'].status, RAIL_BOT_UNCONFIRMED);
   assert.equal(result.statuses['山手線'], undefined);
   assert.ok(result.fetchedAt);
   await assert.rejects(() => fetchRailStatuses(['新宿線'], async () => ({ ok: false })));
   await assert.rejects(() => fetchRailStatuses(['京王新線'], async () => ({ ok: false })));
-  // Botは変化時にしか投稿しないため、数時間前の一覧も時点付きで受け入れる。
+  // Botは変化時の投稿。古い一覧を現時点の乱れ・平常として扱わない。
   const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
   const aged = async () => ({ ok: true, json: async () => ({ feed: [{ post: { author: { did: 'did:plc:f2nbethp4g7xfdthyv2wipjo' }, record: { createdAt: twoHoursAgo, text: '京王新線 : 🕒ダイヤ乱れ\n架空の遅延案内' } } }] }) });
   const agedResult = await fetchRailStatuses(['京王新線', '小田急小田原線'], aged);
-  assert.equal(agedResult.statuses['京王新線'].status, 'ダイヤ乱れ');
-  assert.equal(agedResult.statuses['小田急小田原線'].status, '遅延情報なし');
+  assert.equal(agedResult.statuses['京王新線'].status, RAIL_BOT_AGED);
+  assert.equal(agedResult.statuses['小田急小田原線'].status, RAIL_BOT_AGED);
   assert.equal(agedResult.fetchedAt, twoHoursAgo);
   const stale = async () => ({ ok: true, json: async () => ({ feed: [{ post: { author: { did: 'did:plc:f2nbethp4g7xfdthyv2wipjo' }, record: { createdAt: '2020-01-01T00:00:00Z', text: '京王新線 : 🕒ダイヤ乱れ\n古い情報' } } }] }) });
   await assert.rejects(() => fetchRailStatuses(['京王新線'], stale));
@@ -251,4 +251,33 @@ test('都営の状態コードなしの15分基準案内は閾値付きで表示
  assert.deepEqual(view.quietGroups,[['15分以上の遅延なし',['新宿線']]]);
  assert.equal(view.chip,'15分以上の遅延なし');
  await assert.rejects(()=>fetchRailStatuses(['浅草線'],fetcher));
+});
+
+test('実データで照合したJR5路線・東武1路線の別名だけを参考情報として照合する',()=>{
+ const now=Date.now(),feed=text=>[{post:{author:{did:'did:plc:f2nbethp4g7xfdthyv2wipjo'},record:{createdAt:new Date(now).toISOString(),text}}}];
+ const r=parseBotFeed(feed('中央線(快速)[東京～高尾] : 🕒ダイヤ乱れ\n\n中央総武線(各停) : 🛑運転見合わせ\n\n湘南新宿ライン : 🕒ダイヤ乱れ\n\n南武線[川崎～立川] : 🚋平常運転➡️🕒ダイヤ乱れ\n\n高崎線 : 🚋平常運転\n\n東武スカイツリーライン : 🕒ダイヤ乱れ'),now);
+ for(const line of ['中央線快速','中央・総武線各駅停車','湘南新宿ライン','南武線','高崎線','東武スカイツリーライン']){
+  assert.equal(r[line].reference,true);assert.equal(railSourceLabel(line),'Bot参考');
+ }
+ assert.equal(r['南武線'].status,'ダイヤ乱れ');
+ assert.equal(r['中央・総武線各駅停車'].status,'運転見合わせ');
+ const missing=parseBotFeed(feed('南武線[浜川崎支線] : 🕒ダイヤ乱れ'),now);
+ assert.equal(missing['南武線'].status,RAIL_BOT_UNCONFIRMED);
+ assert.equal(railSourceLabel('山手線'),'リンクのみ');
+ assert.equal(railSourceLabel('新宿線'),'公式API');
+ const view=summarizeRailView({shown:['南武線','高崎線','京王新線'],statuses:r,state:'ready'});
+ assert.equal(view.alerts.length,1);assert.deepEqual(view.quietGroups,[['Bot参考：平常',['高崎線']]]);
+ assert.deepEqual(view.uncertainGroups,[[RAIL_BOT_UNCONFIRMED,['京王新線']]]);
+ const aged=parseBotFeed(feed('南武線[川崎～立川] : 🕒ダイヤ乱れ'),now+91*60*1000);
+ assert.equal(aged['南武線'].status,RAIL_BOT_AGED);
+ assert.equal(summarizeRailView({shown:['南武線'],statuses:aged,state:'ready'}).chip,'運行未確認');
+});
+
+test('追加の履歴250件で照合したJR7路線・私鉄4路線の掲載名を区別する',()=>{
+ const now=Date.now();
+ const pairs={"上野東京ライン":"上野東京ライン","京葉線":"京葉線","東海道線":"東海道本線[東京～熱海]","横須賀線":"横須賀線","総武線快速":"総武線(快速)[東京～千葉]","京浜東北線":"京浜東北根岸線","青梅線":"青梅線","東武東上線":"東武東上線","東急東横線":"東急東横線","京急本線":"京急本線","相鉄線":"相鉄線"};
+ const feed=[{post:{author:{did:'did:plc:f2nbethp4g7xfdthyv2wipjo'},record:{createdAt:new Date(now).toISOString(),text:Object.values(pairs).map(name=>name+' : 🕒ダイヤ乱れ').join('\n\n')}}}];
+ const result=parseBotFeed(feed,now);
+ for(const line of Object.keys(pairs))assert.equal(result[line].status,'ダイヤ乱れ');
+ assert.deepEqual(railOfficialSources(['相鉄線']),[{name:'相模鉄道',url:'https://www.sotetsu.co.jp/train/status/',lines:['相鉄線']}]);
 });
