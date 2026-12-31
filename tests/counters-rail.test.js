@@ -230,3 +230,25 @@ test('任意路線のリンクはHTTPSのみ、既定路線の上書き・重複
  assert.deepEqual(normalizeRailConfig({lines:[],custom:[custom]}),{lines:[],custom:[]});
  assert.ok(data.has(RAIL_CONFIG_KEY));
 });
+
+test('都営の状態コードなしの15分基準案内は閾値付きで表示し、期限切れや曖昧な応答は取得失敗',async()=>{
+ const now=Date.now(),future=new Date(now+5*60*1000).toISOString(),past=new Date(now-1).toISOString();
+ const date=new Date(now).toISOString();
+ const row=(line,text,valid,extra={})=>({'odpt:railway':'odpt.Railway:Toei.'+line,'odpt:trainInformationText':{ja:text},'dc:date':date,'dct:valid':valid,...extra});
+ const rows=[
+  row('Shinjuku','現在、１５分以上の遅延はありません。',future),
+  row('Asakusa','現在、１５分以上の遅延はありません。',past),
+  row('Mita','詳細は公式サイトをご確認ください。',future),
+  row('Oedo','現在、１５分以上の遅延はありません。',future,{'odpt:trainInformationStatus':{ja:'遅延'}}),
+ ];
+ const fetcher=async()=>({ok:true,json:async()=>rows});
+ const result=await fetchRailStatuses(['新宿線','浅草線','三田線','大江戸線'],fetcher);
+ assert.equal(result.statuses['新宿線'].status,'15分以上の遅延なし');
+ assert.equal(result.statuses['大江戸線'].status,'遅延');
+ assert.deepEqual(result.failedLines,['浅草線','三田線']);
+ assert.equal(result.fetchedAt,date);
+ const view=summarizeRailView({shown:['新宿線'],statuses:result.statuses,state:'ready'});
+ assert.deepEqual(view.quietGroups,[['15分以上の遅延なし',['新宿線']]]);
+ assert.equal(view.chip,'15分以上の遅延なし');
+ await assert.rejects(()=>fetchRailStatuses(['浅草線'],fetcher));
+});
