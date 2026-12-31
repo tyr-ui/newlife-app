@@ -133,14 +133,14 @@ export const RAIL_BOT_LINES=Object.freeze({
 // Quiet statuses collapse into one small line on the home card; anything
 // else (delay, suspension, planned cancellations) is shown prominently.
 export function isQuietRailStatus(status){
- return typeof status==='string'&&/^(遅延情報なし|平常運転|平常|ほぼ平常)/.test(status);
+ return typeof status==='string'&&(status==='15分以上の遅延なし'||/^(遅延情報なし|平常運転|平常|ほぼ平常)/.test(status));
 }
 export const RAIL_AUTO_LINE_NAMES=Object.freeze([...Object.keys(RAIL_AUTO_LINES),...Object.keys(RAIL_BOT_LINES)]);
 export const RAIL_AUTO_ATTRIBUTION='都営：東京都交通局・公共交通オープンデータ協議会（CC BY 4.0）／京王新線・小田急小田原線・東京メトロ各線：運行状況Bot(関東)のBluesky公開投稿（変化時に投稿される異常路線一覧）';
 export const RAIL_REFRESH_INTERVAL_MS=5*60*1000;
 export const RAIL_RESUME_THROTTLE_MS=30*1000;
 const autoLineSet=new Set(RAIL_AUTO_LINE_NAMES);
-const quietLabel=status=>status.startsWith('遅延情報なし')?'遅延情報なし':'平常';
+const quietLabel=status=>status==='15分以上の遅延なし'?status:status.startsWith('遅延情報なし')?'遅延情報なし':'平常';
 export function summarizeRailView({shown=[],statuses={},state='idle',failedLines=[],demo=false}={}){
  const failedSet=new Set(failedLines);
  const loading=state==='loading';
@@ -164,7 +164,7 @@ export function summarizeRailView({shown=[],statuses={},state='idle',failedLines
  const failedAny=failed.length>0||state==='failed';
  const chip=alerts.length?`⚠ ${alerts.length}路線に乱れ`
   :failedAny?(quietGroups.size?'一部取得失敗':'取得失敗')
-  :quietGroups.size?(quietGroups.has('平常')&&quietGroups.has('遅延情報なし')?'遅延情報なし・平常':quietGroups.has('平常')?'平常':'遅延情報なし')
+  :quietGroups.size?['遅延情報なし','15分以上の遅延なし','平常'].filter(label=>quietGroups.has(label)).join('・')
   :loading?'取得中…':demo?'未取得（デモ）':'未取得';
  const showChip=shown.length>0&&(alerts.length>0||failedAny||!quietGroups.size);
  return {
@@ -239,9 +239,16 @@ const railProviders=[
    const result={};
    for(const [line,railway] of Object.entries(RAIL_AUTO_LINES)){
     const row=byRailway.get(railway);
-    const status=row?.['odpt:trainInformationStatus']?.ja;
-    if(typeof status!=='string'||!status)continue;
-    result[line]={status,text:row?.['odpt:trainInformationText']?.ja??'',date:row?.['dc:date']??null,valid:row?.['dct:valid']??null};
+    const text=typeof row?.['odpt:trainInformationText']?.ja==='string'?row['odpt:trainInformationText'].ja:'';
+    const declared=row?.['odpt:trainInformationStatus']?.ja;
+    const valid=row?.['dct:valid']??null;
+    // ODPT Toei can omit trainInformationStatus in the explicit 15-minute threshold notice.
+    // Neither the threshold nor a missing field warrants a normal-service claim.
+    if(valid!==null&&(!Number.isFinite(Date.parse(valid))||Date.parse(valid)<=Date.now()))continue;
+    const threshold=text.normalize('NFKC').replace(/\s/g,'')==='現在、15分以上の遅延はありません。';
+    const status=typeof declared==='string'&&declared.trim()?declared.trim():threshold?'15分以上の遅延なし':null;
+    if(!status)continue;
+    result[line]={status,text,date:row?.['dc:date']??null,valid};
    }
    return result;
   }},
