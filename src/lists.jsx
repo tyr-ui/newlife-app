@@ -277,9 +277,12 @@ function StandardList({ kind, rows, meta, edit, inspect=edit, add, change, enabl
   const returnToCategories=()=>{if(moving)return;scrollAfterCategoryAction.current=true;patchView({group:'',layout:kind==='items'&&!search.trim()?'categories':'auto',page:0})};
   // The goods entry is a scope (exclude wishlist), not just one status value:
   // status chips filter inside it instead of silently widening to all items.
-  const purchaseGroupStatus=['plan-buy','plan-arranged','plan-skipped'].includes(status);
+  // 'owned' is the existing broad status, shown as its own chip beside the
+  // plan groups; it keeps the goods scope the same way they do.
+  const purchaseScopedStatuses=['plan-buy','plan-arranged','owned','plan-skipped'];
+  const purchaseGroupStatus=purchaseScopedStatuses.includes(status);
   const goodsScope=live&&kind==='items'&&(status==='goods'||purchaseGroupStatus&&view.goodsScope===true);
-  const setStatus=next=>patchView({status:next===''&&goodsScope?'goods':next,page:0,...(kind==='items'?{layout:'flat',goodsScope:next==='goods'||next===''&&goodsScope?true:['plan-buy','plan-arranged','plan-skipped'].includes(next)?goodsScope:false}:{})});
+  const setStatus=next=>patchView({status:next===''&&goodsScope?'goods':next,page:0,...(kind==='items'?{layout:'flat',goodsScope:next==='goods'||next===''&&goodsScope?true:purchaseScopedStatuses.includes(next)?goodsScope:false}:{})});
   const setSort=sort=>patchView({sort,page:0});
   const table = tables[kind];
   const categoryOf=useMemo(()=>categoryNameForList(kind,meta),[kind,meta]);
@@ -333,6 +336,25 @@ function StandardList({ kind, rows, meta, edit, inspect=edit, add, change, enabl
     }
     return {counts,total};
   },[live,kind,rows,categoryOf,status,goodsScope,query,matchesSearch,purposeFilter,purposeNames]);
+  // Status chip counts ignore only the selected status, mirroring the
+  // category chips: search, category, purpose and the goods scope still
+  // apply, so each count is what tapping that chip would show. 'owned'
+  // overlaps the plan groups (an owned item with a pending additional
+  // purchase counts as both owned and 検討中), so chips need not sum up.
+  const purchaseStatusCounts=useMemo(()=>{
+    if(!live||kind!=='items')return null;
+    const counts={'':0,'plan-buy':0,'plan-arranged':0,owned:0,'plan-skipped':0};
+    const terms=searchTerms(query);
+    for(const {data} of rows){
+      if(group&&group!==categoryOf(data))continue;
+      if(goodsScope&&!listMatchesStatus(kind,data,'goods'))continue;
+      if(!matchesPurpose(data))continue;
+      if(terms.length&&!matchesSearch(data,categoryOf(data),terms))continue;
+      counts['']++;
+      for(const key of purchaseScopedStatuses)if(listMatchesStatus(kind,data,key))counts[key]++;
+    }
+    return counts;
+  },[live,kind,rows,categoryOf,group,goodsScope,query,matchesSearch,purposeFilter,purposeNames]);
   const showEmpty=categoryKinds.includes(kind)&&entries.some(e=>e.count===0);
   const byGroup=useMemo(()=>{
     const counts=new Map();
@@ -429,7 +451,7 @@ function StandardList({ kind, rows, meta, edit, inspect=edit, add, change, enabl
     {kind==='guides'&&!fixedPage&&<section className="data-card" aria-label="生活情報の使い分け"><h3>暮らしの参照・見積もり</h3><p className="muted">契約・保証の期限の正本は「保険・契約・保証」、継続する固定費の金額の正本は家計簿です。ここは参照メモと入居準備の費用見積もりで、期限はここでは管理しません。{contractRef?.next?'直近の期限：'+contractRef.next.label+' '+(contractRef.next.day<today?'期限超過 ':contractRef.next.day===today?'今日 ':'')+contractRef.next.day.replaceAll('-','/')+'（'+(contractRef.next.row.data.title||'無題')+'）。':''}{contractRef?.candidates>0?'期限未登録の候補が'+contractRef.candidates+'件あります。':''}</p>{openContracts&&<button type="button" className="button secondary" onClick={openContracts}>保険・契約・保証の期限を見る ›</button>}<div className="list-counts" role="group" aria-label="用途">{[['guide-memo','生活メモ',guideCounts.memo],['guide-cost','固定費・見積もり',guideCounts.cost],['','すべて',rows.length]].map(([key,label,count])=><button type="button" key={key} className="button secondary" aria-pressed={status===key} onClick={()=>patchView({status:key,group:'',search:'',page:0})}>{label} {count}件</button>)}</div><p className="muted">{status==='guide-memo'?'設備の使い方、契約・利用のメモなど、後で見返す情報。期限付きの作業はその他の準備チェックリストへ。「すべて」は固定費・見積もり'+guideCounts.cost+'件を含む合計です。':status==='guide-cost'?'入居前後の費用見積もりを確認します。継続的な固定費は家計簿で管理します。対応付け済みの費用は旧金額を集計しません。実際の支出計上とは別です。':'生活メモは参照用、固定費は見積もり用です。連絡先・採寸・期限付き手続きはその他へ。'}</p></section>}
     {canComplete&&!emptyList&&<div className="list-counts">{kind==='measurements'&&<button type="button" className="button secondary" aria-pressed={status===''} onClick={()=>setStatus('')}>すべて {rows.length}件</button>}<button type="button" className="button secondary" aria-pressed={status==='open'} onClick={()=>setStatus('open')}>未完了・未確認 {rows.length-doneCount}件</button><button type="button" className="button secondary" aria-pressed={status==='done'} onClick={()=>setStatus('done')}>完了・確認済み {doneCount}件</button></div>}
     {kind==='items'&&group&&<div className="purchase-category-return" aria-label="現在の買い物分類"><button type="button" className="button secondary" disabled={moving} onClick={returnToCategories}>{query?'全分類で検索する':'‹ 分類一覧に戻る'}</button><span title={group}>{group}</span></div>}
-    {live&&kind==='items'&&<div className="purchase-group-chips" role="group" aria-label="購入状態の絞り込み">{[['','全状態'],...Object.entries(purchaseGroupLabels)].map(([value,label])=><button type="button" key={value} className="button secondary" aria-pressed={value===''?status===''||status==='goods':status===value} disabled={moving} onClick={()=>setStatus(value===''&&goodsScope?'goods':value)}>{label}</button>)}</div>}
+    {purchaseStatusCounts&&<div className="purchase-group-chips" role="group" aria-label="購入状態の絞り込み">{[['','全状態'],['plan-buy',purchaseGroupLabels['plan-buy']],['plan-arranged',purchaseGroupLabels['plan-arranged']],['owned','所有・購入済み'],['plan-skipped',purchaseGroupLabels['plan-skipped']]].map(([value,label])=><button type="button" key={value} className="button secondary" aria-pressed={value===''?status===''||status==='goods':status===value} disabled={moving} onClick={()=>setStatus(value===''&&goodsScope?'goods':value)}>{label} <span className="purchase-chip-count">{purchaseStatusCounts[value]}件</span></button>)}</div>}
     {categoryChipCounts&&!categoryView&&<><p className="purchase-chip-help">商品分類（{query||status||purposeFilter?'現在の絞り込みでの件数':'全件の件数'}・横にスクロールできます）</p><div className="purchase-group-chips purchase-category-chips" role="group" aria-label="商品分類の絞り込み">{[['','全分類',categoryChipCounts.total],...Array.from(new Set([...groups,...(group?[group]:[])])).map(name=>[name,name,categoryChipCounts.counts.get(name)||0])].map(([value,label,count])=><button type="button" key={value} className="button secondary" aria-pressed={group===value} disabled={moving} onClick={()=>patchView({group:value,page:0,layout:'flat'})}>{label} <span className="purchase-chip-count">{count}</span></button>)}</div></>}
     {!emptyList&&<div className="list-controls" aria-label="一覧の表示条件">
     <div className={"filters"+(live&&kind==='items'?" purchase-search-filters":"")}>
