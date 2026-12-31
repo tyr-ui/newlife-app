@@ -35,7 +35,6 @@ for(const [width,theme] of [[320,'dark'],[390,'light']]){
    [/^家事/,async()=>{await expect(page.getByRole('heading',{name:'定期家事・メンテナンス',exact:true})).toBeVisible()}],
    [/^固定費/,async()=>{await expect(page.getByRole('heading',{name:'固定費',exact:true})).toBeVisible()}],
    [/^保険・契約・保証/,async()=>{await expect(page.getByRole('dialog',{name:'保険・契約・保証',exact:true})).toBeVisible()}],
-   [/^連絡先/,async()=>{await expect(page.getByRole('heading',{name:'連絡先',exact:true})).toBeVisible()}],
   ];
   for(const [name,check] of cases){
    await page.setViewportSize({width,height:844});
@@ -49,6 +48,25 @@ for(const [width,theme] of [[320,'dark'],[390,'light']]){
    await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   }
+ });
+
+ test('近道既定は連絡帳入り・連絡先なしの6件で、連絡先は編集から戻して入れる '+width,async({page,baseURL})=>{
+  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(baseURL).origin?route.continue():route.abort());
+  await page.setViewportSize({width,height:844});
+  await page.goto('/?demo=1&theme='+theme);
+  const shortcuts=page.getByRole('region',{name:'暮らしの近道'});
+  await expect(shortcuts.locator('.home-shortcut-tile')).toHaveCount(6);
+  const notebook=shortcuts.getByRole('button',{name:/^連絡帳/});
+  await expect(notebook).toBeVisible();
+  await expect(notebook).toBeDisabled(); // 通常デモでは専用デモ案内のみ
+  await expect(shortcuts.getByRole('button',{name:/^連絡先/})).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await shortcuts.getByRole('button',{name:'編集',exact:true}).click();
+  await shortcuts.getByRole('checkbox',{name:'連絡先',exact:true}).check();
+  await shortcuts.getByRole('button',{name:'編集を終える'}).click();
+  await shortcuts.getByRole('button',{name:/^連絡先/}).click();
+  await expect(page.getByRole('heading',{name:'連絡先',exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  });
 }
 
