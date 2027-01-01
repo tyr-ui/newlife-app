@@ -80,3 +80,11 @@ test('並行取得時もBotだけ再試行し、都営の結果は失わない',
  assert.equal(result.statuses['浅草線'].status,'平常運転');
  assert.deepEqual(result.failedLines,['外房線']);
 });
+
+ test('記号だけのBot状態は有効な情報を隠さず、全件不正なら取得失敗にする',()=>{
+ const now=Date.UTC(2027,0,2,3);
+ const malformed=record('外房線 : ⚠️',now);
+ const valid=record('外房線 : 🕒ダイヤ乱れ',now-1000);
+ assert.throws(()=>parseBotFeed([malformed],now),/rail fetch failed/);
+ assert.equal(parseBotFeed([malformed,valid],now)['外房線'].status,'ダイヤ乱れ');
+ });
