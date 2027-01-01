@@ -48,3 +48,35 @@ test('新規Bot路線は既存プロバイダ1回で取得し、未選択路線�
  assert.equal(response.statuses['外房線'].status,RAIL_BOT_UNCONFIRMED);
  assert.deepEqual(response.failedLines,[]);
 });
+
+test('独立した取得先は同時に開始し、先に完了した順ではなく元の提供元順で結果を返す',async()=>{
+ const now=Date.now(),calls=[],pending={};
+ const promise=fetchRailStatuses(['外房線','浅草線'],url=>{
+  const source=url.includes('odpt.org')?'toei':'bot';
+  calls.push(source);
+  return new Promise(resolve=>{pending[source]=resolve});
+ });
+ assert.deepEqual(calls,['toei','bot']);
+ pending.bot({ok:true,json:async()=>({feed:[record('外房線 : 🕒ダイヤ乱れ\n架空の案内',now-60000)]})});
+ pending.toei({ok:true,json:async()=>[{'odpt:railway':'odpt.Railway:Toei.Asakusa','odpt:trainInformationStatus':{ja:'平常運転'},'dc:date':new Date(now).toISOString()}]});
+ const result=await promise;
+ assert.deepEqual(Object.keys(result.statuses),['浅草線','外房線']);
+ assert.equal(result.statuses['浅草線'].status,'平常運転');
+ assert.equal(result.statuses['外房線'].status,'ダイヤ乱れ');
+ assert.equal(result.fetchedAt,new Date(now-60000).toISOString());
+ assert.deepEqual(result.failedLines,[]);
+});
+test('並行取得時もBotだけ再試行し、都営の結果は失わない',async()=>{
+ const calls={toei:0,bot:0},now=Date.now();
+ const result=await fetchRailStatuses(['浅草線','外房線'],async url=>{
+  if(url.includes('odpt.org')){
+   calls.toei++;
+   return {ok:true,json:async()=>[{'odpt:railway':'odpt.Railway:Toei.Asakusa','odpt:trainInformationStatus':{ja:'平常運転'},'dc:date':new Date(now).toISOString()}]};
+  }
+  calls.bot++;
+  throw Error('mock outage');
+ });
+ assert.deepEqual(calls,{toei:1,bot:2});
+ assert.equal(result.statuses['浅草線'].status,'平常運転');
+ assert.deepEqual(result.failedLines,['外房線']);
+});
