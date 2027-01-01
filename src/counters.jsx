@@ -44,12 +44,17 @@ export function Counters({ rows, today, save, remove, enabled, busy, actor = '' 
   const undoLast = () => {
     if (!undo) return;
     const { row, date } = undo;
-    // The revision moved on after the toggle; saving the previous data with
-    // the latest known revision is left to the store's conflict check, so
-    // re-read the row from props when it has refreshed.
-    const current = rows.find((r) => r.key === row.key) ?? row;
+    // Restore only the exact revision produced by our mark/unmark. Using
+    // the latest revision would overwrite a partner's intervening update.
+    const expectedRevision = row.revision + 1;
+    const current = rows.find((r) => r.key === row.key);
+    if (!current || current.revision > expectedRevision) {
+      setUndo(null);
+      setNotice('別の更新があるため取り消せません。最新の記録を確認してください。');
+      return;
+    }
     void act(async () => {
-      const ok = await save({ ...current, data: row.data }, current.revision);
+      const ok = await save(row, expectedRevision);
       if (ok) setUndo(null);
       return ok;
     }, `${date}の変更を取り消しました。`);
@@ -60,7 +65,11 @@ export function Counters({ rows, today, save, remove, enabled, busy, actor = '' 
   };
   const shiftMonth = (delta) => {
     const next = new Date(Date.UTC(y, m - 1 + delta, 1));
-    setMonth(next.toISOString().slice(0, 7));
+    const nextMonth = next.toISOString().slice(0, 7);
+    const nextLast = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth()+1, 0)).getUTCDate();
+    const day = Math.min(Number(selectedDate.slice(8)), nextLast);
+    setMonth(nextMonth);
+    setSelectedDate(nextMonth + '-' + String(day).padStart(2,'0'));
   };
   const openAdd = (preset) => setForm({ key: null, title: preset?.title ?? '', color: preset?.color ?? 'blue' });
   const submitForm = () => {
@@ -110,7 +119,7 @@ export function Counters({ rows, today, save, remove, enabled, busy, actor = '' 
   const dateHeading = (() => {
     const [yy, mm, dd] = selectedDate.split('-').map(Number);
     const dow = '日月火水木金土'[new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay()];
-    return `${mm}月${dd}日（${dow}）`;
+    return `${yy}年${mm}月${dd}日（${dow}）`;
   })();
 
   return <section aria-label="ワンタップ記録" className="counters">
@@ -173,12 +182,12 @@ export function Counters({ rows, today, save, remove, enabled, busy, actor = '' 
         </button>;
       })}
     </div>
-    {active.length > 0 && <p className="counter-legend">今月（未来日は予定で、実績に含めません）：
+    {active.length > 0 && <p className="counter-legend">表示月（未来日は予定で、実績に含めません）：
       {active.map((r) => <span key={r.key}><span className="counter-dot" style={{ background: counterColor(r.data).value }} aria-hidden="true" />{r.data.title} {monthLabel(r)}</span>)}
     </p>}
 
     <div className="counter-daydetail">
-      <h3>{dateHeading}の項目</h3>
+      <h3>選択日：{dateHeading}の項目</h3>
       {active.length ? active.map((row) => {
         const count = counterCountOn(row.data, selectedDate);
         return <div key={row.key} className="counter-detailrow">
@@ -230,7 +239,7 @@ export function Counters({ rows, today, save, remove, enabled, busy, actor = '' 
       {active.map((row) => <div key={row.key} className="counter-detailrow">
         <span className="counter-detailname">
           <span className="counter-dot" style={{ background: counterColor(row.data).value }} aria-hidden="true" />
-          {row.data.title}<small> 今月{monthLabel(row)}</small>
+          {row.data.title}<small> 表示月{monthLabel(row)}</small>
         </span>
         <button type="button" className="button secondary" disabled={!enabled || busy}
           aria-label={row.data.title + 'を編集'}

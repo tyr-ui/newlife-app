@@ -67,3 +67,38 @@ test('月表示の横ドラッグは翌月・前月へ移動し、短い操作�
  await page.getByRole('button',{name:'前月',exact:true}).click();
  await expect(month).toHaveText(initial);
 });
+
+test('月移動で選択日も表示月に移り、月末・年またぎで記録を書き換えない',async({page,baseURL})=>{
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(baseURL).origin?r.continue():r.abort());
+ await page.goto('/tests/counter-undo-fixture.html');
+ const calendar=page.getByRole('grid');
+ await expect(page.getByRole('heading',{name:/選択日：2027年1月31日/})).toBeVisible();
+ await page.getByRole('button',{name:'翌月',exact:true}).click();
+ await expect(calendar).toHaveAccessibleName('2027年2月のカレンダー');
+ await expect(calendar.getByRole('button',{name:/^2027-02-28 記録なし/})).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByRole('heading',{name:/選択日：2027年2月28日/})).toBeVisible();
+ await expect(page.getByRole('button',{name:'2027-02-28に架空の記録を追加'})).toBeVisible();
+ await page.getByRole('button',{name:'前月',exact:true}).click();
+ await page.getByRole('button',{name:'前月',exact:true}).click();
+ await expect(calendar).toHaveAccessibleName('2026年12月のカレンダー');
+ await expect(calendar.getByRole('button',{name:/^2026-12-28 記録なし/})).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByRole('heading',{name:/選択日：2026年12月28日/})).toBeVisible();
+ await expect(page.getByRole('button',{name:'2026-12-28に架空の記録を追加'})).toBeVisible();
+});
+test('ワンタップ記録の取り消しは直前revisionだけを復元し、別端末更新を上書きしない',async({page,baseURL})=>{
+ await page.route('**/*',r=>new URL(r.request().url()).origin===new URL(baseURL).origin?r.continue():r.abort());
+ await page.goto('/tests/counter-undo-fixture.html');
+ const add=page.getByRole('button',{name:'2027-01-31に架空の記録を追加'});
+ const undo=page.getByRole('button',{name:'取り消す',exact:true});
+ await add.click();
+ await expect(page.getByRole('button',{name:'2027-01-31に架空の記録を削除'})).toBeVisible();
+ await undo.click();
+ await expect(add).toBeVisible();
+ await expect(undo).toHaveCount(0);
+ await add.click();
+ await page.getByRole('button',{name:'別端末更新を再現'}).click();
+ await undo.click();
+ await expect(page.getByRole('status')).toContainText('別の更新があるため取り消せません');
+ await expect(page.getByRole('button',{name:'2027-01-31に相手が変更した記録を削除'})).toBeVisible();
+ await expect(undo).toHaveCount(0);
+});
