@@ -1,6 +1,6 @@
 // Preset route catalog and public status adapters. Custom routes are link-only.
 export const RAIL_GROUPS=Object.freeze({
- 'JR東日本':Object.freeze(['山手線','中央線快速','中央・総武線各駅停車','京浜東北線','埼京線','湘南新宿ライン','上野東京ライン','東海道線','横須賀線','総武線快速','京葉線','常磐線','武蔵野線','南武線','横浜線','青梅線','高崎線']),
+ 'JR東日本':Object.freeze(['山手線','中央線快速','中央・総武線各駅停車','京浜東北線','埼京線','湘南新宿ライン','上野東京ライン','東海道線','横須賀線','総武線快速','京葉線','常磐線','常磐線快速','宇都宮線','内房線','外房線','武蔵野線','南武線','横浜線','青梅線','高崎線']),
  '東京メトロ':Object.freeze(['銀座線','丸ノ内線','日比谷線','東西線','千代田線','有楽町線','半蔵門線','南北線','副都心線']),
  '都営地下鉄':Object.freeze(['浅草線','三田線','新宿線','大江戸線']),
  '私鉄・その他':Object.freeze(['京王線','京王新線','井の頭線','小田急小田原線','小田急多摩線','東急東横線','東急田園都市線','東急目黒線','東急大井町線','東急池上線','東急多摩川線','西武池袋線','西武新宿線','東武東上線','東武スカイツリーライン','京急本線','京成本線','成田スカイアクセス線','つくばエクスプレス','りんかい線','ゆりかもめ','日暮里・舎人ライナー','東京モノレール','相鉄線'])
@@ -36,15 +36,26 @@ export function normalizeCustomRail(name,url){
   return {name:label,url:link.href};
  }catch{return null}
 }
+// Preserve a selected custom link if an update introduces the same preset name.
+const NEW_PRESET_NAMES=new Set(['常磐線快速','宇都宮線','内房線','外房線']);
 export function normalizeRailConfig(value){
- const custom=[];
- for(const entry of Array.isArray(value?.custom)?value.custom:[]){
-  const row=normalizeCustomRail(entry?.name,entry?.url);
+ const custom=[],renamed=new Map();
+ const entries=Array.isArray(value?.custom)?value.custom:[];
+ const reserved=new Set([...known,...entries.map(entry=>typeof entry?.name==='string'?entry.name.trim():'')]);
+ for(const entry of entries){
+  const original=typeof entry?.name==='string'?entry.name.trim():'';
+  let row=normalizeCustomRail(entry?.name,entry?.url);
+  if(!row&&NEW_PRESET_NAMES.has(original)&&Array.isArray(value?.lines)&&value.lines.includes(original)&&!renamed.has(original)){
+   let alias=original+'（登録リンク）',suffix=2;
+   while(reserved.has(alias))alias=original+'（登録リンク'+suffix+++'）';
+   row=normalizeCustomRail(alias,entry?.url);
+   if(row){renamed.set(original,alias);reserved.add(alias);}
+  }
   if(row&&!custom.some(x=>x.name===row.name))custom.push(row);
   if(custom.length===RAIL_LIMIT)break;
  }
  const names=new Set([...known,...custom.map(x=>x.name)]);
- const lines=Array.isArray(value?.lines)?[...new Set(value.lines.filter(v=>typeof v==='string'&&names.has(v)))].slice(0,RAIL_LIMIT):[...RAIL_DEFAULT_LINES];
+ const lines=Array.isArray(value?.lines)?[...new Set(value.lines.map(v=>renamed.get(v)??v).filter(v=>typeof v==='string'&&names.has(v)))].slice(0,RAIL_LIMIT):[...RAIL_DEFAULT_LINES];
  return {lines,custom:custom.filter(x=>lines.includes(x.name))};
 }
 export function readRailConfig(storage){
@@ -147,7 +158,13 @@ export const RAIL_BOT_LINES=Object.freeze({
  '東武東上線':'東武東上線',
  '東急東横線':'東急東横線',
  '京急本線':'京急本線',
- '相鉄線':'相鉄線'
+ '相鉄線':'相鉄線',
+ // Exact headers observed in the public author feed on 2027-01-01 JST.
+ '常磐線':'常磐線[品川～いわき]',
+ '常磐線快速':'常磐線(快速)[品川～取手]',
+ '宇都宮線':'宇都宮線',
+ '内房線':'内房線',
+ '外房線':'外房線'
 });
 // Quiet statuses collapse into one small line on the home card; anything
 // else (delay, suspension, planned cancellations) is shown prominently.
