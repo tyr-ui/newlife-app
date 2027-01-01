@@ -97,3 +97,27 @@ test('標準ToDoの入力と補助操作を圧縮し、拡大文字と開閉に�
   }
  }
 });
+
+for(const [width,height,theme] of [[320,568,'dark'],[390,844,'light']]){
+ test('標準ToDoの直接追加後に結果を見失わず、明示操作で追加項目へ移動できる '+width,async({page,baseURL})=>{
+  await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(baseURL).origin?route.continue():route.abort());
+  await page.setViewportSize({width,height});
+  await page.goto('/?demo=1&theme='+theme);
+  await page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'ToDo',exact:true}).click();
+  const form=page.getByRole('form',{name:'ToDoの直接追加'});
+  await expect(form).toHaveClass(/todo-standard-entry/);
+  const title='架空の追加結果確認';
+  await form.getByLabel('やることを入力').fill(title);
+  await form.getByRole('button',{name:'追加',exact:true}).click();
+  const receipt=page.getByRole('region',{name:'ToDoの追加結果'});
+  await expect(receipt.getByRole('status')).toContainText(title);
+  await expect(receipt).toBeFocused();
+  await expect(receipt.getByRole('status')).toBeInViewport();
+  await expect(receipt.getByRole('button',{name:'期限を設定',exact:true})).toBeEnabled();
+  await receipt.getByRole('button',{name:'追加したToDoを見る',exact:true}).click();
+  const item=page.locator('.todo-state-row .concept-line').filter({hasText:title});
+  await expect(item).toHaveCount(1);
+  await expect(item).toBeFocused();
+  await expect(item).toBeInViewport();
+ });
+}
