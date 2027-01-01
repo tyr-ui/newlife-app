@@ -147,11 +147,19 @@ test('matcher finds records by relative spans (this/next week, weekend, month)',
   const monday=shift(-((dow+6)%7));
   const saturday=new Date(Date.parse(monday+'T00:00:00Z')+5*86400000).toISOString().slice(0,10);
   const thisWeek={title:'架空の電気契約',due:monday};
-  for(const query of ['今週','電気契約 今週','今月','今年']){
+  for(const query of ['今週','電気契約 今週']){
     assert.equal(matches(thisWeek,'契約',searchTerms(normalizeSearch(query))),true,query);
   }
   for(const query of ['来週','先週','来月','来年']){
     assert.equal(matches(thisWeek,'契約',searchTerms(normalizeSearch(query))),false,query);
+  }
+  // A Monday can belong to the previous month or year. Test the periods
+  // independently, including across calendar boundaries.
+  assert.equal(matches(thisWeek,'契約',searchTerms(normalizeSearch('今月'))),monday.slice(0,7)===today.slice(0,7));
+  assert.equal(matches(thisWeek,'契約',searchTerms(normalizeSearch('今年'))),monday.slice(0,4)===today.slice(0,4));
+  const currentDate={title:'架空の当日予定',due:today};
+  for(const query of ['今週','今月','今年']){
+    assert.equal(matches(currentDate,'予定',searchTerms(normalizeSearch(query))),true,query);
   }
   const nextWeek={title:'架空の手続き',due:shift(7)};
   assert.equal(matches(nextWeek,'契約',searchTerms(normalizeSearch('来週'))),true);
