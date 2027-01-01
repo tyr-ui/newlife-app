@@ -250,7 +250,9 @@ export function parseBotFeed(feed,now=Date.now()){
    if(!match)continue;
    const [,name,statusRaw]=match;
    if(found.has(name))continue;
-   found.set(name,{status:cleanBotStatus(statusRaw),text:rest.join(' ').trim()});
+   const status=cleanBotStatus(statusRaw);
+   if(!status)continue;
+   found.set(name,{status,text:rest.join(' ').trim()});
   }
  }
  if(!found.size)throw Error('rail fetch failed');
