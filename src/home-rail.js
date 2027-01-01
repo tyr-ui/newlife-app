@@ -309,12 +309,16 @@ export async function fetchRailStatuses(lines,fetchFn=globalThis.fetch){
  const wanted=lines.filter(line=>railProviders.some(p=>p.lines.includes(line)));
  if(!wanted.length)return {statuses:{},failedLines:[],fetchedAt:null};
  const statuses={};const failedLines=[];
- for(const provider of railProviders){
-  const target=wanted.filter(line=>provider.lines.includes(line));
-  if(!target.length)continue;
+ // Independent sources are requested together. Each keeps its own timeout/retry;
+ // merge in provider order after settlement, not network completion order.
+ const requests=railProviders.map(provider=>({provider,target:wanted.filter(line=>provider.lines.includes(line))})).filter(request=>request.target.length);
+ const results=await Promise.all(requests.map(async({provider,target})=>{
   let result;
   try{result=await provider.fetchStatus(fetchFn)}
   catch{if(provider.retry){try{result=await provider.fetchStatus(fetchFn)}catch{}}}
+  return {target,result};
+ }));
+ for(const {target,result} of results){
   for(const line of target){
    if(result?.[line]?.status)statuses[line]=result[line];
    else failedLines.push(line);
