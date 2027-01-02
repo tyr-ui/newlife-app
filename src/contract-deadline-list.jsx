@@ -19,7 +19,7 @@ export function ContractDeadlineList({rows,today,open,add,disabled}){
  const {entries,invalidRows}=contractDeadlineRows(rows);
  const candidates=contractCandidates(rows);
  const shown=entries.filter(e=>!filter||filter===e.kind);
- return <div className="contract-review"><p className="muted">契約・保険・保証の期限の正本はここです。メモや固定費に同じ契約があっても、期限はここで確認・変更します。金額・支払いは家計簿の固定費が正本です。</p>
+ return <div className="contract-review"><p className="muted">期限・更新日はここで管理します。保険料などの定期支払いは家計簿の固定費へ。補償額・契約条件とは別です。PDF原本の保管・構造化要約は未対応です（現在は詳細・URLに参照先を記録できます）。</p>
  <div className="concept-chips" role="group" aria-label="期限の種類">{[['','すべて'],...contractKinds].map(([id,name])=><button type="button" key={id} aria-pressed={filter===id} onClick={()=>setFilter(id)}>{name}</button>)}</div>
  <p role="status">期限 {shown.length}件（近い順）</p>
  {shown.map(e=><article className="data-card" key={e.key}><h3>{e.label} <wbr/>{e.day?<time dateTime={e.day}>{e.day<today?'期限超過 ':e.day===today?'今日 ':''}{e.day.replaceAll('-','/')}</time>:'期限未定'}</h3><p>{e.row.data.title}</p>{e.item&&<p>対象：{e.item.data.name}</p>}{e.itemMissing&&<p className="muted">対象の備品が見つかりません。</p>}<button type="button" className="button secondary" onClick={()=>open(e.row)}>契約情報を開く ›</button></article>)}
