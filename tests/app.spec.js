@@ -1103,8 +1103,9 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await grouped.getByRole('button',{name:/^保険・契約/}).click();
     const contracts=page.getByRole('dialog',{name:'保険・契約・保証',exact:true});
     await expect(contracts).toBeVisible();
-    await expect(contracts).toContainText('期限・更新日はここで管理し、金額・支払いは家計簿の固定費で管理します。');
-    await expect(contracts).toContainText('既存の契約・設備メモは参照用です。');
+    await expect(contracts).toContainText('期限・更新日はここで管理します。');
+    await expect(contracts).toContainText('保険料などの定期支払いは家計簿の固定費へ。補償額・契約条件とは別です。');
+    await expect(contracts).toContainText('PDF原本の保管・構造化要約は未対応です');
     await expect(contracts.getByRole('article')).toHaveCount(0);
     await expect(contracts.getByRole('button',{name:'生活メモ（契約・設備）を見る ›',exact:true})).toBeVisible();
     await contracts.getByRole('button',{name:'保険・契約・保証を追加 ›',exact:true}).click();
@@ -2456,10 +2457,54 @@ test('標準デモは新しい4ナビと統合暮らしを初期表示し、明�
   await living.getByRole('button',{name:'選択した機能に戻す',exact:true}).click();
   await expect(living.getByRole('button',{name:'保険・契約・保証',exact:true}).locator('small')).toHaveCount(0);
   await living.getByRole('button',{name:/^保険・契約・保証/}).click();const contract=page.getByRole('dialog',{name:'保険・契約・保証',exact:true});await expect(contract).toBeVisible();
-  await expect(contract).toContainText('このデモでは契約登録は未接続です。');
-  await expect(contract.getByRole('button',{name:'保険・契約・保証を追加 ›',exact:true})).toBeDisabled();
+  await expect(contract).toContainText('架空デモ：契約の追加・編集を試せます。変更はこのページ内のみです。');
+  await expect(contract.getByRole('button',{name:'保険・契約・保証を追加 ›',exact:true})).toBeEnabled();
   await page.getByRole('dialog',{name:'保険・契約・保証',exact:true}).getByRole('button',{name:'閉じる',exact:true}).click();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
  await page.goto('/?demo=1&ui=live');await expect(page.getByRole('navigation',{name:'主な画面'}).getByRole('button',{name:'メモ',exact:true})).toBeVisible();
+});
+
+test('標準架空デモで既存の保険候補と新規契約の期限を直接登録できる',async({page})=>{
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:700});await page.goto('/?demo=1');
+  await choose(page,'暮らし');
+  const tile=page.getByRole('region',{name:'暮らしのメニュー'}).getByRole('button',{name:'保険・契約・保証',exact:true});
+  const contract=page.getByRole('dialog',{name:'保険・契約・保証',exact:true});
+  await tile.click();
+  const candidates=contract.getByRole('region',{name:'期限が未登録の候補'});
+  await candidates.getByRole('article').filter({hasText:'架空の火災保険'}).getByRole('button',{name:'開いて期限を設定 ›'}).click();
+  const editor=page.getByRole('dialog',{name:'項目を編集',exact:true});
+  await expect(editor.getByLabel('契約の種類')).toBeVisible();
+  await expect(editor.getByLabel('項目名',{exact:true})).toHaveValue('架空の火災保険');
+  await expect(editor.getByLabel('詳細',{exact:true})).toHaveValue('契約条件と更新日は保険証券を参照。');
+  await editor.getByLabel('契約の種類').selectOption('insurance');
+  await editor.getByLabel('保険満了日').fill('2028-03-31');
+  await editor.getByRole('button',{name:'保存',exact:true}).click();
+  await expect(editor).toHaveCount(0);
+  await tile.click();
+  await expect(contract.getByRole('article').filter({hasText:'架空の火災保険'})).toContainText('2028/03/31');
+  await expect(candidates.getByRole('article').filter({hasText:'架空の火災保険'})).toHaveCount(0);
+  await contract.getByRole('button',{name:'保険・契約・保証を追加 ›',exact:true}).click();
+  const added=page.getByRole('dialog',{name:'保険・契約・保証を追加',exact:true});
+  await added.getByLabel('項目名',{exact:true}).fill('架空の契約追加テスト');
+  await expect(added.getByLabel('契約の種類')).toBeVisible();
+  await added.getByLabel('契約の種類').selectOption('contract');
+  await added.getByLabel('契約満了日').fill('2028-07-31');
+  await added.getByLabel('解約申出期限').fill('2028-08-01');
+  await added.getByRole('button',{name:'保存',exact:true}).click();
+  await expect(added).toBeVisible();
+  await added.getByLabel('解約申出期限').fill('2028-06-30');
+  await added.getByRole('button',{name:'保存',exact:true}).click();
+  await expect(added).toHaveCount(0);
+  await tile.click();
+  const newRows=contract.getByRole('article').filter({hasText:'架空の契約追加テスト'});
+  await expect(newRows).toHaveCount(2);
+  await expect(newRows.first()).toContainText('2028/06/30');
+  await expect(newRows.last()).toContainText('2028/07/31');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.reload();await choose(page,'暮らし');await tile.click();
+  await expect(contract.getByRole('article').filter({hasText:'架空の契約追加テスト'})).toHaveCount(0);
+  await expect(contract.getByRole('region',{name:'期限が未登録の候補'}).getByRole('article').filter({hasText:'架空の火災保険'})).toBeVisible();
+ }
 });
