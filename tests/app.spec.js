@@ -1113,6 +1113,8 @@ test('iPhone幅でログイン・権限・v1移行・絞り込み・2人の同�
     await contractEditor.getByLabel('項目名',{exact:true}).fill('架空の通信契約テスト');
     await expect(contractEditor.getByLabel('契約の種類')).toBeVisible();
     await expect(contractEditor.getByLabel('契約の種類')).toHaveValue('');
+    await expect(contractEditor.getByLabel('支払額（円）',{exact:true})).toBeVisible();
+    await expect(contractEditor.getByText('架空デモ：保存しても本番データには反映されず、再読み込みで初期化されます。')).toHaveCount(0);
     await contractEditor.getByLabel('契約の種類').selectOption('contract');
     await contractEditor.getByLabel('契約満了日').fill('2028-03-31');
     await contractEditor.getByLabel('解約申出期限').fill('2028-04-01');
@@ -2477,6 +2479,8 @@ test('標準架空デモで既存の保険候補と新規契約の期限を直�
   const editor=page.getByRole('dialog',{name:'項目を編集',exact:true});
   await expect(editor.getByLabel('契約の種類')).toBeVisible();
   await expect(editor.getByLabel('項目名',{exact:true})).toHaveValue('架空の火災保険');
+  await expect(editor.getByLabel('支払額（円）',{exact:true})).toBeVisible();
+  await expect(editor.getByText('架空デモ：保存しても本番データには反映されず、再読み込みで初期化されます。')).toBeVisible();
   await expect(editor.getByLabel('詳細',{exact:true})).toHaveValue('契約条件と更新日は保険証券を参照。');
   await editor.getByLabel('契約の種類').selectOption('insurance');
   await editor.getByLabel('保険満了日').fill('2028-03-31');
@@ -2489,12 +2493,16 @@ test('標準架空デモで既存の保険候補と新規契約の期限を直�
   const added=page.getByRole('dialog',{name:'保険・契約・保証を追加',exact:true});
   await added.getByLabel('項目名',{exact:true}).fill('架空の契約追加テスト');
   await expect(added.getByLabel('契約の種類')).toBeVisible();
+  await expect(added.getByLabel('支払額（円）',{exact:true})).toBeVisible();
+  await expect(added.getByText('架空デモ：保存しても本番データには反映されず、再読み込みで初期化されます。')).toBeVisible();
+  await expect(added).toContainText('補償額は詳細に記録してください');
   await added.getByLabel('契約の種類').selectOption('contract');
   await added.getByLabel('契約満了日').fill('2028-07-31');
   await added.getByLabel('解約申出期限').fill('2028-08-01');
   await added.getByRole('button',{name:'保存',exact:true}).click();
   await expect(added).toBeVisible();
   await added.getByLabel('解約申出期限').fill('2028-06-30');
+  await expect(added.getByRole('alert').filter({hasText:'解約申出期限は満了日以前に設定してください。'})).toHaveCount(0);
   await added.getByRole('button',{name:'保存',exact:true}).click();
   await expect(added).toHaveCount(0);
   await tile.click();
