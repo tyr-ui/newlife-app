@@ -2482,7 +2482,25 @@ test('標準架空デモで既存の保険候補と新規契約の期限を直�
   await expect(editor.getByLabel('支払額（円）',{exact:true})).toBeVisible();
   await expect(editor.getByText('架空デモ：保存しても本番データには反映されず、再読み込みで初期化されます。')).toBeVisible();
   await expect(editor.getByLabel('詳細',{exact:true})).toHaveValue('契約条件と更新日は保険証券を参照。');
-  await editor.getByLabel('契約の種類').selectOption('insurance');
+  await expect(editor.getByLabel('契約の種類')).toHaveValue('insurance');
+  await expect(editor.getByLabel('保険満了日')).toHaveValue('');
+  await expect(editor.getByText('種類を候補から仮選択しました。確認して保存すると登録されます。期限は自分で入力してください。')).toBeVisible();
+  // Opening the suggested draft and closing without editing must not save it.
+  await editor.getByRole('button',{name:'閉じる',exact:true}).click();
+  await expect(editor).toHaveCount(0);
+  await tile.click();
+  await candidates.getByRole('article').filter({hasText:'架空の火災保険'}).getByRole('button',{name:'開いて期限を設定 ›'}).click();
+  await expect(editor.getByLabel('契約の種類')).toHaveValue('insurance');
+  // Scroll each field into the center and verify actual hit testing, not just
+  // Playwright visibility (which also accepts covered elements).
+  for(const name of ['詳細','支払額（円）','固定費の集計区分']){
+   const field=editor.getByLabel(name,{exact:true});
+   expect(await field.evaluate(el=>{
+    el.scrollIntoView({block:'center'});
+    const r=el.getBoundingClientRect();
+    return document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===el;
+   })).toBe(true);
+  }
   await editor.getByLabel('保険満了日').fill('2028-03-31');
   await editor.getByRole('button',{name:'保存',exact:true}).click();
   await expect(editor).toHaveCount(0);
@@ -2496,6 +2514,7 @@ test('標準架空デモで既存の保険候補と新規契約の期限を直�
   await expect(added.getByLabel('支払額（円）',{exact:true})).toBeVisible();
   await expect(added.getByText('架空デモ：保存しても本番データには反映されず、再読み込みで初期化されます。')).toBeVisible();
   await expect(added).toContainText('補償額は詳細に記録してください');
+  await expect(added.getByText('先に契約の種類を選ぶと期限の入力欄が表示されます。')).toBeVisible();
   await added.getByLabel('契約の種類').selectOption('contract');
   await added.getByLabel('契約満了日').fill('2028-07-31');
   await added.getByLabel('解約申出期限').fill('2028-08-01');

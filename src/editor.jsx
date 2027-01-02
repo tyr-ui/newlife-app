@@ -1,5 +1,5 @@
 import {ContractFields} from './contract-deadline-list.jsx';
-import {readContractInfo,applyContractInfo} from './contract-deadlines.js';
+import {readContractInfo,applyContractInfo,suggestedContractKind} from './contract-deadlines.js';
 import {validatePurposeCatalog,supportsPurpose} from './shared-purpose-catalog.js';
 import { useEffect, useId, useRef, useState } from 'react';
 import { fieldSpec, metaFields, tables } from './schema.js';
@@ -133,7 +133,12 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
   const purposeChanged=purposeEditable&&purpose!==initialPurpose;
   const contractEditable=contractEnabled&&live&&!feedback&&kind==='guides';
   const [originalContract]=useState(()=>readContractInfo(initial));
-  const [contract,setContract]=useState(originalContract.value);
+  // Only the dedicated deadline entrance offers a tentative kind; closing
+  // without editing never saves it and ordinary memo editors remain unchanged.
+  const [suggestedKind]=useState(()=>contractEditable&&contractStartOpen&&row?suggestedContractKind(initial):'');
+  const [initialContractDraft]=useState(()=>suggestedKind?{...originalContract.value,kind:suggestedKind}:originalContract.value);
+  const [contract,setContract]=useState(initialContractDraft);
+  const contractDirty=contractEditable&&!originalContract.invalid&&JSON.stringify(contract)!==JSON.stringify(initialContractDraft);
   const contractChanged=contractEditable&&!originalContract.invalid&&JSON.stringify(contract)!==JSON.stringify(originalContract.value);
   const contractForm=contractEditable&&!plainMemo&&(contractStartOpen||Boolean(contract.kind));
   const classificationHelpId=useId();
@@ -409,7 +414,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
     target.scrollIntoView({block:'center'});
   };
   const jumpToOffers = () => focusOffers(offerHeading.current);
-  const dirty = JSON.stringify(values) !== initialSignature || classification!==initialClass || purposeChanged || contractChanged || ocrPending || thumbnailPending;
+  const dirty = JSON.stringify(values) !== initialSignature || classification!==initialClass || purposeChanged || contractDirty || ocrPending || thumbnailPending;
   // Keep ToDo's discard decision inside the editor: mobile browsers may suppress native confirm.
   const [closeConfirm,setCloseConfirm]=useState(false);
   const closeDecisionRef=useRef(null),lastEditFocus=useRef(null),saveErrorRef=useRef(null);
@@ -598,7 +603,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {!online&&<p role="status" className="muted">同期・通信または編集権限を確認できないため、現在は閲覧のみ可能です。</p>}
         <dl>{Object.entries(fields).filter(([key])=>key!=='unit'&&(['title','answer','checked'].includes(key)||String(initial[key]??'').trim())).map(([key,field])=><div key={key}><dt>{fieldSpec(field).label}</dt><dd>{key==='checked'?(initial.checked===true?'確認済み':'未確認'):key==='answer'?(String(initial.answer??'').trim()?[initial.answer,initial.unit].filter(v=>v!=null&&v!=='').join(' '):'未入力'+(initial.unit?'（単位：'+initial.unit+'）':'')):String(initial[key]??'').trim()||'未入力'}</dd></div>)}</dl>
         <button type="button" className="button primary" disabled={!online||busy||stale} onClick={()=>{focusMeasurementEdit.current=true;setReading(false)}}>編集する</button>
-      </section>:<form className={kind==='measurements'?'measurement-editor':undefined} onSubmit={submit} onInvalidCapture={revealInvalid} onFocusCapture={event=>{if(!event.target.closest('[data-todo-close-confirm]'))lastEditFocus.current=event.target;}}>
+      </section>:<form className={kind==='measurements'?'measurement-editor':contractForm?'contract-editor':undefined} onSubmit={submit} onInvalidCapture={revealInvalid} onFocusCapture={event=>{if(!event.target.closest('[data-todo-close-confirm]'))lastEditFocus.current=event.target;}}>
         {showCloseConfirm&&<section className="data-card" aria-label="未保存の変更の確認" data-todo-close-confirm>
           <p role="alert">{dirty?'未保存の入力があります。保存するか、破棄して閉じるかを選んでください。':'連携用の未コピー入力があります。'}</p>
           <div className="record-actions">
@@ -621,7 +626,7 @@ export function Editor({ kind, row, stores, actor, save, close, online, busy, er
         {linkedGuide&&<p className="muted">家計簿で管理中の固定費です。名称・金額・支払周期は共用固定費画面で変更してください。元の記録は対応付け解除のため保持しています。</p>}
         {kind==='tasks'&&Boolean(values.completed)!==(values.status==='完了')&&<p className="notice">状況と完了チェックが不一致です。選び直すと揃えて保存できます。</p>}
         <fieldset className="editor-fields" disabled={busy}>
-          {contractEditable&&<ContractFields startOpen={contractStartOpen} value={contract} set={next=>{setContract(next);if(validation==='解約申出期限は満了日以前に設定してください。'&&(!next.cancelBy||!next.endDate||next.cancelBy<=next.endDate))setValidation('');}} invalid={originalContract.invalid} items={contractItems}/>}
+          {contractEditable&&<ContractFields startOpen={contractStartOpen} suggestedKind={suggestedKind} value={contract} set={next=>{setContract(next);if(validation==='解約申出期限は満了日以前に設定してください。'&&(!next.cancelBy||!next.endDate||next.cancelBy<=next.endDate))setValidation('');}} invalid={originalContract.invalid} items={contractItems}/>}
           {kind!=='items'&&kind!=='tasks'&&purposeEditable&&<label>大分類（目的）<select aria-label="大分類（目的）" value={purpose} onChange={event=>setPurpose(event.target.value)}><option value="">未分類</option>{purpose&&!purposeCatalog.some(p=>p.id===purpose)&&<option value={purpose}>以前の分類（要確認）</option>}{purposeCatalog.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
           {kind!=='tasks'&&classifiable&&<label>ToDoの種類<select aria-label="ToDoの種類" aria-describedby={showClassificationHelp?classificationHelpId:undefined} value={classification} onChange={event=>{
             if(kind==='tasks'&&validation===missingTitleMessage())setValidation('');

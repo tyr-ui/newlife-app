@@ -58,6 +58,24 @@ export function contractCandidates(rows){
  }
  return out;
 }
+// A suggestion is only a draft for an explicitly opened deadline candidate.
+ // Never infer a date, use details/amount, or override an existing classification.
+export function suggestedContractKind(data){
+ const {value,invalid}=readContractInfo(data);
+ if(invalid||value.kind)return '';
+ const title=String(data?.title??'').trim(),topic=String(data?.topic??'').trim();
+ const specific=[['insurance',/保険/],['warranty',/保証/]].filter(([,pattern])=>pattern.test(title));
+ if(specific.length>1)return '';
+ if(specific.length===1){
+  const kind=specific[0][0];
+  if(kind==='insurance'&&topic==='保証'||kind==='warranty'&&topic==='保険')return '';
+  return kind;
+ }
+ if(topic==='保険')return 'insurance';
+ if(topic==='保証')return 'warranty';
+ if(/契約|サブスク/.test(title)||topic==='契約'||topic==='サブスク')return 'contract';
+ return '';
+}
 // Earliest dated deadline (overdue first), for cross-references from the memo
 // and fixed-cost screens back to this canonical list.
 export function nearestContractDeadline(rows){

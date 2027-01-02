@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {contractDeadlineRows,contractCandidates,nearestContractDeadline,applyContractInfo,readContractInfo,emptyContract} from '../src/contract-deadlines.js';
+import {contractDeadlineRows,contractCandidates,nearestContractDeadline,applyContractInfo,readContractInfo,emptyContract,suggestedContractKind} from '../src/contract-deadlines.js';
 import {pack,unpack,createBackup,parseImport,recordKey} from '../src/model.js';
 const row=(kind,id,data={},deleted=false)=>({kind,key:recordKey(kind,id),data:{id,...data},deleted,revision:1});
 const info=(kind,endDate='',cancelBy='',itemId='')=>({kind,endDate,cancelBy,itemId});
@@ -73,4 +73,24 @@ test('期限未登録の契約らしいメモ・固定費は候補として正�
   [['cost','2027-01-15'],['cost','2027-02-01'],['done','2027-03-01']]);
  assert.equal(nearestContractDeadline(next).day,'2027-01-15');
  assert.equal(nearestContractDeadline([rows[2]]),null);
+});
+
+test('契約候補の仮分類は明示的な入口用で、既存値や曖昧な候補を推測しない',()=>{
+ const cases=[
+  [{title:'架空の火災保険',topic:'契約'},'insurance'],
+  [{title:'製品保証',topic:'契約'},'warranty'],
+  [{title:'通信契約',topic:'固定費'},'contract'],
+  [{title:'住宅費の見積もり',topic:'固定費'},''],
+  [{title:'保険と保証を比較',topic:'契約'},''],
+  [{title:'火災保険',topic:'保証'},''],
+  [{title:'契約',topic:'保険'},'insurance'],
+  [{title:'保険',contractInfo:info('contract')},''],
+  [{title:'保険',contractInfo:{kind:'unknown'}},''],
+  [{title:'設備',detail:'火災保険',amount:1000},''],
+ ];
+ for(const [data,kind] of cases){
+  const before=structuredClone(data);
+  assert.equal(suggestedContractKind(data),kind);
+  assert.deepEqual(data,before);
+ }
 });
